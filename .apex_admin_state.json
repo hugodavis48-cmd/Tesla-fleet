@@ -148,7 +148,7 @@
       }
     }
   },
-  "updatedAt": "2026-11-25T01:17:39.145Z",
+  "updatedAt": "2026-12-06T23:22:56.365Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -4392,9 +4392,9 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-11-25T00:49:22.454Z",
-      "runsCount": 4,
-      "lastSummary": "investment-roi-cron credited $6.03 USD daily ROI across 1 active plan(s) (0 matured) and logged 1 InvestmentActivityTable record(s)."
+      "lastRunAt": "2026-12-06T23:15:27.794Z",
+      "runsCount": 5,
+      "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured) and logged 0 InvestmentActivityTable record(s)."
     },
     {
       "id": "roi_accrual",
@@ -4402,8 +4402,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-11-25T01:17:39.140Z",
-      "runsCount": 193,
+      "lastRunAt": "2026-12-06T23:22:42.913Z",
+      "runsCount": 190,
       "lastSummary": "Accrued $0.00 ROI; 0 matured."
     },
     {
@@ -4412,8 +4412,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-11-25T01:04:28.230Z",
-      "runsCount": 55,
+      "lastRunAt": "2026-12-06T23:15:27.821Z",
+      "runsCount": 56,
       "lastSummary": "Audited 2 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4422,8 +4422,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-11-25T01:12:39.146Z",
-      "runsCount": 123,
+      "lastRunAt": "2026-12-06T23:20:42.915Z",
+      "runsCount": 125,
       "lastSummary": "Audited 6 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4432,8 +4432,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-11-25T01:12:39.156Z",
-      "runsCount": 48,
+      "lastRunAt": "2026-12-06T23:15:27.835Z",
+      "runsCount": 49,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4442,9 +4442,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-11-25T01:12:39.164Z",
-      "runsCount": 146,
-      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.81)."
+      "lastRunAt": "2026-12-06T23:20:42.922Z",
+      "runsCount": 148,
+      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.97)."
     }
   ],
   "scratchTiers": [
@@ -6059,7 +6059,7 @@
   ],
   "serverWalletsFreeWin": {
     "usr-alex-001": 437.78,
-    "usr-apex-001": 765.29,
+    "usr-apex-001": 765.32,
     "usr-003": 0,
     "usr-004": 0,
     "usr-005": 0,
@@ -6836,6 +6836,344 @@
     }
   ],
   "blog_posts": [
+    {
+      "id": "blog-mxcgtjse-oqy1",
+      "slug": "musk-hints-at-carplay-like-phone-projection-for-teslas",
+      "title": "Musk Hints At CarPlay-Like Phone Projection For Teslas",
+      "subtitle": "Tesla CEO Elon Musk says that the automaker is working on a screen mirroring feature for its cars that would let owners beam content to",
+      "category": "TSLA Markets & Crypto",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Tesla CEO Elon Musk says that the automaker is working on a screen mirroring feature for its cars that would let owners beam content to the infotainment screen.",
+      "content": "## Executive Brief: Musk Hints At CarPlay-Like Phone Projection For Teslas\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Tesla EV.\n\nTesla CEO Elon Musk says that the automaker is working on a screen mirroring feature for its cars that would let owners beam content to the infotainment screen.\n\nDuring Tesla's annual shareholder meeting on Thursday, CEO Elon Musk was asked whether Tesla planned to introduce a marketplace for third-party apps for its infotainment system. After all, if Tesla wants to make its cars driverless, it might as well make use of that big screen for other purposes. The answer, essentially, was no —with an asterisk.\n\n## Technical & Ownership Analysis\n\n\"There aren’t currently plans to have an app marketplace. At some point in the future, that may change. But if you were to compare our install base to, say, iOS or Android, we’re off by a few orders of magnitude there,\" Musk said.\n\nTesla has already done a respectable job of integrating native apps like Apple Music, Spotify, YouTube Music, a web browser, games, and Zoom . There are many apps already baked into the car that many other vehicles simply don't have. But what if you prefer to use something like Waze instead of Tesla's maps? You're out of luck.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**TSLA Equity & Delivery Sensitivity**: Quarterly Tesla EV sentiment and regional registration telemetry remain primary catalysts for institutional valuation multiples.\n\n**Digital Settlement Flexibility**: Cross-border buyers and investors increasingly pair treasury equity exposure with BTC, USDT, and admin-verified wire settlement rails.\n\n**Margin Trajectory**: Manufacturing vertical integration and software attach rates continue to separate high-margin EV ecosystems from legacy automakers.\n\n## Original Source Attribution\n\nOriginally reported by InsideEVs by Rob Stumpf (2026-12-04). [Read original coverage on InsideEVs](https://insideevs.com/news/817848/tesla-carplay-screen-mirroring-feature/).",
+      "coverImageUrl": "https://cdn.motor1.com/images/mgl/P3V9w4/s3/tesla-fsd-v15.jpg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/9mWZXv/s3/tesla-cybercab-robotaxi.webp",
+          "alt": "Musk Hints At CarPlay-Like Phone Projection For Teslas — technical showcase visual",
+          "caption": "Musk Hints At CarPlay-Like Phone Projection For Teslas — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ZngjGz/s3/hummer-ev-tesla-model-y-tesla-cybertruck-ford-mustang-mach-e-and-rivian-r1t-at-a-tesla-supercharger-station.webp",
+          "alt": "Musk Hints At CarPlay-Like Phone Projection For Teslas — fleet & ownership analysis",
+          "caption": "Tesla EV ownership & fleet impact brief — Apex Tesla Hub",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-04",
+      "updatedAt": "2026-12-06",
+      "readTimeMinutes": 2,
+      "seoTitle": "Musk Hints At CarPlay-Like Phone Projection | Apex Hub",
+      "metaDescription": "Tesla CEO Elon Musk says that the automaker is working on a screen mirroring feature for its cars. Full Tesla EV SEO brief & technical takeaways on Apex",
+      "focusKeywords": "Tesla, Tesla EV, Electric Fleet, TSLA, InsideEVs Tesla news, Apex Tesla Hub",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=musk-hints-at-carplay-like-phone-projection-for-teslas",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/817848/tesla-carplay-screen-mirroring-feature/",
+      "sourceAuthor": "Rob Stumpf",
+      "sourcePublishedAt": "2026-12-04",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Musk Hints At CarPlay-Like Phone Projection For Teslas\". Category: TSLA Markets & Crypto. Summary: Tesla CEO Elon Musk says that the automaker is working on a screen mirroring feature for its cars that would let owners beam content to the . Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Tesla EV",
+        "Electric Fleet",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxcgtl26-dw5r",
+      "slug": "five-electric-sedans-went-head-to-head-on-range-the-bmw-i3-won-easily",
+      "title": "Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won Easily",
+      "subtitle": "The BMW i3 traveled 414 miles in Carwow’s five-car range test. See how the Tesla Model 3, Mercedes C-Class, Volkswagen ID.7 and BYD Seal",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "The BMW i3 traveled 414 miles in Carwow’s five-car range test. See how the Tesla Model 3, Mercedes C-Class, Volkswagen ID.7 and BYD Seal compared.",
+      "content": "## Executive Brief: Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won Easily\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Model 3.\n\nThe BMW i3 traveled 414 miles in Carwow’s five-car range test. See how the Tesla Model 3, Mercedes C-Class, Volkswagen ID.7 and BYD Seal compared.\n\nThe cars were charged overnight then driven north initially only on motorways. Drivers aimed to maintain the posted speed limit and could use the climate control and heated seats as they pleased. When their batteries ran low, they could slow down and leave the motorway to find a suitable place to stop. The cars therefore covered much of the same route, although speeds and road conditions varied by the end.\n\n## Technical & Ownership Analysis\n\nThe BYD driver reported an outside temperature of 37°F (3°C) somewhere around Newcastle, making this a proper winter range test. All these cars should go farther in warmer conditions.\n\nHow The Five Sedans Fared The BMW i3 50 xDrive covered 414.1 miles (666 km) and averaged 3.7 miles per kilowatt-hour. The rear-wheel-drive Tesla Model 3 traveled 343.2 miles (552 km) at 4.7 mi/kWh. That made the Tesla the most efficient car in the group by a considerable margin.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Model 3 fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\n## Original Source Attribution\n\nOriginally reported by InsideEVs by Andrei Nedelea (2026-12-04). [Read original coverage on InsideEVs](https://insideevs.com/news/817826/electric-sedans-group-range-test/).",
+      "coverImageUrl": "https://cdn.motor1.com/images/mgl/zx0wY4/s3/carwow-winter-range-test.jpg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/MkVPln/s3/lucid-air-gt-22.webp",
+          "alt": "Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won Easily — technical showcase visual",
+          "caption": "Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/1ZEK8w/s3/w0cnbzd_fku.webp",
+          "alt": "Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won Easily — fleet & ownership analysis",
+          "caption": "Model 3 ownership & fleet impact brief — Apex Tesla Hub",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-04",
+      "updatedAt": "2026-12-06",
+      "readTimeMinutes": 2,
+      "seoTitle": "Five Electric Sedans Went Head-To-Head On Range | Apex Hub",
+      "metaDescription": "The BMW i3 traveled 414 miles in Carwow’s five-car range test. See how the Tesla Model 3, Mercedes. Full Model 3 SEO brief & technical takeaways on Apex",
+      "focusKeywords": "Tesla, Model 3, Fleet, InsideEVs Tesla news, Apex Tesla Hub",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=five-electric-sedans-went-head-to-head-on-range-the-bmw-i3-won-easily",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/817826/electric-sedans-group-range-test/",
+      "sourceAuthor": "Andrei Nedelea",
+      "sourcePublishedAt": "2026-12-04",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won Easily\". Category: Fleet & Staking Yield. Summary: The BMW i3 traveled 414 miles in Carwow’s five-car range test. See how the Tesla Model 3, Mercedes C-Class, Volkswagen ID.7 and BYD Seal com. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Model 3",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxcgtjpu-5ofz",
+      "slug": "tesla-will-sell-a-few-cybercabs-this-month-elon-musk-says",
+      "title": "Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says",
+      "subtitle": "Musk said Tesla hasn't yet finished the software required for a personally owned Cybercab not to get stuck yet.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Musk said Tesla hasn't yet finished the software required for a personally owned Cybercab not to get stuck yet.",
+      "content": "## Executive Brief: Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Cybercab.\n\nMusk said Tesla hasn't yet finished the software required for a personally owned Cybercab not to get stuck yet.\n\nIt would be the first time that a self-driving vehicle without a steering wheel or pedals is sold to the public, rather than being operated by a robotaxi company like Tesla or Amazon's Zoox. The Cybercab will cost $29,990 and require a $299-per-month subscription to Tesla's self-driving software in order to operate, Tesla said. It won't work everywhere, but rather in certain geofenced zones, similar to how its Robotaxi service operates in a few cities.\n\n## Technical & Ownership Analysis\n\nMusk said Tesla hasn't worked out all the kinks related to selling self-driving vehicles to the public.\n\n\"We actually haven't finished the software, it should be landing in like a week or two, that is necessary for an individual to actually use the Cybercab and not have it get stuck somewhere and be unable to rescue it,\" he said.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Cybercab fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\n## Original Source Attribution\n\nOriginally reported by InsideEVs by Tim Levin (2026-12-03). [Read original coverage on InsideEVs](https://insideevs.com/news/817725/tesla-cybercab-a-few-sales-this-month/).",
+      "coverImageUrl": "https://cdn.motor1.com/images/mgl/9mWZXv/s3/tesla-cybercab-robotaxi.jpg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/3W42Lj/s3/ford-bluecruise-1.3-review.webp",
+          "alt": "Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says — technical showcase visual",
+          "caption": "Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/y21J7o/s3/apple-music-app-in-the-bmw-i3.webp",
+          "alt": "Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says — fleet & ownership analysis",
+          "caption": "Cybercab ownership & fleet impact brief — Apex Tesla Hub",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-03",
+      "updatedAt": "2026-12-06",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Will Sell 'A Few' Cybercabs This Month | Apex Hub",
+      "metaDescription": "Musk said Tesla hasn't yet finished the software required for a personally owned Cybercab not to get. Full Cybercab SEO brief & technical takeaways on Apex",
+      "focusKeywords": "Tesla, Cybercab, Fleet, InsideEVs Tesla news, Apex Tesla Hub",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=tesla-will-sell-a-few-cybercabs-this-month-elon-musk-says",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/817725/tesla-cybercab-a-few-sales-this-month/",
+      "sourceAuthor": "Tim Levin",
+      "sourcePublishedAt": "2026-12-03",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says\". Category: Fleet & Staking Yield. Summary: Musk said Tesla hasn't yet finished the software required for a personally owned Cybercab not to get stuck yet.. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Cybercab",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxcgtl5c-tyuu",
+      "slug": "tesla-robotaxis-have-surpassed-10-million-autonomous-miles",
+      "title": "Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles",
+      "subtitle": "Its service area has now expanded in Austin plus the Cybercab soon arrives in Miami.",
+      "category": "TSLA Markets & Crypto",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Its service area has now expanded in Austin plus the Cybercab soon arrives in Miami.",
+      "content": "## Executive Brief: Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Cybercab.\n\nIts service area has now expanded in Austin plus the Cybercab soon arrives in Miami.\n\nThe milestone comes as Tesla is expanding its robotaxi service in more U.S. cities in an effort to make them mainstream. It's also locked in a battle with Waymo , which is currently the U.S. leader in terms of paid driverless rides and the number of cities where robotaxis are available for everyday riders.\n\n## Technical & Ownership Analysis\n\nTesla didn't share more details about its milestone. It wasn't immediately clear if the claimed 10 million autonomous miles include both its supervised and unsupervised operations or the time the company spent testing on public roads before paid rides began.\n\nTesla is also expanding its robotaxi coverage area in Austin to include the city's northern suburbs of Round Rock and Cedar Park. The two-door Cybercab, which has no pedals and steering wheel and is currently operating only in Austin and Dallas, will begin service in Miami on December 10, the automaker said.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**TSLA Equity & Delivery Sensitivity**: Quarterly Cybercab sentiment and regional registration telemetry remain primary catalysts for institutional valuation multiples.\n\n**Digital Settlement Flexibility**: Cross-border buyers and investors increasingly pair treasury equity exposure with BTC, USDT, and admin-verified wire settlement rails.\n\n**Margin Trajectory**: Manufacturing vertical integration and software attach rates continue to separate high-margin EV ecosystems from legacy automakers.\n\n## Original Source Attribution\n\nOriginally reported by InsideEVs by Suvrat Kothari (2026-12-03). [Read original coverage on InsideEVs](https://insideevs.com/news/817581/tesla-robotaxi-10-million-miles/).",
+      "coverImageUrl": "https://cdn.motor1.com/images/mgl/9mWZXv/s3/tesla-cybercab-robotaxi.jpg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/bg1OAM/s3/tesla-cybercab-robotaxi.jpg",
+          "alt": "Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles — technical showcase visual",
+          "caption": "Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ZngjGz/s3/hummer-ev-tesla-model-y-tesla-cybertruck-ford-mustang-mach-e-and-rivian-r1t-at-a-tesla-supercharger-station.webp",
+          "alt": "Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles — fleet & ownership analysis",
+          "caption": "Cybercab ownership & fleet impact brief — Apex Tesla Hub",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-03",
+      "updatedAt": "2026-12-06",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Robotaxis Have Surpassed 10 Million | Apex Hub",
+      "metaDescription": "Its service area has now expanded in Austin plus the Cybercab soon arrives in Miami.. Full Cybercab SEO brief & technical takeaways on Apex Tesla Hub.",
+      "focusKeywords": "Tesla, Cybercab, TSLA, InsideEVs Tesla news, Apex Tesla Hub",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=tesla-robotaxis-have-surpassed-10-million-autonomous-miles",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/817581/tesla-robotaxi-10-million-miles/",
+      "sourceAuthor": "Suvrat Kothari",
+      "sourcePublishedAt": "2026-12-03",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles\". Category: TSLA Markets & Crypto. Summary: Its service area has now expanded in Austin plus the Cybercab soon arrives in Miami.. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Cybercab",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxcguv3w-rdqa",
+      "slug": "all-the-evs-that-got-canceled-or-delayed-in-2025-and-2026",
+      "title": "All The EVs That Got Canceled Or Delayed In 2025 And 2026",
+      "subtitle": "The list of paused, canceled, or delayed EVs keeps growing as car companies adjust to this year's policy whiplash.",
+      "category": "EV Engineering & Diagnostics",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "The list of paused, canceled, or delayed EVs keeps growing as car companies adjust to this year's policy whiplash.",
+      "content": "## Executive Brief: All The EVs That Got Canceled Or Delayed In 2025 And 2026\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Tesla EV.\n\nThe list of paused, canceled, or delayed EVs keeps growing as car companies adjust to this year's policy whiplash.\n\nNow, as the EV industry grapples with lower demand, the expiration of EV tax credits, and the loss of pro-electrification regulations, Ford is far from the only automaker that's backtracking on ambitious EV goals.\n\n## Technical & Ownership Analysis\n\nLast year, several car companies discontinued existing electric models, delayed new ones, or announced that future cars wouldn't come at all. But the story is far from over, with more models joining the list this year. So, we thought it would be a good idea to keep track of all the EVs that were either canceled or delayed in the United States in 2025 and 2026.\n\nThis story was originally published on October 18, 2025. It was last updated on October 6, 2026.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**High-Voltage & Thermal Diagnostics**: Proactive cell impedance testing and thermal coolant validation safeguard Tesla EV warranty integrity and rapid DC fast-charging.\n\n**OTA Firmware & Safety Architecture**: Continuous neural telemetry updates refine energy recovery curves, brake-by-wire calibration, and structural reliability.\n\n**Service Center Preparedness**: Certified technicians at Apex service bays stock calibrated diagnostic harnesses for immediate inspection and preventive maintenance.\n\n## Original Source Attribution\n\nOriginally reported by InsideEVs by Iulian Dnistran (2025-10-18). [Read original coverage on InsideEVs](https://insideevs.com/features/775855/ev-canceled-delayed-us-2025-2026/).",
+      "coverImageUrl": "/generated-blog/all-the-evs-that-got-canceled-or-delayed-in-2025-and-2026-uv3v.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/9m84ry/s3/tesla-model-x-and-model-s.jpg",
+          "alt": "All The EVs That Got Canceled Or Delayed In 2025 And 2026 — technical showcase visual",
+          "caption": "All The EVs That Got Canceled Or Delayed In 2025 And 2026 — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/Ak4oKL/s3/2027-acura-rsx-prototype.jpg",
+          "alt": "All The EVs That Got Canceled Or Delayed In 2025 And 2026 — fleet & ownership analysis",
+          "caption": "Tesla EV ownership & fleet impact brief — Apex Tesla Hub",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2025-10-18",
+      "updatedAt": "2026-12-06",
+      "readTimeMinutes": 2,
+      "seoTitle": "All The EVs That Got Canceled Or Delayed In 2025 | Apex Hub",
+      "metaDescription": "The list of paused, canceled, or delayed EVs keeps growing as car companies adjust to this year's. Full Tesla EV SEO brief & technical takeaways on Apex",
+      "focusKeywords": "Tesla, Tesla EV, Electric Fleet, EV, InsideEVs Tesla news, Apex Tesla Hub",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=all-the-evs-that-got-canceled-or-delayed-in-2025-and-2026",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/features/775855/ev-canceled-delayed-us-2025-2026/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2025-10-18",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": true,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"All The EVs That Got Canceled Or Delayed In 2025 And 2026\". Category: EV Engineering & Diagnostics. Summary: The list of paused, canceled, or delayed EVs keeps growing as car companies adjust to this year's policy whiplash.. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Tesla EV",
+        "Electric Fleet",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxcgtl6f-xkz8",
+      "slug": "tesla-superchargers-set-a-thanksgiving-record-yet-drivers-waited-less-th",
+      "title": "Tesla Superchargers Set A Thanksgiving Record, Yet Drivers Waited Less Than Ever",
+      "subtitle": "America’s biggest EV fast charging network had its busiest Thanksgiving week, but that didn’t translate into more queuing.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "America’s biggest EV fast charging network had its busiest Thanksgiving week, but that didn’t translate into more queuing.",
+      "content": "## Executive Brief: Tesla Superchargers Set A Thanksgiving Record, Yet Drivers Waited Less Than Ever\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Charging.\n\nAmerica’s biggest EV fast charging network had its busiest Thanksgiving week, but that didn’t translate into more queuing.\n\nDespite the record number of charging sessions and amount of energy delivered, Tesla said fewer drivers had to wait for an empty stall compared to previous years. According to the official Tesla Charging X account , each Supercharger stall in America had an average of 11.8 sessions per day during Thanksgiving week—53% more compared to 2021.\n\n## Technical & Ownership Analysis\n\nAt the same time, however, the share of sessions that waited dropped to just 0.44%, the lowest since 2021, when 1.3% of sessions had to wait for a stall to be free.\n\nThroughout the week, the peak was achieved on Saturday, when most people likely drove back home from wherever they set out on Wednesday. On Saturday alone, Superchargers recorded a whopping 544,000 sessions, with similar numbers on Wednesday and Sunday.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Charging fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\n## Original Source Attribution\n\nOriginally reported by InsideEVs by Iulian Dnistran (2026-12-01). [Read original coverage on InsideEVs](https://insideevs.com/news/817295/tesla-supercharger-thanksgiving-record-wait-times/).",
+      "coverImageUrl": "https://cdn.motor1.com/images/mgl/ZngjGz/s3/hummer-ev-tesla-model-y-tesla-cybertruck-ford-mustang-mach-e-and-rivian-r1t-at-a-tesla-supercharger-station.jpg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/1ZPRnw/s3/electrify-america-ev-charger.webp",
+          "alt": "Tesla Superchargers Set A Thanksgiving Record, Yet Drivers Waited Less Than Ever — technical showcase visual",
+          "caption": "Tesla Superchargers Set A Thanksgiving Record, Yet Drivers — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/G3ePwx/s3/alpitronic-ev-chargers.webp",
+          "alt": "Tesla Superchargers Set A Thanksgiving Record, Yet Drivers Waited Less Than Ever — fleet & ownership analysis",
+          "caption": "Charging ownership & fleet impact brief — Apex Tesla Hub",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-01",
+      "updatedAt": "2026-12-06",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Superchargers Set A Thanksgiving Record | Apex Hub",
+      "metaDescription": "America’s biggest EV fast charging network had its busiest Thanksgiving week, but that didn’t. Full Charging SEO brief & technical takeaways on Apex Tesla",
+      "focusKeywords": "Tesla, Charging, Fleet, InsideEVs Tesla news, Apex Tesla Hub",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=tesla-superchargers-set-a-thanksgiving-record-yet-drivers-waited-less-th",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/817295/tesla-supercharger-thanksgiving-record-wait-times/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-01",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Superchargers Set A Thanksgiving Record, Yet Drivers Waited Less Than Ever\". Category: Fleet & Staking Yield. Summary: America’s biggest EV fast charging network had its busiest Thanksgiving week, but that didn’t translate into more queuing.. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Charging",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
     {
       "id": "blog-mwtwkwa1-7u2a",
       "slug": "tesla-factory-starlink-option-unsupervised-fsd-2027",
@@ -9256,11 +9594,30 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-11-25T00:55:52.563Z",
-    "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
-    "totalSyncedCount": 25
+    "lastSyncAt": "2026-12-06T23:22:15.168Z",
+    "lastSyncStatus": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 1 AI artwork generated · Note: {\"error\":{\"code\":429,\"message\":\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 8h38m46.233254769s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.Help\",\"links\":[{\"description\":\"Learn more about Gemini API quotas\",\"url\":\"https://aistudio.google.com/docs/rate-limits\"}]},{\"@type\":\"type.googleapis.com/google.rpc.QuotaFailure\",\"violations\":[{\"description\":\"Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\",\"quotaMetric\":\"generativelanguage.googleapis.com/generate_content_free_tier_requests\",\"quotaId\":\"GenerateRequestsPerDayPerProjectPerModel-FreeTier\",\"quotaDimensions\":{\"location\":\"global\",\"model\":\"gemini-4-hydrogen\"},\"quotaValue\":\"20\"}]},{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\",\"retryDelay\":\"31126s\"}]}}).",
+    "totalSyncedCount": 31
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxcguv40",
+      "timestamp": "2026-12-06T23:22:15.168Z",
+      "status": "partial",
+      "fetchedCount": 25,
+      "importedCount": 6,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 1,
+      "aiError": "{\"error\":{\"code\":429,\"message\":\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 8h38m46.233254769s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.Help\",\"links\":[{\"description\":\"Learn more about Gemini API quotas\",\"url\":\"https://aistudio.google.com/docs/rate-limits\"}]},{\"@type\":\"type.googleapis.com/google.rpc.QuotaFailure\",\"violations\":[{\"description\":\"Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\",\"quotaMetric\":\"generativelanguage.googleapis.com/generate_content_free_tier_requests\",\"quotaId\":\"GenerateRequestsPerDayPerProjectPerModel-FreeTier\",\"quotaDimensions\":{\"location\":\"global\",\"model\":\"gemini-4-hydrogen\"},\"quotaValue\":\"20\"}]},{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\",\"retryDelay\":\"31126s\"}]}}",
+      "message": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 1 AI artwork generated · Note: {\"error\":{\"code\":429,\"message\":\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 20, model: gemini-4-hydrogen, description: Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\\nPlease retry in 8h38m46.233254769s.\",\"status\":\"RESOURCE_EXHAUSTED\",\"details\":[{\"@type\":\"type.googleapis.com/google.rpc.Help\",\"links\":[{\"description\":\"Learn more about Gemini API quotas\",\"url\":\"https://aistudio.google.com/docs/rate-limits\"}]},{\"@type\":\"type.googleapis.com/google.rpc.QuotaFailure\",\"violations\":[{\"description\":\"Generate content requests per day limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\",\"quotaMetric\":\"generativelanguage.googleapis.com/generate_content_free_tier_requests\",\"quotaId\":\"GenerateRequestsPerDayPerProjectPerModel-FreeTier\",\"quotaDimensions\":{\"location\":\"global\",\"model\":\"gemini-4-hydrogen\"},\"quotaValue\":\"20\"}]},{\"@type\":\"type.googleapis.com/google.rpc.RetryInfo\",\"retryDelay\":\"31126s\"}]}}).",
+      "importedTitles": [
+        "Musk Hints At CarPlay-Like Phone Projection For Teslas",
+        "Five Electric Sedans Went Head-To-Head On Range. The BMW i3 Won Easily",
+        "Tesla Will Sell 'A Few' Cybercabs This Month, Elon Musk Says",
+        "Tesla Robotaxis Have Surpassed 10 Million Autonomous Miles",
+        "All The EVs That Got Canceled Or Delayed In 2025 And 2026",
+        "Tesla Superchargers Set A Thanksgiving Record, Yet Drivers Waited Less Than Ever"
+      ]
+    },
     {
       "id": "ablog-mwvex1ir",
       "timestamp": "2026-11-25T00:55:52.563Z",

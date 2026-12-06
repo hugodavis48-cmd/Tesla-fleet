@@ -50,6 +50,21 @@ import {
   normalizeUrlKey,
   rewriteArticleWithGeminiAndSeo,
 } from './src/server/insideEvsAutoBlog.ts';
+import {
+  closeMongoConnection,
+  exportAllMongoCollections,
+  getMongoStatus,
+  isMongoConnected,
+  isSafeRecordKey,
+  loadFullStateFromMongo,
+  syncFullSnapshotToMongoNow,
+  syncStatePatchToMongo,
+} from './src/server/mongo.ts';
+import { initAuthMongoStorage } from './src/server/auth.ts';
+import {
+  generateContentWithQuotaGuard,
+  isGeminiTextQuotaHealthy,
+} from './src/server/geminiHelper.ts';
 
 dotenv.config();
 
@@ -67,7 +82,7 @@ if (!fs.existsSync(generatedBlogDir)) {
 }
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '25mb' }));
 app.use('/uploads', express.static(uploadsDir));
@@ -118,22 +133,14 @@ Tone: Futuristic, highly technical, courteous, confident, and concise. Format re
       parts: [{ text: m.content }],
     }));
 
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents,
-          config: {
-            systemInstruction,
-          },
-        });
-
-        if (response.text) {
-          return res.json({ text: response.text });
-        }
-      } catch (geminiError: any) {
-        console.warn('Gemini chat API fallback triggered:', geminiError?.message);
-      }
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents,
+      config: {
+        systemInstruction,
+      },
+    });
+    if (aiRes.ok && aiRes.text) {
+      return res.json({ text: aiRes.text, aiPowered: true });
     }
       // Graceful fallback if API key is pending
       const lastUserMsg = messages[messages.length - 1]?.content?.toLowerCase() || '';
@@ -176,30 +183,22 @@ You help platform administrators oversee:
 
 Respond with crisp executive summaries, data-driven suggestions, operational status flags, and actionable recommendations.`;
 
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: [
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents: [
+        {
+          parts: [
             {
-              parts: [
-                {
-                  text: `Platform Real-time Stats: ${JSON.stringify(adminStats || {})}\n\nAdmin Prompt: ${prompt}`,
-                },
-              ],
+              text: `Platform Real-time Stats: ${JSON.stringify(adminStats || {})}\n\nAdmin Prompt: ${prompt}`,
             },
           ],
-          config: {
-            systemInstruction,
-          },
-        });
-
-        if (response.text) {
-          return res.json({ text: response.text });
-        }
-      } catch (geminiError: any) {
-        console.warn('Gemini admin API fallback triggered:', geminiError?.message);
-      }
+        },
+      ],
+      config: {
+        systemInstruction,
+      },
+    });
+    if (aiRes.ok && aiRes.text) {
+      return res.json({ text: aiRes.text, aiPowered: true });
     }
       return res.json({
         text: `**Fleet Intelligence Briefing:**\n- All 18 Service Bays Operating at 92% efficiency.\n- Active Rental Fleet: 24/28 units booked (85.7% utilization).\n- Crypto Inflow (24h): +4.28 BTC, +14,200 USDT, +8,400 XRP processed with 100% on-chain verification.\n- Recommended Action: Restock Satin Stealth Black 3M Vinyl rolls and allocate 2 extra Mobile Rangers for Fremont & Austin service zones.`,
@@ -230,22 +229,15 @@ Provide a concise breakdown:
 4. DIY / Reset Step (if safe, e.g. scroll-wheel reset or power cycle)
 5. Service Bay Recommendation`;
 
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: prompt,
-          config: {
-            systemInstruction: 'You are an ASE-certified master Tesla diagnostic engineer with deep expertise in CAN bus signals, thermal loops, High Voltage pyrofuses, and motor inverters.',
-          },
-        });
-
-        if (response.text) {
-          return res.json({ analysis: response.text });
-        }
-      } catch (geminiError: any) {
-        console.warn('Gemini diagnostics API fallback triggered:', geminiError?.message);
-      }
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are an ASE-certified master Tesla diagnostic engineer with deep expertise in CAN bus signals, thermal loops, High Voltage pyrofuses, and motor inverters.',
+      },
+    });
+    if (aiRes.ok && aiRes.text) {
+      return res.json({ analysis: aiRes.text, aiPowered: true });
     }
       return res.json({
         analysis: `### Diagnostic Analysis for: ${query}
@@ -295,11 +287,8 @@ app.post('/api/gemini/generate-banner', authenticateToken, requireAdmin, async (
     const dimensions = sizeDimensionMap[size] || (is3dHd ? '1456×180 HD' : '728×90');
     const cleanGoal = campaignGoal || 'Earn High Yield on TSLA Stocks, Cybertruck Sales & Referral Bonuses';
 
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: `Create a high-converting ${is3dHd ? '3D / HD ' : ''}digital marketing banner specification for Apex Tesla Hub.
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents: `Create a high-converting ${is3dHd ? '3D / HD ' : ''}digital marketing banner specification for Apex Tesla Hub.
 Campaign Goal: ${cleanGoal}
 Banner Format: ${size} (${dimensions} px)
 Featured Vehicle: ${carRenderModel}
@@ -307,49 +296,49 @@ Visual Depth: ${is3dHd ? `3D Interactive Perspective (${style3dPreset}, ${resolu
 Brand Tone: ${tone}
 Target Section: ${targetTab}
 Note: Mention referral benefits or VIP rewards where natural, keep headline punchy (max 8-10 words), subheadline concise (max 18 words), and CTA under 4 words.`,
-          config: {
-            systemInstruction:
-              'You are a senior growth designer and conversion copywriter for Apex Tesla Hub (Tesla car sales, wraps, fleet staking, TSLA fast ROI plans, Spin & Win Tesla car jackpots, $25–$200 tiered referral rewards). Output strictly valid JSON matching the schema.',
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                badgeText: { type: Type.STRING },
-                headline: { type: Type.STRING },
-                subheadline: { type: Type.STRING },
-                ctaText: { type: Type.STRING },
-                accentColor: { type: Type.STRING },
-                themeGradient: { type: Type.STRING },
-                targetTab: { type: Type.STRING },
-              },
-              required: ['title', 'badgeText', 'headline', 'subheadline', 'ctaText', 'accentColor', 'themeGradient', 'targetTab'],
-            },
+      config: {
+        systemInstruction:
+          'You are a senior growth designer and conversion copywriter for Apex Tesla Hub (Tesla car sales, wraps, fleet staking, TSLA fast ROI plans, Spin & Win Tesla car jackpots, $25–$200 tiered referral rewards). Output strictly valid JSON matching the schema.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            badgeText: { type: Type.STRING },
+            headline: { type: Type.STRING },
+            subheadline: { type: Type.STRING },
+            ctaText: { type: Type.STRING },
+            accentColor: { type: Type.STRING },
+            themeGradient: { type: Type.STRING },
+            targetTab: { type: Type.STRING },
+          },
+          required: ['title', 'badgeText', 'headline', 'subheadline', 'ctaText', 'accentColor', 'themeGradient', 'targetTab'],
+        },
+      },
+    });
+
+    if (aiRes.ok && aiRes.text) {
+      try {
+        const parsed = JSON.parse(aiRes.text);
+        return res.json({
+          success: true,
+          aiPowered: true,
+          banner: {
+            ...parsed,
+            size,
+            dimensions,
+            customWidth: customWidth ? Number(customWidth) : undefined,
+            customHeight: customHeight ? Number(customHeight) : undefined,
+            imageMode,
+            isAiGenerated: true,
+            is3dHd: Boolean(is3dHd),
+            style3dPreset,
+            resolutionQuality,
+            carRenderModel,
           },
         });
-
-        if (response.text) {
-          const parsed = JSON.parse(response.text);
-          return res.json({
-            success: true,
-            aiPowered: true,
-            banner: {
-              ...parsed,
-              size,
-              dimensions,
-              customWidth: customWidth ? Number(customWidth) : undefined,
-              customHeight: customHeight ? Number(customHeight) : undefined,
-              imageMode,
-              isAiGenerated: true,
-              is3dHd: Boolean(is3dHd),
-              style3dPreset,
-              resolutionQuality,
-              carRenderModel,
-            },
-          });
-        }
-      } catch (geminiError: any) {
-        console.warn('Gemini banner generator fallback triggered:', geminiError?.message);
+      } catch {
+        // Fall through to deterministic preset banner
       }
     }
 
@@ -750,22 +739,15 @@ Format your response in structured markdown:
 ### 3. Email Body Copy (futuristic, energetic, tailored for Tesla owners, with clear Call-to-Action buttons)
 ### 4. Optimal Send Window & Conversion Tip`;
 
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: prompt,
-          config: {
-            systemInstruction: 'You are an elite automotive performance marketing director who writes high-converting, premium email copy for luxury electric vehicle owners.',
-          },
-        });
-
-        if (response.text) {
-          return res.json({ text: response.text });
-        }
-      } catch (geminiError: any) {
-        console.warn('Gemini marketing API fallback triggered:', geminiError?.message);
-      }
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are an elite automotive performance marketing director who writes high-converting, premium email copy for luxury electric vehicle owners.',
+      },
+    });
+    if (aiRes.ok && aiRes.text) {
+      return res.json({ text: aiRes.text, aiPowered: true });
     }
       return res.json({
         text: `### 1. Subject Line Variations
@@ -1630,117 +1612,170 @@ const serverWonPrizes: Map<string, any> = new Map();
 const serverUserNotifications: any[] = [];
 const serverDepositRequests: any[] = [];
 
+function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
+  if (!raw || typeof raw !== 'object') return;
+  try {
+    if (raw.depositRecords || raw.transactionAudits) {
+      hydrateValidatorState({
+        depositRecords: raw.depositRecords,
+        transactionAudits: raw.transactionAudits,
+      });
+    }
+    if (Array.isArray(raw.userNotifications)) {
+      serverUserNotifications.length = 0;
+      for (const n of raw.userNotifications) {
+        if (n && n.id) {
+          serverUserNotifications.push(n);
+        }
+      }
+    }
+    if (Array.isArray(raw.wonPrizesList)) {
+      serverWonPrizes.clear();
+      for (const wp of raw.wonPrizesList) {
+        if (wp && wp.id) {
+          const st = wp.shippingStatus || 'awaiting_details';
+          const isApprovedByStatus =
+            st === 'approved' || st === 'documentation_ready' || st === 'shipped' || st === 'delivered';
+          serverWonPrizes.set(wp.id, {
+            prizeType: 'vehicle',
+            title: '2026 Tesla Promotional Vehicle',
+            userName: wp.userId || 'Apex Member',
+            userEmail: 'member@apex-tesla.io',
+            image: '/promo-plaid.jpg',
+            estimatedValueUsd: 42490,
+            processingFeeUsd: 450,
+            shippingDocFeeUsd: 350,
+            shippingFreightFeeUsd: 1200,
+            totalFeesUsd: 2000,
+            wonAt: wp.paidAt ? String(wp.paidAt).slice(0, 10) : getUtcDateKey(),
+            source: 'Wheel Spin',
+            shippingStatus: st,
+            addressConfirmed: wp.addressConfirmed ?? Boolean(wp.shippingAddress?.street),
+            paymentVerifiedByAdmin: wp.paymentVerifiedByAdmin ?? isApprovedByStatus,
+            adminApprovedForShipment: wp.adminApprovedForShipment ?? isApprovedByStatus,
+            ...wp,
+          });
+        }
+      }
+    }
+    if (Array.isArray(raw.investmentsList) && raw.investmentsList.length > 0) {
+      serverInvestments.clear();
+      for (const inv of raw.investmentsList) {
+        if (inv && inv.id) {
+          serverInvestments.set(String(inv.id), inv as ServerInvestment);
+        }
+      }
+    }
+    if (Array.isArray(raw.investmentActivities) && raw.investmentActivities.length > 0) {
+      serverInvestmentActivities.length = 0;
+      for (const act of raw.investmentActivities) {
+        if (act && act.id) {
+          serverInvestmentActivities.push(act as ServerInvestmentActivityItem);
+        }
+      }
+    }
+    if (Array.isArray(raw.depositRequests)) {
+      serverDepositRequests.length = 0;
+      for (const dr of raw.depositRequests) {
+        if (dr && dr.id) {
+          serverDepositRequests.push(dr);
+        }
+      }
+    }
+    if (raw.serverWalletsFreeWin && typeof raw.serverWalletsFreeWin === 'object') {
+      for (const [uid, fw] of Object.entries(raw.serverWalletsFreeWin)) {
+        const w = reconcileWalletFromDepositRecords(uid, serverWallets);
+        w.freeWinUsd = Number(Math.max(0, Number(fw) || 0).toFixed(2));
+        reconcileWalletFromDepositRecords(uid, serverWallets);
+      }
+    }
+    if (raw.streakConfig && typeof raw.streakConfig === 'object') {
+      serverStreakConfig = { ...DEFAULT_SERVER_STREAK_CONFIG, ...raw.streakConfig };
+    }
+    if (raw.streakStates && typeof raw.streakStates === 'object') {
+      serverStreakStates = raw.streakStates;
+    }
+    if (raw.spinSystemConfig && typeof raw.spinSystemConfig === 'object') {
+      const mergedLevels = { ...DEFAULT_SERVER_SPIN_LEVELS, ...(raw.spinSystemConfig.levels || {}) };
+      const rawMaxWin = Number(raw.spinSystemConfig.maxCashWinUsd) || 25000;
+      serverSpinSystemConfig = {
+        ...DEFAULT_SERVER_SPIN_SYSTEM_CONFIG,
+        ...raw.spinSystemConfig,
+        minSpinCostUsd: Math.max(150, Number(raw.spinSystemConfig.minSpinCostUsd) || 150),
+        maxSpinCostUsd: Math.min(2500, Math.max(150, Number(raw.spinSystemConfig.maxSpinCostUsd) || 2500)),
+        maxCashWinUsd: rawMaxWin <= 20000 ? 25000 : Math.min(25000, rawMaxWin),
+        minStakeCashCapUsd: Math.min(2000, Math.max(250, Number(raw.spinSystemConfig.minStakeCashCapUsd) || 2000)),
+        levels: mergedLevels,
+        userLevelOverrides: raw.spinSystemConfig.userLevelOverrides || {},
+        userTrackers: raw.spinSystemConfig.userTrackers || {},
+      };
+    }
+    if (Array.isArray(raw.scratchTiers) && raw.scratchTiers.length > 0) {
+      serverScratchTiers = raw.scratchTiers;
+    }
+    if (Array.isArray(raw.cronJobs) && raw.cronJobs.length > 0) {
+      const byId = new Map<string, any>();
+      raw.cronJobs.forEach((j: any) => {
+        if (j?.id) byId.set(String(j.id), j);
+      });
+      const merged = DEFAULT_SERVER_CRON_JOBS.map((def) => byId.get(def.id) || def);
+      for (const extra of raw.cronJobs) {
+        if (extra?.id && !DEFAULT_SERVER_CRON_JOBS.some((d) => d.id === extra.id)) {
+          merged.push(extra);
+        }
+      }
+      serverCronJobs = merged;
+    }
+  } catch {
+    // ignore hydration error
+  }
+  seedInitialDepositRecords(serverWallets);
+}
+
 // Hydrate persisted deposit records, deposit requests, transaction audits, notifications & won prizes on boot
 (() => {
   try {
     const file = path.join(process.cwd(), '.apex_admin_state.json');
     if (fs.existsSync(file)) {
       const raw = JSON.parse(fs.readFileSync(file, 'utf-8'));
-      hydrateValidatorState({
-        depositRecords: raw.depositRecords,
-        transactionAudits: raw.transactionAudits,
-      });
-      if (Array.isArray(raw.userNotifications)) {
-        for (const n of raw.userNotifications) {
-          if (n && n.id) {
-            serverUserNotifications.push(n);
-          }
-        }
-      }
-      if (Array.isArray(raw.wonPrizesList)) {
-        for (const wp of raw.wonPrizesList) {
-          if (wp && wp.id) {
-            const st = wp.shippingStatus || 'awaiting_details';
-            const isApprovedByStatus =
-              st === 'approved' || st === 'documentation_ready' || st === 'shipped' || st === 'delivered';
-            serverWonPrizes.set(wp.id, {
-              prizeType: 'vehicle',
-              title: '2026 Tesla Promotional Vehicle',
-              userName: wp.userId || 'Apex Member',
-              userEmail: 'member@apex-tesla.io',
-              image: '/promo-plaid.jpg',
-              estimatedValueUsd: 42490,
-              processingFeeUsd: 450,
-              shippingDocFeeUsd: 350,
-              shippingFreightFeeUsd: 1200,
-              totalFeesUsd: 2000,
-              wonAt: wp.paidAt ? String(wp.paidAt).slice(0, 10) : getUtcDateKey(),
-              source: 'Wheel Spin',
-              shippingStatus: st,
-              addressConfirmed: wp.addressConfirmed ?? Boolean(wp.shippingAddress?.street),
-              paymentVerifiedByAdmin: wp.paymentVerifiedByAdmin ?? isApprovedByStatus,
-              adminApprovedForShipment: wp.adminApprovedForShipment ?? isApprovedByStatus,
-              ...wp,
-            });
-          }
-        }
-      }
-      if (Array.isArray(raw.investmentsList) && raw.investmentsList.length > 0) {
-        for (const inv of raw.investmentsList) {
-          if (inv && inv.id) {
-            serverInvestments.set(String(inv.id), inv as ServerInvestment);
-          }
-        }
-      }
-      if (Array.isArray(raw.investmentActivities) && raw.investmentActivities.length > 0) {
-        serverInvestmentActivities.length = 0;
-        for (const act of raw.investmentActivities) {
-          if (act && act.id) {
-            serverInvestmentActivities.push(act as ServerInvestmentActivityItem);
-          }
-        }
-      }
-      if (Array.isArray(raw.depositRequests)) {
-        for (const dr of raw.depositRequests) {
-          if (dr && dr.id) {
-            serverDepositRequests.push(dr);
-          }
-        }
-      }
-      if (raw.serverWalletsFreeWin && typeof raw.serverWalletsFreeWin === 'object') {
-        for (const [uid, fw] of Object.entries(raw.serverWalletsFreeWin)) {
-          const w = reconcileWalletFromDepositRecords(uid, serverWallets);
-          w.freeWinUsd = Number(Math.max(0, Number(fw) || 0).toFixed(2));
-          reconcileWalletFromDepositRecords(uid, serverWallets);
-        }
-      }
+      hydrateServerStoresFromRaw(raw);
+    } else {
+      seedInitialDepositRecords(serverWallets);
     }
   } catch {
-    // ignore hydration error
+    seedInitialDepositRecords(serverWallets);
   }
-  seedInitialDepositRecords(serverWallets);
 })();
 
-function persistServerGameAndCronState() {
-  try {
-    const file = path.join(process.cwd(), '.apex_admin_state.json');
-    const existing = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf-8')) : {};
-    const validatorExport = exportValidatorState();
-    const serverWalletsFreeWin: Record<string, number> = {};
-    for (const [uid, w] of serverWallets.entries()) {
-      serverWalletsFreeWin[uid] = w.freeWinUsd;
-    }
-    const next = {
-      ...existing,
-      streakConfig: serverStreakConfig,
-      streakStates: serverStreakStates,
-      spinSystemConfig: serverSpinSystemConfig,
-      scratchTiers: serverScratchTiers,
-      cronJobs: serverCronJobs,
-      depositRecords: validatorExport.depositRecords,
-      depositRequests: serverDepositRequests.slice(0, 300),
-      transactionAudits: validatorExport.transactionAudits,
-      serverWalletsFreeWin,
-      investmentsList: Array.from(serverInvestments.values()).slice(0, 300),
-      investmentActivities: serverInvestmentActivities.slice(0, 200),
-      wonPrizesList: Array.from(serverWonPrizes.values()).slice(0, 100),
-      userNotifications: serverUserNotifications.slice(0, 200),
-      updatedAt: new Date().toISOString(),
-    };
-    fs.writeFileSync(file, JSON.stringify(next, null, 2), 'utf-8');
-  } catch {
-    // ignore write failure on read-only fs
+function buildFullServerSnapshot(): Record<string, any> {
+  const existing = readServerAdminState();
+  const validatorExport = exportValidatorState();
+  const serverWalletsFreeWin: Record<string, number> = {};
+  for (const [uid, w] of serverWallets.entries()) {
+    serverWalletsFreeWin[uid] = w.freeWinUsd;
   }
+  return {
+    ...existing,
+    streakConfig: serverStreakConfig,
+    streakStates: serverStreakStates,
+    spinSystemConfig: serverSpinSystemConfig,
+    scratchTiers: serverScratchTiers,
+    cronJobs: serverCronJobs,
+    depositRecords: validatorExport.depositRecords,
+    depositRequests: serverDepositRequests.slice(0, 300),
+    transactionAudits: validatorExport.transactionAudits,
+    serverWalletsFreeWin,
+    investmentsList: Array.from(serverInvestments.values()).slice(0, 300),
+    investmentActivities: serverInvestmentActivities.slice(0, 200),
+    wonPrizesList: Array.from(serverWonPrizes.values()).slice(0, 100),
+    userNotifications: serverUserNotifications.slice(0, 200),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function persistServerGameAndCronState() {
+  const next = buildFullServerSnapshot();
+  writeServerAdminState(next);
 }
 
 function getUtcDateKey(date = new Date()): string {
@@ -5456,11 +5491,19 @@ app.delete('/api/media/delete', authenticateToken, requireAdmin, (req, res) => {
 // SEO METADATA, ADMIN PERSISTED CONFIG, SITEMAP.XML & RSS.XML SYNDICATION
 // ============================================================================
 const adminStateFilePath = path.join(process.cwd(), '.apex_admin_state.json');
+let serverAdminStateMemoryCache: Record<string, any> | null = null;
 
 const readServerAdminState = (): Record<string, unknown> => {
+  if (serverAdminStateMemoryCache) {
+    return serverAdminStateMemoryCache;
+  }
   try {
     if (fs.existsSync(adminStateFilePath)) {
-      return JSON.parse(fs.readFileSync(adminStateFilePath, 'utf-8'));
+      const parsed = JSON.parse(fs.readFileSync(adminStateFilePath, 'utf-8'));
+      if (parsed && typeof parsed === 'object') {
+        serverAdminStateMemoryCache = parsed;
+        return parsed;
+      }
     }
   } catch {
     // ignore parse failure
@@ -5469,13 +5512,21 @@ const readServerAdminState = (): Record<string, unknown> => {
 };
 
 const writeServerAdminState = (patch: Record<string, unknown>) => {
+  const safePatch: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(patch || {})) {
+    if (isSafeRecordKey(k) && v !== undefined) {
+      safePatch[k] = v;
+    }
+  }
+  const current = readServerAdminState();
+  const next = { ...current, ...safePatch, updatedAt: new Date().toISOString() };
+  serverAdminStateMemoryCache = next;
   try {
-    const current = readServerAdminState();
-    const next = { ...current, ...patch, updatedAt: new Date().toISOString() };
     fs.writeFileSync(adminStateFilePath, JSON.stringify(next, null, 2), 'utf-8');
   } catch {
     // non-fatal on read-only filesystem
   }
+  syncStatePatchToMongo(safePatch);
 };
 
 let serverSeoState: Record<string, any> = {
@@ -5568,7 +5619,11 @@ app.get('/api/admin/state', (req, res) => {
   };
   const caller = getAuthenticatedUser(req);
   if (caller?.role === 'admin') {
-    return res.json({ state, geminiConfigured: Boolean(ai) });
+    return res.json({
+      state,
+      geminiConfigured: Boolean(ai),
+      mongoConnected: isMongoConnected(),
+    });
   }
   const {
     depositRecords: _dr,
@@ -5595,20 +5650,88 @@ app.get('/api/admin/state', (req, res) => {
       userLevelOverrides: safeOverrides,
     };
   }
-  return res.json({ state: publicState, geminiConfigured: Boolean(ai) });
+  return res.json({
+    state: publicState,
+    geminiConfigured: Boolean(ai),
+    mongoConnected: isMongoConnected(),
+  });
 });
 
 app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
   const { section, value, sections } = req.body || {};
   if (section && typeof section === 'string' && value !== undefined) {
+    if (!isSafeRecordKey(section)) {
+      return res.status(400).json({ error: 'Invalid section key.' });
+    }
     writeServerAdminState({ [section]: value });
-    return res.json({ success: true });
+    return res.json({ success: true, mongoSynced: isMongoConnected() });
   }
-  if (sections && typeof sections === 'object') {
-    writeServerAdminState(sections);
-    return res.json({ success: true });
+  if (sections && typeof sections === 'object' && !Array.isArray(sections)) {
+    const cleanSections: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(sections as Record<string, unknown>)) {
+      if (isSafeRecordKey(k) && v !== undefined) {
+        cleanSections[k] = v;
+      }
+    }
+    writeServerAdminState(cleanSections);
+    return res.json({ success: true, mongoSynced: isMongoConnected() });
   }
   return res.status(400).json({ error: 'section/value or sections object required' });
+});
+
+app.get('/api/admin/database/status', authenticateToken, requireAdmin, async (_req, res) => {
+  try {
+    const status = await getMongoStatus();
+    return res.json({ success: true, ...status });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to read database status.' });
+  }
+});
+
+app.post('/api/admin/database/sync', authenticateToken, requireAdmin, async (_req, res) => {
+  try {
+    const authSync = await initAuthMongoStorage();
+    const snapshot = buildFullServerSnapshot();
+    const synced = await syncFullSnapshotToMongoNow(snapshot);
+    const status = await getMongoStatus();
+    if (!synced) {
+      return res.status(503).json({
+        success: false,
+        error: 'MongoDB is not connected. Set MONGODB_URI in your environment settings to enable MongoDB persistence.',
+        status,
+      });
+    }
+    return res.json({
+      success: true,
+      message: 'All server state, users, sessions, ledger records, and blog content synced to MongoDB.',
+      authSync,
+      status,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Database sync failed.' });
+  }
+});
+
+app.get('/api/admin/database/export', authenticateToken, requireAdmin, async (_req, res) => {
+  try {
+    const collections = await exportAllMongoCollections();
+    if (collections) {
+      return res.json({
+        success: true,
+        source: 'mongodb',
+        exportedAt: new Date().toISOString(),
+        collections,
+      });
+    }
+    return res.json({
+      success: true,
+      source: 'local_json_fallback',
+      exportedAt: new Date().toISOString(),
+      snapshot: buildFullServerSnapshot(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Database export failed.' });
+  }
 });
 
 app.post('/api/seo/sync', authenticateToken, requireAdmin, (req, res) => {
@@ -5718,83 +5841,80 @@ app.post('/api/gemini/generate-promo-video', authenticateToken, requireAdmin, as
 
     const slidePool = ['/promo-cyberbeast.jpg', '/promo-plaid.jpg', '/promo-robotaxi.jpg'];
 
-    if (ai) {
-      try {
-        const response = await ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: `Create a punchy 3-scene high-converting promotional short video storyboard for Apex Tesla Hub.
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents: `Create a punchy 3-scene high-converting promotional short video storyboard for Apex Tesla Hub.
 Campaign Topic: ${topic}
 Target Route: ${targetTab}
 Duration: ${durationSec} seconds
 Each scene needs a crisp title (max 5 words), short subtitle (max 14 words), and a bold metric badge (max 4 words).`,
-          config: {
-            systemInstruction:
-              'You are a creative director producing short vertical/widescreen Tesla EV & fintech reels for Apex Tesla Hub. Output strictly valid JSON matching the schema.',
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                title: { type: Type.STRING },
-                headline: { type: Type.STRING },
-                subheadline: { type: Type.STRING },
-                ctaText: { type: Type.STRING },
-                scenes: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      title: { type: Type.STRING },
-                      subtitle: { type: Type.STRING },
-                      metric: { type: Type.STRING },
-                    },
-                    required: ['title', 'subtitle', 'metric'],
-                  },
+      config: {
+        systemInstruction:
+          'You are a creative director producing short vertical/widescreen Tesla EV & fintech reels for Apex Tesla Hub. Output strictly valid JSON matching the schema.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            headline: { type: Type.STRING },
+            subheadline: { type: Type.STRING },
+            ctaText: { type: Type.STRING },
+            scenes: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  subtitle: { type: Type.STRING },
+                  metric: { type: Type.STRING },
                 },
+                required: ['title', 'subtitle', 'metric'],
               },
-              required: ['title', 'headline', 'subheadline', 'ctaText', 'scenes'],
             },
           },
-        });
+          required: ['title', 'headline', 'subheadline', 'ctaText', 'scenes'],
+        },
+      },
+    });
 
-        if (response.text) {
-          const parsed = JSON.parse(response.text);
-          const scenes = (Array.isArray(parsed.scenes) ? parsed.scenes.slice(0, 4) : []).map(
-            (s: any, idx: number) => ({
-              title: s.title || 'APEX TESLA SHOWCASE',
-              subtitle: s.subtitle || topic,
-              metric: s.metric || '2026 EDITION',
-              bgImage: slidePool[idx % slidePool.length],
-            })
-          );
-          return res.json({
-            success: true,
-            aiPowered: true,
-            video: {
-              title: parsed.title,
-              headline: parsed.headline,
-              subheadline: parsed.subheadline,
-              ctaText: parsed.ctaText,
-              targetTab,
-              durationSec: Number(durationSec) || 12,
-              videoType: 'ai_generated',
-              thumbnailUrl: slidePool[0],
-              accentColor,
-              scenes:
-                scenes.length > 0
-                  ? scenes
-                  : [
-                      {
-                        title: 'APEX TESLA HUB 2026',
-                        subtitle: topic,
-                        metric: 'INSTANT DISPATCH',
-                        bgImage: slidePool[0],
-                      },
-                    ],
-            },
-          });
-        }
-      } catch (geminiErr: any) {
-        console.warn('Gemini promo video fallback triggered:', geminiErr?.message);
+    if (aiRes.ok && aiRes.text) {
+      try {
+        const parsed = JSON.parse(aiRes.text);
+        const scenes = (Array.isArray(parsed.scenes) ? parsed.scenes.slice(0, 4) : []).map(
+          (s: any, idx: number) => ({
+            title: s.title || 'APEX TESLA SHOWCASE',
+            subtitle: s.subtitle || topic,
+            metric: s.metric || '2026 EDITION',
+            bgImage: slidePool[idx % slidePool.length],
+          })
+        );
+        return res.json({
+          success: true,
+          aiPowered: true,
+          video: {
+            title: parsed.title,
+            headline: parsed.headline,
+            subheadline: parsed.subheadline,
+            ctaText: parsed.ctaText,
+            targetTab,
+            durationSec: Number(durationSec) || 12,
+            videoType: 'ai_generated',
+            thumbnailUrl: slidePool[0],
+            accentColor,
+            scenes:
+              scenes.length > 0
+                ? scenes
+                : [
+                    {
+                      title: 'APEX TESLA HUB 2026',
+                      subtitle: topic,
+                      metric: 'INSTANT DISPATCH',
+                      bgImage: slidePool[0],
+                    },
+                  ],
+          },
+        });
+      } catch {
+        // Fall through to deterministic storyboard
       }
     }
 
@@ -6273,41 +6393,37 @@ async function runInsideEvsAutoBlogSyncCycle(
     let imagesGeneratedCount = 0;
     let firstAiError: string | undefined;
 
-    // Process rewrites + optional Gemini image generation in chunks of 3
-    for (let i = 0; i < batch.length; i += 3) {
-      const chunk = batch.slice(i, i + 3);
-      const results = await Promise.all(
-        chunk.map((candidate) =>
-          rewriteArticleWithGeminiAndSeo({
-            ai: config.autoRewriteWithAi ? ai : null,
-            source: candidate,
-            options: {
-              tone: config.targetTone,
-              category: config.defaultCategory,
-              autoPublish: shouldAutoPublish,
-              includeContentImages: config.includeContentImages,
-              includeSourceAttribution: config.includeSourceAttribution,
-              attributionPrefix: config.attributionPrefix,
-              existingSlugs: runningSlugs,
-              generateArticleImages: Boolean(config.generateArticleImages ?? true),
-              imageGenerationMode: config.imageGenerationMode || 'gemini_editorial_svg',
-            },
-          })
-        )
-      );
-      for (const { post, aiPowered, aiError, imageGeneratedWithAi, imageError } of results) {
-        if (runningSlugs.includes(post.slug)) {
-          post.slug = `${post.slug.slice(0, 62)}-${Math.random().toString(36).slice(2, 6)}`;
-          post.canonicalUrl = `https://apex-tesla.io/?tab=blog&post=${post.slug}`;
-        }
-        runningSlugs.push(post.slug);
-        if (aiPowered) aiRewrittenCount += 1;
-        if (imageGeneratedWithAi) imagesGeneratedCount += 1;
-        if (!firstAiError && (aiError || imageError)) {
-          firstAiError = aiError || imageError;
-        }
-        newPosts.push(post);
+    // Process sequentially to avoid bursting Free Tier RPM/RPD limits and enable immediate cooldown short-circuiting
+    for (const candidate of batch) {
+      const canUseAiRewrite = Boolean(config.autoRewriteWithAi && ai && isGeminiTextQuotaHealthy());
+      const { post, aiPowered, aiError, imageGeneratedWithAi, imageError } =
+        await rewriteArticleWithGeminiAndSeo({
+          ai: canUseAiRewrite ? ai : null,
+          source: candidate,
+          options: {
+            tone: config.targetTone,
+            category: config.defaultCategory,
+            autoPublish: shouldAutoPublish,
+            includeContentImages: config.includeContentImages,
+            includeSourceAttribution: config.includeSourceAttribution,
+            attributionPrefix: config.attributionPrefix,
+            existingSlugs: runningSlugs,
+            generateArticleImages: Boolean(config.generateArticleImages ?? true),
+            imageGenerationMode: config.imageGenerationMode || 'gemini_editorial_svg',
+            isBatchSync: true,
+          },
+        });
+      if (runningSlugs.includes(post.slug)) {
+        post.slug = `${post.slug.slice(0, 62)}-${Math.random().toString(36).slice(2, 6)}`;
+        post.canonicalUrl = `https://apex-tesla.io/?tab=blog&post=${post.slug}`;
       }
+      runningSlugs.push(post.slug);
+      if (aiPowered) aiRewrittenCount += 1;
+      if (imageGeneratedWithAi) imagesGeneratedCount += 1;
+      if (!firstAiError && (aiError || imageError)) {
+        firstAiError = aiError || imageError;
+      }
+      newPosts.push(post);
     }
 
     const updatedPosts = appendBlogPostsAndRss(newPosts);
@@ -6619,7 +6735,7 @@ app.post('/api/blog/generate-image', authenticateToken, requireAdmin, async (req
       imageMode: imageMode || config.imageGenerationMode || 'gemini_editorial_svg',
     });
 
-    if (!imgResult.aiPowered || !imgResult.imageUrl) {
+    if (!imgResult.imageUrl) {
       return res.status(ai ? 502 : 400).json({
         error:
           imgResult.error ||
@@ -6637,7 +6753,7 @@ app.post('/api/blog/generate-image', authenticateToken, requireAdmin, async (req
         updatedPost = {
           ...p,
           coverImageUrl: imgResult.imageUrl!,
-          imageGeneratedWithAi: true,
+          imageGeneratedWithAi: imgResult.aiPowered,
           imageGenerationPrompt: imgResult.imagePrompt,
           updatedAt: today,
         };
@@ -6652,7 +6768,8 @@ app.post('/api/blog/generate-image', authenticateToken, requireAdmin, async (req
       success: true,
       imageUrl: imgResult.imageUrl,
       imagePrompt: imgResult.imagePrompt,
-      aiPowered: true,
+      aiPowered: imgResult.aiPowered,
+      warning: imgResult.error,
       post: updatedPost,
       posts: updatedPosts,
     });
@@ -6743,8 +6860,47 @@ setInterval(() => {
   }
 }, 60000);
 
+async function initServerMongoPersistence(): Promise<void> {
+  try {
+    const authRes = await initAuthMongoStorage();
+    const mongoState = await loadFullStateFromMongo();
+    if (mongoState) {
+      const merged = { ...readServerAdminState(), ...mongoState };
+      serverAdminStateMemoryCache = merged;
+      try {
+        fs.writeFileSync(adminStateFilePath, JSON.stringify(merged, null, 2), 'utf-8');
+      } catch {
+        // non-fatal on read-only filesystem
+      }
+      hydrateServerStoresFromRaw(merged);
+      if (merged.seoSettings && typeof merged.seoSettings === 'object') {
+        serverSeoState = { ...serverSeoState, ...merged.seoSettings };
+      }
+      if (Array.isArray(merged.sitemapEntries)) {
+        serverSitemapEntries = merged.sitemapEntries;
+      }
+      if (Array.isArray(merged.rssFeedItems)) {
+        serverRssItems = merged.rssFeedItems;
+      }
+      console.log(
+        `[MongoDB] Hydrated site state & ${authRes.userCount} user account(s) from MongoDB.`
+      );
+    } else if (isMongoConnected()) {
+      const initialSnapshot = buildFullServerSnapshot();
+      await syncFullSnapshotToMongoNow(initialSnapshot);
+      console.log(
+        `[MongoDB] Seeded initial platform state & ${authRes.userCount} user account(s) into MongoDB.`
+      );
+    }
+  } catch (err: any) {
+    console.warn('[MongoDB] Startup hydration fallback to local store:', err?.message || err);
+  }
+}
+
 // Vite middleware setup for Development or Static serving for Production
 async function startServer() {
+  await initServerMongoPersistence();
+
   const isProd = process.env.NODE_ENV === 'production';
   const httpServer = http.createServer(app);
 
@@ -6763,6 +6919,13 @@ async function startServer() {
       res.sendFile(path.join(__dirname, 'dist', 'index.html'));
     });
   }
+
+  const shutdown = async () => {
+    await closeMongoConnection();
+    httpServer.close(() => process.exit(0));
+  };
+  process.once('SIGINT', () => void shutdown());
+  process.once('SIGTERM', () => void shutdown());
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Apex Tesla Hub server running on http://0.0.0.0:${PORT}`);

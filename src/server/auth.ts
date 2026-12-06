@@ -4,6 +4,13 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { sendRegistrationNotificationEmail } from './mailer.ts';
+import {
+  upsertUserInMongo,
+  deleteUserInMongo,
+  upsertSessionInMongo,
+  revokeUserSessionsInMongo,
+  syncOrHydrateAuthWithMongo,
+} from './mongo.ts';
 
 export type AdminPrivilege =
   | 'super_admin'
@@ -443,6 +450,17 @@ function seedInitialUsers() {
 seedInitialUsers();
 hydrateAuthStore();
 
+export async function initAuthMongoStorage() {
+  const result = await syncOrHydrateAuthWithMongo({
+    usersMap: usersDatabase,
+    sessionsMap: sessionsDatabase,
+  });
+  if (result.source === 'mongo') {
+    persistAuthStore();
+  }
+  return result;
+}
+
 export function getAuthenticatedUser(req: Request): StoredUser | null {
   const authHeader = req.headers.authorization;
   const token = authHeader?.startsWith('Bearer ')
@@ -453,6 +471,7 @@ export function getAuthenticatedUser(req: Request): StoredUser | null {
   if (!session || session.status !== 'active') return null;
   if (new Date(session.expiresAt).getTime() < Date.now()) {
     session.status = 'expired';
+    void upsertSessionInMongo(session);
     return null;
   }
   const user = Array.from(usersDatabase.values()).find((u) => u.id === session.userId);
@@ -481,6 +500,7 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
 
   if (new Date(session.expiresAt).getTime() < Date.now()) {
     session.status = 'expired';
+    void upsertSessionInMongo(session);
     return res.status(401).json({ error: 'Session has expired. Please sign in again.' });
   }
 
@@ -642,6 +662,8 @@ authRouter.post('/signup', async (req: Request, res: Response) => {
 
     sessionsDatabase.set(token, session);
     persistAuthStore();
+    void upsertUserInMongo(newUser);
+    void upsertSessionInMongo(session);
 
     // Dispatch SMTP registration welcome alert via .env SMTP mailer utility
     let emailNotificationStatus: string = 'queued';
@@ -688,18 +710,20 @@ authRouter.post('/google', async (req: Request, res: Response) => {
       return res.status(400).json({ error: 'Google Firebase ID token is required.' });
     }
 
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (!fs.existsSync(configPath)) {
-      return res.status(500).json({ error: 'Firebase configuration is missing on server.' });
+    let firebaseApiKey = String(process.env.FIREBASE_API_KEY || '').trim();
+    if (!firebaseApiKey) {
+      const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+      if (fs.existsSync(configPath)) {
+        const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as { apiKey?: string };
+        firebaseApiKey = String(firebaseConfig.apiKey || '').trim();
+      }
     }
-
-    const firebaseConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as { apiKey?: string };
-    if (!firebaseConfig.apiKey) {
+    if (!firebaseApiKey) {
       return res.status(500).json({ error: 'Firebase API key is not configured.' });
     }
 
     const verifyRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseConfig.apiKey)}`,
+      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(firebaseApiKey)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -794,6 +818,8 @@ authRouter.post('/google', async (req: Request, res: Response) => {
 
     sessionsDatabase.set(token, session);
     persistAuthStore();
+    void upsertUserInMongo(user);
+    void upsertSessionInMongo(session);
 
     let emailNotificationStatus: string | undefined;
     if (isNewUser) {
@@ -891,6 +917,7 @@ authRouter.post('/login', async (req: Request, res: Response) => {
 
     sessionsDatabase.set(token, session);
     persistAuthStore();
+    void upsertSessionInMongo(session);
 
     return res.json({
       success: true,
@@ -961,6 +988,7 @@ authRouter.post('/admin/login', async (req: Request, res: Response) => {
 
     sessionsDatabase.set(token, session);
     persistAuthStore();
+    void upsertSessionInMongo(session);
 
     return res.json({
       success: true,
@@ -1010,6 +1038,7 @@ authRouter.post('/logout', (req: Request, res: Response) => {
     const session = sessionsDatabase.get(token)!;
     session.status = 'revoked';
     persistAuthStore();
+    void upsertSessionInMongo(session);
   }
 
   return res.json({ success: true, message: 'Session successfully revoked and user logged out.' });
@@ -1026,6 +1055,7 @@ authRouter.post('/revoke-all-sessions', authenticateToken, (req: Request, res: R
     }
   }
   persistAuthStore();
+  void revokeUserSessionsInMongo(user.id, currentSession.id);
 
   return res.json({
     success: true,
@@ -1048,8 +1078,9 @@ authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
   if (avatar && typeof avatar === 'string') user.avatar = avatar.trim();
   if (themePreference === 'dark' || themePreference === 'light' || themePreference === 'blue') {
     user.themePreference = themePreference;
-    persistAuthStore();
   }
+  persistAuthStore();
+  void upsertUserInMongo(user);
 
   return res.json({
     success: true,
@@ -1079,6 +1110,8 @@ authRouter.put('/change-password', authenticateToken, (req: Request, res: Respon
   const { salt, hash } = hashPassword(newPassword);
   user.passwordSalt = salt;
   user.passwordHash = hash;
+  persistAuthStore();
+  void upsertUserInMongo(user);
 
   return res.json({
     success: true,
@@ -1179,6 +1212,8 @@ authRouter.post(
       };
 
       usersDatabase.set(normalizedEmail, newAdmin);
+      persistAuthStore();
+      void upsertUserInMongo(newAdmin);
 
       return res.status(201).json({
         success: true,
@@ -1225,6 +1260,8 @@ authRouter.put(
     if (adminRoleLabel && typeof adminRoleLabel === 'string' && adminRoleLabel.trim()) {
       targetAdmin.adminRoleLabel = adminRoleLabel.trim();
     }
+    persistAuthStore();
+    void upsertUserInMongo(targetAdmin);
 
     return res.json({
       success: true,
@@ -1264,6 +1301,9 @@ authRouter.delete(
     }
 
     usersDatabase.delete(targetAdmin.email.toLowerCase());
+    persistAuthStore();
+    void revokeUserSessionsInMongo(targetAdmin.id);
+    void deleteUserInMongo(targetAdmin.email);
 
     return res.json({
       success: true,
@@ -1359,7 +1399,12 @@ authRouter.post(
             sess.status = 'revoked';
           }
         }
+        if (actor.id !== target.id) {
+          void revokeUserSessionsInMongo(target.id);
+        }
       }
+      persistAuthStore();
+      void upsertUserInMongo(target);
 
       return res.json({
         success: true,

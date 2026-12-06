@@ -1,0 +1,440 @@
+<svg viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <!-- Background Gradients -->
+    <linearGradient id="bg-obsidian" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09090b"/>
+      <stop offset="55%" stop-color="#0d111a"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+
+    <radialGradient id="ambient-cyan" cx="28%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.16"/>
+      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="ambient-crimson" cx="72%" cy="52%" r="45%">
+      <stop offset="0%" stop-color="#e82127" stop-opacity="0.18"/>
+      <stop offset="55%" stop-color="#e82127" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="ambient-emerald" cx="52%" cy="82%" r="38%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Accent Gradients -->
+    <linearGradient id="grad-cyan-crimson" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="48%" stop-color="#38bdf8"/>
+      <stop offset="58%" stop-color="#e82127"/>
+      <stop offset="100%" stop-color="#e82127"/>
+    </linearGradient>
+
+    <linearGradient id="grad-ev-body" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.32"/>
+      <stop offset="45%" stop-color="#1e293b" stop-opacity="0.72"/>
+      <stop offset="62%" stop-color="#e82127" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#e82127" stop-opacity="0.03"/>
+    </linearGradient>
+
+    <linearGradient id="grad-emerald-cyan" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+
+    <linearGradient id="grad-crimson-fade" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e82127" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#e82127" stop-opacity="0.1"/>
+    </linearGradient>
+
+    <linearGradient id="grad-floor-grid" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#38bdf8" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.04"/>
+    </linearGradient>
+
+    <linearGradient id="grad-scan-beam" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e82127" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#e82127" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#e82127" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="grad-lidar-cone" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="grad-glass" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1e293b" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0.88"/>
+    </linearGradient>
+
+    <!-- Soft Glow Filters -->
+    <filter id="glow-cyan" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="glow-crimson" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="glow-emerald" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Clip for EV Transition Split -->
+    <clipPath id="clip-ev-active">
+      <rect x="0" y="0" width="595" height="675"/>
+    </clipPath>
+    <clipPath id="clip-ev-canceled">
+      <rect x="595" y="0" width="605" height="675"/>
+    </clipPath>
+  </defs>
+
+  <!-- Base Obsidian Canvas -->
+  <rect width="1200" height="675" fill="url(#bg-obsidian)"/>
+  <rect width="1200" height="675" fill="url(#ambient-cyan)"/>
+  <rect width="1200" height="675" fill="url(#ambient-crimson)"/>
+  <rect width="1200" height="675" fill="url(#ambient-emerald)"/>
+
+  <!-- Subtle Orthogonal Engineering Blueprint Grid -->
+  <g stroke="#1e293b" stroke-width="0.75" opacity="0.55">
+    <line x1="80" y1="0" x2="80" y2="675"/>
+    <line x1="200" y1="0" x2="200" y2="675"/>
+    <line x1="320" y1="0" x2="320" y2="675"/>
+    <line x1="440" y1="0" x2="440" y2="675"/>
+    <line x1="560" y1="0" x2="560" y2="675"/>
+    <line x1="680" y1="0" x2="680" y2="675"/>
+    <line x1="800" y1="0" x2="800" y2="675"/>
+    <line x1="920" y1="0" x2="920" y2="675"/>
+    <line x1="1040" y1="0" x2="1040" y2="675"/>
+    <line x1="1120" y1="0" x2="1120" y2="675"/>
+
+    <line x1="0" y1="95" x2="1200" y2="95"/>
+    <line x1="0" y1="190" x2="1200" y2="190"/>
+    <line x1="0" y1="285" x2="1200" y2="285"/>
+    <line x1="0" y1="380" x2="1200" y2="380"/>
+    <line x1="0" y1="475" x2="1200" y2="475"/>
+    <line x1="0" y1="570" x2="1200" y2="570"/>
+  </g>
+
+  <!-- Perspective Engineering Floor Grid -->
+  <g stroke="url(#grad-floor-grid)" stroke-width="1">
+    <!-- Converging perspective lines -->
+    <line x1="600" y1="270" x2="-120" y2="675"/>
+    <line x1="600" y1="270" x2="80" y2="675"/>
+    <line x1="600" y1="270" x2="260" y2="675"/>
+    <line x1="600" y1="270" x2="430" y2="675"/>
+    <line x1="600" y1="270" x2="600" y2="675"/>
+    <line x1="600" y1="270" x2="770" y2="675"/>
+    <line x1="600" y1="270" x2="940" y2="675"/>
+    <line x1="600" y1="270" x2="1120" y2="675"/>
+    <line x1="600" y1="270" x2="1320" y2="675"/>
+    <!-- Horizontal floor steps -->
+    <line x1="140" y1="435" x2="1060" y2="435" opacity="0.35"/>
+    <line x1="90" y1="468" x2="1110" y2="468" opacity="0.45"/>
+    <line x1="40" y1="508" x2="1160" y2="508" opacity="0.55"/>
+    <line x1="0" y1="556" x2="1200" y2="556" opacity="0.4"/>
+  </g>
+
+  <!-- Background Ghosted EV Fleet Silhouettes (Delayed / Paused Models) -->
+  <!-- Ghost Vehicle 1: Mid-size Electric SUV (Upper-Left Background - Delayed) -->
+  <g transform="translate(86, 178) scale(0.76)" opacity="0.42">
+    <path d="M 38 118 L 62 84 L 146 68 L 245 36 L 378 34 L 442 68 L 468 74 L 474 114 L 430 124 L 398 124 A 34 34 0 0 0 330 124 L 154 124 A 34 34 0 0 0 86 124 L 44 124 Z"
+          fill="#0f172a" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="6 4"/>
+    <path d="M 162 66 L 242 42 L 366 40 L 418 68 Z" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 4"/>
+    <circle cx="120" cy="124" r="28" fill="#09090b" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <circle cx="364" cy="124" r="28" fill="#09090b" stroke="#38bdf8" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <!-- Pause Reticle -->
+    <g transform="translate(262, 74)">
+      <circle cx="0" cy="0" r="16" fill="#09090b" stroke="#38bdf8" stroke-width="1.5"/>
+      <rect x="-5" y="-6" width="3.5" height="12" fill="#38bdf8"/>
+      <rect x="1.5" y="-6" width="3.5" height="12" fill="#38bdf8"/>
+    </g>
+  </g>
+
+  <!-- Ghost Vehicle 2: Electric Pickup / Utility EV (Upper-Right Background - Canceled) -->
+  <g transform="translate(690, 166) scale(0.78)" opacity="0.45">
+    <path d="M 36 122 L 56 80 L 145 64 L 222 30 L 326 30 L 352 64 L 486 64 L 494 116 L 448 126 L 412 126 A 36 36 0 0 0 340 126 L 158 126 A 36 36 0 0 0 86 126 L 42 126 Z"
+          fill="#1a0b0e" stroke="#e82127" stroke-width="1.5" stroke-dasharray="5 5"/>
+    <path d="M 162 64 L 226 38 L 316 38 L 338 64 Z" fill="none" stroke="#e82127" stroke-width="1" stroke-dasharray="4 4"/>
+    <circle cx="122" cy="126" r="30" fill="#09090b" stroke="#e82127" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <circle cx="376" cy="126" r="30" fill="#09090b" stroke="#e82127" stroke-width="1.2" stroke-dasharray="4 3"/>
+    <!-- Cancel Cross Reticle -->
+    <g transform="translate(274, 82)">
+      <circle cx="0" cy="0" r="17" fill="#09090b" stroke="#e82127" stroke-width="1.5"/>
+      <line x1="-6" y1="-6" x2="6" y2="6" stroke="#e82127" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="6" y1="-6" x2="-6" y2="6" stroke="#e82127" stroke-width="2.2" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <!-- Supercharger / NACS Charging Stanchion (Left Midground, Offline/Standby) -->
+  <g transform="translate(115, 290)" opacity="0.88">
+    <path d="M 0 185 L 0 26 C 0 10 10 0 26 0 L 58 0 C 74 0 84 10 84 26 L 84 185 Z"
+          fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+    <path d="M 18 185 L 18 30 C 18 22 23 18 31 18 L 53 18 C 61 18 66 22 66 30 L 66 185 Z"
+          fill="#09090b" stroke="#e82127" stroke-width="1.2" stroke-opacity="0.75"/>
+    <!-- Crimson Standby Halo -->
+    <rect x="28" y="34" width="28" height="4" rx="2" fill="#e82127" filter="url(#glow-crimson)"/>
+    <text x="42" y="64" text-anchor="middle" fill="#94a3b8" font-family="'JetBrains Mono', monospace" font-size="9" letter-spacing="1">350kW</text>
+    <text x="42" y="78" text-anchor="middle" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="8" font-weight="700">HOLD</text>
+    <!-- Charging Cable Arc -->
+    <path d="M 84 90 C 122 92 126 145 104 176" fill="none" stroke="#334155" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M 84 90 C 122 92 126 145 104 176" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 6" opacity="0.6"/>
+  </g>
+
+  <!-- Radar / LiDAR Forward Sensor Fan (Left of Main EV) -->
+  <g transform="translate(275, 405)">
+    <polygon points="0,0 -135,-58 -135,52" fill="url(#grad-lidar-cone)"/>
+    <path d="M -55 -24 A 60 60 0 0 0 -55 22" fill="none" stroke="#38bdf8" stroke-width="1.2" stroke-opacity="0.75"/>
+    <path d="M -92 -40 A 100 100 0 0 0 -92 36" fill="none" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.5"/>
+    <path d="M -128 -55 A 138 138 0 0 0 -128 50" fill="none" stroke="#10b981" stroke-width="1" stroke-dasharray="2 5" stroke-opacity="0.45"/>
+    <circle cx="0" cy="0" r="4" fill="#38bdf8" filter="url(#glow-cyan)"/>
+  </g>
+
+  <!-- Aerodynamic Vector Arcs Above Main Hero EV -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M 210 385 C 285 280 420 225 585 222 C 745 219 860 250 960 278"
+          stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.55" filter="url(#glow-cyan)"/>
+    <path d="M 230 370 C 310 265 445 208 605 205 C 755 202 870 232 955 256"
+          stroke="#10b981" stroke-width="1" stroke-dasharray="8 6" stroke-opacity="0.45"/>
+    <path d="M 595 222 C 735 222 850 248 965 278"
+          stroke="#e82127" stroke-width="1.6" stroke-dasharray="5 5" stroke-opacity="0.75"/>
+  </g>
+
+  <!-- HERO EV VEHICLE: Split Engineering Diagnostic Render (Active Prototype -> Halted/Canceled Wireframe) -->
+  <!-- Ground Reflection / Shadow -->
+  <ellipse cx="595" cy="482" rx="345" ry="18" fill="#000000" opacity="0.65"/>
+  <ellipse cx="440" cy="480" rx="185" ry="10" fill="#38bdf8" opacity="0.12" filter="url(#glow-cyan)"/>
+  <ellipse cx="755" cy="480" rx="175" ry="10" fill="#e82127" opacity="0.14" filter="url(#glow-crimson)"/>
+
+  <!-- LEFT HALF: Materialized Electric Fastback / Crossover (Active Engineering) -->
+  <g clip-path="url(#clip-ev-active)">
+    <!-- Main Chassis Body -->
+    <path d="M 248 430
+             C 246 402 260 375 292 364
+             L 382 340
+             C 435 300 495 276 575 273
+             L 685 273
+             C 760 276 820 308 872 342
+             L 918 352
+             C 932 358 938 375 936 402
+             L 928 432
+             L 864 438
+             A 54 54 0 0 0 756 438
+             L 430 438
+             A 54 54 0 0 0 322 438
+             L 262 436 Z"
+          fill="url(#grad-ev-body)" stroke="#38bdf8" stroke-width="2.2" filter="url(#glow-cyan)"/>
+
+    <!-- Aero Canopy / Glasshouse -->
+    <path d="M 398 340 C 446 304 502 284 576 282 L 675 282 C 740 285 796 310 842 338 L 620 342 L 420 344 Z"
+          fill="#09090b" fill-opacity="0.82" stroke="#38bdf8" stroke-width="1.3"/>
+
+    <!-- Side Shoulder Character Line -->
+    <path d="M 272 384 C 350 368 465 362 605 362" fill="none" stroke="#10b981" stroke-width="1.6" filter="url(#glow-emerald)"/>
+
+    <!-- Underfloor Skateboard Battery Pack Cutaway (Emerald / Cyan Active Cells) -->
+    <g transform="translate(435, 412)">
+      <rect x="0" y="0" width="160" height="20" rx="3" fill="#09090b" stroke="#10b981" stroke-width="1.4"/>
+      <rect x="6" y="4" width="18" height="12" rx="1.5" fill="#10b981" opacity="0.85"/>
+      <rect x="28" y="4" width="18" height="12" rx="1.5" fill="#10b981" opacity="0.85"/>
+      <rect x="50" y="4" width="18" height="12" rx="1.5" fill="#38bdf8" opacity="0.85"/>
+      <rect x="72" y="4" width="18" height="12" rx="1.5" fill="#38bdf8" opacity="0.85"/>
+      <rect x="94" y="4" width="18" height="12" rx="1.5" fill="#10b981" opacity="0.65"/>
+      <rect x="116" y="4" width="18" height="12" rx="1.5" fill="#10b981" opacity="0.45"/>
+      <rect x="138" y="4" width="18" height="12" rx="1.5" fill="#38bdf8" opacity="0.35"/>
+    </g>
+
+    <!-- Front Headlight Blade -->
+    <path d="M 262 378 L 314 366 L 296 376 Z" fill="#38bdf8" filter="url(#glow-cyan)"/>
+
+    <!-- Front Aero Wheel -->
+    <g transform="translate(376, 438)">
+      <circle cx="0" cy="0" r="46" fill="#09090b" stroke="#38bdf8" stroke-width="2.4"/>
+      <circle cx="0" cy="0" r="34" fill="#0f172a" stroke="#1e293b" stroke-width="1.5"/>
+      <circle cx="0" cy="0" r="11" fill="#38bdf8" opacity="0.25" stroke="#38bdf8" stroke-width="1.5"/>
+      <!-- Aero Spokes -->
+      <line x1="0" y1="-32" x2="0" y2="-11" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="30" y1="-10" x2="10" y2="-3" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="19" y1="26" x2="6" y2="9" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="-19" y1="26" x2="-6" y2="9" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="-30" y1="-10" x2="-10" y2="-3" stroke="#38bdf8" stroke-width="2"/>
+    </g>
+  </g>
+
+  <!-- RIGHT HALF: Fragmented / Canceled Crimson Wireframe (Policy & Program Pause) -->
+  <g clip-path="url(#clip-ev-canceled)">
+    <!-- Dashed Crimson Chassis Wireframe -->
+    <path d="M 248 430
+             C 246 402 260 375 292 364
+             L 382 340
+             C 435 300 495 276 575 273
+             L 685 273
+             C 760 276 820 308 872 342
+             L 918 352
+             C 932 358 938 375 936 402
+             L 928 432
+             L 864 438
+             A 54 54 0 0 0 756 438
+             L 430 438
+             A 54 54 0 0 0 322 438
+             L 262 436 Z"
+          fill="#e82127" fill-opacity="0.06" stroke="#e82127" stroke-width="2" stroke-dasharray="8 5" filter="url(#glow-crimson)"/>
+
+    <!-- Glasshouse Dashed -->
+    <path d="M 398 340 C 446 304 502 284 576 282 L 675 282 C 740 285 796 310 842 338 L 620 342 L 420 344 Z"
+          fill="none" stroke="#e82127" stroke-width="1.2" stroke-dasharray="5 5" opacity="0.8"/>
+
+    <!-- Internal Structural Ribbing (Unbuilt CAD Mesh) -->
+    <g stroke="#e82127" stroke-width="0.9" stroke-opacity="0.45" stroke-dasharray="3 4">
+      <line x1="635" y1="276" x2="635" y2="438"/>
+      <line x1="685" y1="274" x2="685" y2="438"/>
+      <line x1="735" y1="286" x2="735" y2="438"/>
+      <line x1="785" y1="305" x2="785" y2="395"/>
+      <line x1="840" y1="328" x2="840" y2="436"/>
+      <line x1="595" y1="362" x2="925" y2="362"/>
+    </g>
+
+    <!-- Depleted / Unallocated Battery Cells -->
+    <g transform="translate(595, 412)">
+      <rect x="0" y="0" width="152" height="20" rx="3" fill="#09090b" stroke="#e82127" stroke-width="1.2" stroke-dasharray="4 3"/>
+      <rect x="8" y="4" width="18" height="12" rx="1.5" fill="none" stroke="#e82127" stroke-width="1" stroke-dasharray="2 2"/>
+      <rect x="30" y="4" width="18" height="12" rx="1.5" fill="none" stroke="#e82127" stroke-width="1" stroke-dasharray="2 2"/>
+      <rect x="52" y="4" width="18" height="12" rx="1.5" fill="none" stroke="#e82127" stroke-width="1" stroke-dasharray="2 2"/>
+      <rect x="74" y="4" width="18" height="12" rx="1.5" fill="none" stroke="#e82127" stroke-width="1" stroke-dasharray="2 2"/>
+      <rect x="96" y="4" width="18" height="12" rx="1.5" fill="#e82127" opacity="0.25"/>
+      <rect x="118" y="4" width="18" height="12" rx="1.5" fill="#e82127" opacity="0.15"/>
+    </g>
+
+    <!-- Rear Taillight Bar -->
+    <path d="M 884 356 L 932 362 L 928 370 L 892 366 Z" fill="#e82127" opacity="0.85" filter="url(#glow-crimson)"/>
+
+    <!-- Rear Wheel Wireframe -->
+    <g transform="translate(810, 438)">
+      <circle cx="0" cy="0" r="46" fill="#09090b" fill-opacity="0.7" stroke="#e82127" stroke-width="2" stroke-dasharray="7 4"/>
+      <circle cx="0" cy="0" r="32" fill="none" stroke="#e82127" stroke-width="1" stroke-dasharray="3 4" opacity="0.7"/>
+      <circle cx="0" cy="0" r="10" fill="none" stroke="#e82127" stroke-width="1.4"/>
+      <line x1="-18" y1="-18" x2="18" y2="18" stroke="#e82127" stroke-width="1.4" opacity="0.75"/>
+      <line x1="18" y1="-18" x2="-18" y2="18" stroke="#e82127" stroke-width="1.4" opacity="0.75"/>
+    </g>
+
+    <!-- Fragmented Dissolving Pixels Trailing Rear -->
+    <g fill="#e82127" opacity="0.7">
+      <rect x="944" y="346" width="10" height="4"/>
+      <rect x="962" y="352" width="6" height="4" opacity="0.5"/>
+      <rect x="950" y="366" width="14" height="3"/>
+      <rect x="974" y="370" width="8" height="3" opacity="0.4"/>
+      <rect x="946" y="392" width="12" height="4"/>
+      <rect x="968" y="405" width="7" height="3" opacity="0.55"/>
+    </g>
+  </g>
+
+  <!-- Vertical Diagnostic Scan Line Dividing Active vs Canceled/Paused -->
+  <g transform="translate(595, 0)">
+    <line x1="0" y1="215" x2="0" y2="500" stroke="url(#grad-scan-beam)" stroke-width="2.5" filter="url(#glow-crimson)"/>
+    <circle cx="0" cy="273" r="4.5" fill="#e82127" filter="url(#glow-crimson)"/>
+    <circle cx="0" cy="438" r="4.5" fill="#e82127" filter="url(#glow-crimson)"/>
+    <!-- Scan Node Label -->
+    <rect x="-56" y="196" width="112" height="22" rx="4" fill="#09090b" stroke="#e82127" stroke-width="1.2"/>
+    <text x="0" y="211" text-anchor="middle" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700" letter-spacing="1">FREEZE // 2025–26</text>
+  </g>
+
+  <!-- TOP-LEFT HUD: Category & Program Audit Badge -->
+  <g transform="translate(56, 48)">
+    <rect x="0" y="0" width="290" height="34" rx="4" fill="url(#grad-glass)" stroke="#38bdf8" stroke-width="1" stroke-opacity="0.65"/>
+    <circle cx="18" cy="17" r="4.5" fill="#10b981" filter="url(#glow-emerald)"/>
+    <text x="34" y="21" fill="#f8fafc" font-family="'Inter', system-ui, sans-serif" font-size="12" font-weight="700" letter-spacing="1.6">EV ENGINEERING &amp; DIAGNOSTICS</text>
+
+    <!-- Sub-readout -->
+    <text x="2" y="54" fill="#94a3b8" font-family="'JetBrains Mono', monospace" font-size="11" letter-spacing="0.8">PROGRAM STATUS: <tspan fill="#e82127" font-weight="700">DELAYED / CANCELED</tspan></text>
+  </g>
+
+  <!-- TOP-RIGHT HUD: Policy Whiplash Telemetry & Aero Readout -->
+  <g transform="translate(864, 48)">
+    <rect x="0" y="0" width="280" height="86" rx="6" fill="url(#grad-glass)" stroke="#1e293b" stroke-width="1.2"/>
+    <line x1="0" y1="0" x2="280" y2="0" stroke="url(#grad-cyan-crimson)" stroke-width="2"/>
+
+    <text x="16" y="24" fill="#94a3b8" font-family="'JetBrains Mono', monospace" font-size="10" letter-spacing="1.2">POLICY VOLATILITY INDEX // 2025–26</text>
+
+    <!-- Telemetry Waveform -->
+    <polyline points="16,60 44,58 64,40 86,62 110,36 134,68 158,44 182,66 206,38 232,54 264,46"
+              fill="none" stroke="url(#grad-cyan-crimson)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="134" cy="68" r="3" fill="#e82127" filter="url(#glow-crimson)"/>
+    <circle cx="206" cy="38" r="3" fill="#38bdf8" filter="url(#glow-cyan)"/>
+
+    <text x="16" y="77" fill="#38bdf8" font-family="'JetBrains Mono', monospace" font-size="9.5">800V ARCH</text>
+    <text x="98" y="77" fill="#10b981" font-family="'JetBrains Mono', monospace" font-size="9.5">3.8 mi/kWh</text>
+    <text x="188" y="77" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="9.5">CAPEX HOLD</text>
+  </g>
+
+  <!-- BOTTOM DIAGNOSTIC TIMELINE BAR (2025 -> 2026 Program Delays & Cancellations) -->
+  <g transform="translate(56, 535)">
+    <rect x="0" y="0" width="1088" height="92" rx="8" fill="url(#grad-glass)" stroke="#1e293b" stroke-width="1.2"/>
+
+    <!-- Left Metric Block -->
+    <text x="24" y="28" fill="#94a3b8" font-family="'JetBrains Mono', monospace" font-size="10" letter-spacing="1.2">MODEL PIPELINE TELEMETRY</text>
+    <text x="24" y="54" fill="#f8fafc" font-family="'Inter', system-ui, sans-serif" font-size="20" font-weight="700" letter-spacing="-0.3">2025–2026 EV ROLLOUT TRACKER</text>
+    <text x="24" y="74" fill="#38bdf8" font-family="'JetBrains Mono', monospace" font-size="11">PLATFORM RE-ALLOCATION  |  HYBRID PIVOT</text>
+
+    <!-- Divider -->
+    <line x1="395" y1="16" x2="395" y2="76" stroke="#1e293b" stroke-width="1.5"/>
+
+    <!-- Timeline Track -->
+    <g transform="translate(430, 38)">
+      <!-- Base Track -->
+      <line x1="0" y1="0" x2="620" y2="0" stroke="#1e293b" stroke-width="3" stroke-linecap="round"/>
+      <line x1="0" y1="0" x2="310" y2="0" stroke="url(#grad-emerald-cyan)" stroke-width="3" stroke-linecap="round"/>
+      <line x1="310" y1="0" x2="620" y2="0" stroke="url(#grad-crimson-fade)" stroke-width="3" stroke-dasharray="6 5" stroke-linecap="round"/>
+
+      <!-- Node 1: Q1 2025 -->
+      <circle cx="0" cy="0" r="6" fill="#10b981" filter="url(#glow-emerald)"/>
+      <text x="0" y="-14" text-anchor="middle" fill="#10b981" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">2025 Q1</text>
+      <text x="0" y="22" text-anchor="middle" fill="#94a3b8" font-family="'JetBrains Mono', monospace" font-size="9.5">LAUNCHED</text>
+
+      <!-- Node 2: Q3 2025 -->
+      <circle cx="155" cy="0" r="6" fill="#38bdf8" filter="url(#glow-cyan)"/>
+      <text x="155" y="-14" text-anchor="middle" fill="#38bdf8" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">2025 Q3</text>
+      <text x="155" y="22" text-anchor="middle" fill="#38bdf8" font-family="'JetBrains Mono', monospace" font-size="9.5">DELAYED +12M</text>
+
+      <!-- Node 3: Q1 2026 -->
+      <circle cx="310" cy="0" r="7" fill="#09090b" stroke="#e82127" stroke-width="2.5" filter="url(#glow-crimson)"/>
+      <text x="310" y="-14" text-anchor="middle" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">2026 Q1</text>
+      <text x="310" y="22" text-anchor="middle" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="9.5">PAUSED</text>
+
+      <!-- Node 4: Q3 2026 -->
+      <circle cx="465" cy="0" r="6" fill="#09090b" stroke="#e82127" stroke-width="2"/>
+      <line x1="461" y1="-4" x2="469" y2="4" stroke="#e82127" stroke-width="1.8"/>
+      <line x1="469" y1="-4" x2="461" y2="4" stroke="#e82127" stroke-width="1.8"/>
+      <text x="465" y="-14" text-anchor="middle" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="10" font-weight="700">2026 Q3</text>
+      <text x="465" y="22" text-anchor="middle" fill="#e82127" font-family="'JetBrains Mono', monospace" font-size="9.5">CANCELED</text>
+
+      <!-- Node 5: 2027+ -->
+      <circle cx="620" cy="0" r="5" fill="#1e293b" stroke="#64748b" stroke-width="1.5"/>
+      <text x="620" y="-14" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', monospace" font-size="10">2027+</text>
+      <text x="620" y="22" text-anchor="middle" fill="#64748b" font-family="'JetBrains Mono', monospace" font-size="9.5">DEFERRED</text>
+    </g>
+  </g>
+
+  <!-- Corner Precision Engineering Brackets -->
+  <g stroke="#334155" stroke-width="1.5" fill="none">
+    <polyline points="28,46 28,24 50,24"/>
+    <polyline points="1150,24 1172,24 1172,46"/>
+    <polyline points="28,629 28,651 50,651"/>
+    <polyline points="1150,651 1172,651 1172,629"/>
+  </g>
+</svg>

@@ -1,6 +1,14 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import fs from 'fs';
 import path from 'path';
+import {
+  generateContentWithQuotaGuard,
+  getFriendlyGeminiQuotaMessage,
+  isGeminiTextQuotaHealthy,
+  isModelOnCooldown,
+  isQuotaOrRateLimitError,
+  markModelCooldown,
+} from './geminiHelper.ts';
 
 export type ServerBlogCategory =
   | 'EV Engineering & Diagnostics'
@@ -662,6 +670,59 @@ function sanitizeGeneratedSvg(rawSvg: string): string | null {
   return svg;
 }
 
+function escapeSvgText(txt: string): string {
+  return String(txt || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildFallbackEditorialSvg(params: {
+  title: string;
+  category: string;
+  excerpt: string;
+}): string {
+  const cleanTitle = escapeSvgText(params.title.slice(0, 56));
+  const cleanCat = escapeSvgText(params.category.toUpperCase().slice(0, 32));
+  const cleanSub = escapeSvgText((params.excerpt || 'Apex Tesla Hub EV Telemetry & Engineering Brief').slice(0, 88));
+  return `<svg viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#09090b" />
+      <stop offset="55%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#18181b" />
+    </linearGradient>
+    <linearGradient id="crimsonBeam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e82127" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.9" />
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bgGrad)" />
+  <g stroke="#1e293b" stroke-width="1" opacity="0.55">
+    <line x1="0" y1="135" x2="1200" y2="135" />
+    <line x1="0" y1="270" x2="1200" y2="270" />
+    <line x1="0" y1="405" x2="1200" y2="405" />
+    <line x1="0" y1="540" x2="1200" y2="540" />
+    <line x1="240" y1="0" x2="240" y2="675" />
+    <line x1="480" y1="0" x2="480" y2="675" />
+    <line x1="720" y1="0" x2="720" y2="675" />
+    <line x1="960" y1="0" x2="960" y2="675" />
+  </g>
+  <path d="M160 445 Q410 305 645 310 Q860 315 1045 435 L985 452 Q615 410 215 455 Z" fill="none" stroke="url(#crimsonBeam)" stroke-width="4" />
+  <circle cx="345" cy="462" r="46" fill="#09090b" stroke="#38bdf8" stroke-width="4" />
+  <circle cx="870" cy="462" r="46" fill="#09090b" stroke="#e82127" stroke-width="4" />
+  <rect x="72" y="70" width="320" height="36" rx="8" fill="#18181b" stroke="#e82127" stroke-width="1.5" />
+  <text x="92" y="94" fill="#f87171" font-family="monospace" font-size="16" font-weight="bold">${cleanCat}</text>
+  <text x="72" y="175" fill="#ffffff" font-family="sans-serif" font-size="36" font-weight="bold">${cleanTitle}</text>
+  <text x="72" y="218" fill="#94a3b8" font-family="sans-serif" font-size="18">${cleanSub}</text>
+  <rect x="72" y="562" width="1056" height="4" rx="2" fill="url(#crimsonBeam)" />
+  <text x="72" y="605" fill="#38bdf8" font-family="monospace" font-size="15">APEX TESLA HUB // EDITORIAL TELEMETRY &amp; EV INTELLIGENCE</text>
+</svg>`;
+}
+
 export async function generateBlogArticleImage(params: {
   ai: GoogleGenAI | null;
   title: string;
@@ -669,13 +730,22 @@ export async function generateBlogArticleImage(params: {
   category?: string;
   slug: string;
   imageMode?: 'gemini_editorial_svg' | 'gemini_imagen' | 'source_media';
+  skipAiImageCall?: boolean;
 }): Promise<{
   imageUrl?: string;
   imagePrompt?: string;
   aiPowered: boolean;
   error?: string;
 }> {
-  const { ai, title, excerpt = '', category = 'Tesla EV News', slug, imageMode = 'gemini_editorial_svg' } = params;
+  const {
+    ai,
+    title,
+    excerpt = '',
+    category = 'Tesla EV News',
+    slug,
+    imageMode = 'gemini_editorial_svg',
+    skipAiImageCall = false,
+  } = params;
   const safeSlug = (slugifyText(slug || title) || `brief-${Date.now().toString(36)}`).slice(0, 60);
   const visualPrompt = `Editorial 16:9 futuristic Tesla EV cover visual for "${title}". Category: ${category}. Summary: ${excerpt.slice(0, 140)}. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.`;
 
@@ -683,17 +753,23 @@ export async function generateBlogArticleImage(params: {
     return { aiPowered: false, imagePrompt: visualPrompt };
   }
 
-  if (!ai) {
-    return {
-      aiPowered: false,
-      imagePrompt: visualPrompt,
-      error: 'Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.',
-    };
-  }
-
   ensureGeneratedBlogDir();
 
   if (imageMode === 'gemini_imagen') {
+    if (!ai) {
+      return {
+        aiPowered: false,
+        imagePrompt: visualPrompt,
+        error: 'Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.',
+      };
+    }
+    if (isModelOnCooldown('gemini-3.1-flash-lite-image')) {
+      return {
+        aiPowered: false,
+        imagePrompt: visualPrompt,
+        error: getFriendlyGeminiQuotaMessage(),
+      };
+    }
     try {
       const response = await ai.models.generateContent({
         model: 'gemini-3.1-flash-lite-image',
@@ -729,6 +805,14 @@ export async function generateBlogArticleImage(params: {
         error: 'Gemini image model did not return an inline image payload.',
       };
     } catch (err: any) {
+      if (isQuotaOrRateLimitError(err)) {
+        markModelCooldown('gemini-3.1-flash-lite-image', err);
+        return {
+          aiPowered: false,
+          imagePrompt: visualPrompt,
+          error: getFriendlyGeminiQuotaMessage(),
+        };
+      }
       return {
         aiPowered: false,
         imagePrompt: visualPrompt,
@@ -737,11 +821,20 @@ export async function generateBlogArticleImage(params: {
     }
   }
 
-  // Default: Gemini 4 Hydrogen SVG Editorial Cover Artwork (supported on standard/free Gemini keys)
-  try {
-    const response = await ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: `Design a crisp, magazine-grade 16:9 vector hero illustration (<svg viewBox="0 0 1200 675">) for an EV news briefing.
+  // Editorial 16:9 SVG artwork: conserve Gemini quota during batch sync or cooldown via local SVG synthesis
+  if (!ai || skipAiImageCall || !isGeminiTextQuotaHealthy()) {
+    const svg = buildFallbackEditorialSvg({ title, category, excerpt });
+    const fileName = `${safeSlug}-${Date.now().toString(36).slice(-4)}.svg`;
+    fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), svg, 'utf8');
+    return {
+      imageUrl: `/generated-blog/${fileName}`,
+      imagePrompt: visualPrompt,
+      aiPowered: false,
+    };
+  }
+
+  const svgRes = await generateContentWithQuotaGuard(ai, {
+    contents: `Design a crisp, magazine-grade 16:9 vector hero illustration (<svg viewBox="0 0 1200 675">) for an EV news briefing.
 Article Title: ${title}
 Category: ${category}
 Context: ${excerpt.slice(0, 220)}
@@ -753,35 +846,32 @@ Requirements:
 - Use Tesla Crimson (#e82127), electric cyan (#38bdf8), and emerald (#10b981) luminous accents via <defs><linearGradient> and soft glow filters.
 - Include clean minimal technical HUD badges (e.g., category label, aerodynamic vector arcs, kW/mile telemetry lines), keeping text crisp and well within margins.
 - Strictly zero <script> tags, zero external href images, zero event handlers.`,
-      config: {
-        systemInstruction:
-          'You are an automotive technical illustrator generating clean, high-contrast 16:9 SVG editorial hero illustrations for Apex Tesla Hub.',
-      },
-    });
+    config: {
+      systemInstruction:
+        'You are an automotive technical illustrator generating clean, high-contrast 16:9 SVG editorial hero illustrations for Apex Tesla Hub.',
+    },
+  });
 
-    const sanitized = sanitizeGeneratedSvg(response.text || '');
-    if (!sanitized) {
-      return {
-        aiPowered: false,
-        imagePrompt: visualPrompt,
-        error: 'Gemini returned an invalid SVG payload while generating article artwork.',
-      };
-    }
-
+  const sanitized = svgRes.ok && svgRes.text ? sanitizeGeneratedSvg(svgRes.text) : null;
+  if (!sanitized) {
+    const fallbackSvg = buildFallbackEditorialSvg({ title, category, excerpt });
     const fileName = `${safeSlug}-${Date.now().toString(36).slice(-4)}.svg`;
-    fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), sanitized, 'utf8');
+    fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), fallbackSvg, 'utf8');
     return {
       imageUrl: `/generated-blog/${fileName}`,
       imagePrompt: visualPrompt,
-      aiPowered: true,
-    };
-  } catch (err: any) {
-    return {
       aiPowered: false,
-      imagePrompt: visualPrompt,
-      error: err?.message || 'Gemini editorial artwork generation failed.',
+      error: svgRes.errorMessage,
     };
   }
+
+  const fileName = `${safeSlug}-${Date.now().toString(36).slice(-4)}.svg`;
+  fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), sanitized, 'utf8');
+  return {
+    imageUrl: `/generated-blog/${fileName}`,
+    imagePrompt: visualPrompt,
+    aiPowered: true,
+  };
 }
 
 export async function rewriteArticleWithGeminiAndSeo(params: {
@@ -806,6 +896,7 @@ export async function rewriteArticleWithGeminiAndSeo(params: {
     existingSlugs?: string[];
     generateArticleImages?: boolean;
     imageGenerationMode?: 'gemini_editorial_svg' | 'gemini_imagen' | 'source_media';
+    isBatchSync?: boolean;
   };
 }): Promise<{
   post: ServerBlogPostRecord;
@@ -847,10 +938,8 @@ export async function rewriteArticleWithGeminiAndSeo(params: {
   if (!ai) {
     aiError = 'Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.';
   } else {
-    try {
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Rewrite the following Tesla EV news report into an original, authoritative, deeply engaging SEO-optimized editorial briefing for Apex Tesla Hub.
+    const rewriteRes = await generateContentWithQuotaGuard(ai, {
+      contents: `Rewrite the following Tesla EV news report into an original, authoritative, deeply engaging SEO-optimized editorial briefing for Apex Tesla Hub.
 
 Source Publication: ${sourceUrl ? 'InsideEVs' : 'Apex Editorial'}
 Original Headline: ${source.title}
@@ -873,46 +962,47 @@ Editorial & SEO Requirements:
 6. If Source URL is provided, cite the original reporting naturally and include an explicit Markdown hyperlink at the bottom of the article in this exact format: [Read original coverage on InsideEVs](${sourceUrl}).
 7. Category MUST be strictly one of: "EV Engineering & Diagnostics", "Wraps & Protection", "Fleet & Staking Yield", "TSLA Markets & Crypto", "Vehicle Deliveries".
 8. Provide 2 descriptive editorial image captions for accompanying Tesla visuals.`,
-        config: {
-          systemInstruction:
-            'You are the Chief EV Editor and Technical SEO Architect at Apex Tesla Hub. Output strictly valid JSON matching the provided schema.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              title: { type: Type.STRING },
-              subtitle: { type: Type.STRING },
-              slug: { type: Type.STRING },
-              category: { type: Type.STRING },
-              excerpt: { type: Type.STRING },
-              content: { type: Type.STRING },
-              seoTitle: { type: Type.STRING },
-              metaDescription: { type: Type.STRING },
-              focusKeywords: { type: Type.STRING },
-              schemaType: { type: Type.STRING },
-              tags: { type: Type.ARRAY, items: { type: Type.STRING } },
-              imageCaptions: { type: Type.ARRAY, items: { type: Type.STRING } },
-            },
-            required: [
-              'title',
-              'subtitle',
-              'slug',
-              'category',
-              'excerpt',
-              'content',
-              'seoTitle',
-              'metaDescription',
-              'focusKeywords',
-              'schemaType',
-              'tags',
-              'imageCaptions',
-            ],
+      config: {
+        systemInstruction:
+          'You are the Chief EV Editor and Technical SEO Architect at Apex Tesla Hub. Output strictly valid JSON matching the provided schema.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            title: { type: Type.STRING },
+            subtitle: { type: Type.STRING },
+            slug: { type: Type.STRING },
+            category: { type: Type.STRING },
+            excerpt: { type: Type.STRING },
+            content: { type: Type.STRING },
+            seoTitle: { type: Type.STRING },
+            metaDescription: { type: Type.STRING },
+            focusKeywords: { type: Type.STRING },
+            schemaType: { type: Type.STRING },
+            tags: { type: Type.ARRAY, items: { type: Type.STRING } },
+            imageCaptions: { type: Type.ARRAY, items: { type: Type.STRING } },
           },
+          required: [
+            'title',
+            'subtitle',
+            'slug',
+            'category',
+            'excerpt',
+            'content',
+            'seoTitle',
+            'metaDescription',
+            'focusKeywords',
+            'schemaType',
+            'tags',
+            'imageCaptions',
+          ],
         },
-      });
+      },
+    });
 
-      if (response.text) {
-        const rawParsed = JSON.parse(response.text);
+    if (rewriteRes.ok && rewriteRes.text) {
+      try {
+        const rawParsed = JSON.parse(rewriteRes.text);
         const validCategories: ServerBlogCategory[] = [
           'EV Engineering & Diagnostics',
           'Wraps & Protection',
@@ -943,10 +1033,11 @@ Editorial & SEO Requirements:
           imageCaptions: Array.isArray(rawParsed.imageCaptions) ? rawParsed.imageCaptions.map(String) : [],
         };
         aiPowered = true;
+      } catch (parseErr) {
+        aiError = parseErr instanceof Error ? parseErr.message : 'Invalid JSON returned by Gemini rewrite.';
       }
-    } catch (err) {
-      aiError = err instanceof Error ? err.message : String(err);
-      console.warn('Gemini article rewrite fallback activated:', aiError);
+    } else if (rewriteRes.errorMessage) {
+      aiError = rewriteRes.errorMessage;
     }
   }
 
@@ -1129,13 +1220,19 @@ Editorial & SEO Requirements:
       category: parsed.category,
       slug: finalSlug,
       imageMode: options.imageGenerationMode || 'gemini_editorial_svg',
+      skipAiImageCall: options.isBatchSync === true,
     });
     imageGenerationPrompt = imgRes.imagePrompt;
     if (imgRes.aiPowered && imgRes.imageUrl) {
       finalCoverImageUrl = imgRes.imageUrl;
       imageGeneratedWithAi = true;
-    } else if (imgRes.error) {
-      imageError = imgRes.error;
+    } else {
+      if (imgRes.imageUrl) {
+        finalCoverImageUrl = imgRes.imageUrl;
+      }
+      if (imgRes.error) {
+        imageError = imgRes.error;
+      }
     }
   }
 

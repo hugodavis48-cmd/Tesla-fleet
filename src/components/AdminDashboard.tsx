@@ -73,6 +73,7 @@ import {
   Search,
   Star,
   Newspaper,
+  Download,
 } from 'lucide-react';
 import {
   SmtpConfig,
@@ -582,6 +583,21 @@ export const AdminDashboard: React.FC = () => {
   const [depositAdminNotes, setDepositAdminNotes] = useState<Record<string, string>>({});
   const [reviewingDepositId, setReviewingDepositId] = useState<string | null>(null);
   const [selectedDepositRequest, setSelectedDepositRequest] = useState<DepositRequest | null>(null);
+
+  // MongoDB Hosting Persistence & Backup Diagnostics State
+  const [mongoDbStatus, setMongoDbStatus] = useState<{
+    configured: boolean;
+    connected: boolean;
+    dbName: string;
+    hostPreview: string;
+    mode: 'mongodb' | 'local_json_fallback';
+    lastConnectedAt: string | null;
+    lastError: string | null;
+    collectionCounts: Record<string, number>;
+  } | null>(null);
+  const [isLoadingMongoStatus, setIsLoadingMongoStatus] = useState(false);
+  const [isSyncingMongo, setIsSyncingMongo] = useState(false);
+  const [isExportingMongo, setIsExportingMongo] = useState(false);
 
   const renderDepositStatusBadge = (status: DepositRequest['status']) => {
     if (status === 'approved') {
@@ -1222,6 +1238,87 @@ export const AdminDashboard: React.FC = () => {
       prev.map((b) => (b.id === id ? { ...b, status: newStatus as any } : b))
     );
     showToast(`Service #${id} status updated to ${newStatus}. Client notified.`);
+  };
+
+  const fetchMongoDbStatus = async () => {
+    if (!sessionToken) return;
+    setIsLoadingMongoStatus(true);
+    try {
+      const res = await fetch('/api/admin/database/status', {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMongoDbStatus(data);
+      }
+    } catch {
+      // ignore fetch error
+    } finally {
+      setIsLoadingMongoStatus(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeAdminTab === 'site_editor' && siteCmsSubTab === 'global_settings' && sessionToken) {
+      void fetchMongoDbStatus();
+    }
+  }, [activeAdminTab, siteCmsSubTab, sessionToken]);
+
+  const handleSyncMongoDatabase = async () => {
+    if (!sessionToken) return;
+    setIsSyncingMongo(true);
+    try {
+      const res = await fetch('/api/admin/database/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${sessionToken}`,
+        },
+      });
+      const data = await res.json();
+      if (data.status) setMongoDbStatus(data.status);
+      if (res.ok && data.success) {
+        showToast(data.message || 'All records synchronized to MongoDB!', 'success');
+      } else {
+        showToast(
+          data.error || 'MongoDB is not connected yet. Add MONGODB_URI to your hosting environment.',
+          'error'
+        );
+      }
+    } catch {
+      showToast('Failed to reach database sync endpoint.', 'error');
+    } finally {
+      setIsSyncingMongo(false);
+    }
+  };
+
+  const handleExportMongoDatabase = async () => {
+    if (!sessionToken) return;
+    setIsExportingMongo(true);
+    try {
+      const res = await fetch('/api/admin/database/export', {
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      if (!res.ok) {
+        showToast('Failed to export database records.', 'error');
+        return;
+      }
+      const payload = await res.json();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `apex-tesla-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Full database backup JSON downloaded.', 'success');
+    } catch {
+      showToast('Database export failed.', 'error');
+    } finally {
+      setIsExportingMongo(false);
+    }
   };
 
   const handleAskAdminCopilot = async (queryText?: string) => {
@@ -4886,6 +4983,108 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* MongoDB Server Database & External Hosting Backup */}
+              <div className="pt-6 border-t border-zinc-800 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+                      <Database className="w-4 h-4 text-emerald-400" />
+                      <span>MongoDB Database &amp; Self-Hosting Persistence</span>
+                    </h4>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Connect <code className="text-emerald-400">MONGODB_URI</code> and <code className="text-emerald-400">MONGODB_DB_NAME</code> in your hosting environment to persist all users, sessions, deposits, ledger audits, investments, and blog posts in MongoDB.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void fetchMongoDbStatus()}
+                      disabled={isLoadingMongoStatus}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingMongoStatus ? 'animate-spin' : ''}`} />
+                      <span>Refresh Status</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSyncMongoDatabase()}
+                      disabled={isSyncingMongo}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Database className="w-3.5 h-3.5" />
+                      <span>{isSyncingMongo ? 'Syncing...' : 'Sync to MongoDB'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleExportMongoDatabase()}
+                      disabled={isExportingMongo}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{isExportingMongo ? 'Exporting...' : 'Export Backup JSON'}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {mongoDbStatus && (
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2.5 py-1 rounded-lg border font-mono font-semibold inline-flex items-center gap-1.5 ${
+                            mongoDbStatus.connected
+                              ? isLight
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                              : isLight
+                              ? 'bg-amber-100 text-amber-900 border-amber-300'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          }`}
+                        >
+                          {mongoDbStatus.connected ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {mongoDbStatus.connected
+                              ? `MongoDB Connected (${mongoDbStatus.dbName})`
+                              : 'Local JSON Fallback Active (MONGODB_URI unset)'}
+                          </span>
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-zinc-400 truncate max-w-full">
+                        Host: {mongoDbStatus.hostPreview}
+                      </span>
+                    </div>
+
+                    {mongoDbStatus.lastError && (
+                      <p className="text-[11px] text-rose-400 font-mono">
+                        Connection Note: {mongoDbStatus.lastError}
+                      </p>
+                    )}
+
+                    {Object.keys(mongoDbStatus.collectionCounts || {}).length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 pt-1">
+                        {Object.entries(mongoDbStatus.collectionCounts).map(([colName, count]) => (
+                          <div
+                            key={colName}
+                            className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800"
+                          >
+                            <span className="text-[10px] font-mono text-zinc-400 block truncate">
+                              {colName}
+                            </span>
+                            <span className="text-sm font-mono font-bold text-white tabular-nums">
+                              {count.toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
