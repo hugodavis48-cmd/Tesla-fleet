@@ -27,6 +27,7 @@ import {
   deleteObject,
 } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
+import { getMemorySessionToken } from './sessionMemory';
 import {
   DepositRequest,
   EngagementActivityRecord,
@@ -492,9 +493,10 @@ export async function uploadBrandingMediaFile(
     reader.readAsDataURL(file);
   });
 
-  const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+  const tok = getMemorySessionToken();
   const res = await fetch('/api/media/upload', {
     method: 'POST',
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
       ...(tok ? { Authorization: `Bearer ${tok}` } : {}),

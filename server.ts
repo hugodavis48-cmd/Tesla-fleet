@@ -14,7 +14,20 @@ import {
   requireAdmin,
   requireSelfOrAdmin,
   getAuthenticatedUser,
+  registerWelcomeReferralHook,
 } from './src/server/auth.ts';
+import {
+  securityHeadersMiddleware,
+  originProtectionMiddleware,
+  inputInjectionGuardMiddleware,
+  globalApiLimiter,
+  publicWriteLimiter,
+  aiEndpointLimiter,
+  uploadEndpointLimiter,
+  validateAndSaveSafeMedia,
+  stripUnsafeHtmlTags,
+  stripControlChars,
+} from './src/server/security.ts';
 import {
   setRuntimeSmtpConfig,
   sendDepositNotificationEmail,
@@ -82,11 +95,25 @@ if (!fs.existsSync(generatedBlogDir)) {
 }
 
 const app = express();
+app.set('trust proxy', 1);
+app.disable('x-powered-by');
 const PORT = Number(process.env.PORT) || 3000;
 
-app.use(express.json({ limit: '25mb' }));
-app.use('/uploads', express.static(uploadsDir));
-app.use('/generated-blog', express.static(generatedBlogDir));
+app.use(securityHeadersMiddleware);
+app.use(originProtectionMiddleware);
+// Allow larger payloads specifically for validated media uploads; tighten all other JSON endpoints against DDoS body flooding
+app.use('/api/media/upload', express.json({ limit: '22mb' }));
+app.use(express.json({ limit: '2mb' }));
+app.use(inputInjectionGuardMiddleware);
+app.use('/api/', globalApiLimiter);
+
+const staticMediaHeaders = (res: express.Response) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; sandbox");
+};
+
+app.use('/uploads', express.static(uploadsDir, { setHeaders: staticMediaHeaders }));
+app.use('/generated-blog', express.static(generatedBlogDir, { setHeaders: staticMediaHeaders }));
 app.use(express.static(publicDir));
 app.use('/api/auth', authRouter);
 
@@ -103,7 +130,7 @@ const ai = process.env.GEMINI_API_KEY
   : null;
 
 // Live Customer Support & Diagnostics Specialist Chatbot
-app.post('/api/gemini/support', async (req, res) => {
+app.post('/api/gemini/support', aiEndpointLimiter, async (req, res) => {
   try {
     const { messages, userVehicle, currentContext } = req.body;
 
@@ -168,7 +195,7 @@ Tone: Futuristic, highly technical, courteous, confident, and concise. Format re
 });
 
 // Admin Ops & Fleet Management AI Copilot
-app.post('/api/gemini/admin', authenticateToken, requireAdmin, async (req, res) => {
+app.post('/api/gemini/admin', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { prompt, adminStats } = req.body;
 
@@ -214,7 +241,7 @@ Respond with crisp executive summaries, data-driven suggestions, operational sta
 });
 
 // Tesla Diagnostic Code & Symptom Scanner
-app.post('/api/gemini/diagnostics', async (req, res) => {
+app.post('/api/gemini/diagnostics', aiEndpointLimiter, async (req, res) => {
   try {
     const { query, modelYear } = req.body;
 
@@ -253,7 +280,7 @@ Provide a concise breakdown:
 });
 
 // Admin AI Promotional Banner Generator (Gemini 4 Hydrogen — Supports 3D / HD Studio Banners)
-app.post('/api/gemini/generate-banner', authenticateToken, requireAdmin, async (req, res) => {
+app.post('/api/gemini/generate-banner', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
   try {
     const {
       campaignGoal,
@@ -551,25 +578,33 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
 // Fleet Asset Performance Target Email Alert Dispatcher
 app.post('/api/mailer/asset-alert', authenticateToken, async (req, res) => {
   try {
-    const { email, assetTitle, metricLabel, targetValue, currentValue, notes } = req.body;
+    const caller = (req as any).user;
+    const { email, assetTitle, metricLabel, targetValue, currentValue } = req.body || {};
+    const cleanEmail = stripControlChars(email || caller?.email || '', 180).toLowerCase();
 
-    if (!email || !email.includes('@')) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'Valid recipient email is required.' });
     }
+    if (caller?.role !== 'admin' && cleanEmail !== String(caller?.email || '').trim().toLowerCase()) {
+      return res.status(403).json({ error: 'Forbidden: customers can only dispatch alerts to their own verified email.' });
+    }
 
+    const safeTitle = stripControlChars(assetTitle || 'Tesla Fleet Asset', 120);
+    const safeMetric = stripControlChars(metricLabel || 'Target', 80);
+    const safeCurrent = stripControlChars(currentValue ?? '', 60);
     const timestamp = new Date().toLocaleString('en-US', { timeZoneName: 'short' });
-    const alertSubject = `⚡ [ALERT] Tesla Fleet Asset Target Reached: ${assetTitle} (${metricLabel}: ${currentValue})`;
+    const alertSubject = `⚡ [ALERT] Tesla Fleet Asset Target Reached: ${safeTitle} (${safeMetric}: ${safeCurrent})`;
 
     return res.json({
       success: true,
-      deliveredTo: email,
+      deliveredTo: cleanEmail,
       subject: alertSubject,
       timestamp,
-      assetTitle,
-      metricLabel,
-      targetValue,
-      currentValue,
-      message: `Performance target alert successfully dispatched to ${email}!`,
+      assetTitle: safeTitle,
+      metricLabel: safeMetric,
+      targetValue: stripControlChars(targetValue ?? '', 60),
+      currentValue: safeCurrent,
+      message: `Performance target alert successfully dispatched to ${cleanEmail}!`,
     });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || 'Failed to dispatch asset alert' });
@@ -647,9 +682,9 @@ app.get('/api/newsletter/subscribers', authenticateToken, requireAdmin, (_req, r
   return res.json({ subscribers: list });
 });
 
-app.post('/api/newsletter/subscribe', (req, res) => {
+app.post('/api/newsletter/subscribe', publicWriteLimiter, (req, res) => {
   const { email, name, interestCategory, source, id } = req.body || {};
-  const cleanEmail = String(email || '').trim().toLowerCase();
+  const cleanEmail = stripControlChars(email || '', 180).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
     return res.status(400).json({ error: 'Please enter a valid email address.' });
   }
@@ -667,10 +702,10 @@ app.post('/api/newsletter/subscribe', (req, res) => {
         ? existingList[existingIdx].id
         : String(id || `sub_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`),
     email: cleanEmail,
-    name: String(name || (existingIdx >= 0 ? existingList[existingIdx].name : '') || '').trim(),
-    interestCategory: interestCategory || 'All Updates',
+    name: stripUnsafeHtmlTags(name || (existingIdx >= 0 ? existingList[existingIdx].name : '') || '', 120),
+    interestCategory: stripControlChars(interestCategory || 'All Updates', 80) || 'All Updates',
     status: 'active',
-    source: source || 'home_banner',
+    source: stripControlChars(source || 'home_banner', 80) || 'home_banner',
     subscribedAt:
       existingIdx >= 0
         ? existingList[existingIdx].subscribedAt
@@ -722,7 +757,7 @@ app.delete('/api/newsletter/subscribers/:id', authenticateToken, requireAdmin, (
 });
 
 // AI Marketing Copilot & Copywriter (Gemini 4 Hydrogen)
-app.post('/api/gemini/marketing', authenticateToken, requireAdmin, async (req, res) => {
+app.post('/api/gemini/marketing', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { objective, audience, campaignType, specialOffer } = req.body;
 
@@ -1180,19 +1215,20 @@ app.get('/api/mailer/logs', authenticateToken, requireAdmin, (_req, res) => {
   });
 });
 
-app.post('/api/notifications/deposit', authenticateToken, async (req, res) => {
+app.post('/api/notifications/deposit', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { email, name, currency, amount, usdEquivalent, txHash, newBalanceUsd } = req.body || {};
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
+    const cleanEmail = stripControlChars(email || '', 180).toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({ error: 'Valid recipient email is required for deposit alert.' });
     }
     const result = await sendDepositNotificationEmail({
-      email: email.trim(),
-      name: name ? String(name) : undefined,
-      currency: String(currency || 'USD'),
+      email: cleanEmail,
+      name: name ? stripControlChars(name, 120) : undefined,
+      currency: stripControlChars(currency || 'USD', 16),
       amount: Number(amount) || 0,
       usdEquivalent: Number(usdEquivalent) || Number(amount) || 0,
-      txHash: String(txHash || `0x${Date.now().toString(16)}`),
+      txHash: stripControlChars(txHash || `0x${Date.now().toString(16)}`, 140),
       newBalanceUsd: typeof newBalanceUsd === 'number' ? newBalanceUsd : undefined,
     });
     return res.json({
@@ -1611,6 +1647,24 @@ let serverScratchTiers: any[] = (() => {
 const serverWonPrizes: Map<string, any> = new Map();
 const serverUserNotifications: any[] = [];
 const serverDepositRequests: any[] = [];
+const serverSpotHoldings: Map<
+  string,
+  {
+    userId: string;
+    shares: number;
+    avgBuyPrice: number;
+    totalInvestedUsd: number;
+    lastUpdated: string;
+  }
+> = new Map();
+const serverEngagementClaims: Map<
+  string,
+  {
+    dateKey: string;
+    claimedUsdToday: number;
+    recentKeys: string[];
+  }
+> = new Map();
 
 function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   if (!raw || typeof raw !== 'object') return;
@@ -1689,6 +1743,34 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
         reconcileWalletFromDepositRecords(uid, serverWallets);
       }
     }
+    if (raw.spotHoldings && typeof raw.spotHoldings === 'object') {
+      serverSpotHoldings.clear();
+      for (const [uid, holding] of Object.entries(raw.spotHoldings)) {
+        const h = holding as any;
+        if (h && typeof h.shares === 'number' && h.shares > 0) {
+          serverSpotHoldings.set(uid, {
+            userId: uid,
+            shares: Number(h.shares.toFixed(4)),
+            avgBuyPrice: Number((Number(h.avgBuyPrice) || 316.07).toFixed(2)),
+            totalInvestedUsd: Number((Number(h.totalInvestedUsd) || 0).toFixed(2)),
+            lastUpdated: String(h.lastUpdated || new Date().toISOString()),
+          });
+        }
+      }
+    }
+    if (raw.engagementClaims && typeof raw.engagementClaims === 'object') {
+      serverEngagementClaims.clear();
+      for (const [uid, claim] of Object.entries(raw.engagementClaims)) {
+        const c = claim as any;
+        if (c && typeof c.dateKey === 'string') {
+          serverEngagementClaims.set(uid, {
+            dateKey: c.dateKey,
+            claimedUsdToday: Number((Number(c.claimedUsdToday) || 0).toFixed(4)),
+            recentKeys: Array.isArray(c.recentKeys) ? c.recentKeys.slice(0, 60) : [],
+          });
+        }
+      }
+    }
     if (raw.streakConfig && typeof raw.streakConfig === 'object') {
       serverStreakConfig = { ...DEFAULT_SERVER_STREAK_CONFIG, ...raw.streakConfig };
     }
@@ -1747,12 +1829,38 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   }
 })();
 
+// Credit verified $25 welcome free_win bonus server-side once when a referred user registers
+registerWelcomeReferralHook((refInfo) => {
+  if (!refInfo?.userId || !refInfo.referralCode) return;
+  creditVerifiedFreeWinBalance(refInfo.userId, 25, serverWallets);
+  serverUserNotifications.unshift({
+    id: `notif-ref-welcome-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: 'Welcome Referral Credit Activated',
+    message: '$25.00 referral service credit and 5 bonus wheel spins have been added to your vault.',
+    type: 'success',
+    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: refInfo.userId,
+    targetUserEmail: refInfo.email || '',
+    readBy: [],
+  });
+  persistServerGameAndCronState();
+});
+
 function buildFullServerSnapshot(): Record<string, any> {
   const existing = readServerAdminState();
   const validatorExport = exportValidatorState();
   const serverWalletsFreeWin: Record<string, number> = {};
   for (const [uid, w] of serverWallets.entries()) {
     serverWalletsFreeWin[uid] = w.freeWinUsd;
+  }
+  const spotHoldingsObj: Record<string, any> = {};
+  for (const [uid, h] of serverSpotHoldings.entries()) {
+    spotHoldingsObj[uid] = h;
+  }
+  const engagementClaimsObj: Record<string, any> = {};
+  for (const [uid, c] of serverEngagementClaims.entries()) {
+    engagementClaimsObj[uid] = c;
   }
   return {
     ...existing,
@@ -1765,6 +1873,8 @@ function buildFullServerSnapshot(): Record<string, any> {
     depositRequests: serverDepositRequests.slice(0, 300),
     transactionAudits: validatorExport.transactionAudits,
     serverWalletsFreeWin,
+    spotHoldings: spotHoldingsObj,
+    engagementClaims: engagementClaimsObj,
     investmentsList: Array.from(serverInvestments.values()).slice(0, 300),
     investmentActivities: serverInvestmentActivities.slice(0, 200),
     wonPrizesList: Array.from(serverWonPrizes.values()).slice(0, 100),
@@ -2202,11 +2312,22 @@ setInterval(() => {
 }, 86400000);
 
 // Cron Job REST API Endpoints
-app.get('/api/cron/status', (_req, res) => {
-  const investments = Array.from(serverInvestments.values());
-  const runningCount = investments.filter((i) => i.status === 'running').length;
-  const completedCount = investments.filter((i) => i.status === 'completed').length;
-  const totalStakedUsd = investments.reduce((acc, i) => acc + (i.status === 'running' ? i.amountInvestedUsd : 0), 0);
+app.get('/api/cron/status', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const isAdmin = caller?.role === 'admin';
+  const allInvestments = Array.from(serverInvestments.values());
+  const scopedInvestments = isAdmin
+    ? allInvestments
+    : caller?.id
+    ? allInvestments.filter((i) => i.userId === caller.id)
+    : [];
+
+  const runningCount = allInvestments.filter((i) => i.status === 'running').length;
+  const completedCount = allInvestments.filter((i) => i.status === 'completed').length;
+  const totalStakedUsd = allInvestments.reduce(
+    (acc, i) => acc + (i.status === 'running' ? i.amountInvestedUsd : 0),
+    0
+  );
 
   return res.json({
     active: cronActive,
@@ -2217,11 +2338,15 @@ app.get('/api/cron/status', (_req, res) => {
     completedCount,
     totalStakedUsd,
     jobs: serverCronJobs,
-    logs: serverCronLogs.slice(0, 30),
-    dispatchedEmails: getDispatchedEmailLogs().length > 0 ? getDispatchedEmailLogs().slice(0, 20) : serverDispatchedEmails.slice(0, 15),
-    investments,
+    logs: isAdmin ? serverCronLogs.slice(0, 30) : [],
+    dispatchedEmails: isAdmin
+      ? getDispatchedEmailLogs().length > 0
+        ? getDispatchedEmailLogs().slice(0, 20)
+        : serverDispatchedEmails.slice(0, 15)
+      : [],
+    investments: scopedInvestments,
     investmentActivities: serverInvestmentActivities.slice(0, 150),
-    settlementEvents: serverSettlementEvents.slice(0, 20),
+    settlementEvents: isAdmin ? serverSettlementEvents.slice(0, 20) : [],
   });
 });
 
@@ -2820,7 +2945,7 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
     });
   }
 
-  const referred = Boolean(caller?.referredBy || req.body?.isReferred);
+  const referred = Boolean(caller?.referredBy);
   const spinsAdded = referred ? 5 : 3;
   const nextTracker = {
     ...existing,
@@ -4309,8 +4434,16 @@ app.get('/api/security/transaction-audits', authenticateToken, requireAdmin, (re
 });
 
 // Investments Management API
-app.get('/api/investments', (_req, res) => {
-  return res.json(Array.from(serverInvestments.values()));
+app.get('/api/investments', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  if (!caller) {
+    return res.json([]);
+  }
+  const all = Array.from(serverInvestments.values());
+  if (caller.role === 'admin') {
+    return res.json(all);
+  }
+  return res.json(all.filter((inv) => inv.userId === caller.id));
 });
 
 app.get('/api/investments/activities', (_req, res) => {
@@ -4323,26 +4456,30 @@ app.post('/api/investments/activities', authenticateToken, (req, res) => {
   if (!activity || !activity.id || !activity.assetTitle) {
     return res.status(400).json({ error: 'Valid investment activity object is required.' });
   }
+  const isAdmin = caller?.role === 'admin';
   const existingIdx = serverInvestmentActivities.findIndex((a) => a.id === activity.id);
   const item: ServerInvestmentActivityItem = {
-    id: String(activity.id),
+    id: stripControlChars(activity.id, 120),
     type: activity.type || 'payout',
-    assetId: String(activity.assetId || 'pool-robotaxi'),
-    assetTitle: String(activity.assetTitle).slice(0, 180),
-    category: String(activity.category || inferActivityCategory(String(activity.assetTitle))).slice(0, 120),
-    amountUsd: Number(activity.amountUsd) || 0,
-    cryptoFormatted: activity.cryptoFormatted ? String(activity.cryptoFormatted).slice(0, 80) : undefined,
-    apyRate: typeof activity.apyRate === 'number' ? activity.apyRate : undefined,
-    timestamp: String(activity.timestamp || new Date().toISOString().replace('T', ' ').substring(0, 16)),
-    status: activity.status || 'confirmed',
-    txHash: String(activity.txHash || `0x${crypto.randomBytes(12).toString('hex')}`),
-    milestoneTitle: activity.milestoneTitle ? String(activity.milestoneTitle).slice(0, 180) : undefined,
-    notes: activity.notes ? String(activity.notes).slice(0, 400) : undefined,
-    userId: String(activity.userId || caller?.id || 'usr-apex-001'),
-    investmentId: activity.investmentId ? String(activity.investmentId) : undefined,
-    sourceCron: activity.sourceCron ? String(activity.sourceCron) : undefined,
+    assetId: stripControlChars(activity.assetId || 'pool-robotaxi', 120),
+    assetTitle: stripUnsafeHtmlTags(activity.assetTitle, 180),
+    category: stripUnsafeHtmlTags(activity.category || inferActivityCategory(String(activity.assetTitle)), 120),
+    amountUsd: Math.max(0, Number(activity.amountUsd) || 0),
+    cryptoFormatted: activity.cryptoFormatted ? stripControlChars(activity.cryptoFormatted, 80) : undefined,
+    apyRate: typeof activity.apyRate === 'number' ? Math.max(0, Math.min(200, activity.apyRate)) : undefined,
+    timestamp: stripControlChars(activity.timestamp || new Date().toISOString().replace('T', ' ').substring(0, 16), 40),
+    status: isAdmin ? activity.status || 'confirmed' : 'confirmed',
+    txHash: stripControlChars(activity.txHash || `0x${crypto.randomBytes(12).toString('hex')}`, 140),
+    milestoneTitle: activity.milestoneTitle ? stripUnsafeHtmlTags(activity.milestoneTitle, 180) : undefined,
+    notes: activity.notes ? stripUnsafeHtmlTags(activity.notes, 400) : undefined,
+    userId: isAdmin ? String(activity.userId || caller?.id) : String(caller?.id),
+    investmentId: activity.investmentId ? stripControlChars(activity.investmentId, 120) : undefined,
+    sourceCron: isAdmin && activity.sourceCron ? stripControlChars(activity.sourceCron, 80) : undefined,
   };
   if (existingIdx >= 0) {
+    if (!isAdmin && serverInvestmentActivities[existingIdx].userId !== caller?.id) {
+      return res.status(403).json({ error: 'Forbidden: cannot overwrite another user activity.' });
+    }
     serverInvestmentActivities[existingIdx] = item;
   } else {
     serverInvestmentActivities.unshift(item);
@@ -4353,34 +4490,142 @@ app.post('/api/investments/activities', authenticateToken, (req, res) => {
 });
 
 app.post('/api/investments/sync', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const isAdmin = caller?.role === 'admin';
   const { investments } = req.body || {};
+
   if (Array.isArray(investments)) {
     investments.forEach((inv: ServerInvestment) => {
-      if (!inv.id) return;
-      const existing = serverInvestments.get(inv.id);
+      if (!inv || !inv.id) return;
+      const cleanId = stripControlChars(inv.id, 120);
+      if (!cleanId) return;
+
+      const existing = serverInvestments.get(cleanId);
+      if (!isAdmin) {
+        if (existing && existing.userId !== caller?.id) {
+          return;
+        }
+        if (inv.userId && inv.userId !== caller?.id) {
+          return;
+        }
+      }
+
       // Preserve server-completed settlement state so client polling never reverts matured payouts
       if (existing && existing.capitalReturned && existing.status === 'completed') {
         return;
       }
-      const existingDays = typeof existing?.daysElapsed === 'number' ? existing.daysElapsed : 0;
-      const incomingDays = typeof inv.daysElapsed === 'number' ? inv.daysElapsed : 0;
-      const preserveServerProgress = Boolean(existing && existingDays > incomingDays);
-      serverInvestments.set(inv.id, {
-        ...existing,
-        ...inv,
-        daysElapsed: preserveServerProgress ? existingDays : incomingDays,
-        earnedDividendsUsd: preserveServerProgress
-          ? Math.max(Number(existing?.earnedDividendsUsd || 0), Number(inv.earnedDividendsUsd || 0))
-          : inv.earnedDividendsUsd,
-        status: preserveServerProgress ? existing?.status || inv.status : inv.status,
-        userId: inv.userId || existing?.userId || 'usr-apex-001',
-        userEmail: inv.userEmail || existing?.userEmail || 'alex.vance@apex-tesla.io',
-        userName: inv.userName || existing?.userName || 'Alex Vance',
-      });
+
+      if (isAdmin) {
+        const existingDays = typeof existing?.daysElapsed === 'number' ? existing.daysElapsed : 0;
+        const incomingDays = typeof inv.daysElapsed === 'number' ? inv.daysElapsed : 0;
+        const preserveServerProgress = Boolean(existing && existingDays > incomingDays);
+        serverInvestments.set(cleanId, {
+          ...existing,
+          ...inv,
+          id: cleanId,
+          daysElapsed: preserveServerProgress ? existingDays : incomingDays,
+          earnedDividendsUsd: preserveServerProgress
+            ? Math.max(Number(existing?.earnedDividendsUsd || 0), Number(inv.earnedDividendsUsd || 0))
+            : inv.earnedDividendsUsd,
+          status: preserveServerProgress ? existing?.status || inv.status : inv.status,
+          userId: inv.userId || existing?.userId || caller.id,
+          userEmail: inv.userEmail || existing?.userEmail || caller.email,
+          userName: inv.userName || existing?.userName || caller.name,
+        });
+      } else {
+        // Non-admin sync cannot inflate earnedDividendsUsd or forge capitalReturned
+        const amountInvested = existing
+          ? existing.amountInvestedUsd
+          : Math.max(50, Math.min(1000000, Number(inv.amountInvestedUsd) || 0));
+        const durationDays = existing
+          ? existing.durationDays
+          : Math.max(1, Math.min(1095, Number(inv.durationDays) || 30));
+        const apy = existing ? existing.apy : Math.max(0, Math.min(120, Number(inv.apy) || 12));
+        const totalExpectedRoiUsd = existing
+          ? existing.totalExpectedRoiUsd
+          : Number(((amountInvested * (apy / 100) * durationDays) / 365).toFixed(2));
+        const dailyRoiRate = existing
+          ? existing.dailyRoiRate
+          : Number((totalExpectedRoiUsd / durationDays).toFixed(2));
+
+        serverInvestments.set(cleanId, {
+          ...inv,
+          id: cleanId,
+          userId: caller.id,
+          userEmail: caller.email,
+          userName: caller.name,
+          poolTitle: stripUnsafeHtmlTags(inv.poolTitle || existing?.poolTitle || 'Fleet Staking Pool', 160),
+          amountInvestedUsd: amountInvested,
+          durationDays,
+          apy,
+          totalExpectedRoiUsd,
+          dailyRoiRate,
+          daysElapsed: existing ? existing.daysElapsed : 0,
+          earnedDividendsUsd: existing ? existing.earnedDividendsUsd : 0,
+          status: existing ? existing.status : 'running',
+          capitalReturned: existing ? existing.capitalReturned : false,
+          completedAt: existing?.completedAt,
+          certificateId: existing?.certificateId,
+        });
+      }
     });
     persistServerGameAndCronState();
   }
-  return res.json({ success: true, count: serverInvestments.size, investments: Array.from(serverInvestments.values()) });
+
+  const all = Array.from(serverInvestments.values());
+  const visible = isAdmin ? all : all.filter((i) => i.userId === caller?.id);
+  return res.json({ success: true, count: visible.length, investments: visible });
+});
+
+app.post('/api/investments/:id/unstake', authenticateToken, (req, res) => {
+  const { id } = req.params;
+  const caller = (req as any).user;
+  const inv = serverInvestments.get(id);
+  if (!inv) {
+    return res.status(404).json({ error: 'Investment position not found.' });
+  }
+  if (caller?.role !== 'admin' && inv.userId !== caller?.id) {
+    return res.status(403).json({ error: 'Forbidden: you do not own this investment position.' });
+  }
+  if (inv.status !== 'running' || inv.capitalReturned) {
+    return res.status(409).json({ error: 'This investment position is already settled or closed.' });
+  }
+
+  const penalty = Number((inv.amountInvestedUsd * 0.05).toFixed(2));
+  const principalRefund = Number(Math.max(0, inv.amountInvestedUsd - penalty).toFixed(2));
+  const dividendsRefund = Number(Math.max(0, inv.earnedDividendsUsd || 0).toFixed(2));
+  const totalRefund = Number((principalRefund + dividendsRefund).toFixed(2));
+
+  inv.status = 'completed';
+  inv.completedAt = new Date().toISOString();
+  inv.capitalReturned = true;
+
+  if (principalRefund > 0) {
+    registerVerifiedDepositRecord({
+      userId: inv.userId,
+      currency: 'USD',
+      amount: principalRefund,
+      usdEquivalent: principalRefund,
+      txHash: `UNSTAKE-${inv.id}-${Date.now()}`,
+      gatewayName: `Early Unstake Principal (${inv.poolTitle})`,
+      source: 'investment_maturity',
+      walletsMap: serverWallets,
+    });
+  }
+  const wallet =
+    dividendsRefund > 0
+      ? creditVerifiedFreeWinBalance(inv.userId, dividendsRefund, serverWallets)
+      : getOrInitServerWallet(inv.userId);
+
+  persistServerGameAndCronState();
+  return res.json({
+    success: true,
+    refundUsd: totalRefund,
+    principalRefund,
+    dividendsRefund,
+    investment: inv,
+    wallet,
+  });
 });
 
 app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (req, res) => {
@@ -4544,9 +4789,9 @@ app.post('/api/wallet/:userId/consume', authenticateToken, requireSelfOrAdmin, (
   return res.json({ success: true, wallet: validation.wallet, audit: validation.audit });
 });
 
-app.post('/api/wallet/:userId/credit', authenticateToken, requireSelfOrAdmin, (req, res) => {
+app.post('/api/wallet/:userId/credit', authenticateToken, requireAdmin, (req, res) => {
   const { userId } = req.params;
-  const { amountUsd, fundingType = 'free_win', reason = 'Verified credit' } = req.body || {};
+  const { amountUsd, fundingType = 'free_win', reason = 'Admin verified credit' } = req.body || {};
   const amt = Number(amountUsd) || 0;
   if (amt <= 0 || amt > 500000) {
     return res.status(400).json({ error: 'Valid positive amountUsd (<= 500,000) is required.' });
@@ -4558,7 +4803,7 @@ app.post('/api/wallet/:userId/credit', authenticateToken, requireSelfOrAdmin, (r
       currency: 'USD',
       amount: amt,
       usdEquivalent: amt,
-      gatewayName: String(reason).slice(0, 120),
+      gatewayName: stripControlChars(reason, 120),
       source: 'investment_maturity',
       walletsMap: serverWallets,
     });
@@ -4568,6 +4813,199 @@ app.post('/api/wallet/:userId/credit', authenticateToken, requireSelfOrAdmin, (r
   }
   persistServerGameAndCronState();
   return res.json({ success: true, wallet });
+});
+
+// Server-Authoritative TSLA Spot Stock Trading & Engagement Claim Endpoints
+app.get('/api/stocks/holding', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const holding = serverSpotHoldings.get(caller.id) || {
+    userId: caller.id,
+    shares: 0,
+    avgBuyPrice: 0,
+    totalInvestedUsd: 0,
+    lastUpdated: new Date().toISOString(),
+  };
+  return res.json({ success: true, holding });
+});
+
+app.post('/api/stocks/buy', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const usdAmount = Number(req.body?.usdAmount);
+  const sharePrice = Number(req.body?.sharePriceUsd) || 316.07;
+
+  if (!Number.isFinite(usdAmount) || usdAmount < 500 || usdAmount > 500000) {
+    return res.status(400).json({ error: 'Minimum TSLA spot buy is $500.00 USD (max $500,000).' });
+  }
+  if (!Number.isFinite(sharePrice) || sharePrice < 100 || sharePrice > 1500) {
+    return res.status(400).json({ error: 'Share price outside verified TSLA market band.' });
+  }
+
+  const sharesBought = Number((usdAmount / sharePrice).toFixed(4));
+  const validation = validateAndConsumePayment({
+    userId: caller.id,
+    category: 'stock_trade',
+    totalCostUsd: usdAmount,
+    expectedMinimumUsd: usdAmount,
+    requireDepositOnly: false,
+    notes: `TSLA Spot Buy (${sharesBought.toFixed(3)} shares @ $${sharePrice.toFixed(2)})`,
+    walletsMap: serverWallets,
+  });
+  if (!validation.ok) {
+    persistServerGameAndCronState();
+    return res.status(validation.statusCode).json({
+      error: validation.error,
+      code: validation.code,
+      wallet: validation.wallet,
+    });
+  }
+
+  const prev = serverSpotHoldings.get(caller.id) || {
+    userId: caller.id,
+    shares: 0,
+    avgBuyPrice: 0,
+    totalInvestedUsd: 0,
+    lastUpdated: new Date().toISOString(),
+  };
+  const nextShares = Number((prev.shares + sharesBought).toFixed(4));
+  const nextInvested = Number((prev.totalInvestedUsd + usdAmount).toFixed(2));
+  const nextHolding = {
+    userId: caller.id,
+    shares: nextShares,
+    avgBuyPrice: Number((nextInvested / nextShares).toFixed(2)),
+    totalInvestedUsd: nextInvested,
+    lastUpdated: new Date().toISOString(),
+  };
+  serverSpotHoldings.set(caller.id, nextHolding);
+  persistServerGameAndCronState();
+
+  return res.json({
+    success: true,
+    sharesBought,
+    holding: nextHolding,
+    wallet: validation.wallet,
+  });
+});
+
+app.post('/api/stocks/sell', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const sharesToSell = Number(req.body?.sharesToSell);
+  const sharePrice = Number(req.body?.sharePriceUsd) || 316.07;
+
+  if (!Number.isFinite(sharesToSell) || sharesToSell <= 0) {
+    return res.status(400).json({ error: 'Positive share quantity is required.' });
+  }
+  if (!Number.isFinite(sharePrice) || sharePrice < 100 || sharePrice > 1500) {
+    return res.status(400).json({ error: 'Share price outside verified TSLA market band.' });
+  }
+
+  const prev = serverSpotHoldings.get(caller.id);
+  if (!prev || prev.shares <= 0 || sharesToSell > prev.shares + 0.0001) {
+    return res.status(400).json({
+      error: `Insufficient verified TSLA holdings. Available: ${(prev?.shares || 0).toFixed(4)} shares.`,
+    });
+  }
+
+  const actualShares = Math.min(prev.shares, sharesToSell);
+  const proceeds = Number((actualShares * sharePrice).toFixed(2));
+  const remainingShares = Math.max(0, Number((prev.shares - actualShares).toFixed(4)));
+  const remainingInvested = remainingShares > 0 ? Number((prev.avgBuyPrice * remainingShares).toFixed(2)) : 0;
+
+  const nextHolding = {
+    userId: caller.id,
+    shares: remainingShares,
+    avgBuyPrice: remainingShares > 0 ? prev.avgBuyPrice : 0,
+    totalInvestedUsd: remainingInvested,
+    lastUpdated: new Date().toISOString(),
+  };
+  serverSpotHoldings.set(caller.id, nextHolding);
+  const wallet = creditVerifiedFreeWinBalance(caller.id, proceeds, serverWallets);
+  persistServerGameAndCronState();
+
+  return res.json({
+    success: true,
+    proceedsUsd: proceeds,
+    holding: nextHolding,
+    wallet,
+  });
+});
+
+app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const { actionType, rawBaseCents, actionKey } = req.body || {};
+  const allowedActions = new Set([
+    'read_article',
+    'like_article',
+    'comment_article',
+    'share_article',
+    'page_dwell',
+    'daily_streak',
+  ]);
+  if (!allowedActions.has(String(actionType))) {
+    return res.status(400).json({ error: 'Unsupported engagement action type.' });
+  }
+  const baseCents = Number(rawBaseCents);
+  if (!Number.isFinite(baseCents) || baseCents <= 0 || baseCents > 250) {
+    return res.status(400).json({ error: 'Engagement base reward outside permitted bounds.' });
+  }
+
+  const tierMultiplierMap: Record<string, number> = {
+    Standard: 1,
+    'Silver Ambassador': 1.25,
+    'Plaid Member': 1.5,
+    'Founders Club': 2,
+  };
+  const multiplier = tierMultiplierMap[String(caller?.tier || 'Standard')] || 1;
+  const todayKey = getUtcDateKey();
+  const ledger = serverEngagementClaims.get(caller.id) || {
+    dateKey: todayKey,
+    claimedUsdToday: 0,
+    recentKeys: [],
+  };
+  if (ledger.dateKey !== todayKey) {
+    ledger.dateKey = todayKey;
+    ledger.claimedUsdToday = 0;
+    ledger.recentKeys = [];
+  }
+
+  const cleanActionKey = actionKey ? stripControlChars(actionKey, 120) : '';
+  if (cleanActionKey && ledger.recentKeys.includes(cleanActionKey)) {
+    return res.json({
+      success: false,
+      alreadyClaimed: true,
+      awardedUsd: 0,
+      wallet: getOrInitServerWallet(caller.id),
+    });
+  }
+
+  const adminState = readServerAdminState();
+  const dailyCapUsd = Math.min(25, Math.max(1, Number((adminState as any)?.engagement_reward_config?.dailyCapUsd) || 10));
+  const rawUsd = Number(((baseCents * multiplier) / 100).toFixed(4));
+  const remainingUsd = Math.max(0, Number((dailyCapUsd - ledger.claimedUsdToday).toFixed(4)));
+  const awardedUsd = Number(Math.min(rawUsd, remainingUsd).toFixed(4));
+
+  if (awardedUsd <= 0) {
+    return res.json({
+      success: false,
+      dailyCapReached: true,
+      awardedUsd: 0,
+      wallet: getOrInitServerWallet(caller.id),
+    });
+  }
+
+  ledger.claimedUsdToday = Number((ledger.claimedUsdToday + awardedUsd).toFixed(4));
+  if (cleanActionKey) {
+    ledger.recentKeys = [cleanActionKey, ...ledger.recentKeys].slice(0, 60);
+  }
+  serverEngagementClaims.set(caller.id, ledger);
+  const wallet = creditVerifiedFreeWinBalance(caller.id, awardedUsd, serverWallets);
+  persistServerGameAndCronState();
+
+  return res.json({
+    success: true,
+    awardedUsd,
+    awardedCents: Number((awardedUsd * 100).toFixed(2)),
+    wallet,
+  });
 });
 
 app.post('/api/wallet/:userId/adjust', authenticateToken, requireAdmin, (req, res) => {
@@ -5259,6 +5697,8 @@ app.get('/api/orders', authenticateToken, (req, res) => {
 });
 
 app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const isAdmin = caller?.role === 'admin';
   const {
     userId,
     userName,
@@ -5267,11 +5707,18 @@ app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
     shippingAddress,
     paymentMethod,
     refundPolicyAccepted,
-  } = req.body;
+  } = req.body || {};
+
+  const effectiveUserId = isAdmin && userId ? String(userId) : String(caller?.id);
+  const effectiveUserName = isAdmin && userName ? stripUnsafeHtmlTags(userName, 120) : String(caller?.name || 'Apex Member');
+  const effectiveUserEmail = isAdmin && userEmail ? stripControlChars(userEmail, 180) : String(caller?.email || '');
 
   const vehicle = serverCarCatalog.get(vehicleId);
   if (!vehicle) {
     return res.status(404).json({ error: 'Vehicle not found.' });
+  }
+  if (!vehicle.inStock || vehicle.stockCount <= 0) {
+    return res.status(409).json({ error: 'Vehicle is currently out of stock.' });
   }
 
   if (!shippingAddress || !shippingAddress.street || !shippingAddress.city || !shippingAddress.zipCode) {
@@ -5282,34 +5729,37 @@ app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
     return res.status(400).json({ error: 'Customer must review and accept the 7-Day Money-Back Guarantee Refund Policy.' });
   }
 
+  const resolvedPaymentMethod = paymentMethod || 'vault_balance';
+  if (resolvedPaymentMethod !== 'vault_balance') {
+    return res.status(400).json({ error: 'Orders must be settled via verified vault balance.' });
+  }
+
   const shippingFeeUsd = vehicle.nationwideShippingFeeUsd || serverShippingSettings.flatFeeUsd;
   const totalUsd = vehicle.salePriceUsd + shippingFeeUsd;
 
   // Cross-reference vehicle + shipping payment against verified user deposit records & reconciled wallet
-  if (paymentMethod === 'vault_balance') {
-    const { clientDepositUsd, clientWalletUsd } = req.body || {};
-    const validation = validateAndConsumePayment({
-      userId: userId || 'usr-apex-001',
-      category: 'vehicle_order_shipping',
-      totalCostUsd: totalUsd,
-      expectedMinimumUsd: totalUsd,
-      requireDepositOnly: false,
-      clientClaimedDepositUsd: typeof clientDepositUsd === 'number' ? clientDepositUsd : undefined,
-      clientClaimedWalletUsd: typeof clientWalletUsd === 'number' ? clientWalletUsd : undefined,
-      notes: `Vehicle checkout & nationwide shipping ($${shippingFeeUsd} shipping + $${vehicle.salePriceUsd} vehicle) cross-referenced against deposit records.`,
-      walletsMap: serverWallets,
-    });
-    if (!validation.ok) {
-      persistServerGameAndCronState();
-      return res.status(validation.statusCode === 403 ? 403 : 402).json({
-        error: validation.error,
-        code: validation.code,
-        wallet: validation.wallet,
-        audit: validation.audit,
-      });
-    }
+  const { clientDepositUsd, clientWalletUsd } = req.body || {};
+  const validation = validateAndConsumePayment({
+    userId: effectiveUserId,
+    category: 'vehicle_order_shipping',
+    totalCostUsd: totalUsd,
+    expectedMinimumUsd: totalUsd,
+    requireDepositOnly: false,
+    clientClaimedDepositUsd: typeof clientDepositUsd === 'number' ? clientDepositUsd : undefined,
+    clientClaimedWalletUsd: typeof clientWalletUsd === 'number' ? clientWalletUsd : undefined,
+    notes: `Vehicle checkout & nationwide shipping ($${shippingFeeUsd} shipping + $${vehicle.salePriceUsd} vehicle) cross-referenced against deposit records.`,
+    walletsMap: serverWallets,
+  });
+  if (!validation.ok) {
     persistServerGameAndCronState();
+    return res.status(validation.statusCode === 403 ? 403 : 402).json({
+      error: validation.error,
+      code: validation.code,
+      wallet: validation.wallet,
+      audit: validation.audit,
+    });
   }
+  persistServerGameAndCronState();
 
   // Decrement stock
   if (vehicle.stockCount > 0) {
@@ -5323,22 +5773,28 @@ app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
 
   const order = {
     id: orderId,
-    userId: userId || 'usr-apex-001',
-    userName: userName || 'Alex Vance',
-    userEmail: userEmail || 'alex.vance@apex-tesla.io',
+    userId: effectiveUserId,
+    userName: effectiveUserName,
+    userEmail: effectiveUserEmail,
     vehicleId: vehicle.id,
     vehicleName: `Tesla ${vehicle.model} ${vehicle.trim}`,
     model: vehicle.model,
     trim: vehicle.trim,
     totalUsd,
     shippingFeeUsd,
-    shippingAddress,
+    shippingAddress: {
+      street: stripUnsafeHtmlTags(shippingAddress.street, 200),
+      city: stripUnsafeHtmlTags(shippingAddress.city, 100),
+      state: stripUnsafeHtmlTags(shippingAddress.state || '', 80),
+      zipCode: stripControlChars(shippingAddress.zipCode, 30),
+      country: stripUnsafeHtmlTags(shippingAddress.country || 'United States', 80),
+    },
     status: 'confirmed',
     trackingNumber,
     refundPolicyAccepted: true,
     orderedAt: new Date().toISOString(),
     vinAssigned,
-    paymentMethod: paymentMethod || 'vault_balance',
+    paymentMethod: resolvedPaymentMethod,
     deliveryEstimate: vehicle.deliveryEstimate,
   };
 
@@ -5349,59 +5805,38 @@ app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
     success: true,
     message: `Order #${orderId} confirmed! Tesla ${vehicle.model} is assigned for nationwide delivery. VIN: ${vinAssigned}`,
     order,
+    wallet: validation.wallet,
   });
 });
 
 // ============================================================================
-// MEDIA UPLOAD (JPG/PNG/WEBP LOGO, FAVICON, SLIDES, MP4/WEBM PROMO VIDEOS)
+// MEDIA UPLOAD (BINARY MAGIC-BYTE VALIDATED IMAGES/VIDEOS WITH ANTI-EXPLOIT GUARD)
 // ============================================================================
-app.post('/api/media/upload', authenticateToken, (req, res) => {
+app.post('/api/media/upload', uploadEndpointLimiter, authenticateToken, (req, res) => {
   try {
-    const { filename, dataUrl, base64Data: altDataUrl } = req.body || {};
+    const { filename, fileName, dataUrl, base64Data: altDataUrl } = req.body || {};
     const resolvedDataUrl = typeof dataUrl === 'string' ? dataUrl : altDataUrl;
-    if (!filename || !resolvedDataUrl || typeof resolvedDataUrl !== 'string') {
+    const resolvedFilename = String(filename || fileName || '').trim();
+    if (!resolvedFilename || !resolvedDataUrl || typeof resolvedDataUrl !== 'string') {
       return res.status(400).json({ error: 'filename and dataUrl are required.' });
     }
 
-    const match = resolvedDataUrl.match(/^data:([^;]+);base64,(.+)$/);
-    if (!match) {
-      return res.status(400).json({ error: 'Invalid base64 dataUrl payload.' });
+    const result = validateAndSaveSafeMedia({
+      uploadsDir,
+      filename: resolvedFilename,
+      dataUrl: resolvedDataUrl,
+    });
+
+    if (!result.ok) {
+      return res.status(result.statusCode).json({ error: result.error });
     }
-
-    const mimeType = match[1].toLowerCase();
-    const base64Data = match[2];
-    const allowedExtMap: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/jpg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-      'video/mp4': '.mp4',
-      'video/webm': '.webm',
-      'video/quicktime': '.mp4',
-    };
-
-    const inferredExt = allowedExtMap[mimeType];
-    if (!inferredExt) {
-      return res.status(400).json({
-        error: 'Unsupported media format. Upload JPG, PNG, WEBP images or MP4/WEBM videos.',
-      });
-    }
-
-    const cleanBase = path
-      .basename(String(filename), path.extname(String(filename)))
-      .replace(/[^a-zA-Z0-9_-]/g, '_')
-      .slice(0, 48);
-    const outName = `${cleanBase || 'media'}_${Date.now()}${inferredExt}`;
-    const outPath = path.join(uploadsDir, outName);
-
-    fs.writeFileSync(outPath, Buffer.from(base64Data, 'base64'));
-    const publicUrl = `/uploads/${outName}`;
 
     return res.json({
       success: true,
-      url: publicUrl,
-      mimeType,
-      filename: outName,
+      url: result.publicUrl,
+      mimeType: result.mimeType,
+      filename: result.outName,
+      sizeBytes: result.sizeBytes,
     });
   } catch (err: unknown) {
     const error = err as Error;
@@ -5474,10 +5909,14 @@ app.delete('/api/media/delete', authenticateToken, requireAdmin, (req, res) => {
   try {
     const filename = String(req.body?.filename || req.query?.filename || '').trim();
     const safeName = path.basename(filename);
-    if (!safeName || !fs.existsSync(uploadsDir)) {
+    if (!safeName || safeName === '.' || safeName === '..' || !fs.existsSync(uploadsDir)) {
       return res.status(400).json({ error: 'Invalid filename' });
     }
-    const targetPath = path.join(uploadsDir, safeName);
+    const resolvedUploadsRoot = path.resolve(uploadsDir);
+    const targetPath = path.resolve(resolvedUploadsRoot, safeName);
+    if (!targetPath.startsWith(resolvedUploadsRoot + path.sep)) {
+      return res.status(400).json({ error: 'Path traversal attempt blocked.' });
+    }
     if (fs.existsSync(targetPath)) {
       fs.unlinkSync(targetPath);
     }
@@ -5830,7 +6269,7 @@ ${blogPosts
 // ============================================================================
 // AI PROMOTIONAL SHORT VIDEO GENERATOR (GEMINI 4 HYDROGEN)
 // ============================================================================
-app.post('/api/gemini/generate-promo-video', authenticateToken, requireAdmin, async (req, res) => {
+app.post('/api/gemini/generate-promo-video', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
   try {
     const {
       topic = '2026 Tesla Cybertruck Cyberbeast & 28.5% APY Autonomous Fleet Yield',
@@ -6202,7 +6641,7 @@ function inferCountryFromRequest(req: express.Request, bodyCountry?: string, tim
   return 'United States';
 }
 
-app.post('/api/analytics/track', (req, res) => {
+app.post('/api/analytics/track', publicWriteLimiter, (req, res) => {
   try {
     const rawIp =
       (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
@@ -6210,7 +6649,7 @@ app.post('/api/analytics/track', (req, res) => {
       req.ip ||
       '127.0.0.1';
     const cleanIp = rawIp.replace(/^::ffff:/, '') === '127.0.0.1' || rawIp === '::1' ? '104.28.212.90' : rawIp.replace(/^::ffff:/, '');
-    const ua = String(req.headers['user-agent'] || '');
+    const ua = stripControlChars(req.headers['user-agent'] || '', 300);
     const parsedUa = parseUserAgentInfo(ua);
 
     const {
@@ -6229,21 +6668,21 @@ app.post('/api/analytics/track', (req, res) => {
 
     const entry: ServerVisitorLog = {
       id: `vis-${Date.now().toString(36)}-${Math.floor(Math.random() * 999)}`,
-      visitorId: String(visitorId || `anon-${Date.now().toString(36)}`),
+      visitorId: stripControlChars(visitorId || `anon-${Date.now().toString(36)}`, 100),
       ip: cleanIp,
       country: inferCountryFromRequest(req, country, timezone),
       deviceType: parsedUa.deviceType,
       mobileModel: parsedUa.mobileModel,
       browser: parsedUa.browser,
       os: parsedUa.os,
-      action: String(action),
-      pageTab: String(pageTab),
-      details: details ? String(details) : undefined,
-      userId: userId ? String(userId) : undefined,
-      userEmail: userEmail ? String(userEmail) : undefined,
-      userName: userName ? String(userName) : undefined,
-      screenSize: screenSize ? String(screenSize) : undefined,
-      referrer: referrer ? String(referrer) : undefined,
+      action: stripUnsafeHtmlTags(action, 120),
+      pageTab: stripControlChars(pageTab, 60),
+      details: details ? stripUnsafeHtmlTags(details, 260) : undefined,
+      userId: userId ? stripControlChars(userId, 100) : undefined,
+      userEmail: userEmail ? stripControlChars(userEmail, 160) : undefined,
+      userName: userName ? stripUnsafeHtmlTags(userName, 100) : undefined,
+      screenSize: screenSize ? stripControlChars(screenSize, 40) : undefined,
+      referrer: referrer ? stripUnsafeHtmlTags(referrer, 240) : undefined,
       timestamp: new Date().toISOString(),
     };
 

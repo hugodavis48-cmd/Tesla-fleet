@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 import { MediaAssetRecord, PageSeoMeta } from '../types';
 import {
   uploadBrandingMediaFile,
@@ -157,10 +158,11 @@ export const AdminSeoFaqManager: React.FC = () => {
   const refreshMediaLibrary = useCallback(async () => {
     setIsLoadingFiles(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const [fbAssets, serverRes] = await Promise.all([
         listFirebaseBrandingAssets(),
         fetch('/api/media/list', {
+          credentials: 'include',
           headers: tok ? { Authorization: `Bearer ${tok}` } : {},
         })
           .then((r) => (r.ok ? r.json() : { files: [] }))
@@ -317,9 +319,10 @@ export const AdminSeoFaqManager: React.FC = () => {
     try {
       await deleteBrandingMediaAsset(asset);
       if (asset.source === 'local_upload') {
-        const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+        const tok = getMemorySessionToken();
         await fetch(`/api/media/delete?filename=${encodeURIComponent(asset.name)}`, {
           method: 'DELETE',
+          credentials: 'include',
           headers: tok ? { Authorization: `Bearer ${tok}` } : {},
         }).catch(() => {});
       }

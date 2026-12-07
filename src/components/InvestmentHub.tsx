@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 import { INVESTMENT_POOLS } from '../data/mockData';
 import { InvestmentPool, AssetNotificationSettings, AssetAlertHistoryItem, InvestmentActivityItem } from '../types';
 import { AssetAlertsModal, PRESET_TARGETS } from './AssetAlertsModal';
@@ -211,9 +212,10 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
     // 2. Email Notification dispatch
     if (alertSettings.emailAlerts && alertSettings.targetEmail) {
       try {
-        const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+        const tok = getMemorySessionToken();
         await fetch('/api/mailer/asset-alert', {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             ...(tok ? { Authorization: `Bearer ${tok}` } : {}),

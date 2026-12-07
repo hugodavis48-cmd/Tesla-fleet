@@ -1,5 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import {
   AutoBlogConfig,
   BlogCategory,
@@ -431,14 +433,15 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
       reader.onload = async () => {
         const dataUrl = reader.result as string;
         try {
-          const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+          const tok = getMemorySessionToken();
           const res = await fetch('/api/media/upload', {
             method: 'POST',
+            credentials: 'include',
             headers: {
               'Content-Type': 'application/json',
               ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
             },
-            body: JSON.stringify({ fileName: file.name, dataUrl }),
+            body: JSON.stringify({ filename: file.name, dataUrl }),
           });
           if (res.ok) {
             const data = await res.json();
@@ -1031,7 +1034,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         {draft.contentImages.map((img, iIdx) => (
                           <div key={iIdx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-zinc-950 border border-zinc-800 rounded-xl p-2.5">
                             <img
-                              src={img.url}
+                              src={sanitizeDisplayUrl(img.url, '/img-cybertruck-awd.jpg')}
                               alt={img.alt || 'Inline figure'}
                               referrerPolicy="no-referrer"
                               onError={(e) => {
@@ -1289,7 +1292,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   >
                     <div className="flex items-start gap-3.5 min-w-0">
                       <img
-                        src={post.coverImageUrl}
+                        src={sanitizeDisplayUrl(post.coverImageUrl, '/img-cybertruck-awd.jpg')}
                         alt={post.title}
                         referrerPolicy="no-referrer"
                         onError={(e) => {
@@ -1354,7 +1357,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                             <>
                               <span>·</span>
                               <a
-                                href={post.sourceUrl}
+                                href={sanitizeDisplayUrl(post.sourceUrl, '#')}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="inline-flex items-center gap-1 text-red-400 hover:underline"
@@ -1528,7 +1531,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <div className="flex flex-col sm:flex-row gap-4 min-w-0 flex-1">
                         <div className="relative w-full sm:w-44 h-28 rounded-xl overflow-hidden bg-zinc-900 border border-zinc-800 shrink-0">
                           <img
-                            src={draftPost.coverImageUrl}
+                            src={sanitizeDisplayUrl(draftPost.coverImageUrl, '/img-cybertruck-awd.jpg')}
                             alt={draftPost.title}
                             referrerPolicy="no-referrer"
                             onError={(e) => {
@@ -1562,7 +1565,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                               <>
                                 <span className="text-zinc-600">·</span>
                                 <a
-                                  href={draftPost.sourceUrl}
+                                  href={sanitizeDisplayUrl(draftPost.sourceUrl, '#')}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="inline-flex items-center gap-1 text-cyan-400 hover:underline"
@@ -1949,7 +1952,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     return (
                       <div key={cand.id} className="py-3.5 flex flex-col sm:flex-row gap-3.5 items-start">
                         <img
-                          src={cand.imageUrl}
+                          src={sanitizeDisplayUrl(cand.imageUrl, '/img-cybertruck-awd.jpg')}
                           alt={cand.title}
                           referrerPolicy="no-referrer"
                           onError={(e) => {
@@ -2012,7 +2015,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                               Direct Publish
                             </button>
                             <a
-                              href={cand.url}
+                              href={sanitizeDisplayUrl(cand.url, '#')}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-red-400 hover:underline inline-flex items-center gap-1"

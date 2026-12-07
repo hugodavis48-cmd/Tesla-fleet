@@ -11,6 +11,16 @@ import {
   revokeUserSessionsInMongo,
   syncOrHydrateAuthWithMongo,
 } from './mongo.ts';
+import {
+  authBurstLimiter,
+  clearSessionCookie,
+  extractSessionTokenFromRequest,
+  getRequestClientIp,
+  isValidIdentifierParam,
+  sanitizeSafeHttpUrl,
+  setSessionCookie,
+  stripControlChars,
+} from './security.ts';
 
 export type AdminPrivilege =
   | 'super_admin'
@@ -79,6 +89,100 @@ export interface StoredUser {
 const usersDatabase: Map<string, StoredUser> = new Map();
 const sessionsDatabase: Map<string, ServerSession> = new Map();
 const AUTH_STORE_FILE = path.join(process.cwd(), '.apex_auth_sessions.json');
+let adminPasscodeClaimed = false;
+
+type WelcomeReferralHook = (params: { userId: string; email?: string; referralCode?: string }) => void;
+let welcomeReferralHook: WelcomeReferralHook | null = null;
+
+export function registerWelcomeReferralHook(hook: WelcomeReferralHook) {
+  welcomeReferralHook = hook;
+}
+
+// ============================================================================
+// BRUTE-FORCE & MULTIPLE PASSWORD ATTEMPT PROTECTION
+// ============================================================================
+const LOGIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes lockout
+const MAX_EMAIL_FAILED_ATTEMPTS = 5;
+const MAX_IP_FAILED_ATTEMPTS = 15;
+const MAX_PASSWORD_CHANGE_ATTEMPTS = 5;
+
+interface AttemptRecord {
+  count: number;
+  firstAttemptAt: number;
+  lockedUntil?: number;
+}
+
+const failedAttemptsByEmail = new Map<string, AttemptRecord>();
+const failedAttemptsByIp = new Map<string, AttemptRecord>();
+const failedPasswordChangeByUser = new Map<string, AttemptRecord>();
+
+function checkAttemptRecord(store: Map<string, AttemptRecord>, key: string): { locked: boolean; retryAfterSec: number } {
+  const rec = store.get(key);
+  if (!rec) return { locked: false, retryAfterSec: 0 };
+  const now = Date.now();
+  if (rec.lockedUntil && rec.lockedUntil > now) {
+    return { locked: true, retryAfterSec: Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000)) };
+  }
+  if (now - rec.firstAttemptAt > LOGIN_ATTEMPT_WINDOW_MS) {
+    store.delete(key);
+  }
+  return { locked: false, retryAfterSec: 0 };
+}
+
+function recordAttemptFailure(store: Map<string, AttemptRecord>, key: string, maxAttempts: number): {
+  lockedNow: boolean;
+  attemptsRemaining: number;
+  retryAfterSec: number;
+} {
+  const now = Date.now();
+  let rec = store.get(key);
+  if (!rec || now - rec.firstAttemptAt > LOGIN_ATTEMPT_WINDOW_MS) {
+    rec = { count: 0, firstAttemptAt: now };
+  }
+  rec.count += 1;
+  if (rec.count >= maxAttempts) {
+    rec.lockedUntil = now + LOGIN_LOCKOUT_MS;
+    store.set(key, rec);
+    return {
+      lockedNow: true,
+      attemptsRemaining: 0,
+      retryAfterSec: Math.ceil(LOGIN_LOCKOUT_MS / 1000),
+    };
+  }
+  store.set(key, rec);
+  return {
+    lockedNow: false,
+    attemptsRemaining: Math.max(0, maxAttempts - rec.count),
+    retryAfterSec: 0,
+  };
+}
+
+function getConfiguredAdminPasscode(): string {
+  return String(process.env.ADMIN_ACCESS_PASSCODE || '').trim();
+}
+
+function timingSafeCompareStrings(aStr: string, bStr: string): boolean {
+  const aHash = crypto.createHash('sha256').update(aStr).digest();
+  const bHash = crypto.createHash('sha256').update(bStr).digest();
+  return crypto.timingSafeEqual(aHash, bHash);
+}
+
+function validatePasswordStrength(password: string, minLen = 8): string | null {
+  if (!password || typeof password !== 'string') {
+    return 'Password is required.';
+  }
+  if (password.length < minLen) {
+    return `Password must be at least ${minLen} characters long.`;
+  }
+  if (password.length > 128) {
+    return 'Password must not exceed 128 characters.';
+  }
+  if (!/[a-zA-Z]/.test(password) || !/[0-9!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
+    return 'Password must include both letters and at least one number or special character.';
+  }
+  return null;
+}
 
 function persistAuthStore() {
   try {
@@ -90,6 +194,7 @@ function persistAuthStore() {
       }
     }
     const payload = {
+      adminPasscodeClaimed,
       users: Array.from(usersDatabase.values()),
       sessions: activeSessions.slice(-200),
       updatedAt: new Date().toISOString(),
@@ -104,9 +209,12 @@ function hydrateAuthStore() {
   try {
     if (!fs.existsSync(AUTH_STORE_FILE)) return;
     const raw = JSON.parse(fs.readFileSync(AUTH_STORE_FILE, 'utf-8'));
+    if (typeof raw.adminPasscodeClaimed === 'boolean') {
+      adminPasscodeClaimed = raw.adminPasscodeClaimed;
+    }
     if (Array.isArray(raw.users)) {
       for (const u of raw.users) {
-        if (u && u.email && !usersDatabase.has(String(u.email).toLowerCase())) {
+        if (u && u.email) {
           usersDatabase.set(String(u.email).toLowerCase(), u);
         }
       }
@@ -159,9 +267,10 @@ export function sanitizeUser(user: StoredUser, activeSessionToken?: string) {
     ? sessionsDatabase.get(activeSessionToken)
     : userSessions.find((s) => s.status === 'active');
 
-  const { passwordHash, passwordSalt, ...safeUser } = user;
+  const { passwordHash, passwordSalt, pin, ...safeUser } = user;
   return {
     ...safeUser,
+    pinSet: Boolean(user.pinSet || pin),
     activeSession: activeSession
       ? {
           id: activeSession.id,
@@ -185,11 +294,11 @@ export function sanitizeUser(user: StoredUser, activeSessionToken?: string) {
   };
 }
 
-// Pre-seed demo user accounts with securely hashed passwords
+// Pre-seed demo user accounts with runtime-generated cryptographic password hashes (no hardcoded credentials)
 function seedInitialUsers() {
   if (usersDatabase.size === 0) {
-    // 1. Alex Vance (Customer Demo)
-    const alexCreds = hashPassword('TeslaPlaid2026!');
+    // 1. Alex Vance (Customer Demo — accessible via passwordless POST /api/auth/demo-customer sandbox endpoint)
+    const alexCreds = hashPassword(crypto.randomBytes(24).toString('hex'));
     const alexUser: StoredUser = {
       id: 'usr-apex-001',
       name: 'Alex Vance',
@@ -205,7 +314,6 @@ function seedInitialUsers() {
       walletAddress: '0x9E218C4FaB06A4dD23c945b9E52aF3eA48972',
       twoFactorEnabled: true,
       pinSet: true,
-      pin: '1234',
       memberSince: 'March 2024',
       tier: 'Plaid Member',
       referralCode: 'APEX-ALEX-99',
@@ -238,22 +346,12 @@ function seedInitialUsers() {
     };
     usersDatabase.set(alexUser.email.toLowerCase(), alexUser);
 
-    // Initial session for Alex
-    const alexSessionToken = 'apex_sess_alex_demo_token_2026_secured';
-    sessionsDatabase.set(alexSessionToken, {
-      id: 'sess-01',
-      token: alexSessionToken,
-      userId: alexUser.id,
-      device: 'Chrome on macOS (Current)',
-      ip: '192.168.1.104',
-      loginAt: '2026-11-08 10:15:00',
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      lastActive: new Date().toISOString(),
-      status: 'active',
-    });
-
-    // 2. Admin Operations User (Root Super-Admin)
-    const adminCreds = hashPassword('AdminTesla2026!');
+    // 2. Admin Operations User (Root Super-Admin — uses ADMIN_ACCESS_PASSCODE env var or one-time /api/auth/admin/claim setup)
+    const initialAdminSecret = getConfiguredAdminPasscode() || crypto.randomBytes(32).toString('hex');
+    const adminCreds = hashPassword(initialAdminSecret);
+    if (getConfiguredAdminPasscode()) {
+      adminPasscodeClaimed = true;
+    }
     const adminUser: StoredUser = {
       id: 'usr-apex-admin-01',
       name: 'Admin Operations',
@@ -271,7 +369,6 @@ function seedInitialUsers() {
       walletAddress: '0xADMIN71C94Bf25aB24041b6F9E1314B15b1285cDFeB7c',
       twoFactorEnabled: true,
       pinSet: true,
-      pin: '9999',
       memberSince: 'January 2024',
       tier: 'Founders Club',
       referralCode: 'APEX-ADMIN-HQ',
@@ -282,7 +379,7 @@ function seedInitialUsers() {
     usersDatabase.set(adminUser.email.toLowerCase(), adminUser);
 
     // 3-10. Additional Global Demo Customers for Realistic Fleet & User Activity
-    const demoCustCreds = hashPassword('TeslaPlaid2026!');
+    const demoCustCreds = hashPassword(crypto.randomBytes(24).toString('hex'));
     const additionalDemoUsers: Array<{
       id: string;
       name: string;
@@ -462,10 +559,7 @@ export async function initAuthMongoStorage() {
 }
 
 export function getAuthenticatedUser(req: Request): StoredUser | null {
-  const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith('Bearer ')
-    ? authHeader.substring(7)
-    : (req.headers['x-session-token'] as string) || (req.query.token as string);
+  const token = extractSessionTokenFromRequest(req);
   if (!token) return null;
   const session = sessionsDatabase.get(token);
   if (!session || session.status !== 'active') return null;
@@ -480,10 +574,7 @@ export function getAuthenticatedUser(req: Request): StoredUser | null {
 
 // Session verification middleware
 export function authenticateToken(req: Request, res: Response, next: NextFunction) {
-  const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith('Bearer ')
-    ? authHeader.substring(7)
-    : (req.headers['x-session-token'] as string) || (req.query.token as string);
+  const token = extractSessionTokenFromRequest(req);
 
   if (!token) {
     return res.status(401).json({ error: 'Authentication required. No session token provided.' });
@@ -571,22 +662,17 @@ export function requireSelfOrAdmin(req: Request, res: Response, next: NextFuncti
 export const authRouter = Router();
 
 // 1. SIGN UP ENDPOINT
-authRouter.post('/signup', async (req: Request, res: Response) => {
+authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response) => {
   try {
     const { name, email, password, phone, bio, location, preferredServiceCenter, referralCode } = req.body;
 
-    if (!email || typeof email !== 'string' || !email.includes('@')) {
+    if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 200) {
       return res.status(400).json({ error: 'A valid email address is required.' });
     }
 
-    if (!password || typeof password !== 'string') {
-      return res.status(400).json({ error: 'Password is required.' });
-    }
-
-    if (password.length < 8) {
-      return res.status(400).json({
-        error: 'Password must be at least 8 characters long for security compliance.',
-      });
+    const passwordErr = validatePasswordStrength(password, 8);
+    if (passwordErr) {
+      return res.status(400).json({ error: passwordErr });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -601,8 +687,8 @@ authRouter.post('/signup', async (req: Request, res: Response) => {
     // Hash password with random salt
     const { salt, hash } = hashPassword(password);
 
-    const userName = name && typeof name === 'string' && name.trim().length > 0
-      ? name.trim()
+    const userName = name && typeof name === 'string' && stripControlChars(name, 120).length > 0
+      ? stripControlChars(name, 120)
       : normalizedEmail.split('@')[0].toUpperCase();
 
     const userCode = `APEX-${userName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 5).toUpperCase()}-${Math.floor(10 + Math.random() * 90)}`;
@@ -664,6 +750,11 @@ authRouter.post('/signup', async (req: Request, res: Response) => {
     persistAuthStore();
     void upsertUserInMongo(newUser);
     void upsertSessionInMongo(session);
+    setSessionCookie(req, res, token);
+
+    if (newUser.referredBy && welcomeReferralHook) {
+      welcomeReferralHook({ userId: newUser.id, email: newUser.email, referralCode: newUser.referredBy });
+    }
 
     // Dispatch SMTP registration welcome alert via .env SMTP mailer utility
     let emailNotificationStatus: string = 'queued';
@@ -702,7 +793,7 @@ authRouter.post('/signup', async (req: Request, res: Response) => {
 });
 
 // 1B. GOOGLE SOCIAL SIGN-UP / SIGN-IN ENDPOINT (Verifies Firebase Google ID Token)
-authRouter.post('/google', async (req: Request, res: Response) => {
+authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response) => {
   try {
     const { idToken, referralCode, location, preferredServiceCenter } = req.body;
 
@@ -820,6 +911,11 @@ authRouter.post('/google', async (req: Request, res: Response) => {
     persistAuthStore();
     void upsertUserInMongo(user);
     void upsertSessionInMongo(session);
+    setSessionCookie(req, res, token);
+
+    if (isNewUser && user.referredBy && welcomeReferralHook) {
+      welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
+    }
 
     let emailNotificationStatus: string | undefined;
     if (isNewUser) {
@@ -861,22 +957,103 @@ authRouter.post('/google', async (req: Request, res: Response) => {
   }
 });
 
-// 2. CUSTOMER LOGIN ENDPOINT (Strictly rejects admin accounts to keep portals separated)
-authRouter.post('/login', async (req: Request, res: Response) => {
+// 1C. PUBLIC SANDBOX DEMO CUSTOMER SESSION (Customer role ONLY, rate-limited, no hardcoded admin creds)
+authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response) => {
+  const demoUser = usersDatabase.get('alex.vance@apex-tesla.io');
+  if (!demoUser || demoUser.role !== 'customer') {
+    return res.status(404).json({ error: 'Demo customer profile is unavailable.' });
+  }
+
+  const token = generateToken();
+  const userAgent = String(req.headers['user-agent'] || 'Web Browser');
+  const clientIp = getRequestClientIp(req);
+
+  const session: ServerSession = {
+    id: `sess-demo-${Date.now()}`,
+    token,
+    userId: demoUser.id,
+    device: userAgent.includes('Mobile') ? 'Mobile Browser (Demo)' : 'Desktop Browser (Demo)',
+    ip: clientIp,
+    loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    lastActive: new Date().toISOString(),
+    status: 'active',
+  };
+
+  sessionsDatabase.set(token, session);
+  persistAuthStore();
+  void upsertSessionInMongo(session);
+  setSessionCookie(req, res, token);
+
+  return res.json({
+    success: true,
+    message: `Signed in to Demo Customer Sandbox (${demoUser.name}).`,
+    token,
+    user: sanitizeUser(demoUser, token),
+    session: {
+      id: session.id,
+      device: session.device,
+      ip: session.ip,
+      loginAt: session.loginAt,
+      expiresAt: session.expiresAt,
+    },
+  });
+});
+
+// 2. CUSTOMER LOGIN ENDPOINT (Strictly rejects admin accounts & enforces 5-attempt brute-force lockout)
+authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Both email and password are required.' });
+    }
+    if (password.length > 128) {
+      return res.status(400).json({ error: 'Invalid credentials length.' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const clientIp = getRequestClientIp(req);
+
+    const ipLock = checkAttemptRecord(failedAttemptsByIp, clientIp);
+    if (ipLock.locked) {
+      res.setHeader('Retry-After', String(ipLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Too many failed login attempts from your IP. Locked for ${Math.ceil(ipLock.retryAfterSec / 60)} minute(s).`,
+        code: 'BRUTE_FORCE_LOCKOUT',
+        retryAfterSeconds: ipLock.retryAfterSec,
+      });
+    }
+
+    const acctLock = checkAttemptRecord(failedAttemptsByEmail, `cust:${normalizedEmail}`);
+    if (acctLock.locked) {
+      res.setHeader('Retry-After', String(acctLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Account temporarily locked after repeated failed attempts. Retry in ${Math.ceil(acctLock.retryAfterSec / 60)} minute(s).`,
+        code: 'ACCOUNT_LOCKED',
+        retryAfterSeconds: acctLock.retryAfterSec,
+      });
+    }
+
     const user = usersDatabase.get(normalizedEmail);
 
     // Constant-time check or fail
     if (!user) {
       crypto.scryptSync(password, 'dummy_salt_for_timing', 64);
-      return res.status(401).json({ error: 'Invalid email or password combination.' });
+      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
+      const emailFail = recordAttemptFailure(failedAttemptsByEmail, `cust:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      if (emailFail.lockedNow) {
+        res.setHeader('Retry-After', String(emailFail.retryAfterSec));
+        return res.status(429).json({
+          error: 'Maximum login attempts reached (5). Account locked for 15 minutes.',
+          code: 'ACCOUNT_LOCKED',
+          retryAfterSeconds: emailFail.retryAfterSec,
+        });
+      }
+      return res.status(401).json({
+        error: `Invalid email or password combination. ${emailFail.attemptsRemaining} attempt(s) remaining before lockout.`,
+        attemptsRemaining: emailFail.attemptsRemaining,
+      });
     }
 
     // Strict separation: Admins must authenticate at the dedicated /admin portal
@@ -886,29 +1063,38 @@ authRouter.post('/login', async (req: Request, res: Response) => {
       });
     }
 
-    // Verify password
+    // Verify password strictly via scrypt hash
     const isMatch = verifyPassword(password, user.passwordSalt, user.passwordHash);
-
-    // Fallback support for public customer demo credentials
-    const isDemoMatch =
-      user.email === 'alex.vance@apex-tesla.io' &&
-      (password === '123456' || password === 'TeslaPlaid2026!');
-
-    if (!isMatch && !isDemoMatch) {
-      return res.status(401).json({ error: 'Invalid email or password combination.' });
+    if (!isMatch) {
+      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
+      const emailFail = recordAttemptFailure(failedAttemptsByEmail, `cust:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      if (emailFail.lockedNow) {
+        res.setHeader('Retry-After', String(emailFail.retryAfterSec));
+        return res.status(429).json({
+          error: 'Maximum password attempts reached (5). Account locked for 15 minutes.',
+          code: 'ACCOUNT_LOCKED',
+          retryAfterSeconds: emailFail.retryAfterSec,
+        });
+      }
+      return res.status(401).json({
+        error: `Invalid email or password combination. ${emailFail.attemptsRemaining} attempt(s) remaining before temporary lockout.`,
+        attemptsRemaining: emailFail.attemptsRemaining,
+      });
     }
+
+    // Successful auth clears failure counters
+    failedAttemptsByEmail.delete(`cust:${normalizedEmail}`);
 
     // Generate new active session
     const token = generateToken();
-    const userAgent = req.headers['user-agent'] || 'Web Browser';
-    const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    const userAgent = String(req.headers['user-agent'] || 'Web Browser');
 
     const session: ServerSession = {
       id: `sess-${Date.now()}`,
       token,
       userId: user.id,
       device: userAgent.includes('Mobile') ? 'Mobile Browser' : 'Desktop Device',
-      ip: clientIp.replace('::ffff:', ''),
+      ip: clientIp,
       loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       lastActive: new Date().toISOString(),
@@ -918,6 +1104,7 @@ authRouter.post('/login', async (req: Request, res: Response) => {
     sessionsDatabase.set(token, session);
     persistAuthStore();
     void upsertSessionInMongo(session);
+    setSessionCookie(req, res, token);
 
     return res.json({
       success: true,
@@ -938,21 +1125,132 @@ authRouter.post('/login', async (req: Request, res: Response) => {
   }
 });
 
-// 2B. DEDICATED ADMIN LOGIN ENDPOINT (/api/auth/admin/login)
-authRouter.post('/admin/login', async (req: Request, res: Response) => {
+// 2A. ADMIN SETUP STATUS & ONE-TIME FIRST-RUN ADMIN CREDENTIAL CLAIM
+authRouter.get('/admin/status', (_req: Request, res: Response) => {
+  const envConfigured = Boolean(getConfiguredAdminPasscode());
+  return res.json({
+    success: true,
+    envPasscodeConfigured: envConfigured,
+    adminPasscodeClaimed: envConfigured || adminPasscodeClaimed,
+    needsInitialSetup: !envConfigured && !adminPasscodeClaimed,
+    adminEmail: 'admin.ops@apex-tesla.io',
+  });
+});
+
+authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) => {
+  const envPasscode = getConfiguredAdminPasscode();
+  if (envPasscode || adminPasscodeClaimed) {
+    return res.status(403).json({
+      error: 'Administrator passcode has already been configured. Please sign in with your credentials.',
+    });
+  }
+
+  const { email, password } = req.body || {};
+  const targetEmail = (typeof email === 'string' && email.trim() ? email.trim() : 'admin.ops@apex-tesla.io').toLowerCase();
+  const rootAdmin = usersDatabase.get('admin.ops@apex-tesla.io');
+  if (!rootAdmin || targetEmail !== rootAdmin.email.toLowerCase()) {
+    return res.status(400).json({ error: 'Initial administrator claim applies to admin.ops@apex-tesla.io.' });
+  }
+
+  const pwError = validatePasswordStrength(password, 10);
+  if (pwError) {
+    return res.status(400).json({ error: pwError });
+  }
+
+  const { salt, hash } = hashPassword(password);
+  rootAdmin.passwordSalt = salt;
+  rootAdmin.passwordHash = hash;
+  adminPasscodeClaimed = true;
+
+  const token = generateToken();
+  const userAgent = String(req.headers['user-agent'] || 'Web Browser');
+  const clientIp = getRequestClientIp(req);
+  const session: ServerSession = {
+    id: `sess-adm-${Date.now()}`,
+    token,
+    userId: rootAdmin.id,
+    device: userAgent.includes('Mobile') ? 'Mobile Admin Console' : 'Desktop Admin Console',
+    ip: clientIp,
+    loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    lastActive: new Date().toISOString(),
+    status: 'active',
+  };
+
+  sessionsDatabase.set(token, session);
+  persistAuthStore();
+  void upsertUserInMongo(rootAdmin);
+  void upsertSessionInMongo(session);
+  setSessionCookie(req, res, token);
+
+  return res.json({
+    success: true,
+    message: 'Root Administrator password claimed and secured.',
+    token,
+    user: sanitizeUser(rootAdmin, token),
+    session: {
+      id: session.id,
+      device: session.device,
+      ip: session.ip,
+      loginAt: session.loginAt,
+      expiresAt: session.expiresAt,
+    },
+  });
+});
+
+// 2B. DEDICATED ADMIN LOGIN ENDPOINT (/api/auth/admin/login) with strict 5-attempt lockout
+authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
+    if (!email || !password || typeof email !== 'string' || typeof password !== 'string') {
       return res.status(400).json({ error: 'Admin email and password are required.' });
+    }
+    if (password.length > 128) {
+      return res.status(400).json({ error: 'Invalid credentials length.' });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    const clientIp = getRequestClientIp(req);
+
+    const ipLock = checkAttemptRecord(failedAttemptsByIp, clientIp);
+    if (ipLock.locked) {
+      res.setHeader('Retry-After', String(ipLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Too many failed administrator attempts from this IP. Locked for ${Math.ceil(ipLock.retryAfterSec / 60)} minute(s).`,
+        code: 'BRUTE_FORCE_LOCKOUT',
+        retryAfterSeconds: ipLock.retryAfterSec,
+      });
+    }
+
+    const acctLock = checkAttemptRecord(failedAttemptsByEmail, `adm:${normalizedEmail}`);
+    if (acctLock.locked) {
+      res.setHeader('Retry-After', String(acctLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Administrator portal locked after repeated failed attempts. Retry in ${Math.ceil(acctLock.retryAfterSec / 60)} minute(s).`,
+        code: 'ACCOUNT_LOCKED',
+        retryAfterSeconds: acctLock.retryAfterSec,
+      });
+    }
+
     const user = usersDatabase.get(normalizedEmail);
 
     if (!user) {
       crypto.scryptSync(password, 'dummy_salt_for_timing', 64);
-      return res.status(401).json({ error: 'Invalid administrator credentials.' });
+      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
+      const fail = recordAttemptFailure(failedAttemptsByEmail, `adm:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      if (fail.lockedNow) {
+        res.setHeader('Retry-After', String(fail.retryAfterSec));
+        return res.status(429).json({
+          error: 'Maximum administrator attempts reached (5). Locked for 15 minutes.',
+          code: 'ACCOUNT_LOCKED',
+          retryAfterSeconds: fail.retryAfterSec,
+        });
+      }
+      return res.status(401).json({
+        error: `Invalid administrator credentials. ${fail.attemptsRemaining} attempt(s) remaining before lockout.`,
+        attemptsRemaining: fail.attemptsRemaining,
+      });
     }
 
     if (user.role !== 'admin') {
@@ -961,25 +1259,43 @@ authRouter.post('/admin/login', async (req: Request, res: Response) => {
       });
     }
 
-    const isMatch = verifyPassword(password, user.passwordSalt, user.passwordHash);
-    const isSeededAdminMatch =
-      user.email === 'admin.ops@apex-tesla.io' &&
-      (password === 'admin123' || password === 'AdminTesla2026!');
-
-    if (!isMatch && !isSeededAdminMatch) {
-      return res.status(401).json({ error: 'Invalid administrator credentials.' });
+    const configuredPasscode = getConfiguredAdminPasscode();
+    let isMatch = false;
+    if (configuredPasscode && user.email.toLowerCase() === 'admin.ops@apex-tesla.io') {
+      // Configured ADMIN_ACCESS_PASSCODE overrides any seeded default passcode
+      isMatch = timingSafeCompareStrings(password, configuredPasscode);
+    } else {
+      isMatch = verifyPassword(password, user.passwordSalt, user.passwordHash);
     }
 
+    if (!isMatch) {
+      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
+      const fail = recordAttemptFailure(failedAttemptsByEmail, `adm:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      if (fail.lockedNow) {
+        res.setHeader('Retry-After', String(fail.retryAfterSec));
+        return res.status(429).json({
+          error: 'Maximum administrator password attempts reached (5). Account locked for 15 minutes.',
+          code: 'ACCOUNT_LOCKED',
+          retryAfterSeconds: fail.retryAfterSec,
+        });
+      }
+      return res.status(401).json({
+        error: `Invalid administrator credentials. ${fail.attemptsRemaining} attempt(s) remaining before lockout.`,
+        attemptsRemaining: fail.attemptsRemaining,
+      });
+    }
+
+    failedAttemptsByEmail.delete(`adm:${normalizedEmail}`);
+
     const token = generateToken();
-    const userAgent = req.headers['user-agent'] || 'Web Browser';
-    const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
+    const userAgent = String(req.headers['user-agent'] || 'Web Browser');
 
     const session: ServerSession = {
       id: `sess-adm-${Date.now()}`,
       token,
       userId: user.id,
       device: userAgent.includes('Mobile') ? 'Mobile Admin Console' : 'Desktop Admin Console',
-      ip: clientIp.replace('::ffff:', ''),
+      ip: clientIp,
       loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
       expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       lastActive: new Date().toISOString(),
@@ -989,6 +1305,7 @@ authRouter.post('/admin/login', async (req: Request, res: Response) => {
     sessionsDatabase.set(token, session);
     persistAuthStore();
     void upsertSessionInMongo(session);
+    setSessionCookie(req, res, token);
 
     return res.json({
       success: true,
@@ -1016,6 +1333,7 @@ authRouter.get('/me', authenticateToken, (req: Request, res: Response) => {
 
   return res.json({
     success: true,
+    token: session.token,
     user: sanitizeUser(user, session.token),
     session: {
       id: session.id,
@@ -1029,10 +1347,7 @@ authRouter.get('/me', authenticateToken, (req: Request, res: Response) => {
 
 // 4. LOGOUT ENDPOINT
 authRouter.post('/logout', (req: Request, res: Response) => {
-  const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith('Bearer ')
-    ? authHeader.substring(7)
-    : (req.headers['x-session-token'] as string);
+  const token = extractSessionTokenFromRequest(req);
 
   if (token && sessionsDatabase.has(token)) {
     const session = sessionsDatabase.get(token)!;
@@ -1040,6 +1355,7 @@ authRouter.post('/logout', (req: Request, res: Response) => {
     persistAuthStore();
     void upsertSessionInMongo(session);
   }
+  clearSessionCookie(req, res);
 
   return res.json({ success: true, message: 'Session successfully revoked and user logged out.' });
 });
@@ -1070,12 +1386,19 @@ authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
   const session = (req as any).session as ServerSession;
   const { name, phone, bio, location, preferredServiceCenter, avatar, themePreference } = req.body;
 
-  if (name && typeof name === 'string') user.name = name.trim();
-  if (phone !== undefined) user.phone = String(phone).trim();
-  if (bio !== undefined) user.bio = String(bio).trim();
-  if (location !== undefined) user.location = String(location).trim();
-  if (preferredServiceCenter !== undefined) user.preferredServiceCenter = String(preferredServiceCenter).trim();
-  if (avatar && typeof avatar === 'string') user.avatar = avatar.trim();
+  if (name && typeof name === 'string') user.name = stripControlChars(name, 120);
+  if (phone !== undefined) user.phone = stripControlChars(phone, 40);
+  if (bio !== undefined) user.bio = stripControlChars(bio, 500);
+  if (location !== undefined) user.location = stripControlChars(location, 120);
+  if (preferredServiceCenter !== undefined) {
+    user.preferredServiceCenter = stripControlChars(preferredServiceCenter, 160);
+  }
+  if (avatar && typeof avatar === 'string') {
+    const safeAvatar = sanitizeSafeHttpUrl(avatar, true);
+    if (safeAvatar) {
+      user.avatar = safeAvatar;
+    }
+  }
   if (themePreference === 'dark' || themePreference === 'light' || themePreference === 'blue') {
     user.themePreference = themePreference;
   }
@@ -1089,24 +1412,41 @@ authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
   });
 });
 
-// 7. CHANGE PASSWORD
-authRouter.put('/change-password', authenticateToken, (req: Request, res: Response) => {
+// 7. CHANGE PASSWORD (Protected with 5-attempt lockout on wrong current password)
+authRouter.put('/change-password', authenticateToken, authBurstLimiter, (req: Request, res: Response) => {
   const user = (req as any).user as StoredUser;
   const { currentPassword, newPassword } = req.body;
 
-  if (!currentPassword || !newPassword) {
+  if (!currentPassword || !newPassword || typeof currentPassword !== 'string' || typeof newPassword !== 'string') {
     return res.status(400).json({ error: 'Both current password and new password are required.' });
   }
+  if (currentPassword.length > 128) {
+    return res.status(400).json({ error: 'Invalid current password length.' });
+  }
 
-  if (newPassword.length < 8) {
-    return res.status(400).json({ error: 'New password must be at least 8 characters long.' });
+  const lockStatus = checkAttemptRecord(failedPasswordChangeByUser, user.id);
+  if (lockStatus.locked) {
+    res.setHeader('Retry-After', String(lockStatus.retryAfterSec));
+    return res.status(429).json({
+      error: `Password verification locked for ${Math.ceil(lockStatus.retryAfterSec / 60)} minute(s) after repeated wrong attempts.`,
+      retryAfterSeconds: lockStatus.retryAfterSec,
+    });
+  }
+
+  const pwError = validatePasswordStrength(newPassword, 8);
+  if (pwError) {
+    return res.status(400).json({ error: pwError });
   }
 
   const isCurrentValid = verifyPassword(currentPassword, user.passwordSalt, user.passwordHash);
   if (!isCurrentValid) {
-    return res.status(401).json({ error: 'Current password provided is incorrect.' });
+    const fail = recordAttemptFailure(failedPasswordChangeByUser, user.id, MAX_PASSWORD_CHANGE_ATTEMPTS);
+    return res.status(401).json({
+      error: `Current password provided is incorrect. ${fail.attemptsRemaining} attempt(s) remaining.`,
+    });
   }
 
+  failedPasswordChangeByUser.delete(user.id);
   const { salt, hash } = hashPassword(newPassword);
   user.passwordSalt = salt;
   user.passwordHash = hash;
@@ -1354,13 +1694,16 @@ authRouter.post(
       }
 
       if (!target) {
-        if (!normalizedEmail || !normalizedEmail.includes('@')) {
+        if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
           return res.status(404).json({ error: 'Target user email not found.' });
         }
-        const seedPass = typeof newPassword === 'string' && newPassword.length >= 8 ? newPassword : 'TeslaPlaid2026!';
-        const { salt, hash } = hashPassword(seedPass);
+        const pwErr = validatePasswordStrength(newPassword, 8);
+        if (pwErr) {
+          return res.status(400).json({ error: `New administrator account requires a valid password: ${pwErr}` });
+        }
+        const { salt, hash } = hashPassword(newPassword);
         target = {
-          id: userId || `usr-adm-${Date.now()}`,
+          id: isValidIdentifierParam(userId) ? String(userId) : `usr-adm-${Date.now()}`,
           name: (name && String(name).trim()) || normalizedEmail.split('@')[0],
           email: normalizedEmail,
           passwordHash: hash,

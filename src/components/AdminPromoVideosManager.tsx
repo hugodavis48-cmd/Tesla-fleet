@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 import { Film, Sparkles, Upload, Trash2, Eye, EyeOff, Play } from 'lucide-react';
 
 export const AdminPromoVideosManager: React.FC = () => {
@@ -27,9 +28,10 @@ export const AdminPromoVideosManager: React.FC = () => {
     if (!aiTopic.trim()) return;
     setIsGeneratingAi(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/gemini/generate-promo-video', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -67,9 +69,10 @@ export const AdminPromoVideosManager: React.FC = () => {
     const reader = new FileReader();
     reader.onload = async () => {
       try {
-        const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+        const tok = getMemorySessionToken();
         const res = await fetch('/api/media/upload', {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             ...(tok ? { Authorization: `Bearer ${tok}` } : {}),

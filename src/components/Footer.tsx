@@ -14,6 +14,7 @@ import {
 import { useApp } from '../context/AppContext';
 import { NewsletterSignup } from './NewsletterSignup';
 import { isTabEnabled } from '../lib/featureVisibility';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 
 interface FooterProps {
   onNavigate: (tab: string) => void;
@@ -104,7 +105,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 to-rose-700 p-0.5 overflow-hidden shrink-0">
                 <img
-                  src={seoSettings?.logoUrl || '/logo.jpg'}
+                  src={sanitizeDisplayUrl(seoSettings?.logoUrl, '/logo.jpg')}
                   alt={siteSettings.siteName}
                   referrerPolicy="no-referrer"
                   onError={(e) => {
@@ -153,9 +154,9 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                 {footerSocials.map((social) => (
                   <a
                     key={social.id}
-                    href={social.url}
+                    href={sanitizeDisplayUrl(social.url, '#')}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-red-500/50 text-zinc-300 hover:text-white transition flex items-center gap-1 text-[11px]"
                   >
                     <span>{social.name || social.label}</span>

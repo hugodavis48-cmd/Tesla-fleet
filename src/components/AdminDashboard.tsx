@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 import {
   Shield,
   Bot,
@@ -905,8 +906,9 @@ export const AdminDashboard: React.FC = () => {
   const fetchMailerLogs = React.useCallback(async () => {
     setIsLoadingMailerLogs(true);
     try {
-      const token = sessionToken || localStorage.getItem('apex_session_token');
+      const token = sessionToken || getMemorySessionToken();
       const res = await fetch('/api/mailer/logs', {
+        credentials: 'include',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       if (res.ok) {
@@ -1329,9 +1331,10 @@ export const AdminDashboard: React.FC = () => {
     setAdminCopilotResponse(null);
 
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/gemini/admin', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -1412,9 +1415,10 @@ export const AdminDashboard: React.FC = () => {
   const handleGenerateAiCopy = async () => {
     setIsGeneratingAiCopy(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/gemini/marketing', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -1486,9 +1490,10 @@ export const AdminDashboard: React.FC = () => {
   const handleGenerateAiBanner = async (sizeToUse: BannerSizeType) => {
     setIsGeneratingAiBanner(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/gemini/generate-banner', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -9989,9 +9994,10 @@ export const AdminDashboard: React.FC = () => {
                                   reader.onerror = reject;
                                   reader.readAsDataURL(file);
                                 });
-                                const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+                                const tok = getMemorySessionToken();
                                 const resp = await fetch('/api/media/upload', {
                                   method: 'POST',
+                                  credentials: 'include',
                                   headers: {
                                     'Content-Type': 'application/json',
                                     ...(tok ? { Authorization: `Bearer ${tok}` } : {}),

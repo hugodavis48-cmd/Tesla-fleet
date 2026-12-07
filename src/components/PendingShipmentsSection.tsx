@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 import { WonPrizeItem } from '../types';
 import {
   Truck,
@@ -390,8 +391,9 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
 
     setIsLookingUpTrack(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch(`/api/tracking/${encodeURIComponent(q)}`, {
+        credentials: 'include',
         headers: tok ? { Authorization: `Bearer ${tok}` } : {},
       });
       if (res.ok) {

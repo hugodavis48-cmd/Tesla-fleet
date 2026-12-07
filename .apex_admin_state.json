@@ -148,7 +148,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-06T23:22:56.365Z",
+  "updatedAt": "2026-12-07T00:17:19.829Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -4402,8 +4402,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-06T23:22:42.913Z",
-      "runsCount": 190,
+      "lastRunAt": "2026-12-07T00:17:19.828Z",
+      "runsCount": 188,
       "lastSummary": "Accrued $0.00 ROI; 0 matured."
     },
     {
@@ -4412,8 +4412,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-06T23:15:27.821Z",
-      "runsCount": 56,
+      "lastRunAt": "2026-12-07T00:04:48.633Z",
+      "runsCount": 57,
       "lastSummary": "Audited 2 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4422,8 +4422,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-06T23:20:42.915Z",
-      "runsCount": 125,
+      "lastRunAt": "2026-12-07T00:15:18.639Z",
+      "runsCount": 128,
       "lastSummary": "Audited 6 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4432,8 +4432,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-06T23:15:27.835Z",
-      "runsCount": 49,
+      "lastRunAt": "2026-12-07T00:15:18.644Z",
+      "runsCount": 51,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4442,9 +4442,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-06T23:20:42.922Z",
-      "runsCount": 148,
-      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.97)."
+      "lastRunAt": "2026-12-07T00:15:18.650Z",
+      "runsCount": 151,
+      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.03)."
     }
   ],
   "scratchTiers": [
@@ -6059,7 +6059,7 @@
   ],
   "serverWalletsFreeWin": {
     "usr-alex-001": 437.78,
-    "usr-apex-001": 765.32,
+    "usr-apex-001": 765.56,
     "usr-003": 0,
     "usr-004": 0,
     "usr-005": 0,
@@ -10035,5 +10035,7 @@
       "status": "pending",
       "submittedAt": "2026-11-25T01:08:38.521Z"
     }
-  ]
+  ],
+  "spotHoldings": {},
+  "engagementClaims": {}
 }

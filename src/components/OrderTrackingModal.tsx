@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 import { VehicleOrder, WonPrizeItem } from '../types';
 import {
   Truck,
@@ -92,8 +93,9 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
 
     setIsSearching(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch(`/api/tracking/${encodeURIComponent(rawQuery.trim())}`, {
+        credentials: 'include',
         headers: tok ? { Authorization: `Bearer ${tok}` } : {},
       });
       if (res.ok) {

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import {
   BannerImageMode,
   BannerSizeType,
@@ -617,9 +619,10 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
   const uploadOrEncodeImage = async (file: File): Promise<string> => {
     const dataUrl = await readFileAsDataUrl(file);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const resp = await fetch('/api/media/upload', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -682,7 +685,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
       return (
         <div className="w-full overflow-x-auto pb-2 flex flex-col items-center gap-2" style={{ perspective: '1200px' }}>
           <a
-            href={destUrl}
+            href={sanitizeDisplayUrl(destUrl, '#')}
             onClick={(e) => {
               e.preventDefault();
               if (onNavigate) onNavigate(banner.targetTab);
@@ -701,7 +704,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
             {activeImage && (
               <img
                 key={`${banner.id}-lb-${activeSlideIdx}-${activeImage}`}
-                src={activeImage}
+                src={sanitizeDisplayUrl(activeImage, '/promo-plaid.jpg')}
                 alt={banner.title}
                 referrerPolicy="no-referrer"
                 className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${slideImgTransitionClass}`}
@@ -754,7 +757,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
       return (
         <div className="w-full flex flex-col items-center gap-2 py-2" style={{ perspective: '1200px' }}>
           <a
-            href={destUrl}
+            href={sanitizeDisplayUrl(destUrl, '#')}
             onClick={(e) => {
               e.preventDefault();
               if (onNavigate) onNavigate(banner.targetTab);
@@ -773,7 +776,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
             {activeImage && (
               <img
                 key={`${banner.id}-sb-${activeSlideIdx}-${activeImage}`}
-                src={activeImage}
+                src={sanitizeDisplayUrl(activeImage, '/promo-plaid.jpg')}
                 alt={banner.title}
                 referrerPolicy="no-referrer"
                 className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${slideImgTransitionClass}`}
@@ -835,7 +838,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
     return (
       <div className="w-full flex flex-col items-center gap-2 py-2 overflow-x-auto" style={{ perspective: '1200px' }}>
         <a
-          href={destUrl}
+          href={sanitizeDisplayUrl(destUrl, '#')}
           onClick={(e) => {
             e.preventDefault();
             if (onNavigate) onNavigate(banner.targetTab);
@@ -854,7 +857,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
           {activeImage && (
             <img
               key={`${banner.id}-card-${activeSlideIdx}-${activeImage}`}
-              src={activeImage}
+              src={sanitizeDisplayUrl(activeImage, '/promo-plaid.jpg')}
               alt={banner.title}
               referrerPolicy="no-referrer"
               className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${slideImgTransitionClass}`}
@@ -1283,7 +1286,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                         }`}
                         title={item.label}
                       >
-                        <img src={item.url} alt={item.label} className="w-full h-full object-cover" />
+                        <img src={sanitizeDisplayUrl(item.url, '/promo-plaid.jpg')} alt={item.label} className="w-full h-full object-cover" />
                         {isSelected && (
                           <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-red-600 text-white flex items-center justify-center">
                             <Check className="w-2.5 h-2.5" />
@@ -1994,7 +1997,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                                 }`}
                                 title={g.label}
                               >
-                                <img src={g.url} alt={g.label} className="w-full h-full object-cover" />
+                                <img src={sanitizeDisplayUrl(g.url, '/promo-plaid.jpg')} alt={g.label} className="w-full h-full object-cover" />
                               </button>
                             ))}
                           </div>
@@ -2238,8 +2241,8 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                 <div className="relative aspect-[16/10] bg-black overflow-hidden">
                   {vid.videoType === 'uploaded' && vid.videoUrl ? (
                     <video
-                      src={vid.videoUrl}
-                      poster={vid.thumbnailUrl}
+                      src={sanitizeDisplayUrl(vid.videoUrl, '')}
+                      poster={sanitizeDisplayUrl(vid.thumbnailUrl, '/promo-plaid.jpg')}
                       controls
                       playsInline
                       onPlay={() => incrementPromoVideoView(vid.id)}
@@ -2249,7 +2252,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                     <>
                       <img
                         key={`${vid.id}-scene-${sceneIdx}`}
-                        src={activeScene?.bgImage || vid.thumbnailUrl}
+                        src={sanitizeDisplayUrl(activeScene?.bgImage || vid.thumbnailUrl, '/promo-plaid.jpg')}
                         alt={vid.title}
                         referrerPolicy="no-referrer"
                         className={`w-full h-full object-cover transition-transform duration-[3000ms] ${

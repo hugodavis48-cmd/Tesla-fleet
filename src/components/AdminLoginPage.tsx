@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import {
   Shield,
@@ -12,53 +12,76 @@ import {
   ShieldCheck,
   KeyRound,
   UserCheck,
-  Copy,
-  Check,
-  ArrowRight,
-  Sparkles,
+  User as UserIcon,
 } from 'lucide-react';
 
 interface AdminLoginPageProps {
   onReturnHome: () => void;
 }
 
-const ROOT_ADMIN_EMAIL = 'admin.ops@apex-tesla.io';
-const ROOT_ADMIN_PASS = 'AdminTesla2026!';
-
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) => {
-  const { adminLogin, currentUser, logout } = useApp();
-  const [email, setEmail] = useState('');
+  const { adminLogin, claimInitialAdmin, currentUser, logout } = useApp();
+  const [email, setEmail] = useState('admin.ops@apex-tesla.io');
+  const [name, setName] = useState('Marcus Sterling (Apex Ops)');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [checkingSetup, setCheckingSetup] = useState(true);
+  const [needsInitialSetup, setNeedsInitialSetup] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [copiedField, setCopiedField] = useState<'email' | 'password' | null>(null);
 
-  const handleCopy = (field: 'email' | 'password', value: string) => {
-    navigator.clipboard.writeText(value).catch(() => {});
-    setCopiedField(field);
-    setTimeout(() => setCopiedField(null), 1800);
-  };
-
-  const handleFillAdminDemo = () => {
-    setEmail(ROOT_ADMIN_EMAIL);
-    setPassword(ROOT_ADMIN_PASS);
-    setErrorMessage(null);
-  };
-
-  const handleInstantAdminLogin = async () => {
-    setErrorMessage(null);
-    setIsLoading(true);
-    const result = await adminLogin(ROOT_ADMIN_EMAIL, ROOT_ADMIN_PASS);
-    setIsLoading(false);
-    if (!result.success) {
-      setErrorMessage(result.error || 'Access denied. Invalid administrator credentials.');
-    }
-  };
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/admin/status', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active) return;
+        setNeedsInitialSetup(Boolean(data?.needsInitialSetup));
+        if (data?.primaryAdminEmail) {
+          setEmail(String(data.primaryAdminEmail));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setCheckingSetup(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (needsInitialSetup) {
+      if (!email.trim() || !password) {
+        setErrorMessage('Administrator email and a strong password are required.');
+        return;
+      }
+      if (password.length < 8 || !/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
+        setErrorMessage('Password must be at least 8 characters and include letters and numbers.');
+        return;
+      }
+      if (password !== confirmPassword) {
+        setErrorMessage('Password confirmation does not match.');
+        return;
+      }
+
+      setIsLoading(true);
+      const result = await claimInitialAdmin({
+        email: email.trim(),
+        password,
+        name: name.trim() || undefined,
+      });
+      setIsLoading(false);
+
+      if (!result.success) {
+        setErrorMessage(result.error || 'Failed to initialize administrator credentials.');
+      }
+      return;
+    }
 
     if (!email.trim() || !password) {
       setErrorMessage('Administrator email and password are required.');
@@ -105,10 +128,12 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) 
             </div>
             <div>
               <h1 className="font-heading font-black text-xl text-white tracking-tight">
-                Executive Admin Sign In
+                {needsInitialSetup ? 'Initialize Root Admin' : 'Executive Admin Sign In'}
               </h1>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Authorized personnel only. Customer logins are not permitted on this URL.
+                {needsInitialSetup
+                  ? 'Set your private administrator password to claim the /admin gateway.'
+                  : 'Authorized personnel only. Customer logins are not permitted on this URL.'}
               </p>
             </div>
           </div>
@@ -149,129 +174,130 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) 
             </div>
           )}
 
-          {/* Admin Credentials Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
-                Administrator Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3.5 top-3 text-zinc-500" />
-                <input
-                  type="email"
-                  required
-                  autoComplete="username"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin.ops@apex-tesla.io"
-                  className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
-                />
-              </div>
+          {checkingSetup ? (
+            <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-zinc-400">
+              <Loader2 className="w-5 h-5 animate-spin text-amber-400" />
+              <span>Checking administrator gateway security status...</span>
             </div>
-
-            <div>
-              <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
-                Administrator Password
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-zinc-500" />
-                <input
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter executive password"
-                  className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-3 text-zinc-400 hover:text-white cursor-pointer"
-                  title={showPassword ? 'Hide password' : 'Show password'}
-                >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-heading font-black text-sm shadow-lg shadow-amber-950/40 flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verifying Admin Clearance...</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Unlock Executive Admin Suite</span>
-                </>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {needsInitialSetup && (
+                <div>
+                  <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
+                    Administrator Display Name
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 absolute left-3.5 top-3 text-zinc-500" />
+                    <input
+                      type="text"
+                      required
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Marcus Sterling (Apex Ops)"
+                      className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+                </div>
               )}
-            </button>
-          </form>
 
-          {/* Displayed Admin Demo Login Details Card */}
-          <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-amber-500/30 space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
               <div>
-                <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Admin Demo Login Details</span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono uppercase">
-                    Root Super-Admin
-                  </span>
-                </p>
-                <p className="text-[10px] text-zinc-400">
-                  Copy, auto-fill, or instant sign in with executive demo credentials below
-                </p>
+                <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
+                  Administrator Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3.5 top-3 text-zinc-500" />
+                  <input
+                    type="email"
+                    required
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="admin.ops@apex-tesla.io"
+                    className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
+                  />
+                </div>
               </div>
+
+              <div>
+                <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
+                  {needsInitialSetup ? 'Set Private Admin Password' : 'Administrator Password'}
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-zinc-500" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete={needsInitialSetup ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={
+                      needsInitialSetup
+                        ? 'Minimum 8 characters with letters & numbers'
+                        : 'Enter executive password or ADMIN_ACCESS_PASSCODE'
+                    }
+                    className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-10 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3 top-3 text-zinc-400 hover:text-white cursor-pointer"
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              {needsInitialSetup && (
+                <div>
+                  <label className="text-xs font-semibold text-zinc-300 block mb-1.5">
+                    Confirm Admin Password
+                  </label>
+                  <div className="relative">
+                    <KeyRound className="w-4 h-4 absolute left-3.5 top-3 text-zinc-500" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Re-enter your private password"
+                      className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
+                    />
+                  </div>
+                </div>
+              )}
+
               <button
-                type="button"
-                onClick={handleFillAdminDemo}
-                className="text-[10px] font-semibold px-2.5 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 border border-amber-500/30 shrink-0 cursor-pointer"
+                type="submit"
+                disabled={isLoading}
+                className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black font-heading font-black text-sm shadow-lg shadow-amber-950/40 flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
               >
-                Auto-Fill
+                {isLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>{needsInitialSetup ? 'Activating Root Gateway...' : 'Verifying Admin Clearance...'}</span>
+                  </>
+                ) : (
+                  <>
+                    <ShieldCheck className="w-4 h-4" />
+                    <span>
+                      {needsInitialSetup ? 'Set Password & Unlock /admin' : 'Unlock Executive Admin Suite'}
+                    </span>
+                  </>
+                )}
               </button>
-            </div>
+            </form>
+          )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
-              <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800">
-                <span className="text-zinc-200 truncate">{ROOT_ADMIN_EMAIL}</span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('email', ROOT_ADMIN_EMAIL)}
-                  className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                  title="Copy admin email"
-                >
-                  {copiedField === 'email' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-              <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800">
-                <span className="text-zinc-200 truncate">{ROOT_ADMIN_PASS}</span>
-                <button
-                  type="button"
-                  onClick={() => handleCopy('password', ROOT_ADMIN_PASS)}
-                  className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                  title="Copy admin password"
-                >
-                  {copiedField === 'password' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleInstantAdminLogin}
-              disabled={isLoading}
-              className="w-full py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-amber-500/40 text-amber-300 hover:text-amber-200 text-xs font-bold transition flex items-center justify-between cursor-pointer disabled:opacity-50"
-            >
-              <span>Instant Sign In as Root Super-Admin</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+          <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-1.5 text-[11px] text-zinc-400">
+            <p className="font-semibold text-zinc-200 flex items-center gap-1.5">
+              <Lock className="w-3.5 h-3.5 text-amber-400" />
+              <span>Brute-Force & Passcode Protection Active</span>
+            </p>
+            <p className="leading-relaxed">
+              Accounts lock automatically for 15 minutes after 5 failed attempts. You may also configure a fallback <code className="text-amber-300">ADMIN_ACCESS_PASSCODE</code> in environment Secrets.
+            </p>
           </div>
 
           <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-500 font-mono">
@@ -279,7 +305,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) 
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
               <span>RBAC Privilege Enforcement</span>
             </span>
-            <span>/api/auth/admin/login</span>
+            <span>HttpOnly Cookie + scrypt</span>
           </div>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { isTabEnabled } from '../lib/featureVisibility';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import {
   Zap,
   Wallet,
@@ -251,7 +252,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         >
           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-red-600 via-rose-600 to-red-800 p-0.5 shadow-lg shadow-red-900/40 group-hover:scale-105 transition overflow-hidden shrink-0">
             <img
-              src={seoSettings?.logoUrl || '/logo.jpg'}
+              src={sanitizeDisplayUrl(seoSettings?.logoUrl, '/logo.jpg')}
               alt={siteSettings.siteName}
               referrerPolicy="no-referrer"
               onError={(e) => {
@@ -403,7 +404,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           {/* WhatsApp VIP Concierge Quick Link */}
           {whatsappChannel && (
             <a
-              href={whatsappUrl}
+              href={sanitizeDisplayUrl(whatsappUrl, '#')}
               target="_blank"
               rel="noopener noreferrer"
               className="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-950/40 border border-emerald-500/30 hover:border-emerald-500/60 text-emerald-300 hover:text-emerald-200 text-xs font-semibold transition"
@@ -439,7 +440,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 aria-label="User account and settings menu"
               >
                 <img
-                  src={currentUser.avatar}
+                  src={sanitizeDisplayUrl(currentUser.avatar, '/logo.jpg')}
                   alt={currentUser.name}
                   referrerPolicy="no-referrer"
                   onError={(e) => {
@@ -872,7 +873,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   ) : (
                     <div className="px-3 pt-2 text-[11px] text-zinc-500 text-center">
-                      Need help? <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline">Chat VIP WhatsApp</a>
+                      Need help? <a href={sanitizeDisplayUrl(whatsappUrl, '#')} target="_blank" rel="noopener noreferrer" className="text-emerald-400 hover:underline">Chat VIP WhatsApp</a>
                     </div>
                   )}
                 </div>
@@ -1006,7 +1007,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     >
                       <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-red-600 via-rose-600 to-red-800 p-0.5 overflow-hidden shrink-0">
                         <img
-                          src={seoSettings?.logoUrl || '/logo.jpg'}
+                          src={sanitizeDisplayUrl(seoSettings?.logoUrl, '/logo.jpg')}
                           alt={siteSettings.siteName}
                           referrerPolicy="no-referrer"
                           onError={(e) => {
@@ -1060,7 +1061,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-3 min-w-0">
                             <img
-                              src={currentUser.avatar}
+                              src={sanitizeDisplayUrl(currentUser.avatar, '/logo.jpg')}
                               alt={currentUser.name}
                               referrerPolicy="no-referrer"
                               onError={(e) => {
@@ -1459,7 +1460,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }`}
                   >
                     <a
-                      href={whatsappUrl}
+                      href={sanitizeDisplayUrl(whatsappUrl, '#')}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="min-h-[44px] px-3.5 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-emerald-300 font-semibold text-xs flex items-center gap-2"

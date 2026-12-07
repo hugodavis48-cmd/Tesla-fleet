@@ -42,6 +42,7 @@ import {
   setAudioFeedbackEnabled,
 } from '../lib/audioFeedback';
 import { normalizeFeatureToggles } from '../lib/featureVisibility';
+import { getMemorySessionToken, setMemorySessionToken } from '../lib/sessionMemory';
 import {
   CryptoCurrency,
   ProductItem,
@@ -188,7 +189,13 @@ interface AppContextType {
   sessionToken: string | null;
   activeSession: UserSession | null;
   login: (email: string, password?: string) => Promise<boolean>;
+  demoCustomerLogin: () => Promise<boolean>;
   adminLogin: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  claimInitialAdmin: (payload: {
+    email: string;
+    password: string;
+    name?: string;
+  }) => Promise<{ success: boolean; error?: string }>;
   register: (
     name: string,
     email: string,
@@ -1721,7 +1728,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   const [balances, setBalances] = useState<WalletBalances>(() => {
-    const hasSession = Boolean(localStorage.getItem('apex_user') && localStorage.getItem('apex_session_token'));
+    const hasSession = Boolean(localStorage.getItem('apex_user'));
     if (!hasSession) {
       return { usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 };
     }
@@ -1751,7 +1758,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [lastCheckoutTransaction, setLastCheckoutTransaction] = useState<Transaction | null>(null);
 
   const [availableSpins, setAvailableSpins] = useState<number>(() => {
-    const hasSession = Boolean(localStorage.getItem('apex_user') && localStorage.getItem('apex_session_token'));
+    const hasSession = Boolean(localStorage.getItem('apex_user'));
     if (!hasSession) return 0;
     const saved = localStorage.getItem('apex_available_spins_v1');
     const parsed = saved ? Number(saved) : 0;
@@ -2643,10 +2650,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     localStorage.setItem('apex_smtp', JSON.stringify(smtpConfig));
-    const tok = localStorage.getItem('apex_session_token');
+    const tok = getMemorySessionToken();
     if (currentUser?.role === 'admin' && tok) {
       fetch('/api/mailer/config', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
         body: JSON.stringify({ smtpConfig }),
       }).catch(() => {});
@@ -2875,10 +2883,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch {
         // ignore storage quota errors
       }
-      const tok = localStorage.getItem('apex_session_token');
+      const tok = getMemorySessionToken();
       if (tok) {
         fetch('/api/investments/activities', {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${tok}`,
@@ -2911,7 +2920,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     : 0;
 
   const getAuthHeaders = useCallback((includeJson = true): Record<string, string> => {
-    const tok = localStorage.getItem('apex_session_token');
+    const tok = getMemorySessionToken();
     return {
       ...(includeJson ? { 'Content-Type': 'application/json' } : {}),
       ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -3184,11 +3193,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [businessCertificates]);
 
   useEffect(() => {
-    const tok = localStorage.getItem('apex_session_token');
-    if (currentUser?.role === 'admin' && tok) {
+    const tok = getMemorySessionToken();
+    if (currentUser?.role === 'admin') {
       fetch('/api/seo/sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` },
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+        },
         body: JSON.stringify({ seoSettings, sitemapEntries, rssFeedItems }),
       }).catch(() => {});
     }
@@ -3720,10 +3733,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       userName: currentUser?.name || 'Alex Vance',
     }));
 
-    const tok = localStorage.getItem('apex_session_token');
+    const tok = getMemorySessionToken();
     const syncPromise = tok
       ? fetch('/api/investments/sync', {
           method: 'POST',
+          credentials: 'include',
           headers: getAuthHeaders(),
           body: JSON.stringify({ investments: syncPayload }),
         }).catch(() => {})
@@ -3731,7 +3745,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     syncPromise
       .finally(() => {
-        fetch('/api/cron/status')
+        fetch('/api/cron/status', { credentials: 'include' })
           .then((res) => (res.ok ? res.json() : null))
           .then((status) => {
             if (status) {
@@ -3802,7 +3816,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Hydrate authenticated user's Daily Streak state, Spin Tracker, Won Prizes & Authoritative Wallet Ledger when logged in
   useEffect(() => {
-    const tok = localStorage.getItem('apex_session_token');
+    const tok = getMemorySessionToken() || sessionToken;
     if (!currentUser?.id || !tok) return;
     const headers = getAuthHeaders(false);
 
@@ -3920,35 +3934,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentUser?.id, currentUser?.role, getAuthHeaders, applyServerWallet]);
 
   const [sessionToken, setSessionToken] = useState<string | null>(() => {
-    return localStorage.getItem('apex_session_token') || null;
+    return getMemorySessionToken();
   });
 
-  // Verify and fetch session on startup
+  // Verify and hydrate session from HttpOnly cookie or in-memory token on startup
   useEffect(() => {
-    const token = sessionToken || localStorage.getItem('apex_session_token');
-    if (!token) return;
+    try {
+      localStorage.removeItem('apex_session_token');
+    } catch {
+      // ignore
+    }
+    const token = getMemorySessionToken() || sessionToken;
 
     fetch('/api/auth/me', {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then(async (res) => {
         if (res.status === 401) {
-          localStorage.removeItem('apex_session_token');
           localStorage.removeItem('apex_user');
           localStorage.removeItem('apex_balances');
           localStorage.removeItem('apex_available_spins_v1');
+          setMemorySessionToken(null);
           setSessionToken(null);
           setCurrentUser(null);
           setBalances({ usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 });
           setAvailableSpins(0);
-          throw new Error('Session invalid');
+          return null;
         }
         if (!res.ok) throw new Error('Session check failed');
         return res.json();
       })
       .then((data) => {
+        if (!data) return;
+        if (data.token) {
+          setMemorySessionToken(data.token);
+          setSessionToken(data.token);
+        }
         if (data.user) {
           setCurrentUser(data.user);
           if (
@@ -3963,7 +3985,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .catch((_err) => {
         // Ignore transient network errors
       });
-  }, [sessionToken]);
+  }, []);
 
   // Persist user theme changes across backend sessions when toggled inside ThemeProvider
   useEffect(() => {
@@ -4065,9 +4087,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
 
         if (req.status === 'approved') {
-          const tok = localStorage.getItem('apex_session_token');
+          const tok = getMemorySessionToken() || sessionToken;
           if (tok) {
             fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}`, {
+              credentials: 'include',
               headers: { Authorization: `Bearer ${tok}` },
             })
               .then((res) => (res.ok ? res.json() : null))
@@ -4124,13 +4147,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const pollUpdates = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-      const tok = localStorage.getItem('apex_session_token');
+      const tok = getMemorySessionToken() || sessionToken;
       if (!tok) return;
       const headers = { Authorization: `Bearer ${tok}` };
       const reqEndpoint =
         currentUser.role === 'admin' ? '/api/deposits/requests' : '/api/deposits/requests/mine';
 
-      fetch(reqEndpoint, { headers })
+      fetch(reqEndpoint, { credentials: 'include', headers })
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (Array.isArray(data?.requests)) {
@@ -4228,13 +4251,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const login = async (email: string, password?: string): Promise<boolean> => {
+    if (!email.trim() || !password) {
+      showToast('Email and password are required.', 'error');
+      return false;
+    }
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email,
-          password: password || 'TeslaPlaid2026!',
+          email: email.trim(),
+          password,
         }),
       });
 
@@ -4244,8 +4272,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
+      setMemorySessionToken(data.token);
       setSessionToken(data.token);
-      localStorage.setItem('apex_session_token', data.token);
       setCurrentUser(data.user);
       if (
         data.user?.themePreference === 'dark' ||
@@ -4257,20 +4285,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast(data.message || `Welcome back, ${data.user.name}!`, 'success');
       return true;
     } catch {
-      if (email.trim().toLowerCase().includes('admin')) {
-        showToast('Admin accounts must sign in at /admin.', 'error');
+      showToast('Unable to reach authentication server. Please retry shortly.', 'error');
+      return false;
+    }
+  };
+
+  const demoCustomerLogin = async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/auth/demo-customer', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Demo sign-in unavailable.', 'error');
         return false;
       }
-      // Local fallback for customer demo resilience
-      const user: User = {
-        ...DEFAULT_USER,
-        email,
-        role: 'customer',
-        name: email.split('@')[0].toUpperCase(),
-      };
-      setCurrentUser(user);
-      showToast(`Signed in to session for ${user.name}`);
+      setMemorySessionToken(data.token);
+      setSessionToken(data.token);
+      setCurrentUser(data.user);
+      if (
+        data.user?.themePreference === 'dark' ||
+        data.user?.themePreference === 'light' ||
+        data.user?.themePreference === 'blue'
+      ) {
+        window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: data.user.themePreference }));
+      }
+      showToast(data.message || `Signed in as ${data.user.name}!`, 'success');
       return true;
+    } catch {
+      showToast('Unable to reach authentication server.', 'error');
+      return false;
     }
   };
 
@@ -4278,6 +4324,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const res = await fetch('/api/auth/admin/login', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), password }),
       });
@@ -4289,8 +4336,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: errMsg };
       }
 
+      setMemorySessionToken(data.token);
       setSessionToken(data.token);
-      localStorage.setItem('apex_session_token', data.token);
       setCurrentUser(data.user);
       if (
         data.user?.themePreference === 'dark' ||
@@ -4303,6 +4350,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: true };
     } catch {
       const errMsg = 'Unable to reach authentication server. Please verify the backend is running.';
+      showToast(errMsg, 'error');
+      return { success: false, error: errMsg };
+    }
+  };
+
+  const claimInitialAdmin = async (payload: {
+    email: string;
+    password: string;
+    name?: string;
+  }): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/admin/claim', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const errMsg = data.error || 'Failed to claim administrator credentials.';
+        showToast(errMsg, 'error');
+        return { success: false, error: errMsg };
+      }
+      setMemorySessionToken(data.token);
+      setSessionToken(data.token);
+      setCurrentUser(data.user);
+      showToast(data.message || 'Root Administrator portal initialized!', 'success');
+      return { success: true };
+    } catch {
+      const errMsg = 'Unable to reach authentication server.';
       showToast(errMsg, 'error');
       return { success: false, error: errMsg };
     }
@@ -4486,14 +4563,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const welcomeCredit = isReferred ? 25 : 0;
     const initialSpins = isReferred ? 5 : 3;
 
+    if (!password || password.length < 8) {
+      showToast('A password of at least 8 characters is required.', 'error');
+      return false;
+    }
+
     try {
       const res = await fetch('/api/auth/signup', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
           email,
-          password: password || 'TeslaPlaid2026!',
+          password,
           phone,
           referralCode: cleanRef,
           bio,
@@ -4508,26 +4591,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return false;
       }
 
+      setMemorySessionToken(data.token);
       setSessionToken(data.token);
-      localStorage.setItem('apex_session_token', data.token);
       setCurrentUser(data.user);
 
-      if (welcomeCredit > 0) {
-        creditFreeWinUsd(welcomeCredit, data.user.id);
-        fetch(`/api/wallet/${encodeURIComponent(data.user.id)}/credit`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-          body: JSON.stringify({
-            amountUsd: welcomeCredit,
-            fundingType: 'free_win',
-            reason: `Welcome referral bonus (${cleanRef})`,
-          }),
+      // Server hooks credit verified welcome bonus automatically; hydrate wallet snapshot cleanly
+      fetch(`/api/wallet/${encodeURIComponent(data.user.id)}`, {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${data.token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.wallet) applyServerWallet(d.wallet, data.user.id);
         })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((d) => {
-            if (d?.wallet) applyServerWallet(d.wallet, data.user.id);
-          })
-          .catch(() => {});
+        .catch(() => {});
+
+      if (welcomeCredit > 0) {
         const newTx: Transaction = {
           id: `tx-ref-welcome-${Date.now()}`,
           type: 'referral_credit',
@@ -4548,8 +4627,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setAvailableSpins(initialSpins);
       fetch('/api/promotions/claim-welcome-spins', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-        body: JSON.stringify({ isReferred }),
+        body: JSON.stringify({}),
       })
         .then((r) => (r.ok ? r.json() : null))
         .then((spData) => {
@@ -4682,27 +4762,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: resolvedRemoteTheme }));
+      setMemorySessionToken(data.token);
       setSessionToken(data.token);
-      localStorage.setItem('apex_session_token', data.token);
       setCurrentUser({ ...data.user, themePreference: resolvedRemoteTheme });
+
+      fetch(`/api/wallet/${encodeURIComponent(data.user.id)}`, {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${data.token}` },
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.wallet) applyServerWallet(d.wallet, data.user.id);
+        })
+        .catch(() => {});
 
       if (data.isNewUser) {
         if (welcomeCredit > 0) {
-          creditFreeWinUsd(welcomeCredit, data.user.id);
-          fetch(`/api/wallet/${encodeURIComponent(data.user.id)}/credit`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-            body: JSON.stringify({
-              amountUsd: welcomeCredit,
-              fundingType: 'free_win',
-              reason: `Google referral bonus (${cleanRef})`,
-            }),
-          })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => {
-              if (d?.wallet) applyServerWallet(d.wallet, data.user.id);
-            })
-            .catch(() => {});
           const newTx: Transaction = {
             id: `tx-ggl-welcome-${Date.now()}`,
             type: 'referral_credit',
@@ -4884,14 +4959,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = async () => {
     try {
-      if (sessionToken) {
-        await fetch('/api/auth/logout', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${sessionToken}`,
-          },
-        });
-      }
+      const tok = getMemorySessionToken() || sessionToken;
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        headers: tok ? { Authorization: `Bearer ${tok}` } : {},
+      });
     } catch {
       // Ignore network errors on logout
     }
@@ -4901,6 +4974,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('apex_user');
     localStorage.removeItem('apex_balances');
     localStorage.removeItem('apex_available_spins_v1');
+    setMemorySessionToken(null);
     setSessionToken(null);
     setCurrentUser(null);
     setBalances({ usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 });
@@ -4951,11 +5025,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const refreshDepositRequests = useCallback(async () => {
-    const tok = localStorage.getItem('apex_session_token');
+    const tok = getMemorySessionToken() || sessionToken;
     if (!currentUser?.id || !tok) return;
     try {
       const endpoint = currentUser.role === 'admin' ? '/api/deposits/requests' : '/api/deposits/requests/mine';
-      const res = await fetch(endpoint, { headers: getAuthHeaders(false) });
+      const res = await fetch(endpoint, { credentials: 'include', headers: getAuthHeaders(false) });
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data?.requests)) {
@@ -5615,8 +5689,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const dividendsRefund = Number(Math.max(0, inv.earnedDividendsUsd || 0).toFixed(2));
     const refund = Number((principalRefund + dividendsRefund).toFixed(2));
 
-    setBalances((prev) => ({ ...prev, usd: Number((prev.usd + refund).toFixed(2)) }));
     const targetUid = inv.userId || currentUser?.id;
+    fetch(`/api/investments/${encodeURIComponent(investmentId)}/unstake`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.wallet && targetUid) applyServerWallet(d.wallet, targetUid);
+      })
+      .catch(() => {});
+
+    setBalances((prev) => ({ ...prev, usd: Number((prev.usd + refund).toFixed(2)) }));
     if (targetUid) {
       if (principalRefund > 0) {
         setActiveDepositByUserId((prev) => ({
@@ -5629,38 +5714,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           [targetUid]: Number(((prev[targetUid] || 0) + dividendsRefund).toFixed(2)),
         }));
-      }
-      if (principalRefund > 0) {
-        fetch(`/api/wallet/${encodeURIComponent(targetUid)}/credit`, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            amountUsd: principalRefund,
-            fundingType: 'deposit',
-            reason: `Early Unstake Principal (${inv.poolTitle})`,
-          }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((d) => {
-            if (d?.wallet) applyServerWallet(d.wallet, targetUid);
-          })
-          .catch(() => {});
-      }
-      if (dividendsRefund > 0) {
-        fetch(`/api/wallet/${encodeURIComponent(targetUid)}/credit`, {
-          method: 'POST',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            amountUsd: dividendsRefund,
-            fundingType: 'free_win',
-            reason: `Early Unstake Accrued ROI (${inv.poolTitle})`,
-          }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((d) => {
-            if (d?.wallet) applyServerWallet(d.wallet, targetUid);
-          })
-          .catch(() => {});
       }
     }
 
@@ -6032,10 +6085,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAdminNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, readBy: Array.from(new Set([...(n.readBy || []), uid])) } : n))
     );
-    const tok = localStorage.getItem('apex_session_token');
+    const tok = getMemorySessionToken() || sessionToken;
     if (tok) {
       fetch(`/api/notifications/${encodeURIComponent(id)}/read`, {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(false),
       }).catch(() => {});
     }
@@ -7731,20 +7785,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const currentPrice = tslaQuote.price;
     const sharesBought = Number((usdAmount / currentPrice).toFixed(4));
 
-    // Deduct vault balance & sync server wallet
-    const currentUsdSnap = balances.usd;
-    const currentDepSnap = activeDepositBalanceUsd;
+    // Deduct vault balance & sync server spot holding atomically
     deductSpendableUsd(usdAmount, currentUser?.id);
     if (currentUser?.id && usdAmount > 0) {
-      fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}/consume`, {
+      fetch('/api/stocks/buy', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
-          amountUsd: usdAmount,
-          category: 'stock_trade',
-          notes: `TSLA Spot Buy (${sharesBought.toFixed(3)} shares @ $${currentPrice.toFixed(2)})`,
-          clientWalletUsd: currentUsdSnap,
-          clientDepositUsd: currentDepSnap,
+          usdAmount,
+          sharePriceUsd: currentPrice,
         }),
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -7803,13 +7853,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const proceeds = Number((sharesToSell * tslaQuote.price).toFixed(2));
     creditFreeWinUsd(proceeds, currentUser?.id);
     if (currentUser?.id && proceeds > 0) {
-      fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}/credit`, {
+      fetch('/api/stocks/sell', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
-          amountUsd: proceeds,
-          fundingType: 'free_win',
-          reason: `TSLA Spot Sale (${sharesToSell.toFixed(3)} shares @ $${tslaQuote.price.toFixed(2)})`,
+          sharesToSell,
+          sharePriceUsd: tslaQuote.price,
         }),
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -10738,13 +10788,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...prev,
             [targetUser.id]: Number(((prev[targetUser.id] || 0) + awardedUsd).toFixed(4)),
           }));
-          fetch(`/api/wallet/${encodeURIComponent(targetUser.id)}/credit`, {
+          fetch('/api/engagement/claim', {
             method: 'POST',
+            credentials: 'include',
             headers: getAuthHeaders(),
             body: JSON.stringify({
-              amountUsd: awardedUsd,
-              fundingType: 'free_win',
-              reason: params.description,
+              actionType: params.actionType,
+              rawBaseCents: params.rawBaseCents,
+              actionKey: params.postId
+                ? `${params.actionType}:${params.postId}:${params.platform || ''}`
+                : undefined,
             }),
           })
             .then((r) => (r.ok ? r.json() : null))
@@ -11976,7 +12029,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         sessionToken,
         activeSession: currentUser?.activeSession || null,
         login,
+        demoCustomerLogin,
         adminLogin,
+        claimInitialAdmin,
         register,
         signUpWithGoogle,
         logout,

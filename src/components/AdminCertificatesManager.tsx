@@ -19,6 +19,8 @@ import {
   Image as ImageIcon,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import {
   BusinessCertificate,
   CertificateCategory,
@@ -182,9 +184,10 @@ export const AdminCertificatesManager: React.FC = () => {
 
     const dataUrl = await fileToDataUrl(file);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/media/upload', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
@@ -744,7 +747,7 @@ export const AdminCertificatesManager: React.FC = () => {
               >
                 <div className="flex items-start sm:items-center gap-4 min-w-0 flex-1">
                   <img
-                    src={cert.imageUrl}
+                    src={sanitizeDisplayUrl(cert.imageUrl, '/logo.jpg')}
                     alt={cert.title}
                     referrerPolicy="no-referrer"
                     className="w-24 h-18 rounded-xl object-cover border border-zinc-700 shrink-0 bg-zinc-900"

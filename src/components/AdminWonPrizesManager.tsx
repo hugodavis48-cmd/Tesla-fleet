@@ -2,6 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { WonPrizeItem } from '../types';
 import { Trophy, Globe, Plus, Truck, CheckCircle2, Trash2, ShieldCheck, ShieldAlert, RefreshCw } from 'lucide-react';
+import { getMemorySessionToken } from '../lib/sessionMemory';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 
 interface SecurityAuditRow {
   id: string;
@@ -38,8 +40,9 @@ export const AdminWonPrizesManager: React.FC = () => {
   const loadAudits = useCallback(async () => {
     setLoadingAudits(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/security/transaction-audits?limit=25', {
+        credentials: 'include',
         headers: tok ? { Authorization: `Bearer ${tok}` } : {},
       });
       if (res.ok) {
@@ -291,7 +294,7 @@ export const AdminWonPrizesManager: React.FC = () => {
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex items-center gap-4">
                   <img
-                    src={safeImage}
+                    src={sanitizeDisplayUrl(safeImage, '/promo-plaid.jpg')}
                     alt={safeTitle}
                     className="w-20 h-14 rounded-xl object-cover border border-zinc-800 shrink-0"
                   />

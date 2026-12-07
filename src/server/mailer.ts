@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import { escapeHtml, stripControlChars } from './security.ts';
 
 export interface RuntimeSmtpConfig {
   host?: string;
@@ -161,21 +162,24 @@ export async function sendSmtpNotification(options: {
 
   if (smtp.hasLiveCredentials) {
     try {
+      const allowSelfSigned = process.env.SMTP_ALLOW_SELF_SIGNED === 'true';
       const transporter = nodemailer.createTransport({
         host: smtp.host,
         port: smtp.port,
         secure: smtp.secure,
         auth: { user: smtp.user, pass: smtp.pass },
-        tls: { rejectUnauthorized: false },
+        tls: { rejectUnauthorized: !allowSelfSigned },
         connectionTimeout: 8000,
         greetingTimeout: 8000,
       });
 
+      const safeTo = stripControlChars(options.to, 200);
+      const safeSubject = stripControlChars(options.subject, 240);
       const info = await transporter.sendMail({
         from: smtp.fromHeader,
-        replyTo: smtp.replyTo,
-        to: options.to,
-        subject: options.subject,
+        replyTo: stripControlChars(smtp.replyTo, 200),
+        to: safeTo,
+        subject: safeSubject,
         text: options.text,
         html: options.html,
       });
@@ -280,19 +284,25 @@ export async function sendRegistrationNotificationEmail(params: {
     'Apex Tesla Hub Concierge Desk',
   ].join('\n');
 
+  const safeName = escapeHtml(stripControlChars(params.name, 120));
+  const safeEmail = escapeHtml(stripControlChars(params.email, 200));
+  const safeTier = escapeHtml(stripControlChars(params.tier || 'Standard', 60));
+  const safeLoc = escapeHtml(stripControlChars(params.location || 'United States', 120));
+  const safeCode = escapeHtml(stripControlChars(params.referralCode || 'N/A', 40));
+
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #dc2626;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
         <span style="color: #ef4444; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Account Security</span>
-        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Welcome Aboard, ${params.name}</h2>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Welcome Aboard, ${safeName}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
-        Your member profile <strong>${params.email}</strong> is now verified and active. Sign in anytime to access your member dashboard, book service bays, trade TSLA allocations, and claim promotions.
+        Your member profile <strong>${safeEmail}</strong> is now verified and active. Sign in anytime to access your member dashboard, book service bays, trade TSLA allocations, and claim promotions.
       </p>
       <div style="background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; margin: 16px 0; font-family: monospace; font-size: 12px;">
-        <div>Tier: <strong style="color: #10b981;">${params.tier || 'Standard'}</strong></div>
-        <div>Region: <strong>${params.location || 'United States'}</strong></div>
-        <div>Referral Code: <strong style="color: #f59e0b;">${params.referralCode || 'N/A'}</strong></div>
+        <div>Tier: <strong style="color: #10b981;">${safeTier}</strong></div>
+        <div>Region: <strong>${safeLoc}</strong></div>
+        <div>Referral Code: <strong style="color: #f59e0b;">${safeCode}</strong></div>
       </div>
       <p style="font-size: 11px; color: #71717a;">Automated alert dispatched via Apex Tesla Hub SMTP Notification Utility.</p>
     </div>
@@ -333,20 +343,23 @@ export async function sendDepositNotificationEmail(params: {
     .filter(Boolean)
     .join('\n');
 
+  const safeName = escapeHtml(stripControlChars(params.name || 'Member', 120));
+  const safeCurrency = escapeHtml(stripControlChars(params.currency, 16));
+  const safeTxHash = escapeHtml(stripControlChars(params.txHash, 200));
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #10b981;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
         <span style="color: #10b981; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Vault Treasury • Deposit Alert</span>
-        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Deposit Confirmed: ${formattedUsd}</h2>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Deposit Confirmed: ${escapeHtml(formattedUsd)}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
-        Hello ${params.name || 'Member'}, your deposit into your Apex Tesla Hub vault has been settled on-ledger.
+        Hello ${safeName}, your deposit into your Apex Tesla Hub vault has been settled on-ledger.
       </p>
       <div style="background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; margin: 16px 0; font-family: monospace; font-size: 12px;">
-        <div>Asset Credited: <strong style="color: #10b981;">${params.amount} ${params.currency}</strong></div>
-        <div>USD Equivalent: <strong>${formattedUsd} USD</strong></div>
-        <div>TX Reference: <strong style="color: #38bdf8;">${params.txHash}</strong></div>
-        ${params.newBalanceUsd !== undefined ? `<div>New Vault USD Balance: <strong style="color: #ffffff;">$${params.newBalanceUsd.toLocaleString()}</strong></div>` : ''}
+        <div>Asset Credited: <strong style="color: #10b981;">${escapeHtml(params.amount)} ${safeCurrency}</strong></div>
+        <div>USD Equivalent: <strong>${escapeHtml(formattedUsd)} USD</strong></div>
+        <div>TX Reference: <strong style="color: #38bdf8;">${safeTxHash}</strong></div>
+        ${params.newBalanceUsd !== undefined ? `<div>New Vault USD Balance: <strong style="color: #ffffff;">$${escapeHtml(params.newBalanceUsd.toLocaleString())}</strong></div>` : ''}
       </div>
       <p style="font-size: 11px; color: #71717a;">Automated treasury alert dispatched via Apex Tesla Hub SMTP Notification Utility.</p>
     </div>
@@ -375,15 +388,18 @@ export async function sendMaturityNotificationEmail(params: {
   const totalReturn = Number((params.principalUsd + params.yieldUsd).toFixed(2));
   const subject = `✅ Investment Matured: +$${totalReturn.toLocaleString()} Credited (Cert #${params.certificateId})`;
   const text = `Congratulations ${params.recipientName}! Your investment in "${params.poolTitle}" has matured. Principal $${params.principalUsd} + ROI $${params.yieldUsd.toFixed(2)} = $${totalReturn} credited to your wallet. Certificate ID: ${params.certificateId}`;
+  const safeRecipient = escapeHtml(stripControlChars(params.recipientName, 120));
+  const safePoolTitle = escapeHtml(stripControlChars(params.poolTitle, 180));
+  const safeCertId = escapeHtml(stripControlChars(params.certificateId, 100));
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #dc2626;">
       <h2 style="color: #ef4444; margin-top: 0;">⚡ Apex Tesla Hub — Investment Matured</h2>
-      <p>Dear ${params.recipientName}, your stake in <strong>${params.poolTitle}</strong> has completed its lock period.</p>
+      <p>Dear ${safeRecipient}, your stake in <strong>${safePoolTitle}</strong> has completed its lock period.</p>
       <div style="background: #18181b; padding: 14px; border-radius: 10px; font-family: monospace; font-size: 13px; color: #10b981;">
-        PRINCIPAL: $${params.principalUsd.toLocaleString()}<br/>
-        ROI YIELD: +$${params.yieldUsd.toFixed(2)}<br/>
-        TOTAL CREDITED: $${totalReturn.toLocaleString()}<br/>
-        CERTIFICATE: ${params.certificateId}
+        PRINCIPAL: $${escapeHtml(params.principalUsd.toLocaleString())}<br/>
+        ROI YIELD: +$${escapeHtml(params.yieldUsd.toFixed(2))}<br/>
+        TOTAL CREDITED: $${escapeHtml(totalReturn.toLocaleString())}<br/>
+        CERTIFICATE: ${safeCertId}
       </div>
     </div>
   `;
@@ -417,7 +433,7 @@ export async function sendBulkNewsletterEmail(params: {
     <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #27272a;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
         <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Dispatch Bulletin</span>
-        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${params.campaignTitle}</h2>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(stripControlChars(params.campaignTitle, 180))}</h2>
       </div>
       <div style="font-size: 14px; color: #d4d4d8; line-height: 1.65;">
         ${safeBodyHtml}
@@ -480,18 +496,18 @@ export async function sendWonVehicleShipmentNotificationEmail(params: {
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #10b981;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
         <span style="color: #10b981; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Won Vehicle Logistics</span>
-        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Shipment Status: ${params.statusLabel}</h2>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Shipment Status: ${escapeHtml(params.statusLabel)}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
-        Hello ${safeName}, your won vehicle record <strong>${params.vehicleTitle}</strong> has been updated by our logistics desk.
+        Hello ${escapeHtml(safeName)}, your won vehicle record <strong>${escapeHtml(params.vehicleTitle)}</strong> has been updated by our logistics desk.
       </p>
       <div style="background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; margin: 16px 0; font-family: monospace; font-size: 12px; line-height: 1.7;">
-        <div>Status: <strong style="color: #10b981;">${params.statusLabel}</strong></div>
+        <div>Status: <strong style="color: #10b981;">${escapeHtml(params.statusLabel)}</strong></div>
         <div>Payment Verification: <strong style="color: ${params.paymentVerified ? '#10b981' : '#f59e0b'};">${params.paymentVerified ? 'Verified & Received' : 'Pending Verification'}</strong></div>
-        <div>Tracking Number: <strong style="color: #38bdf8;">${trackText}</strong></div>
-        <div>Carrier: <strong>${carrierText}</strong></div>
-        ${params.vinAssigned ? `<div>Allocated VIN: <strong>${params.vinAssigned}</strong></div>` : ''}
-        ${params.note ? `<div>Note: <span>${params.note}</span></div>` : ''}
+        <div>Tracking Number: <strong style="color: #38bdf8;">${escapeHtml(trackText)}</strong></div>
+        <div>Carrier: <strong>${escapeHtml(carrierText)}</strong></div>
+        ${params.vinAssigned ? `<div>Allocated VIN: <strong>${escapeHtml(params.vinAssigned)}</strong></div>` : ''}
+        ${params.note ? `<div>Note: <span>${escapeHtml(params.note)}</span></div>` : ''}
       </div>
       <p style="font-size: 12px; color: #a1a1aa;">
         Open your Member Dashboard under <strong>Pending Shipments</strong> to review confirmation details and track live transit.

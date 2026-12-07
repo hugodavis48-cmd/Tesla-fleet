@@ -7,6 +7,7 @@ import {
   buildArticleShareUrl,
   buildPlatformShareIntentHref,
 } from '../lib/socialShare';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import {
   BookOpen,
   Clock,
@@ -65,7 +66,7 @@ const renderInlineRichText = (text: string, isLight: boolean): React.ReactNode[]
       nodes.push(
         <a
           key={`lnk-${partKey++}`}
-          href={match[3]}
+          href={sanitizeDisplayUrl(match[3], '#')}
           target="_blank"
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1 font-semibold text-red-500 hover:text-red-400 underline underline-offset-4 decoration-red-500/40 transition"
@@ -99,7 +100,7 @@ const renderContentFigure = (img: BlogContentImage, isLight: boolean, key: strin
   >
     <div className="aspect-video w-full overflow-hidden bg-zinc-900">
       <img
-        src={img.url}
+        src={sanitizeDisplayUrl(img.url, '/img-supercharger-node.jpg')}
         alt={img.alt || img.caption || 'Tesla EV editorial briefing visual'}
         referrerPolicy="no-referrer"
         onError={(e) => {
@@ -589,7 +590,7 @@ export const BlogNewsHub: React.FC = () => {
           <div className={`rounded-2xl border overflow-hidden ${cardSurface}`}>
             <div className="relative h-64 sm:h-88 w-full bg-zinc-900">
               <img
-                src={activePost.coverImageUrl}
+                src={sanitizeDisplayUrl(activePost.coverImageUrl, '/img-cybertruck-awd.jpg')}
                 alt={activePost.title}
                 referrerPolicy="no-referrer"
                 onError={(e) => {
@@ -730,7 +731,7 @@ export const BlogNewsHub: React.FC = () => {
                       </p>
                     </div>
                     <a
-                      href={activePost.sourceUrl}
+                      href={sanitizeDisplayUrl(activePost.sourceUrl, '#')}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition whitespace-nowrap shrink-0"
@@ -846,7 +847,7 @@ export const BlogNewsHub: React.FC = () => {
                         <div>
                           <strong className={isLight ? 'text-slate-900' : 'text-zinc-200'}>Schema.org Citation / isBasedOn:</strong>{' '}
                           <a
-                            href={activePost.sourceUrl}
+                            href={sanitizeDisplayUrl(activePost.sourceUrl, '#')}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="text-red-500 hover:underline font-mono break-all"
@@ -999,7 +1000,7 @@ export const BlogNewsHub: React.FC = () => {
                               return (
                                 <a
                                   key={platform.id}
-                                  href={intentHref}
+                                  href={sanitizeDisplayUrl(intentHref, '#')}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   onClick={() => {
@@ -1152,7 +1153,7 @@ export const BlogNewsHub: React.FC = () => {
             >
               <div className="lg:col-span-6 relative h-64 sm:h-80 lg:h-auto overflow-hidden bg-zinc-900">
                 <img
-                  src={featuredPost.coverImageUrl}
+                  src={sanitizeDisplayUrl(featuredPost.coverImageUrl, '/img-cybertruck-awd.jpg')}
                   alt={featuredPost.title}
                   referrerPolicy="no-referrer"
                   onError={(e) => {
@@ -1243,7 +1244,7 @@ export const BlogNewsHub: React.FC = () => {
                   >
                     <div className="relative h-48 w-full overflow-hidden bg-zinc-900">
                       <img
-                        src={post.coverImageUrl}
+                        src={sanitizeDisplayUrl(post.coverImageUrl, '/img-cybertruck-awd.jpg')}
                         alt={post.title}
                         referrerPolicy="no-referrer"
                         onError={(e) => {

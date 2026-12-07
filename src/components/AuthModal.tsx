@@ -17,7 +17,6 @@ import {
   Check,
   AlertCircle,
   Loader2,
-  Copy,
 } from 'lucide-react';
 
 interface AuthModalProps {
@@ -33,7 +32,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   initialMode = 'login',
   onNavigateToAdmin,
 }) => {
-  const { login, register, signUpWithGoogle } = useApp();
+  const { login, demoCustomerLogin, register, signUpWithGoogle } = useApp();
   const [mode, setMode] = useState<'login' | 'register'>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -54,23 +53,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     return '';
   });
 
-  const [copiedField, setCopiedField] = useState<'email' | 'password' | 'admin_email' | 'admin_password' | null>(null);
-
   if (!isOpen) return null;
-
-  const DEMO_CUSTOMER_EMAIL = 'alex.vance@apex-tesla.io';
-  const DEMO_CUSTOMER_PASS = 'TeslaPlaid2026!';
-  const DEMO_ADMIN_EMAIL = 'admin.ops@apex-tesla.io';
-  const DEMO_ADMIN_PASS = 'AdminTesla2026!';
-
-  const handleCopyDemo = (
-    field: 'email' | 'password' | 'admin_email' | 'admin_password',
-    value: string
-  ) => {
-    navigator.clipboard.writeText(value).catch(() => {});
-    setCopiedField(field);
-    setTimeout(() => setCopiedField(null), 1800);
-  };
 
   // Password strength check
   const isLengthValid = password.length >= 8;
@@ -91,15 +74,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       if (success) {
         onClose();
       } else {
-        setErrorMessage('Invalid customer credentials or restricted account. Check your details or use the Public Demo User credentials below.');
+        setErrorMessage('Invalid customer credentials, rate-limited account, or restricted portal.');
       }
     } else {
       if (!name.trim() || !email.trim()) {
         setErrorMessage('Full name and email are required.');
         return;
       }
-      if (!isLengthValid) {
-        setErrorMessage('Password must contain at least 8 characters for cryptographic security.');
+      if (!isLengthValid || !hasMixedChars) {
+        setErrorMessage('Password must contain at least 8 characters including letters and numbers.');
         return;
       }
       setIsLoading(true);
@@ -125,18 +108,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleDemoCustomerLogin = async () => {
     setIsLoading(true);
     setErrorMessage(null);
-    const ok = await login(DEMO_CUSTOMER_EMAIL, DEMO_CUSTOMER_PASS);
+    const ok = await demoCustomerLogin();
     setIsLoading(false);
     if (ok) {
       onClose();
     }
-  };
-
-  const handleFillDemoCustomer = () => {
-    setMode('login');
-    setEmail(DEMO_CUSTOMER_EMAIL);
-    setPassword(DEMO_CUSTOMER_PASS);
-    setErrorMessage(null);
   };
 
   const handleGoogleAuth = async () => {
@@ -447,51 +423,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             )}
           </button>
 
-          {/* Public Demo Customer Access Card */}
+          {/* Public Demo Customer Access Card & Dedicated Admin Link */}
           <div className="pt-3 border-t border-zinc-800 space-y-2.5">
-            <div className="p-3 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>Public Demo User Account</span>
-                  </p>
-                  <p className="text-[10px] text-zinc-400">
-                    Use these public customer credentials to explore the dashboard, wallet, fleet & orders
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleFillDemoCustomer}
-                  className="text-[10px] font-semibold px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 shrink-0 cursor-pointer"
-                >
-                  Auto-Fill
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
-                <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800">
-                  <span className="text-zinc-300 truncate">{DEMO_CUSTOMER_EMAIL}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDemo('email', DEMO_CUSTOMER_EMAIL)}
-                    className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                    title="Copy demo email"
-                  >
-                    {copiedField === 'email' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800">
-                  <span className="text-zinc-300 truncate">{DEMO_CUSTOMER_PASS}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDemo('password', DEMO_CUSTOMER_PASS)}
-                    className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                    title="Copy demo password"
-                  >
-                    {copiedField === 'password' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
+            <div className="p-3 rounded-2xl bg-zinc-900/90 border border-zinc-700/80 space-y-2.5">
+              <div>
+                <p className="text-xs font-bold text-white flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Explore Demo Customer Account</span>
+                </p>
+                <p className="text-[10px] text-zinc-400">
+                  Launch a signed-in sandbox session as Alex Vance without exposing account credentials
+                </p>
               </div>
 
               <button
@@ -505,54 +447,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
             </div>
 
-            {/* Admin Demo Login Details Card (links cleanly to separated /admin URL) */}
-            <div className="p-3 rounded-2xl bg-zinc-900/90 border border-amber-500/30 space-y-2">
-              <div className="flex items-center justify-between gap-2">
+            {onNavigateToAdmin && (
+              <div className="p-3 rounded-2xl bg-zinc-900/90 border border-amber-500/30 flex items-center justify-between gap-2">
                 <div>
                   <p className="text-xs font-bold text-white flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Admin Demo Login Details</span>
+                    <span>Executive Administrator Portal</span>
                   </p>
                   <p className="text-[10px] text-zinc-400">
-                    Executive admin accounts authenticate on the dedicated <code className="text-amber-300">/admin</code> URL
+                    Protected gateway at <code className="text-amber-300">/admin</code>
                   </p>
                 </div>
-                {onNavigateToAdmin && (
-                  <button
-                    type="button"
-                    onClick={onNavigateToAdmin}
-                    className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 shrink-0 cursor-pointer"
-                  >
-                    Open /admin
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={onNavigateToAdmin}
+                  className="text-[10px] font-bold px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 shrink-0 cursor-pointer"
+                >
+                  Open /admin
+                </button>
               </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] font-mono">
-                <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800">
-                  <span className="text-zinc-200 truncate">{DEMO_ADMIN_EMAIL}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDemo('admin_email', DEMO_ADMIN_EMAIL)}
-                    className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                    title="Copy admin email"
-                  >
-                    {copiedField === 'admin_email' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-                <div className="flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800">
-                  <span className="text-zinc-200 truncate">{DEMO_ADMIN_PASS}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyDemo('admin_password', DEMO_ADMIN_PASS)}
-                    className="text-zinc-400 hover:text-white shrink-0 cursor-pointer"
-                    title="Copy admin password"
-                  >
-                    {copiedField === 'admin_password' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  </button>
-                </div>
-              </div>
-            </div>
+            )}
           </div>
 
           <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500 pt-1 font-mono">

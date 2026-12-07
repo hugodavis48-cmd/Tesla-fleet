@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { getMemorySessionToken } from '../lib/sessionMemory';
 
 interface VisitorSummary {
   totalEvents: number;
@@ -38,8 +39,9 @@ export const AdminVisitorAnalytics: React.FC = () => {
   const fetchAnalytics = useCallback(async () => {
     setIsLoading(true);
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/analytics/visitors', {
+        credentials: 'include',
         headers: tok ? { Authorization: `Bearer ${tok}` } : {},
       });
       if (res.ok) {
@@ -65,9 +67,10 @@ export const AdminVisitorAnalytics: React.FC = () => {
       return;
     }
     try {
-      const tok = typeof window !== 'undefined' ? localStorage.getItem('apex_session_token') : null;
+      const tok = getMemorySessionToken();
       const res = await fetch('/api/analytics/visitors', {
         method: 'DELETE',
+        credentials: 'include',
         headers: tok ? { Authorization: `Bearer ${tok}` } : {},
       });
       if (res.ok) {
