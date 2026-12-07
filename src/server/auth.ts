@@ -1761,3 +1761,13 @@ authRouter.post(
   }
 );
 
+export function getPrimaryAdminEmail(): string | null {
+  for (const user of usersDatabase.values()) {
+    if (user.role === 'admin' && user.email) {
+      return user.email.toLowerCase();
+    }
+  }
+  return null;
+}
+
+

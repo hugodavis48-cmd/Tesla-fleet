@@ -14,6 +14,7 @@ import {
   requireAdmin,
   requireSelfOrAdmin,
   getAuthenticatedUser,
+  getPrimaryAdminEmail,
   registerWelcomeReferralHook,
 } from './src/server/auth.ts';
 import {
@@ -37,6 +38,7 @@ import {
   getDispatchedEmailLogs,
   getEffectiveSmtpSummary,
 } from './src/server/mailer.ts';
+import { BroadcastEngine } from './src/server/broadcastEngine.ts';
 import {
   seedInitialDepositRecords,
   getUserDepositRecords,
@@ -53,9 +55,9 @@ import {
 } from './src/server/transactionValidator.ts';
 import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
-  ServerAutoBlogConfig,
-  ServerAutoBlogRunLog,
-  ServerBlogPostRecord,
+  type ServerAutoBlogConfig,
+  type ServerAutoBlogRunLog,
+  type ServerBlogPostRecord,
   extractInsideEvsArticle,
   fetchInsideEvsTeslaFeed,
   generateBlogArticleImage,
@@ -436,7 +438,7 @@ Note: Mention referral benefits or VIP rewards where natural, keep headline punc
 // Email Marketing & SMTP Engine (Live Nodemailer Verification)
 app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { smtpConfig, testEmail } = req.body;
+    const { smtpConfig, testEmail, profileId, poolType } = req.body || {};
 
     if (!testEmail || !testEmail.includes('@') || !testEmail.includes('.')) {
       return res.status(400).json({
@@ -453,16 +455,35 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
       });
     }
 
-    const host = (smtpConfig?.host || process.env.SMTP_HOST || '').trim();
-    const port = Number(smtpConfig?.port || process.env.SMTP_PORT) || 587;
-    const secure = Boolean(smtpConfig?.secure ?? (process.env.SMTP_SECURE === 'true' || port === 465));
-    const user = (smtpConfig?.username || process.env.SMTP_USER || '').trim();
+    const storedProfile =
+      poolType === 'bulk' && profileId
+        ? broadcastEngine.getRawBulkSmtpProfile(String(profileId))
+        : profileId
+        ? broadcastEngine.getRawAppSmtpProfile(String(profileId))
+        : poolType === 'app'
+        ? broadcastEngine.getRawAppSmtpProfile()
+        : null;
+
+    const host = (smtpConfig?.host || storedProfile?.host || process.env.SMTP_HOST || '').trim();
+    const port = Number(smtpConfig?.port || storedProfile?.port || process.env.SMTP_PORT) || 587;
+    const secure = Boolean(
+      smtpConfig?.secure ?? storedProfile?.secure ?? (process.env.SMTP_SECURE === 'true' || port === 465)
+    );
+    const user = (smtpConfig?.username || storedProfile?.username || process.env.SMTP_USER || '').trim();
     const passRaw = (smtpConfig?.password || '').trim();
-    const pass = passRaw && !passRaw.includes('•••') ? passRaw : (process.env.SMTP_PASS || '').trim();
-    const fromName = smtpConfig?.fromName || 'Apex Tesla Hub Operations';
-    const fromEmail = smtpConfig?.fromEmail || user || 'concierge@apex-tesla.io';
+    const pass =
+      passRaw && !passRaw.includes('•••')
+        ? passRaw
+        : (storedProfile?.password || process.env.SMTP_PASS || '').trim();
+    const fromName =
+      smtpConfig?.fromName || storedProfile?.fromName || 'Apex Tesla Hub Operations';
+    const fromEmail =
+      smtpConfig?.fromEmail || storedProfile?.fromEmail || user || 'concierge@apex-tesla.io';
 
     if (!host || !user || !pass) {
+      if (poolType !== 'bulk' && storedProfile?.id) {
+        broadcastEngine.markAppSmtpTestResult(storedProfile.id, false);
+      }
       return res.status(422).json({
         success: false,
         delivered: false,
@@ -514,6 +535,10 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
         `,
       });
 
+      if (poolType !== 'bulk' && storedProfile?.id) {
+        broadcastEngine.markAppSmtpTestResult(storedProfile.id, true);
+      }
+
       return res.json({
         success: true,
         delivered: true,
@@ -527,6 +552,9 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
         smtpLog: `220 ${host} ESMTP Service Ready\n250-AUTH LOGIN PLAIN\n250 OK\n354 End data with <CR><LF>.<CR><LF>\n250 2.0.0 Ok: queued as ${info.messageId || 'MSG-' + Date.now()}`,
       });
     } catch (smtpErr: any) {
+      if (poolType !== 'bulk' && storedProfile?.id) {
+        broadcastEngine.markAppSmtpTestResult(storedProfile.id, false);
+      }
       console.warn('Live SMTP handshake failed:', smtpErr?.message);
       const errMsg = smtpErr?.message || 'SMTP Handshake error';
       let failureCode = smtpErr?.code || 'ESMTP_AUTH_OR_CONN';
@@ -639,6 +667,18 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
       String(bodyHtml || '').trim() ||
       `Hello,\n\nImportant fleet, service, and platform bulletin from Apex Tesla Hub: ${subject || campaignTitle}.\n\nVisit your Member Dashboard for live details.`;
 
+    const rawPass = String(smtpConfig?.password || '').trim();
+    const resolvedOverride =
+      smtpConfig && typeof smtpConfig === 'object'
+        ? {
+            ...smtpConfig,
+            password:
+              rawPass && !rawPass.includes('•••')
+                ? rawPass
+                : broadcastEngine.getRawAppSmtpProfile(smtpConfig.id)?.password || '',
+          }
+        : undefined;
+
     for (const email of cleanRecipients.slice(0, 250)) {
       try {
         const result = await sendBulkNewsletterEmail({
@@ -646,7 +686,7 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
           campaignTitle: String(campaignTitle || 'Apex Tesla Hub Dispatch'),
           subject: String(subject || 'Apex Tesla Hub Official Update'),
           bodyContent: messageBody,
-          smtpOverride: smtpConfig,
+          smtpOverride: resolvedOverride,
         });
         if (result.status === 'delivered') {
           delivered += 1;
@@ -756,62 +796,214 @@ app.delete('/api/newsletter/subscribers/:id', authenticateToken, requireAdmin, (
   return res.json({ success: true });
 });
 
-// AI Marketing Copilot & Copywriter (Gemini 4 Hydrogen)
+// AI Marketing Copilot & Copywriter (Gemini 4 Hydrogen — structured JSON output)
 app.post('/api/gemini/marketing', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { objective, audience, campaignType, specialOffer } = req.body;
+    const { objective, audience, campaignType, specialOffer } = req.body || {};
 
-    const prompt = `You are the Chief Marketing Officer & AI Copywriter for Apex Tesla Hub (luxury Tesla wraps, servicing, Cybertruck fleet rentals, and crypto investment).
-Generate a high-converting marketing email campaign for:
-Objective: ${objective || 'Drive service bookings and custom wraps'}
-Target Audience: ${audience || 'Registered Tesla Owners & Plaid Club Members'}
-Campaign Type: ${campaignType || 'Promotional Flash Sale'}
-Special Offer: ${specialOffer || '20% off all 3M Satin Stealth wraps and complimentary 40-point battery check'}
+    const prompt = `Generate a high-converting email marketing broadcast for Apex Tesla Hub (Tesla maintenance, 3M wraps, Cybertruck rentals, and fleet investments).
+Objective: ${stripControlChars(String(objective || 'Drive service bookings and custom wraps'), 400)}
+Target Audience: ${stripControlChars(String(audience || 'Registered Tesla Owners & Plaid Club Members'), 200)}
+Campaign Type: ${stripControlChars(String(campaignType || 'Promotional Flash Sale'), 160)}
+Tone / Offer Focus: ${stripControlChars(String(specialOffer || '20% off Satin Stealth wraps and complimentary HV battery check'), 240)}
 
-Format your response in structured markdown:
-### 1. Subject Line Variations (3 options: 1 Punchy, 1 Curiosity, 1 Urgent)
-### 2. Preview Text (preheader snippet under 90 characters)
-### 3. Email Body Copy (futuristic, energetic, tailored for Tesla owners, with clear Call-to-Action buttons)
-### 4. Optimal Send Window & Conversion Tip`;
+Return JSON with subject, previewText (max 90 chars), body (ready-to-send email copy with clear CTA), and optimalSendTip.`;
 
     const aiRes = await generateContentWithQuotaGuard(ai, {
       contents: prompt,
       config: {
         systemInstruction:
-          'You are an elite automotive performance marketing director who writes high-converting, premium email copy for luxury electric vehicle owners.',
+          'You are an elite automotive performance marketing director writing high-converting email copy for luxury electric vehicle owners.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            subject: { type: Type.STRING },
+            previewText: { type: Type.STRING },
+            body: { type: Type.STRING },
+            optimalSendTip: { type: Type.STRING },
+          },
+          required: ['subject', 'previewText', 'body', 'optimalSendTip'],
+        },
       },
     });
-    if (aiRes.ok && aiRes.text) {
-      return res.json({ text: aiRes.text, aiPowered: true });
-    }
-      return res.json({
-        text: `### 1. Subject Line Variations
-- **Punchy**: ⚡ Model S & Cybertruck Upgrades: Claim Your 20% Wrap Credit
-- **Curiosity**: The fastest way to transform your Tesla’s exterior (before Bay slots fill up)
-- **Urgent**: ⏳ 48 Hours Only: Complimentary HV Battery Health Diagnostic Scan Included
 
-### 2. Preview Text
-Transform your Tesla with aerospace-grade Satin Stealth Black. Lock in your slot today.
-
-### 3. Email Body Copy
-**Hi [Tesla Owner],**
-
-Your Tesla was built to lead the pack—now give it the bespoke styling it deserves.
-
-For the next 72 hours, Apex Tesla Hub is unlocking an exclusive **20% Platinum Credit** on all full-body cast vinyl wraps, including our signature **3M Satin Stealth Black**, **Liquid Titanium Chrome**, and **Electric Miami Cyan**.
-
-Every custom wrap booking also includes:
-- ✅ **Full-Body Hydrophobic Ceramic Topcoat** ($450 value, complimentary)
-- ✅ **High-Voltage Battery Cell Health Profiling**
-- ✅ **Mobile Ranger Pickup & Delivery** or Express Technology Center Bay Allocation
-
-👉 **[Claim Your 20% Wrap Discount & Book Bay Slot]**
-
-### 4. Optimal Send Window
-Send on Tuesday or Thursday at 9:15 AM PST for peak open rates among tech executives and Tesla enthusiasts.`,
+    if (!aiRes.ok || !aiRes.text) {
+      return res.status(aiRes.quotaExhausted ? 429 : 503).json({
+        error:
+          aiRes.errorMessage ||
+          'Gemini AI service unavailable. Verify GEMINI_API_KEY configuration in Settings > Secrets.',
+        aiPowered: false,
       });
+    }
+
+    const parsed = JSON.parse(aiRes.text);
+    return res.json({
+      subject: String(parsed.subject || ''),
+      previewText: String(parsed.previewText || ''),
+      body: String(parsed.body || ''),
+      optimalSendTip: String(parsed.optimalSendTip || ''),
+      text: `${parsed.subject}\n\n${parsed.body}`,
+      modelUsed: aiRes.modelUsed,
+      aiPowered: true,
+    });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || 'AI Marketing Generation failed' });
+  }
+});
+
+// AI Broadcast Operations Copilot — live failure triage, SMTP rotation & cron recommendations
+app.post('/api/gemini/broadcast-copilot', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { adminQuestion } = req.body || {};
+    const snapshot = broadcastEngine.getSnapshotForAdmin();
+    const failures = broadcastEngine.getFailuresSummary();
+
+    const contextSummary = {
+      activeJobStatus: snapshot.broadcastJob.status,
+      roundNumber: snapshot.broadcastJob.roundNumber || 1,
+      sentCount: snapshot.broadcastJob.sentCount,
+      failedCount: snapshot.broadcastJob.failedCount,
+      remainingQueue: snapshot.broadcastJob.remainingCount,
+      cooldownRemainingSec: snapshot.broadcastJob.cooldownRemainingSec,
+      unmetConditions: snapshot.broadcastJob.unmetConditions,
+      leadStats: snapshot.importedStats,
+      settings: {
+        cooldownHours: snapshot.broadcastSettings.cooldownHours || 0,
+        cooldownMinutes: snapshot.broadcastSettings.cooldownMinutes || 0,
+        cooldownSeconds: snapshot.broadcastSettings.cooldownSeconds,
+        autoRotateOnLimit: snapshot.broadcastSettings.autoRotateOnLimit,
+        autoRotateOnError: snapshot.broadcastSettings.autoRotateOnError,
+        autoResumeEnabled: snapshot.broadcastSettings.autoResumeEnabled,
+        cronAutoBroadcastNewLeads: snapshot.broadcastSettings.cronAutoBroadcastNewLeads,
+        adminAlertEmail: failures.adminAlertEmail,
+      },
+      bulkSmtpPool: snapshot.bulkSmtpProfiles.map((p) => ({
+        id: p.id,
+        label: p.label,
+        host: p.host,
+        enabled: p.enabled,
+        priority: p.priority,
+        sendLimitPerCycle: p.sendLimitPerCycle,
+        sentInCurrentCycle: p.sentInCurrentCycle,
+        dailyLimit: p.dailyLimit,
+        sentToday: p.sentToday,
+        failedCount: p.failedCount,
+        usedInCurrentRound: p.usedInCurrentRound,
+        status: p.status,
+        lastError: p.lastError,
+      })),
+      unresolvedFailures: failures.unresolvedCount,
+      topFailureReasons: failures.topReasons,
+      cronJobs: serverCronJobs
+        .filter((j) => j.id === 'email_broadcast_cron' || j.id === 'email_failure_digest_cron')
+        .map((j) => ({
+          id: j.id,
+          enabled: j.enabled,
+          intervalMinutes: j.intervalMinutes,
+          lastSummary: j.lastSummary,
+        })),
+    };
+
+    const prompt = `Analyze this live multi-SMTP email broadcast telemetry and provide actionable diagnostics + executable admin recommendations.
+Admin Question / Goal: ${stripControlChars(
+      String(adminQuestion || 'Diagnose delivery failures, optimize SMTP rotation & cooldowns, and recommend cron/broadcast actions.'),
+      600
+    )}
+
+Live Telemetry JSON:
+${JSON.stringify(contextSummary, null, 2)}
+
+Valid recommendedActions[].actionType values:
+- "update_cooldown" (paramsJson: {"cooldownHours": number, "cooldownMinutes": number, "cooldownSeconds": number})
+- "update_smtp_limit" (paramsJson: {"smtpId": string, "sendLimitPerCycle": number, "dailyLimit": number})
+- "rotate_smtp" (paramsJson: "{}")
+- "requeue_failed_leads" (paramsJson: "{}")
+- "pause_broadcast" (paramsJson: "{}")
+- "resume_broadcast" (paramsJson: "{}")
+- "resolve_failures" (paramsJson: {"note": string})
+- "send_failure_alert_email" (paramsJson: "{}")
+- "toggle_cron_job" (paramsJson: {"jobId": "email_broadcast_cron"|"email_failure_digest_cron", "enabled": boolean, "intervalMinutes": number})
+- "schedule_campaign" (paramsJson: {"campaignTitle": string, "subject": string, "bodyContent": string, "targetAudience": "non_broadcasted_imported", "recurringIntervalMinutes": number})
+
+Return concise, high-signal operational diagnostics and up to 4 executable recommendations matching exact SMTP IDs from telemetry.`;
+
+    const aiRes = await generateContentWithQuotaGuard(ai, {
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are a Principal Deliverability & SMTP Infrastructure Engineer managing multi-relay bulk email broadcasting and cron automation.',
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            healthGrade: { type: Type.STRING },
+            summary: { type: Type.STRING },
+            rootCauseAnalysis: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            recommendedActions: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  title: { type: Type.STRING },
+                  rationale: { type: Type.STRING },
+                  actionType: { type: Type.STRING },
+                  paramsJson: { type: Type.STRING },
+                  riskLevel: { type: Type.STRING },
+                },
+                required: ['title', 'rationale', 'actionType', 'paramsJson', 'riskLevel'],
+              },
+            },
+          },
+          required: ['healthGrade', 'summary', 'rootCauseAnalysis', 'recommendedActions'],
+        },
+      },
+    });
+
+    if (!aiRes.ok || !aiRes.text) {
+      return res.status(aiRes.quotaExhausted ? 429 : 503).json({
+        error:
+          aiRes.errorMessage ||
+          'Gemini AI Copilot unavailable. Verify GEMINI_API_KEY configuration in Settings > Secrets.',
+        aiPowered: false,
+      });
+    }
+
+    const parsed = JSON.parse(aiRes.text);
+    const actions = Array.isArray(parsed.recommendedActions)
+      ? parsed.recommendedActions.map((act: any) => {
+          let parsedParams: Record<string, unknown> = {};
+          try {
+            if (typeof act.paramsJson === 'string' && act.paramsJson.trim()) {
+              parsedParams = JSON.parse(act.paramsJson);
+            }
+          } catch {
+            parsedParams = {};
+          }
+          return {
+            title: String(act.title || 'Apply Action'),
+            rationale: String(act.rationale || ''),
+            actionType: String(act.actionType || ''),
+            params: parsedParams,
+            riskLevel: String(act.riskLevel || 'low'),
+          };
+        })
+      : [];
+
+    return res.json({
+      success: true,
+      aiPowered: true,
+      modelUsed: aiRes.modelUsed,
+      healthGrade: String(parsed.healthGrade || 'B'),
+      summary: String(parsed.summary || ''),
+      rootCauseAnalysis: Array.isArray(parsed.rootCauseAnalysis) ? parsed.rootCauseAnalysis : [],
+      recommendedActions: actions,
+    });
+  } catch (error: any) {
+    return res.status(500).json({ error: error?.message || 'AI Broadcast Copilot failed.' });
   }
 });
 
@@ -1193,15 +1385,19 @@ app.post('/api/mailer/config', authenticateToken, requireAdmin, (req, res) => {
       fromName: smtpConfig.fromName,
       fromEmail: smtpConfig.fromEmail,
     };
-    setRuntimeSmtpConfig({
-      host: smtpConfig.host,
-      port: Number(smtpConfig.port) || 587,
-      secure: Boolean(smtpConfig.secure),
-      username: smtpConfig.username,
-      password: smtpConfig.password,
-      fromName: smtpConfig.fromName,
-      fromEmail: smtpConfig.fromEmail,
-      replyTo: smtpConfig.replyTo,
+    broadcastEngine.saveAppSmtpProfiles({
+      singleProfile: {
+        id: smtpConfig.id || 'app-smtp-primary',
+        label: smtpConfig.label || 'Primary App Transactional Relay',
+        host: smtpConfig.host,
+        port: Number(smtpConfig.port) || 587,
+        secure: Boolean(smtpConfig.secure),
+        username: smtpConfig.username,
+        password: smtpConfig.password,
+        fromName: smtpConfig.fromName,
+        fromEmail: smtpConfig.fromEmail,
+        replyTo: smtpConfig.replyTo,
+      },
     });
   }
   return res.json({ success: true, summary: getEffectiveSmtpSummary() });
@@ -1212,6 +1408,352 @@ app.get('/api/mailer/logs', authenticateToken, requireAdmin, (_req, res) => {
     success: true,
     smtpSummary: getEffectiveSmtpSummary(),
     logs: getDispatchedEmailLogs(),
+  });
+});
+
+// Multi-SMTP, Broadcast Rotation, Cooldown & Imported Leads Auto-Separation APIs
+app.get('/api/mailer/state', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({
+    success: true,
+    smtpSummary: getEffectiveSmtpSummary(),
+    ...broadcastEngine.getSnapshotForAdmin(),
+  });
+});
+
+app.post('/api/mailer/app-smtp', authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const { profiles, activeAppSmtpId, singleProfile } = req.body || {};
+    const snapshot = broadcastEngine.saveAppSmtpProfiles({
+      profiles,
+      activeAppSmtpId,
+      singleProfile,
+    });
+    return res.json({
+      success: true,
+      smtpSummary: getEffectiveSmtpSummary(),
+      ...snapshot,
+    });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to save App Users SMTP configuration.' });
+  }
+});
+
+app.delete('/api/mailer/app-smtp/:profileId', authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const snapshot = broadcastEngine.deleteAppSmtpProfile(String(req.params.profileId));
+    return res.json({
+      success: true,
+      smtpSummary: getEffectiveSmtpSummary(),
+      ...snapshot,
+    });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Cannot remove App SMTP profile.' });
+  }
+});
+
+app.post('/api/mailer/bulk-smtps', authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const caller = (req as any).user;
+    const { profile } = req.body || {};
+    if (!profile || typeof profile !== 'object') {
+      return res.status(400).json({ error: 'Bulk SMTP profile payload is required.' });
+    }
+    const snapshot = broadcastEngine.upsertBulkSmtpProfile(
+      profile,
+      String(caller?.email || 'admin')
+    );
+    return res.json({ success: true, ...snapshot });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to save Bulk SMTP profile.' });
+  }
+});
+
+app.delete('/api/mailer/bulk-smtps/:profileId', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const snapshot = broadcastEngine.deleteBulkSmtpProfile(
+    String(req.params.profileId),
+    String(caller?.email || 'admin')
+  );
+  return res.json({ success: true, ...snapshot });
+});
+
+app.post('/api/mailer/bulk-smtps/reset-counters', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const { profileId } = req.body || {};
+  const snapshot = broadcastEngine.resetBulkSmtpCounters(
+    profileId ? String(profileId) : undefined,
+    String(caller?.email || 'admin')
+  );
+  return res.json({ success: true, ...snapshot });
+});
+
+app.post('/api/mailer/broadcast-settings', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const { broadcastSettings } = req.body || {};
+  if (!broadcastSettings || typeof broadcastSettings !== 'object') {
+    return res.status(400).json({ error: 'broadcastSettings object is required.' });
+  }
+  const snapshot = broadcastEngine.updateBroadcastSettings(
+    broadcastSettings,
+    String(caller?.email || 'admin')
+  );
+  return res.json({ success: true, ...snapshot });
+});
+
+app.post('/api/mailer/imported-leads/import', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const { rawText, leads, source } = req.body || {};
+  const result = broadcastEngine.importLeads(
+    Array.isArray(leads) ? leads : String(rawText || ''),
+    String(source || 'manual_import'),
+    String(caller?.email || 'admin')
+  );
+  return res.json({
+    success: true,
+    ...result,
+    ...broadcastEngine.getSnapshotForAdmin(),
+  });
+});
+
+app.post('/api/mailer/imported-leads/requeue', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const { mode, emails } = req.body || {};
+  const safeMode =
+    mode === 'selected' || mode === 'all_broadcasted' ? mode : 'failed';
+  const movedCount = broadcastEngine.requeueLeads(
+    { mode: safeMode, emails: Array.isArray(emails) ? emails : undefined },
+    String(caller?.email || 'admin')
+  );
+  return res.json({
+    success: true,
+    movedCount,
+    ...broadcastEngine.getSnapshotForAdmin(),
+  });
+});
+
+app.delete('/api/mailer/imported-leads', authenticateToken, requireAdmin, (req, res) => {
+  const { mode, emails } = req.body || {};
+  const safeMode =
+    mode === 'selected' ||
+    mode === 'non_broadcasted' ||
+    mode === 'broadcasted' ||
+    mode === 'failed' ||
+    mode === 'all'
+      ? mode
+      : 'selected';
+  const removedCount = broadcastEngine.deleteLeads({
+    mode: safeMode,
+    emails: Array.isArray(emails) ? emails : undefined,
+  });
+  return res.json({
+    success: true,
+    removedCount,
+    ...broadcastEngine.getSnapshotForAdmin(),
+  });
+});
+
+app.post('/api/mailer/broadcast/start', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const {
+    campaignTitle,
+    subject,
+    bodyContent,
+    targetAudience,
+    explicitRecipients,
+    onlyNonBroadcastedImported,
+  } = req.body || {};
+
+  const result = broadcastEngine.startBroadcastJob(
+    {
+      campaignTitle: String(campaignTitle || 'Apex Tesla Broadcast'),
+      subject: String(subject || ''),
+      bodyContent: String(bodyContent || ''),
+      targetAudience: String(targetAudience || 'non_broadcasted_imported'),
+      explicitRecipients: Array.isArray(explicitRecipients) ? explicitRecipients : undefined,
+      onlyNonBroadcastedImported:
+        typeof onlyNonBroadcastedImported === 'boolean' ? onlyNonBroadcastedImported : undefined,
+    },
+    String(caller?.email || 'admin')
+  );
+
+  if (!result.started) {
+    return res.status(400).json({ success: false, error: result.error, ...result.snapshot });
+  }
+  return res.json({ success: true, ...result.snapshot });
+});
+
+app.post('/api/mailer/broadcast/pause', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const snapshot = broadcastEngine.pauseBroadcastJob(String(caller?.email || 'admin'));
+  return res.json({ success: true, ...snapshot });
+});
+
+app.post('/api/mailer/broadcast/resume', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const result = broadcastEngine.resumeBroadcastJob(String(caller?.email || 'admin'));
+  if (!result.resumed) {
+    return res.status(422).json({ success: false, error: result.error, ...result.snapshot });
+  }
+  return res.json({ success: true, ...result.snapshot });
+});
+
+app.post('/api/mailer/broadcast/cancel', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const snapshot = broadcastEngine.cancelBroadcastJob(String(caller?.email || 'admin'));
+  return res.json({ success: true, ...snapshot });
+});
+
+app.post('/api/mailer/broadcast/rotate-smtp', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const result = broadcastEngine.rotateBulkSmtpManually(String(caller?.email || 'admin'));
+  return res.json({ success: result.rotated, message: result.message, ...result.snapshot });
+});
+
+// Broadcast Failure Reporting, Admin Notification Digest, Scheduled Campaigns & AI Action Execution
+app.get('/api/mailer/failures-summary', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({
+    success: true,
+    ...broadcastEngine.getFailuresSummary(),
+  });
+});
+
+app.post('/api/mailer/failures/notify-admin', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const caller = (req as any).user;
+    const { adminEmail } = req.body || {};
+    const result = await broadcastEngine.sendManualAdminFailureDigest(
+      adminEmail ? String(adminEmail) : undefined,
+      String(caller?.email || 'admin')
+    );
+    return res.json({
+      success: result.sent,
+      adminEmail: result.adminEmail,
+      message: result.message,
+      ...result.snapshot,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to dispatch admin failure alert email.' });
+  }
+});
+
+app.post('/api/mailer/failures/resolve', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const { mode, ids, note } = req.body || {};
+  const result = broadcastEngine.resolveFailedReports(
+    {
+      mode: mode === 'selected' ? 'selected' : 'all',
+      ids: Array.isArray(ids) ? ids.map(String) : undefined,
+      note: note ? String(note) : undefined,
+    },
+    String(caller?.email || 'admin')
+  );
+  return res.json({
+    success: true,
+    resolvedCount: result.resolvedCount,
+    ...result.snapshot,
+  });
+});
+
+app.delete('/api/mailer/failures', authenticateToken, requireAdmin, (req, res) => {
+  const { mode, ids } = req.body || {};
+  const result = broadcastEngine.clearFailedReports({
+    mode: mode === 'all' ? 'all' : 'resolved',
+    ids: Array.isArray(ids) ? ids.map(String) : undefined,
+  });
+  return res.json({
+    success: true,
+    removedCount: result.removedCount,
+    ...result.snapshot,
+  });
+});
+
+app.post('/api/mailer/scheduled-campaigns', authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const caller = (req as any).user;
+    const {
+      campaignTitle,
+      subject,
+      bodyContent,
+      targetAudience,
+      onlyNonBroadcastedImported,
+      scheduledForIso,
+      recurringIntervalMinutes,
+    } = req.body || {};
+    const result = broadcastEngine.scheduleCampaign(
+      {
+        campaignTitle: String(campaignTitle || 'Scheduled Apex Dispatch'),
+        subject: String(subject || ''),
+        bodyContent: String(bodyContent || ''),
+        targetAudience: String(targetAudience || 'non_broadcasted_imported'),
+        onlyNonBroadcastedImported:
+          typeof onlyNonBroadcastedImported === 'boolean' ? onlyNonBroadcastedImported : true,
+        scheduledForIso: scheduledForIso ? String(scheduledForIso) : undefined,
+        recurringIntervalMinutes: recurringIntervalMinutes ? Number(recurringIntervalMinutes) : null,
+      },
+      String(caller?.email || 'admin')
+    );
+    return res.json({
+      success: true,
+      scheduled: result.scheduled,
+      ...result.snapshot,
+    });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to schedule broadcast campaign.' });
+  }
+});
+
+app.post('/api/mailer/scheduled-campaigns/:id/toggle', authenticateToken, requireAdmin, (req, res) => {
+  const snapshot = broadcastEngine.toggleScheduledCampaignPause(String(req.params.id));
+  return res.json({ success: true, ...snapshot });
+});
+
+app.delete('/api/mailer/scheduled-campaigns/:id', authenticateToken, requireAdmin, (req, res) => {
+  const caller = (req as any).user;
+  const snapshot = broadcastEngine.deleteScheduledCampaign(
+    String(req.params.id),
+    String(caller?.email || 'admin')
+  );
+  return res.json({ success: true, ...snapshot });
+});
+
+app.post('/api/mailer/cron/run', authenticateToken, requireAdmin, async (req, res) => {
+  const caller = (req as any).user;
+  const { includeFailureDigest } = req.body || {};
+  const maint = await broadcastEngine.runBroadcastCronMaintenance(
+    `manual_cron:${String(caller?.email || 'admin')}`
+  );
+  let digestSummary: string | undefined;
+  if (includeFailureDigest) {
+    const dig = await broadcastEngine.runFailureDigestCron(
+      `manual_cron:${String(caller?.email || 'admin')}`
+    );
+    digestSummary = dig.summary;
+  }
+  return res.json({
+    success: true,
+    summary: maint.summary,
+    digestSummary,
+    actionsTaken: maint.actionsTaken,
+    ...maint.snapshot,
+  });
+});
+
+app.post('/api/mailer/ai-execute-action', authenticateToken, requireAdmin, async (req, res) => {
+  const caller = (req as any).user;
+  const { actionType, params } = req.body || {};
+  if (!actionType || typeof actionType !== 'string') {
+    return res.status(400).json({ error: 'actionType is required.' });
+  }
+  const result = await broadcastEngine.executeAdminAiAction(
+    actionType,
+    params && typeof params === 'object' ? params : {},
+    `ai_copilot:${String(caller?.email || 'admin')}`
+  );
+  return res.json({
+    success: result.executed,
+    message: result.message,
+    jobs: serverCronJobs,
+    ...result.snapshot,
   });
 });
 
@@ -1477,6 +2019,26 @@ const DEFAULT_SERVER_CRON_JOBS = [
     runsCount: 118,
     lastSummary: 'Synced live NASDAQ: TSLA telemetry feed.',
   },
+  {
+    id: 'email_broadcast_cron',
+    name: 'Email Broadcast Automation, SMTP Rotation & Resume',
+    description: 'Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.',
+    enabled: true,
+    intervalMinutes: 1,
+    lastRunAt: new Date().toISOString(),
+    runsCount: 1,
+    lastSummary: 'Automated multi-SMTP rotation, cooldown resume, and scheduled campaign engine standing by.',
+  },
+  {
+    id: 'email_failure_digest_cron',
+    name: 'Broadcast Failure Triage & Admin Email Alert Digest',
+    description: 'Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.',
+    enabled: true,
+    intervalMinutes: 15,
+    lastRunAt: new Date().toISOString(),
+    runsCount: 1,
+    lastSummary: 'No unresolved broadcast delivery failures awaiting admin email digest.',
+  },
 ];
 
 let serverStreakConfig: typeof DEFAULT_SERVER_STREAK_CONFIG = {
@@ -1666,9 +2228,40 @@ const serverEngagementClaims: Map<
   }
 > = new Map();
 
+const broadcastEngine = new BroadcastEngine({
+  persistState: (patch) => writeServerAdminState(patch),
+  getFallbackAdminEmail: () =>
+    (process.env.ADMIN_ALERT_EMAIL || '').trim() || getPrimaryAdminEmail(),
+  onAdminFailureAlert: ({ title, message }) => {
+    serverUserNotifications.unshift({
+      id: `notif-bcast-fail-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+      title,
+      message,
+      type: 'alert',
+      targetType: 'admin',
+      createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      readBy: [],
+      dismissedBy: [],
+    });
+    if (serverUserNotifications.length > 200) {
+      serverUserNotifications.length = 200;
+    }
+    persistServerGameAndCronState();
+  },
+  onCronJobsPatch: ({ id, enabled, intervalMinutes }) => {
+    const job = serverCronJobs.find((j) => j.id === id);
+    if (job) {
+      if (enabled !== undefined) job.enabled = enabled;
+      if (intervalMinutes !== undefined) job.intervalMinutes = intervalMinutes;
+      persistServerGameAndCronState();
+    }
+  },
+});
+
 function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   if (!raw || typeof raw !== 'object') return;
   try {
+    broadcastEngine.hydrateFromRaw(raw);
     if (raw.depositRecords || raw.transactionAudits) {
       hydrateValidatorState({
         depositRecords: raw.depositRecords,
@@ -1864,6 +2457,7 @@ function buildFullServerSnapshot(): Record<string, any> {
   }
   return {
     ...existing,
+    ...broadcastEngine.getRawPersistedFields(),
     streakConfig: serverStreakConfig,
     streakStates: serverStreakStates,
     spinSystemConfig: serverSpinSystemConfig,
@@ -2122,7 +2716,9 @@ function runInvestmentRoiCronJob(): {
   };
 }
 
-function runSingleCronJobById(jobId: string): { success: boolean; summary: string; extra?: Record<string, unknown> } {
+async function runSingleCronJobById(
+  jobId: string
+): Promise<{ success: boolean; summary: string; extra?: Record<string, unknown> }> {
   const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
   const nowIso = new Date().toISOString();
   const job = serverCronJobs.find((j) => j.id === jobId);
@@ -2158,6 +2754,20 @@ function runSingleCronJobById(jobId: string): { success: boolean; summary: strin
     const syncedQuote = Number((332 + (Math.random() - 0.5) * 4.5).toFixed(2));
     summary = `Synced NASDAQ: TSLA telemetry feed ($${syncedQuote}).`;
     extra = { tslaPriceUsd: syncedQuote };
+  } else if (jobId === 'email_broadcast_cron') {
+    const res = await broadcastEngine.runBroadcastCronMaintenance('cron:email_broadcast_cron');
+    summary = res.summary;
+    extra = {
+      actionsTaken: res.actionsTaken,
+      mailerSnapshot: res.snapshot,
+    };
+  } else if (jobId === 'email_failure_digest_cron') {
+    const res = await broadcastEngine.runFailureDigestCron('cron:email_failure_digest_cron');
+    summary = res.summary;
+    extra = {
+      dispatched: res.dispatched,
+      mailerSnapshot: res.snapshot,
+    };
   } else {
     return { success: false, summary: `Unknown cron job id: ${jobId}` };
   }
@@ -2294,7 +2904,7 @@ setInterval(() => {
     const intervalMs = Math.max(1, Number(job.intervalMinutes) || 5) * 60000;
     const lastMs = job.lastRunAt ? new Date(job.lastRunAt).getTime() : 0;
     if (!lastMs || nowMs - lastMs >= intervalMs) {
-      runSingleCronJobById(job.id);
+      void runSingleCronJobById(job.id);
     }
   }
 }, 30000);
@@ -2306,7 +2916,7 @@ setInterval(() => {
   if (roiCronJob && roiCronJob.enabled) {
     const lastMs = roiCronJob.lastRunAt ? new Date(roiCronJob.lastRunAt).getTime() : 0;
     if (!lastMs || Date.now() - lastMs >= 86400000) {
-      runSingleCronJobById('investment-roi-cron');
+      void runSingleCronJobById('investment-roi-cron');
     }
   }
 }, 86400000);
@@ -2350,8 +2960,8 @@ app.get('/api/cron/status', (req, res) => {
   });
 });
 
-app.post('/api/cron/investment-roi-cron/run', authenticateToken, requireAdmin, (_req, res) => {
-  const outcome = runSingleCronJobById('investment-roi-cron');
+app.post('/api/cron/investment-roi-cron/run', authenticateToken, requireAdmin, async (_req, res) => {
+  const outcome = await runSingleCronJobById('investment-roi-cron');
   return res.json({
     success: outcome.success,
     jobId: 'investment-roi-cron',
@@ -2364,18 +2974,19 @@ app.post('/api/cron/investment-roi-cron/run', authenticateToken, requireAdmin, (
   });
 });
 
-app.post('/api/cron/trigger', authenticateToken, requireAdmin, (_req, res) => {
+app.post('/api/cron/trigger', authenticateToken, requireAdmin, async (_req, res) => {
   const result = runServerCronCycle();
   runDailyStreakAuditJob();
   runSpinCriteriaAuditJob();
   runWonPrizeLogisticsJob();
+  await broadcastEngine.runBroadcastCronMaintenance('master_cron_trigger');
   persistServerGameAndCronState();
   return res.json({
     success: true,
     cyclesRun: cronCyclesRun,
     lastRunTimestamp: lastCronRunTimestamp,
     jobs: serverCronJobs,
-    message: `Master Cron cycle #${cronCyclesRun} executed: $${result.yieldDistributedUsd.toFixed(2)} ROI accrued, ${result.maturedCount} plan(s) settled + streak/spin/logistics audits completed.`,
+    message: `Master Cron cycle #${cronCyclesRun} executed: $${result.yieldDistributedUsd.toFixed(2)} ROI accrued, ${result.maturedCount} plan(s) settled + streak/spin/logistics/email audits completed.`,
     investments: Array.from(serverInvestments.values()),
     investmentActivities: serverInvestmentActivities.slice(0, 150),
     dispatchedEmails: serverDispatchedEmails.slice(0, 15),
@@ -2384,9 +2995,9 @@ app.post('/api/cron/trigger', authenticateToken, requireAdmin, (_req, res) => {
   });
 });
 
-app.post('/api/cron/jobs/:jobId/run', authenticateToken, requireAdmin, (req, res) => {
+app.post('/api/cron/jobs/:jobId/run', authenticateToken, requireAdmin, async (req, res) => {
   const { jobId } = req.params;
-  const outcome = runSingleCronJobById(jobId);
+  const outcome = await runSingleCronJobById(jobId);
   if (!outcome.success) {
     return res.status(404).json({ error: outcome.summary });
   }
@@ -6058,8 +6669,34 @@ app.get('/api/admin/state', (req, res) => {
   };
   const caller = getAuthenticatedUser(req);
   if (caller?.role === 'admin') {
+    const adminState: Record<string, any> = {
+      ...state,
+      ...broadcastEngine.getSnapshotForAdmin(),
+    };
+    if (adminState.smtp_config && typeof adminState.smtp_config === 'object') {
+      adminState.smtp_config = {
+        ...adminState.smtp_config,
+        password: '',
+        hasPassword: Boolean(
+          (adminState.smtp_config.password &&
+            !String(adminState.smtp_config.password).includes('•••')) ||
+            adminState.smtp_config.hasPassword
+        ),
+      };
+    }
+    if (adminState.smtpConfig && typeof adminState.smtpConfig === 'object') {
+      adminState.smtpConfig = {
+        ...adminState.smtpConfig,
+        password: '',
+        hasPassword: Boolean(
+          (adminState.smtpConfig.password &&
+            !String(adminState.smtpConfig.password).includes('•••')) ||
+            adminState.smtpConfig.hasPassword
+        ),
+      };
+    }
     return res.json({
-      state,
+      state: adminState,
       geminiConfigured: Boolean(ai),
       mongoConnected: isMongoConnected(),
     });
@@ -6071,6 +6708,17 @@ app.get('/api/admin/state', (req, res) => {
     serverWalletsFreeWin: _fw,
     streakStates: _ss,
     smtp_config: _sc,
+    smtpConfig: _sc2,
+    appSmtpProfiles: _asp,
+    activeAppSmtpId: _aas,
+    bulkSmtpProfiles: _bsp,
+    broadcastSettings: _bs,
+    importedLeads: _il,
+    importedEmails: _ie,
+    broadcastJob: _bj,
+    broadcastActionLogs: _bal,
+    failedBroadcastReports: _fbr,
+    scheduledCampaigns: _sched,
     auto_gateways: _ag,
     newsletterSubscribers: _ns,
     spinSystemConfig: rawSpinCfg,

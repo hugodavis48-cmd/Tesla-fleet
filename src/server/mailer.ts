@@ -23,7 +23,8 @@ export interface EmailDispatchLog {
     | 'maturity_settlement'
     | 'test_dispatch'
     | 'newsletter_bulk'
-    | 'won_vehicle_shipment_update';
+    | 'won_vehicle_shipment_update'
+    | 'admin_failure_alert';
   recipient: string;
   subject: string;
   amountUsd: number;
@@ -262,6 +263,152 @@ export async function sendSmtpNotification(options: {
   };
 }
 
+export async function sendStrictSmtpEmail(options: {
+  smtpProfile: RuntimeSmtpConfig & { id?: string; label?: string };
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+  campaignId?: string;
+  allowSimulatedQueue?: boolean;
+}): Promise<{
+  ok: boolean;
+  status: 'delivered' | 'queued' | 'failed';
+  messageId: string;
+  host: string;
+  error?: string;
+  errorCode?: string;
+  isRateLimit?: boolean;
+  detail: string;
+}> {
+  const p = options.smtpProfile || {};
+  const host = String(p.host || '').trim();
+  const port = Number(p.port) || 587;
+  const secure = Boolean(p.secure ?? port === 465);
+  const user = String(p.username || p.user || '').trim();
+  const passRaw = String(p.password || p.pass || '').trim();
+  const pass = passRaw && !passRaw.includes('•••') ? passRaw : '';
+  const fromName = String(p.fromName || 'Apex Tesla Hub Broadcast').trim();
+  const fromEmail = String(p.fromEmail || user || 'broadcast@apex-tesla.io').trim();
+  const replyTo = String(p.replyTo || fromEmail).trim();
+  const hasLiveCreds = Boolean(host && user && pass);
+  const nowIso = new Date().toISOString();
+  const baseId = `bulk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  if (!hasLiveCreds) {
+    if (options.allowSimulatedQueue) {
+      const msgId = `<sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@apex-tesla.io>`;
+      recordLog({
+        id: baseId,
+        type: 'newsletter_bulk',
+        recipient: options.to,
+        subject: options.subject,
+        amountUsd: 0,
+        investmentId: options.campaignId || 'BROADCAST',
+        certificateId: msgId,
+        dispatchedAt: nowIso,
+        status: 'queued',
+        host: host || p.label || 'bulk-queue-relay',
+        detail: `Bulk relay [${p.label || host || 'Default'}] queued (Simulated/Local Queue Mode)`,
+      });
+      return {
+        ok: true,
+        status: 'queued',
+        messageId: msgId,
+        host: host || 'bulk-queue-relay',
+        detail: 'Queued via local broadcast relay simulation (add live SMTP password for external delivery).',
+      };
+    }
+
+    return {
+      ok: false,
+      status: 'failed',
+      messageId: baseId,
+      host: host || 'unconfigured',
+      error: `Bulk SMTP "${p.label || host || 'Unnamed'}" is missing host, username, or password.`,
+      errorCode: 'SMTP_CREDENTIALS_MISSING',
+      isRateLimit: false,
+      detail: 'Live SMTP credentials missing',
+    };
+  }
+
+  try {
+    const allowSelfSigned = process.env.SMTP_ALLOW_SELF_SIGNED === 'true';
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      auth: { user, pass },
+      tls: { rejectUnauthorized: !allowSelfSigned },
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+    });
+
+    const info = await transporter.sendMail({
+      from: `"${stripControlChars(fromName, 120)}" <${stripControlChars(fromEmail, 180)}>`,
+      replyTo: stripControlChars(replyTo, 180),
+      to: stripControlChars(options.to, 200),
+      subject: stripControlChars(options.subject, 240),
+      text: options.text,
+      html: options.html,
+    });
+
+    const messageId = info.messageId || baseId;
+    recordLog({
+      id: baseId,
+      type: 'newsletter_bulk',
+      recipient: options.to,
+      subject: options.subject,
+      amountUsd: 0,
+      investmentId: options.campaignId || 'BROADCAST',
+      certificateId: messageId,
+      dispatchedAt: nowIso,
+      status: 'delivered',
+      host,
+      detail: `[${p.label || host}] SMTP 250 OK • ${messageId}`,
+    });
+
+    return {
+      ok: true,
+      status: 'delivered',
+      messageId,
+      host,
+      detail: `Delivered via ${p.label || host} (${messageId})`,
+    };
+  } catch (err: any) {
+    const errMsg = String(err?.message || 'SMTP relay error');
+    const code = String(err?.code || err?.responseCode || 'SMTP_SEND_ERR');
+    const isRateLimit =
+      /421|429|450|451|452|454|rate.?limit|too many|quota|throttl/i.test(errMsg) ||
+      /421|429|450|451|452|454/.test(code);
+
+    recordLog({
+      id: baseId,
+      type: 'newsletter_bulk',
+      recipient: options.to,
+      subject: options.subject,
+      amountUsd: 0,
+      investmentId: options.campaignId || 'BROADCAST',
+      certificateId: `ERR-${Date.now()}`,
+      dispatchedAt: nowIso,
+      status: 'failed',
+      host,
+      detail: `[${p.label || host}] Failed (${code}): ${errMsg}`,
+    });
+
+    return {
+      ok: false,
+      status: 'failed',
+      messageId: baseId,
+      host,
+      error: errMsg,
+      errorCode: code,
+      isRateLimit,
+      detail: errMsg,
+    };
+  }
+}
+
 export async function sendRegistrationNotificationEmail(params: {
   email: string;
   name: string;
@@ -416,24 +563,18 @@ export async function sendMaturityNotificationEmail(params: {
   });
 }
 
-export async function sendBulkNewsletterEmail(params: {
-  recipientEmail: string;
-  campaignTitle: string;
-  subject: string;
-  bodyContent: string;
-  smtpOverride?: RuntimeSmtpConfig;
-}) {
-  const safeBodyHtml = params.bodyContent
+export function buildBulkCampaignHtml(campaignTitle: string, bodyContent: string): string {
+  const safeBodyHtml = String(bodyContent || '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/\n/g, '<br/>');
 
-  const html = `
+  return `
     <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #27272a;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
         <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Dispatch Bulletin</span>
-        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(stripControlChars(params.campaignTitle, 180))}</h2>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(stripControlChars(campaignTitle, 180))}</h2>
       </div>
       <div style="font-size: 14px; color: #d4d4d8; line-height: 1.65;">
         ${safeBodyHtml}
@@ -443,6 +584,16 @@ export async function sendBulkNewsletterEmail(params: {
       </div>
     </div>
   `;
+}
+
+export async function sendBulkNewsletterEmail(params: {
+  recipientEmail: string;
+  campaignTitle: string;
+  subject: string;
+  bodyContent: string;
+  smtpOverride?: RuntimeSmtpConfig;
+}) {
+  const html = buildBulkCampaignHtml(params.campaignTitle, params.bodyContent);
 
   return sendSmtpNotification({
     type: 'newsletter_bulk',
@@ -526,4 +677,105 @@ export async function sendWonVehicleShipmentNotificationEmail(params: {
     certificateId: params.trackingNumber || params.prizeId,
   });
 }
+
+export async function sendAdminFailureNotificationEmail(params: {
+  adminEmail: string;
+  campaignTitle: string;
+  totalUnresolved: number;
+  failures: Array<{
+    recipientEmail: string;
+    smtpLabel: string;
+    smtpHost: string;
+    errorCode: string;
+    errorMessage: string;
+    troubleshooting: string;
+    timestamp: string;
+  }>;
+  triggerSource?: string;
+}) {
+  const topFailures = params.failures.slice(0, 20);
+  const subject = `[ALERT] Email Broadcast Failure Report (${params.totalUnresolved} failed) — ${stripControlChars(
+    params.campaignTitle || 'Apex Broadcast',
+    100
+  )}`;
+
+  const lines = [
+    'Apex Tesla Hub — Automated Broadcast Failure & SMTP Incident Alert',
+    `Trigger Source: ${params.triggerSource || 'Real-time Broadcast Monitor'}`,
+    `Campaign: ${params.campaignTitle}`,
+    `Total Unresolved Failures: ${params.totalUnresolved}`,
+    '',
+    'Recent Failed Deliveries:',
+    ...topFailures.map(
+      (f, idx) =>
+        `${idx + 1}. ${f.recipientEmail} | SMTP: ${f.smtpLabel} (${f.smtpHost}) | Code: ${f.errorCode} | Reason: ${f.errorMessage} | Fix: ${f.troubleshooting}`
+    ),
+    '',
+    'Open Admin Dashboard -> Email Marketing -> Failed Reports & Alerts to inspect diagnostics, rotate SMTPs, or re-queue failed recipients.',
+  ];
+
+  const rowsHtml = topFailures
+    .map(
+      (f) => `
+      <tr>
+        <td style="padding:8px;border-bottom:1px solid #27272a;color:#ffffff;font-family:monospace;">${escapeHtml(
+          stripControlChars(f.recipientEmail, 160)
+        )}</td>
+        <td style="padding:8px;border-bottom:1px solid #27272a;color:#fbbf24;">${escapeHtml(
+          stripControlChars(f.smtpLabel, 80)
+        )}<br/><span style="color:#71717a;font-size:10px;">${escapeHtml(
+          stripControlChars(f.smtpHost, 120)
+        )}</span></td>
+        <td style="padding:8px;border-bottom:1px solid #27272a;color:#fb7185;font-family:monospace;">${escapeHtml(
+          stripControlChars(f.errorCode, 40)
+        )}: ${escapeHtml(stripControlChars(f.errorMessage, 180))}</td>
+        <td style="padding:8px;border-bottom:1px solid #27272a;color:#a1a1aa;">${escapeHtml(
+          stripControlChars(f.troubleshooting, 200)
+        )}</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 720px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #e11d48;">
+      <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
+        <span style="color: #fb7185; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Broadcast Incident Alert</span>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(
+          String(params.totalUnresolved)
+        )} Email Delivery Failure(s) Reported</h2>
+        <p style="margin: 4px 0 0; color: #a1a1aa; font-size: 12px;">
+          Campaign: <strong>${escapeHtml(stripControlChars(params.campaignTitle, 140))}</strong> • Trigger: ${escapeHtml(
+    stripControlChars(params.triggerSource || 'Broadcast Monitor', 80)
+  )}
+        </p>
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 11px; background: #18181b; border-radius: 10px; overflow: hidden;">
+        <thead>
+          <tr style="background: #27272a; color: #d4d4d8; text-align: left;">
+            <th style="padding: 8px;">Recipient</th>
+            <th style="padding: 8px;">Bulk SMTP</th>
+            <th style="padding: 8px;">Error &amp; Code</th>
+            <th style="padding: 8px;">Troubleshooting</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+      <p style="margin-top: 18px; font-size: 11px; color: #71717a;">
+        Dispatched via isolated App Users Management SMTP so alerts succeed even if Bulk Broadcast SMTP relays experience throttling or errors.
+      </p>
+    </div>
+  `;
+
+  return sendSmtpNotification({
+    type: 'admin_failure_alert',
+    to: params.adminEmail,
+    subject,
+    text: lines.join('\n'),
+    html,
+    certificateId: `FAIL-${Date.now().toString().slice(-6)}`,
+  });
+}
+
 

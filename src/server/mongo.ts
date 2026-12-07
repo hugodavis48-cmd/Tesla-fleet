@@ -1,4 +1,4 @@
-import { MongoClient, Db, Collection, Document } from 'mongodb';
+import { MongoClient, type Db, type Collection, type Document } from 'mongodb';
 
 export const MONGO_COLLECTION_NAMES = {
   users: 'users',

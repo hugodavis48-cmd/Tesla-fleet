@@ -74,14 +74,191 @@ export interface UserKycData {
 }
 
 export interface SmtpConfig {
+  id?: string;
+  label?: string;
   host: string;
   port: number;
   secure: boolean;
   username: string;
   password?: string;
+  hasPassword?: boolean;
   fromName: string;
   fromEmail: string;
   replyTo?: string;
+}
+
+export interface AppSmtpProfile extends SmtpConfig {
+  id: string;
+  label: string;
+  enabled: boolean;
+  lastTestedAt?: string | null;
+  lastTestStatus?: 'passed' | 'failed' | null;
+}
+
+export interface BulkSmtpProfile extends SmtpConfig {
+  id: string;
+  label: string;
+  enabled: boolean;
+  priority: number;
+  sendLimitPerCycle: number;
+  dailyLimit: number;
+  sentInCurrentCycle: number;
+  sentToday: number;
+  sentTodayDate?: string;
+  totalSentCount: number;
+  failedCount: number;
+  usedInCurrentRound?: boolean;
+  status: 'ready' | 'active' | 'limit_reached' | 'cooldown' | 'error' | 'disabled';
+  cooldownUntil?: string | null;
+  lastUsedAt?: string | null;
+  lastError?: string | null;
+}
+
+export interface ImportedEmailLead {
+  email: string;
+  name?: string;
+  source: string;
+  importedAt: string;
+  broadcastStatus: 'non_broadcasted' | 'broadcasted' | 'failed';
+  lastBroadcastAt?: string | null;
+  lastCampaignId?: string | null;
+  lastCampaignTitle?: string | null;
+  lastSmtpId?: string | null;
+  lastSmtpLabel?: string | null;
+  broadcastCount: number;
+  lastError?: string | null;
+  messageId?: string | null;
+}
+
+export interface BroadcastSettingsConfig {
+  autoRotateOnLimit: boolean;
+  autoRotateOnError: boolean;
+  cooldownHours?: number;
+  cooldownMinutes?: number;
+  cooldownSeconds: number;
+  delayBetweenEmailsMs: number;
+  autoResumeEnabled: boolean;
+  requireLiveSmtpCredentials: boolean;
+  skipAlreadyBroadcastedImported: boolean;
+  maxRetriesPerEmail: number;
+  adminAlertEmail?: string;
+  notifyAdminOnFailure?: boolean;
+  adminAlertMinFailures?: number;
+  cronAutoBroadcastNewLeads?: boolean;
+  cronAutoRotateAndResume?: boolean;
+  cronAutoBroadcastIntervalMinutes?: number;
+  cronCampaignTitle?: string;
+  cronCampaignSubject?: string;
+  cronCampaignBody?: string;
+  aiAutoOptimizeEnabled?: boolean;
+}
+
+export interface BroadcastActionEvent {
+  id: string;
+  timestamp: string;
+  actionType:
+    | 'job_started'
+    | 'email_sent'
+    | 'email_failed'
+    | 'smtp_rotated'
+    | 'restarted_from_first_smtp'
+    | 'cooldown_started'
+    | 'cooldown_ended'
+    | 'conditions_blocked'
+    | 'auto_resumed'
+    | 'manual_paused'
+    | 'manual_resumed'
+    | 'job_completed'
+    | 'job_cancelled'
+    | 'leads_imported'
+    | 'leads_requeued'
+    | 'admin_alert_sent'
+    | 'cron_cycle_executed'
+    | 'campaign_scheduled'
+    | 'campaign_scheduled_triggered'
+    | 'ai_action_executed'
+    | 'failure_resolved';
+  actor: string;
+  smtpId?: string;
+  smtpLabel?: string;
+  recipientEmail?: string;
+  detail: string;
+}
+
+export interface BroadcastJobState {
+  id: string;
+  campaignTitle: string;
+  subject: string;
+  bodyContent: string;
+  targetAudience: string;
+  status:
+    | 'idle'
+    | 'running'
+    | 'cooling_down'
+    | 'paused_manual'
+    | 'paused_conditions'
+    | 'completed'
+    | 'cancelled';
+  roundNumber?: number;
+  totalTargetCount: number;
+  sentCount: number;
+  failedCount: number;
+  remainingCount: number;
+  pendingQueue: string[];
+  completedEmails: string[];
+  failedEmails: Array<{
+    email: string;
+    error: string;
+    smtpLabel: string;
+    at: string;
+  }>;
+  activeSmtpId: string | null;
+  activeSmtpLabel: string | null;
+  rotationCount: number;
+  cooldownUntil: string | null;
+  cooldownRemainingSec: number;
+  cooldownReason: string | null;
+  unmetConditions: string[];
+  lastAdminAlertAt?: string | null;
+  startedAt: string | null;
+  updatedAt: string | null;
+  completedAt: string | null;
+}
+
+export interface FailedBroadcastReport {
+  id: string;
+  timestamp: string;
+  campaignId: string;
+  campaignTitle: string;
+  recipientEmail: string;
+  smtpId: string;
+  smtpLabel: string;
+  smtpHost: string;
+  errorCode: string;
+  errorMessage: string;
+  troubleshooting: string;
+  adminNotified: boolean;
+  adminNotifiedAt?: string | null;
+  adminNotifiedEmail?: string | null;
+  resolved: boolean;
+  resolvedAt?: string | null;
+  resolutionNote?: string | null;
+}
+
+export interface ScheduledBroadcastCampaign {
+  id: string;
+  campaignTitle: string;
+  subject: string;
+  bodyContent: string;
+  targetAudience: string;
+  onlyNonBroadcastedImported: boolean;
+  scheduledForIso: string;
+  recurringIntervalMinutes?: number | null;
+  status: 'scheduled' | 'running' | 'completed' | 'cancelled' | 'paused';
+  lastTriggeredAt?: string | null;
+  triggerCount: number;
+  createdAt: string;
+  createdBy: string;
 }
 
 export interface EmailTemplate {
@@ -1418,7 +1595,9 @@ export type CronJobId =
   | 'daily_streak_audit'
   | 'spin_criteria_audit'
   | 'won_prize_logistics'
-  | 'tsla_market_sync';
+  | 'tsla_market_sync'
+  | 'email_broadcast_cron'
+  | 'email_failure_digest_cron';
 
 export interface CronJobConfigItem {
   id: CronJobId;

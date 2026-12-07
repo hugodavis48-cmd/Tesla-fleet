@@ -3778,6 +3778,26 @@ export const DEFAULT_CRON_JOBS_CONFIG: CronJobConfigItem[] = [
     runsCount: 118,
     lastSummary: 'Synced live NASDAQ: TSLA telemetry feed.',
   },
+  {
+    id: 'email_broadcast_cron',
+    name: 'Email Broadcast Automation, SMTP Rotation & Resume',
+    description: 'Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.',
+    enabled: true,
+    intervalMinutes: 1,
+    lastRunAt: null,
+    runsCount: 1,
+    lastSummary: 'Automated multi-SMTP rotation, cooldown resume, and scheduled campaign engine standing by.',
+  },
+  {
+    id: 'email_failure_digest_cron',
+    name: 'Broadcast Failure Triage & Admin Email Alert Digest',
+    description: 'Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.',
+    enabled: true,
+    intervalMinutes: 15,
+    lastRunAt: null,
+    runsCount: 1,
+    lastSummary: 'No unresolved broadcast delivery failures awaiting admin email digest.',
+  },
 ];
 
 export const DEFAULT_AUTO_BLOG_CONFIG: AutoBlogConfig = {

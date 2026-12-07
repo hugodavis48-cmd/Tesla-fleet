@@ -123,7 +123,7 @@ import { AdminWonPrizesManager } from './AdminWonPrizesManager';
 import { AdminPromoVideosManager } from './AdminPromoVideosManager';
 import { AdminCertificatesManager } from './AdminCertificatesManager';
 import { AdminPerformanceChart } from './AdminPerformanceChart';
-import { AdminNewsletterManager } from './AdminNewsletterManager';
+import { AdminEmailMarketingSuite } from './AdminEmailMarketingSuite';
 import { AdminBlogRewardsManager } from './AdminBlogRewardsManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
@@ -410,13 +410,9 @@ export const AdminDashboard: React.FC = () => {
     deleteProductItem,
     updateRentalFleetVehicle,
     smtpConfig,
-    updateSmtpConfig,
     importedEmails,
-    importEmailList,
     emailCampaigns,
     newsletterSubscribers,
-    sendTestEmail,
-    sendMarketingCampaign,
     showToast,
     teslaCarListings,
     createTeslaCarListing,
@@ -887,66 +883,6 @@ export const AdminDashboard: React.FC = () => {
   const [adminCopilotResponse, setAdminCopilotResponse] = useState<string | null>(null);
   const [isLoadingCopilot, setIsLoadingCopilot] = useState(false);
 
-  // SMTP Settings & Automated Dispatch Logs state
-  const [localSmtp, setLocalSmtp] = useState<SmtpConfig>(smtpConfig);
-  const [testEmailRecipient, setTestEmailRecipient] = useState(currentUser?.email || 'admin@apex-tesla.io');
-  const [isSendingTestEmail, setIsSendingTestEmail] = useState(false);
-  const [lastTestEmailResult, setLastTestEmailResult] = useState<TestEmailResult | null>(null);
-  const [smtpServerLog, setSmtpServerLog] = useState<string | null>(null);
-  const [mailerLogs, setMailerLogs] = useState<CronDispatchedEmail[]>([]);
-  const [smtpEnvSummary, setSmtpEnvSummary] = useState<{
-    configured: boolean;
-    host: string;
-    port: number;
-    secure: boolean;
-    fromEmail: string;
-  } | null>(null);
-  const [isLoadingMailerLogs, setIsLoadingMailerLogs] = useState(false);
-
-  const fetchMailerLogs = React.useCallback(async () => {
-    setIsLoadingMailerLogs(true);
-    try {
-      const token = sessionToken || getMemorySessionToken();
-      const res = await fetch('/api/mailer/logs', {
-        credentials: 'include',
-        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.logs)) setMailerLogs(data.logs);
-        if (data.smtpSummary) setSmtpEnvSummary(data.smtpSummary);
-      }
-    } catch {
-      // keep existing logs
-    } finally {
-      setIsLoadingMailerLogs(false);
-    }
-  }, [sessionToken]);
-
-  useEffect(() => {
-    if (activeAdminTab === 'email_marketing') {
-      fetchMailerLogs();
-    }
-  }, [activeAdminTab, fetchMailerLogs]);
-
-  // Email Marketing Campaign state
-  const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate>(PREBUILT_TEMPLATES[0]);
-  const [campaignTitle, setCampaignTitle] = useState(PREBUILT_TEMPLATES[0].name);
-  const [campaignSubject, setCampaignSubject] = useState(PREBUILT_TEMPLATES[0].subject);
-  const [campaignContent, setCampaignContent] = useState(PREBUILT_TEMPLATES[0].content);
-  const [campaignAudience, setCampaignAudience] = useState<EmailCampaign['targetAudience']>('all_registered_and_subscribers');
-  const [campaignInterestFilter, setCampaignInterestFilter] = useState<NewsletterSubscriber['interestCategory'] | 'All'>('All');
-  const [isDispatchingCampaign, setIsDispatchingCampaign] = useState(false);
-
-  // AI Marketing Manager state
-  const [aiMarketingPrompt, setAiMarketingPrompt] = useState('Write an exciting promotional email announcing 20% off Cybertruck Satin Stealth wraps for crypto depositors.');
-  const [aiMarketingTone, setAiMarketingTone] = useState('Luxury & High-Octane');
-  const [isGeneratingAiCopy, setIsGeneratingAiCopy] = useState(false);
-  const [aiMarketingResult, setAiMarketingResult] = useState<{ subject: string; previewText: string; body: string } | null>(null);
-
-  // Email List Import state
-  const [rawEmailsInput, setRawEmailsInput] = useState('');
-
   // Site Function Editor state (synced with global AppContext siteSettings)
   const [siteSettingsForm, setSiteSettingsForm] = useState<SiteSettings>(siteSettings);
   useEffect(() => {
@@ -1002,6 +938,53 @@ export const AdminDashboard: React.FC = () => {
   const [localSpinAdminMode, setLocalSpinAdminMode] = useState<SpinAdminMode>(spinSystemConfig.adminMode || 'auto');
   const [runningCronJobId, setRunningCronJobId] = useState<CronJobId | null>(null);
   const [cronIntervalsDraft, setCronIntervalsDraft] = useState<Record<string, number>>({});
+  const [desiredEmailSubTab, setDesiredEmailSubTab] = useState<'broadcast' | 'smtp' | 'leads' | 'automation' | 'failures' | 'tracking' | 'newsletter' | undefined>(undefined);
+  const [mailerFailuresSummary, setMailerFailuresSummary] = useState<{
+    unresolvedCount: number;
+    adminAlertEmail?: string;
+    topReasons?: Array<{ reason: string; count: number }>;
+  }>({ unresolvedCount: 0 });
+
+  useEffect(() => {
+    setCronIntervalsDraft((prev) => {
+      const next: Record<string, number> = { ...prev };
+      for (const j of cronJobsConfig) {
+        next[j.id] = j.intervalMinutes;
+      }
+      return next;
+    });
+  }, [cronJobsConfig]);
+
+  const fetchMailerFailuresSummary = async () => {
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok) return;
+    try {
+      const res = await fetch('/api/mailer/failures-summary', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${tok}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMailerFailuresSummary({
+          unresolvedCount: Number(data.unresolvedCount || 0),
+          adminAlertEmail: data.adminAlertEmail,
+          topReasons: Array.isArray(data.topReasons) ? data.topReasons : [],
+        });
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    if (currentUser?.role !== 'admin') return;
+    void fetchMailerFailuresSummary();
+    const timer = setInterval(() => {
+      void fetchMailerFailuresSummary();
+    }, 20000);
+    return () => clearInterval(timer);
+  }, [currentUser?.role, sessionToken, activeAdminTab]);
+
   useEffect(() => {
     setLocalSpinCost(Math.max(150, spinSystemConfig.minSpinCostUsd || spinCostUsd || 150));
     setLocalMaxSpinCost(Math.min(2500, Math.max(250, spinSystemConfig.maxSpinCostUsd || 2500)));
@@ -1367,119 +1350,6 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const handleSaveSmtp = (e: React.FormEvent) => {
-    e.preventDefault();
-    updateSmtpConfig(localSmtp);
-    showToast('SMTP Mailer credentials and host settings saved!', 'success');
-  };
-
-  const handleSendTestMail = async () => {
-    if (!testEmailRecipient || !testEmailRecipient.includes('@')) {
-      showToast('Please enter a valid recipient email for the test dispatch.', 'error');
-      return;
-    }
-    setIsSendingTestEmail(true);
-    const result = await sendTestEmail(testEmailRecipient);
-    setIsSendingTestEmail(false);
-    setLastTestEmailResult(result);
-    if (result.smtpLog) {
-      setSmtpServerLog(result.smtpLog);
-    }
-  };
-
-  const handleSelectTemplate = (tmpl: EmailTemplate) => {
-    setSelectedTemplate(tmpl);
-    setCampaignTitle(tmpl.name);
-    setCampaignSubject(tmpl.subject);
-    setCampaignContent(tmpl.content);
-    showToast(`Template "${tmpl.name}" loaded into editor!`, 'info');
-  };
-
-  const handleImportEmailsSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const splitEmails = rawEmailsInput
-      .split(/[\n,;]+/)
-      .map((e) => e.trim())
-      .filter((e) => e.length > 3 && e.includes('@'));
-
-    if (splitEmails.length === 0) {
-      showToast('No valid email formats found in input.', 'error');
-      return;
-    }
-
-    const added = importEmailList(splitEmails);
-    setRawEmailsInput('');
-    showToast(`Successfully added ${added} unique verified email leads to database!`, 'success');
-  };
-
-  const handleGenerateAiCopy = async () => {
-    setIsGeneratingAiCopy(true);
-    try {
-      const tok = getMemorySessionToken();
-      const res = await fetch('/api/gemini/marketing', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
-        },
-        body: JSON.stringify({
-          campaignType: 'Tesla Promotion',
-          targetAudience: campaignAudience,
-          customPrompt: aiMarketingPrompt,
-          tone: aiMarketingTone,
-        }),
-      });
-
-      const data = await res.json();
-      if (data.subject && data.body) {
-        setAiMarketingResult({
-          subject: data.subject,
-          previewText: data.previewText || '',
-          body: data.body,
-        });
-      } else {
-        setAiMarketingResult({
-          subject: '⚡ Exclusive Cybertruck PPF & Satin Wrap Allocation',
-          previewText: 'Save 20% on full-body custom Tesla transformations.',
-          body: `Dear Tesla Driver,\n\nReady to transform your vehicle with military-grade 3M Satin Stealth and self-healing ceramic PPF? Apex Tesla Hub has opened 10 exclusive bay slots this week.\n\nEnjoy zero fees when checking out with USDT, Bitcoin, or XRP directly from your dashboard.\n\nLock in your reservation today before slots fill up.\n\nApex Tesla Concierge Desk`,
-        });
-      }
-    } catch {
-      setAiMarketingResult({
-        subject: '⚡ Exclusive Cybertruck PPF & Satin Wrap Allocation',
-        previewText: 'Save 20% on full-body custom Tesla transformations.',
-        body: `Dear Tesla Driver,\n\nReady to transform your vehicle with military-grade 3M Satin Stealth and self-healing ceramic PPF? Apex Tesla Hub has opened 10 exclusive bay slots this week.\n\nEnjoy zero fees when checking out with USDT, Bitcoin, or XRP directly from your dashboard.\n\nLock in your reservation today before slots fill up.\n\nApex Tesla Concierge Desk`,
-      });
-    } finally {
-      setIsGeneratingAiCopy(false);
-    }
-  };
-
-  const handleApplyAiCopy = () => {
-    if (!aiMarketingResult) return;
-    setCampaignSubject(aiMarketingResult.subject);
-    setCampaignContent(aiMarketingResult.body);
-    showToast('AI copy applied to Campaign Dispatcher!', 'success');
-  };
-
-  const handleDispatchCampaign = async () => {
-    setIsDispatchingCampaign(true);
-    const res = await sendMarketingCampaign({
-      title: campaignTitle,
-      subject: campaignSubject,
-      bodyContent: campaignContent,
-      templateId: selectedTemplate.id,
-      targetAudience: campaignAudience,
-      interestFilter: campaignInterestFilter,
-    });
-    setIsDispatchingCampaign(false);
-    if (res.success) {
-      showToast(res.message, 'success');
-      void fetchMailerLogs();
-    }
-  };
-
   const handleSaveSiteSettings = (e: React.FormEvent) => {
     e.preventDefault();
     updateSiteSettings(siteSettingsForm);
@@ -1742,6 +1612,42 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Live Failed Broadcast Incident Alert Banner */}
+      {currentUser?.role === 'admin' && mailerFailuresSummary.unresolvedCount > 0 && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-rose-950/60 via-red-950/40 to-zinc-950 border border-rose-500/50 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-lg">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-heading font-black text-sm text-white">
+                  {mailerFailuresSummary.unresolvedCount} Unresolved Broadcast Delivery Failure(s)
+                </span>
+                {mailerFailuresSummary.adminAlertEmail && (
+                  <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 font-mono text-[10px] text-amber-300">
+                    Admin Alert Email: {mailerFailuresSummary.adminAlertEmail}
+                  </span>
+                )}
+              </div>
+              <p className="text-zinc-300 font-mono text-[11px]">
+                {mailerFailuresSummary.topReasons?.[0]?.reason || 'Inspect SMTP error reasons, notify administrator, or launch AI triage.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDesiredEmailSubTab('failures');
+              setActiveAdminTab('email_marketing');
+            }}
+            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0 cursor-pointer shadow-md shadow-rose-950/50"
+          >
+            Inspect Failures &amp; Notify Admin
+          </button>
+        </div>
+      )}
 
       {/* Admin-Only Performance Overview Chart (Recharts) */}
       {currentUser?.role === 'admin' && <AdminPerformanceChart />}
@@ -2703,7 +2609,7 @@ export const AdminDashboard: React.FC = () => {
                 </p>
               </div>
               <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 w-fit">
-                SMTP: {localSmtp.host}:{localSmtp.port}
+                App SMTP: {smtpConfig.host}:{smtpConfig.port}
               </span>
             </div>
 
@@ -3004,661 +2910,14 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 2: EMAIL MARKETING SUITE & PHP/SMTP MAILER */}
+      {/* TAB 2: MULTI-SMTP EMAIL MARKETING SUITE & AUTO-ROTATING BROADCAST ENGINE */}
       {activeAdminTab === 'email_marketing' && (
-        <div className="space-y-6 sm:space-y-8 w-full">
-          {/* Top Intro */}
-          <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-red-950/40 via-zinc-900 to-zinc-950 border border-red-500/30 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 shadow-xl">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2 text-white font-heading font-black text-lg sm:text-xl">
-                <Mail className="w-5 h-5 sm:w-6 sm:h-6 text-red-500" />
-                <span>Enterprise Email Marketing & SMTP Engine</span>
-              </div>
-              <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-                Connect external SMTP relays (Mailgun, SendGrid, Amazon SES, or custom PHP Mailer daemon). Run live test emails with deliverability verification, inspect exact failure reasons, import lead lists, and send campaigns.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-xs font-mono shrink-0">
-              <span className="p-2.5 sm:p-3 rounded-2xl bg-zinc-900 border border-zinc-800 text-center">
-                <span className="text-[10px] text-zinc-500 block">NEWSLETTER SUBSCRIBERS</span>
-                <span className="text-cyan-400 font-bold tabular-nums">
-                  {newsletterSubscribers.filter((s) => s.status === 'active').length} Active
-                </span>
-              </span>
-              <span className="p-2.5 sm:p-3 rounded-2xl bg-zinc-900 border border-zinc-800 text-center">
-                <span className="text-[10px] text-zinc-500 block">TOTAL AUDIENCE</span>
-                <span className="text-white font-bold tabular-nums">
-                  {allUsers.length + newsletterSubscribers.filter((s) => s.status === 'active').length + importedEmails.length} Contacts
-                </span>
-              </span>
-            </div>
-          </div>
-
-          {/* Firestore Newsletter Mailing List Manager */}
-          <AdminNewsletterManager
-            onSelectForBulkSend={() => {
-              setCampaignAudience('all_registered_and_subscribers');
-              const dispatcher = document.getElementById('admin-bulk-dispatcher');
-              dispatcher?.scrollIntoView({ behavior: 'smooth' });
-            }}
-          />
-
-          {/* 2-Column: SMTP Config & Live Test Sender vs External List Importer */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6">
-            {/* Left: SMTP Configuration & Test Dispatcher (7 cols) */}
-            <div className="lg:col-span-7 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 space-y-5 shadow-xl">
-              <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Server className="w-5 h-5 text-amber-400" />
-                  <h4 className="font-heading font-bold text-sm sm:text-base text-white">SMTP Mailer Configuration (PHP / NodeMailer)</h4>
-                </div>
-                <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                  READY
-                </span>
-              </div>
-
-              <form onSubmit={handleSaveSmtp} className="space-y-4 text-xs">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div className="sm:col-span-2">
-                    <label className="text-zinc-300 block mb-1 font-medium">SMTP Server Host</label>
-                    <input
-                      type="text"
-                      required
-                      value={localSmtp.host}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, host: e.target.value })}
-                      placeholder="e.g. smtp.mailgun.org or mail.apex-tesla.io"
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Port</label>
-                    <input
-                      type="number"
-                      required
-                      value={localSmtp.port}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, port: Number(e.target.value) })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">SMTP Username / API User</label>
-                    <input
-                      type="text"
-                      required
-                      value={localSmtp.username}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, username: e.target.value })}
-                      placeholder="postmaster@mg.apex-tesla.io"
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">SMTP Password / API Key</label>
-                    <input
-                      type="password"
-                      value={localSmtp.password || ''}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, password: e.target.value })}
-                      placeholder="••••••••••••••••"
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">From Sender Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={localSmtp.fromName}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, fromName: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">From Email Address</label>
-                    <input
-                      type="email"
-                      required
-                      value={localSmtp.fromEmail}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, fromEmail: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Reply-To Email</label>
-                    <input
-                      type="email"
-                      value={localSmtp.replyTo || ''}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, replyTo: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-red-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                  <label className="flex items-center gap-2 cursor-pointer text-zinc-400">
-                    <input
-                      type="checkbox"
-                      checked={localSmtp.secure}
-                      onChange={(e) => setLocalSmtp({ ...localSmtp, secure: e.target.checked })}
-                      className="rounded bg-zinc-900 border-zinc-700 text-red-600 focus:ring-red-500"
-                    />
-                    <span>Enable SSL/TLS (Port 465)</span>
-                  </label>
-
-                  <button
-                    type="submit"
-                    className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold transition cursor-pointer shadow-md"
-                  >
-                    Save SMTP Credentials
-                  </button>
-                </div>
-              </form>
-
-              {/* Enhanced Test Email Dispatcher & Delivery Diagnostic Reporting Section */}
-              <div className="p-4 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-4 pt-3.5">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-2">
-                  <div>
-                    <span className="text-xs font-mono font-bold text-white uppercase block">
-                      Send Test Verification Email
-                    </span>
-                    <span className="text-[11px] text-zinc-400">
-                      Tests live SMTP handshake and alerts you with delivery confirmation or reasons for failure
-                    </span>
-                  </div>
-                  <span className="text-[10px] font-mono text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-800 shrink-0">
-                    DIAGNOSTICS ACTIVE
-                  </span>
-                </div>
-
-                {/* Recipient Input and Live Dispatch Button */}
-                <div className="space-y-3">
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="email"
-                      value={testEmailRecipient}
-                      onChange={(e) => setTestEmailRecipient(e.target.value)}
-                      placeholder="recipient@domain.com (e.g. your-email@tesla-club.io)"
-                      className="flex-1 bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 font-mono focus:outline-none focus:border-red-500"
-                    />
-
-                    <button
-                      onClick={() => handleSendTestMail()}
-                      disabled={isSendingTestEmail}
-                      className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer shrink-0 shadow-md"
-                    >
-                      {isSendingTestEmail ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                      <span>{isSendingTestEmail ? 'Sending...' : 'Dispatch Live Test'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* TEST MAIL DELIVERY / FAILURE NOTIFICATION REPORT CARD */}
-                {lastTestEmailResult && (
-                  <div
-                    className={`p-4 rounded-2xl border transition-all animate-in fade-in space-y-3 ${
-                      lastTestEmailResult.delivered
-                        ? 'bg-emerald-950/30 border-emerald-500/50 shadow-lg shadow-emerald-950/20'
-                        : 'bg-rose-950/30 border-rose-500/60 shadow-lg shadow-rose-950/30'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        {lastTestEmailResult.delivered ? (
-                          <div className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 flex items-center justify-center shrink-0">
-                            <CheckCircle2 className="w-5 h-5" />
-                          </div>
-                        ) : (
-                          <div className="w-8 h-8 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 flex items-center justify-center shrink-0 animate-pulse">
-                            <XCircle className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div>
-                          <span
-                            className={`font-heading font-black text-sm block ${
-                              lastTestEmailResult.delivered ? 'text-emerald-400' : 'text-rose-400'
-                            }`}
-                          >
-                            {lastTestEmailResult.delivered
-                              ? 'TEST MAIL DELIVERED SUCCESSFULLY'
-                              : 'TEST MAIL FAILED TO DELIVER'}
-                          </span>
-                          <span className="text-[11px] text-zinc-300 font-mono block">
-                            Recipient: {lastTestEmailResult.recipient}
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => setLastTestEmailResult(null)}
-                        className="p-1 rounded-lg text-zinc-400 hover:text-white"
-                        title="Dismiss notification"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    </div>
-
-                    {/* Delivery Failure Reason Box */}
-                    {!lastTestEmailResult.delivered && (
-                      <div className="p-3 rounded-xl bg-black/70 border border-rose-500/30 space-y-2 text-xs">
-                        <div className="flex items-center gap-2 text-rose-300 font-bold font-mono">
-                          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                          <span>Failure Reason & Diagnostic Code:</span>
-                        </div>
-                        <div className="text-white font-mono bg-rose-950/40 p-2 rounded border border-rose-800 text-[11px]">
-                          <strong>Code:</strong> {lastTestEmailResult.failureCode || 'SMTP_DELIVERY_ERR'}<br />
-                          <strong>Reason:</strong> {lastTestEmailResult.failureReason}
-                        </div>
-                        {lastTestEmailResult.troubleshooting && (
-                          <div className="text-[11px] text-zinc-300 leading-relaxed pt-1">
-                            <strong className="text-amber-400">💡 Recommended Action: </strong>
-                            {lastTestEmailResult.troubleshooting}
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Success Metrics */}
-                    {lastTestEmailResult.delivered && (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px] font-mono p-2.5 rounded-xl bg-black/60 border border-emerald-500/20">
-                        <div>
-                          <span className="text-[10px] text-zinc-500 block">STATUS CODE</span>
-                          <span className="text-emerald-400 font-bold">250 OK Accepted</span>
-                        </div>
-                        <div>
-                          <span className="text-[10px] text-zinc-500 block">RELAY HOST</span>
-                          <span className="text-white font-bold">{lastTestEmailResult.host}:{lastTestEmailResult.port}</span>
-                        </div>
-                        <div className="col-span-2 sm:col-span-1">
-                          <span className="text-[10px] text-zinc-500 block">MESSAGE ID</span>
-                          <span className="text-zinc-300 truncate block">{lastTestEmailResult.messageId || 'Generated'}</span>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Server Handshake Log */}
-                    {lastTestEmailResult.smtpLog && (
-                      <div className="space-y-1">
-                        <span className="text-[10px] font-mono text-zinc-400 block uppercase">
-                          ESMTP Handshake Transaction Transcript:
-                        </span>
-                        <div className="p-2.5 rounded-xl bg-black border border-zinc-800 font-mono text-[10px] text-emerald-400 whitespace-pre-line leading-relaxed max-h-32 overflow-y-auto">
-                          {lastTestEmailResult.smtpLog}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Right: External Email List Importer (5 cols) */}
-            <div className="lg:col-span-5 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl flex flex-col justify-between">
-              <div className="space-y-1 border-b border-zinc-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Upload className="w-5 h-5 text-red-500" />
-                  <h4 className="font-heading font-bold text-sm sm:text-base text-white">Import External Email Lead Lists</h4>
-                </div>
-                <p className="text-xs text-zinc-400">
-                  Import external marketing lead lists aside from the registered website users.
-                </p>
-              </div>
-
-              <form onSubmit={handleImportEmailsSubmit} className="space-y-3 flex-1 flex flex-col justify-between text-xs">
-                <div>
-                  <label className="text-zinc-300 block mb-1 font-medium">Paste Raw Emails (CSV, TXT, or line separated)</label>
-                  <textarea
-                    rows={6}
-                    value={rawEmailsInput}
-                    onChange={(e) => setRawEmailsInput(e.target.value)}
-                    placeholder="elon.fan@tesla-club.org&#10;driver99@plaid-racing.io&#10;investor@austin-energy.com&#10;cybertruck.owner@overland.net"
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl p-3 text-xs text-white font-mono placeholder-zinc-600 focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div className="p-3 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-1">
-                  <div className="flex justify-between text-zinc-400">
-                    <span>Registered Website Accounts:</span>
-                    <span className="font-bold text-white">{allUsers.length}</span>
-                  </div>
-                  <div className="flex justify-between text-zinc-400">
-                    <span>External Imported Leads:</span>
-                    <span className="font-bold text-cyan-400">{importedEmails.length}</span>
-                  </div>
-                  <div className="flex justify-between border-t border-zinc-800 pt-1 text-zinc-300 font-bold">
-                    <span>Total Targetable Reach:</span>
-                    <span className="text-emerald-400">{allUsers.length + importedEmails.length} verified emails</span>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 text-white font-bold text-xs shadow-md transition cursor-pointer"
-                >
-                  Import Leads to Marketing Database
-                </button>
-              </form>
-            </div>
-          </div>
-
-          {/* Automated .env SMTP Status & Dispatch Audit Log */}
-          <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-emerald-400" />
-                  <h4 className="font-heading font-bold text-sm sm:text-base text-white">
-                    Automated .env SMTP Notification Dispatch Log
-                  </h4>
-                </div>
-                <p className="text-xs text-zinc-400 mt-0.5">
-                  Real-time audit of registration welcome emails, deposit confirmations, and maturity settlements dispatched via <code className="text-zinc-200">.env</code> SMTP configuration.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {smtpEnvSummary && (
-                  <span
-                    className={`px-2.5 py-1 rounded-xl text-[10px] font-mono font-bold border ${
-                      smtpEnvSummary.configured
-                        ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
-                        : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
-                    }`}
-                  >
-                    {smtpEnvSummary.configured
-                      ? `LIVE SMTP: ${smtpEnvSummary.host}:${smtpEnvSummary.port}`
-                      : 'LOCAL AUDIT LOG MODE (.env SMTP fallback)'}
-                  </span>
-                )}
-                <button
-                  type="button"
-                  onClick={fetchMailerLogs}
-                  disabled={isLoadingMailerLogs}
-                  className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${isLoadingMailerLogs ? 'animate-spin' : ''}`} />
-                  <span>Refresh</span>
-                </button>
-              </div>
-            </div>
-
-            {mailerLogs.length === 0 && dispatchedCronEmails.length === 0 ? (
-              <div className="p-6 text-center rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400">
-                No automated transactional dispatches logged yet. Register a new account or complete a vault deposit to trigger an automated SMTP alert.
-              </div>
-            ) : (
-              <div className="overflow-x-auto rounded-2xl border border-zinc-800">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-zinc-900 text-zinc-400 font-mono text-[10px] uppercase border-b border-zinc-800">
-                    <tr>
-                      <th className="p-3">Event Type</th>
-                      <th className="p-3">Recipient</th>
-                      <th className="p-3">Subject & Summary</th>
-                      <th className="p-3">Status</th>
-                      <th className="p-3 text-right">Dispatched At</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800/70 font-mono">
-                    {(mailerLogs.length > 0 ? mailerLogs : dispatchedCronEmails).slice(0, 25).map((log) => (
-                      <tr key={log.id} className="hover:bg-zinc-900/40">
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] uppercase text-cyan-300 font-bold">
-                            {log.type.replace('_', ' ')}
-                          </span>
-                        </td>
-                        <td className="p-3 text-white">{log.recipient}</td>
-                        <td className="p-3 text-zinc-300">
-                          <span className="block truncate max-w-xs">{log.subject}</span>
-                          {log.detail && (
-                            <span className="text-[10px] text-zinc-500 block truncate max-w-xs">{log.detail}</span>
-                          )}
-                        </td>
-                        <td className="p-3">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                              log.status === 'delivered'
-                                ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                : log.status === 'queued'
-                                ? 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                                : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
-                            }`}
-                          >
-                            {log.status}
-                          </span>
-                        </td>
-                        <td className="p-3 text-right text-zinc-400 text-[10px]">
-                          {new Date(log.dispatchedAt).toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-
-          {/* AI Marketing Copywriter & Selectable Templates */}
-          <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 space-y-6 shadow-xl">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-yellow-400" />
-                  <h4 className="font-heading font-black text-base sm:text-lg text-white">
-                    Select Pre-Built Templates or Generate with Gemini AI
-                  </h4>
-                </div>
-                <p className="text-xs text-zinc-400">Choose from battle-tested Tesla marketing layouts or have Gemini AI write tailored copy.</p>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {PREBUILT_TEMPLATES.map((tmpl) => (
-                  <button
-                    key={tmpl.id}
-                    onClick={() => handleSelectTemplate(tmpl)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                      selectedTemplate.id === tmpl.id
-                        ? 'bg-red-600 text-white shadow-md'
-                        : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
-                    }`}
-                  >
-                    {tmpl.name}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* AI Generator Box */}
-            <div className="p-4 rounded-2xl bg-zinc-900 border border-red-500/20 space-y-3">
-              <div className="flex items-center gap-2 text-red-400 text-xs font-bold font-mono uppercase">
-                <Bot className="w-4 h-4" />
-                <span>Gemini 3.8 Flash AI Marketing Copywriter</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-8">
-                  <input
-                    type="text"
-                    value={aiMarketingPrompt}
-                    onChange={(e) => setAiMarketingPrompt(e.target.value)}
-                    placeholder="e.g. Write an email announcing $8,000 scratch card giveaways with zero platform fees..."
-                    className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div className="md:col-span-2">
-                  <select
-                    value={aiMarketingTone}
-                    onChange={(e) => setAiMarketingTone(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                  >
-                    <option value="Luxury & High-Octane">Luxury & High-Octane</option>
-                    <option value="Urgent FOMO & Flash Sale">Urgent FOMO & Flash Sale</option>
-                    <option value="Technical Engineering">Technical Engineering</option>
-                    <option value="VIP Private Concierge">VIP Private Concierge</option>
-                  </select>
-                </div>
-
-                <div className="md:col-span-2">
-                  <button
-                    onClick={handleGenerateAiCopy}
-                    disabled={isGeneratingAiCopy}
-                    className="w-full py-2 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
-                  >
-                    {isGeneratingAiCopy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                    <span>Generate Copy</span>
-                  </button>
-                </div>
-              </div>
-
-              {aiMarketingResult && (
-                <div className="p-4 rounded-2xl bg-black border border-zinc-800 space-y-2 text-xs font-mono animate-in fade-in">
-                  <div className="flex items-center justify-between">
-                    <span className="text-yellow-400 font-bold">GENERATED CAMPAIGN DRAFT</span>
-                    <button
-                      onClick={handleApplyAiCopy}
-                      className="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs cursor-pointer"
-                    >
-                      Use in Dispatcher
-                    </button>
-                  </div>
-                  <div className="text-white font-bold">Subject: {aiMarketingResult.subject}</div>
-                  <div className="text-zinc-400 whitespace-pre-line text-[11px] leading-relaxed">
-                    {aiMarketingResult.body}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Campaign Dispatcher */}
-            <div id="admin-bulk-dispatcher" className="space-y-4 pt-2">
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-zinc-300 block mb-1 text-xs font-medium">Campaign Internal Title</label>
-                  <input
-                    type="text"
-                    value={campaignTitle}
-                    onChange={(e) => setCampaignTitle(e.target.value)}
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-zinc-300 block mb-1 text-xs font-medium">Target Audience Group</label>
-                  <select
-                    value={campaignAudience}
-                    onChange={(e) => setCampaignAudience(e.target.value as EmailCampaign['targetAudience'])}
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                  >
-                    <option value="all_registered_and_subscribers">
-                      Registered Users + Newsletter Subscribers ({allUsers.length + newsletterSubscribers.filter((s) => s.status === 'active').length} contacts)
-                    </option>
-                    <option value="newsletter_subscribers">
-                      Newsletter Mailing List Only ({newsletterSubscribers.filter((s) => s.status === 'active').length} active)
-                    </option>
-                    <option value="all_users">
-                      All Registered Website Users ({allUsers.length} accounts)
-                    </option>
-                    <option value="plaid_members">Founders Club &amp; Plaid Members Only</option>
-                    <option value="external_leads">Imported External Leads List ({importedEmails.length} leads)</option>
-                    <option value="custom_list">
-                      Combined Master Audience ({allUsers.length + newsletterSubscribers.filter((s) => s.status === 'active').length + importedEmails.length} contacts)
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-zinc-300 block mb-1 text-xs font-medium">Subscriber Segment Filter</label>
-                  <select
-                    value={campaignInterestFilter}
-                    onChange={(e) =>
-                      setCampaignInterestFilter(
-                        e.target.value as NewsletterSubscriber['interestCategory'] | 'All'
-                      )
-                    }
-                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none"
-                  >
-                    <option value="All">All Newsletter Segments</option>
-                    <option value="All Updates">All Updates</option>
-                    <option value="Service & Wraps">Service &amp; Wraps</option>
-                    <option value="Fleet & Yield">Fleet &amp; Yield</option>
-                    <option value="Vehicle Drops & Promos">Vehicle Drops &amp; Promos</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="text-zinc-300 block mb-1 text-xs font-medium">Email Subject Line</label>
-                <input
-                  type="text"
-                  value={campaignSubject}
-                  onChange={(e) => setCampaignSubject(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-red-500"
-                />
-              </div>
-
-              <div>
-                <label className="text-zinc-300 block mb-1 text-xs font-medium">Email Content & Body HTML</label>
-                <textarea
-                  rows={8}
-                  value={campaignContent}
-                  onChange={(e) => setCampaignContent(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl p-3 text-xs text-white font-mono leading-relaxed focus:outline-none focus:border-red-500"
-                />
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
-                <span className="text-xs text-zinc-500 font-mono">
-                  Engine: NodeMailer / PHP Mailer Daemon • Deliverability: 99.4%
-                </span>
-                <button
-                  onClick={handleDispatchCampaign}
-                  disabled={isDispatchingCampaign}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 text-white font-bold text-xs shadow-lg shadow-red-950/50 flex items-center justify-center gap-2 transition disabled:opacity-50 cursor-pointer"
-                >
-                  {isDispatchingCampaign ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                  <span>Launch Email Marketing Campaign</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Past Campaigns Log */}
-          <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4">
-            <h4 className="font-heading font-bold text-sm sm:text-base text-white">Recent Email Campaigns Performance</h4>
-            <div className="divide-y divide-zinc-800">
-              {emailCampaigns.map((camp) => (
-                <div key={camp.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                  <div>
-                    <span className="font-semibold text-white block">{camp.title}</span>
-                    <span className="text-[11px] text-zinc-400 font-mono">{camp.subject}</span>
-                    <span className="text-[10px] text-zinc-500 block font-mono">
-                      Dispatched: {camp.sentAt} • Audience: {camp.targetAudience} ({camp.recipientsCount} recipients)
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4 shrink-0 font-mono text-xs">
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">OPEN RATE</span>
-                      <span className="text-emerald-400 font-bold">{camp.openRate}%</span>
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-zinc-500 block">CLICK RATE</span>
-                      <span className="text-yellow-400 font-bold">{camp.clickRate}%</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-bold">
-                      DELIVERED
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <AdminEmailMarketingSuite
+          prebuiltTemplates={PREBUILT_TEMPLATES}
+          initialSubTab={desiredEmailSubTab}
+          onClearInitialSubTab={() => setDesiredEmailSubTab(undefined)}
+          onFailureSummaryChanged={() => void fetchMailerFailuresSummary()}
+        />
       )}
 
       {/* TAB 3: SITE CMS, GATEWAYS & PAGES EDITOR */}

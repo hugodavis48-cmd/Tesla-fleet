@@ -302,6 +302,12 @@ interface AppContextType {
   importedEmails: string[];
   importEmailList: (emails: string[]) => number;
   emailCampaigns: EmailCampaign[];
+  syncExternalMailerUpdates: (patch: {
+    smtpConfig?: SmtpConfig;
+    importedEmails?: string[];
+    emailCampaigns?: EmailCampaign[];
+    cronJobs?: CronJobConfigItem[];
+  }) => void;
   newsletterSubscribers: NewsletterSubscriber[];
   subscribeToNewsletter: (input: {
     email: string;
@@ -375,6 +381,7 @@ interface AppContextType {
   updateCronJobsConfig: (jobs: CronJobConfigItem[]) => Promise<void>;
   runCronJobById: (jobId: CronJobId) => Promise<{ success: boolean; summary: string }>;
   toggleCronJobEnabled: (jobId: CronJobId) => Promise<void>;
+  refreshCronStatus: () => Promise<void>;
   allInvestments: UserInvestment[];
   investmentActivities: InvestmentActivityItem[];
   appendInvestmentActivity: (item: InvestmentActivityItem) => void;
@@ -2649,7 +2656,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [allUsers]);
 
   useEffect(() => {
-    localStorage.setItem('apex_smtp', JSON.stringify(smtpConfig));
+    const { password: rawPass, ...safeSmtp } = smtpConfig;
+    const sanitized = {
+      ...safeSmtp,
+      password: '',
+      hasPassword: Boolean((rawPass && !rawPass.includes('•••')) || smtpConfig.hasPassword),
+    };
+    localStorage.setItem('apex_smtp', JSON.stringify(sanitized));
     const tok = getMemorySessionToken();
     if (currentUser?.role === 'admin' && tok) {
       fetch('/api/mailer/config', {
@@ -6067,6 +6080,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await updateCronJobsConfig(next);
   };
 
+  const refreshCronStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/cron/status', {
+        credentials: 'include',
+        headers: getAuthHeaders(false),
+      });
+      if (res.ok) {
+        const status = await res.json();
+        applyServerCronSnapshot(status);
+      }
+    } catch {
+      // non-fatal
+    }
+  }, [currentUser?.id]);
+
   // Notifications Hub Handlers
   const sendNotification = (notificationData: Omit<AdminNotificationMessage, 'id' | 'createdAt' | 'readBy' | 'dismissedBy'>) => {
     const newNotif: AdminNotificationMessage = {
@@ -6633,6 +6661,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSmtpConfig(newConfig);
     showToast('SMTP Mailer configuration saved and active.', 'success');
   };
+
+  // Immediate cross-page state synchronization when server-backed Email Suite mutates SMTP/Leads/Campaigns/Cron
+  const syncExternalMailerUpdates = useCallback(
+    (patch: {
+      smtpConfig?: SmtpConfig;
+      importedEmails?: string[];
+      emailCampaigns?: EmailCampaign[];
+      cronJobs?: CronJobConfigItem[];
+    }) => {
+      if (patch.smtpConfig) {
+        setSmtpConfig({
+          ...patch.smtpConfig,
+          password: '',
+          hasPassword: Boolean(patch.smtpConfig.hasPassword),
+        });
+      }
+      if (Array.isArray(patch.importedEmails)) {
+        setImportedEmails(patch.importedEmails);
+      }
+      if (Array.isArray(patch.emailCampaigns)) {
+        setEmailCampaigns((prev) => {
+          const map = new Map<string, EmailCampaign>();
+          for (const c of patch.emailCampaigns || []) map.set(c.id, c);
+          for (const c of prev) {
+            if (!map.has(c.id)) map.set(c.id, c);
+          }
+          return Array.from(map.values()).slice(0, 100);
+        });
+      }
+      if (Array.isArray(patch.cronJobs) && patch.cronJobs.length > 0) {
+        setCronJobsConfig(patch.cronJobs);
+      }
+    },
+    []
+  );
 
   // Import Email List
   const importEmailList = (emails: string[]): number => {
@@ -10073,7 +10136,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     spin_system_config: spinSystemConfig,
     streak_config: dailyStreakConfig,
     cron_jobs_config: cronJobsConfig,
-    smtp_config: smtpConfig,
+    smtp_config: {
+      ...smtpConfig,
+      password: '',
+      hasPassword: Boolean(
+        (smtpConfig.password && !smtpConfig.password.includes('•••')) || smtpConfig.hasPassword
+      ),
+    },
     won_prizes: wonPrizes,
     business_certificates: businessCertificates,
     blog_posts: blogPosts,
@@ -12089,6 +12158,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateCronJobsConfig,
         runCronJobById,
         toggleCronJobEnabled,
+        refreshCronStatus,
+        syncExternalMailerUpdates,
         allInvestments: userInvestments,
         investmentPools,
         createInvestmentPool,

@@ -1,4 +1,4 @@
-import { GoogleGenAI, GenerateContentParameters } from '@google/genai';
+import { GoogleGenAI, type GenerateContentParameters } from '@google/genai';
 
 const quotaCooldownUntil = new Map<string, number>();
 const loggedCooldownUntil = new Map<string, number>();
