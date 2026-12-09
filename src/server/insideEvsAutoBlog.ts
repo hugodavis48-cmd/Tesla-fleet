@@ -213,6 +213,178 @@ export function stripOriginalSourceAttributionLabel(content: string): string {
     .trim();
 }
 
+export interface InternalLinkCandidatePost {
+  id?: string;
+  slug: string;
+  title: string;
+  category?: string;
+  focusKeywords?: string;
+  tags?: string[];
+  status?: string;
+}
+
+const EV_CONCEPT_PHRASES = [
+  'Model S Plaid',
+  'Model 3 Highland',
+  'Model 3',
+  'Model Y',
+  'Model X',
+  'Cybertruck',
+  'Cyberbeast',
+  'Cybercab',
+  'Robotaxi',
+  'Supercharger',
+  'FSD',
+  'Autopilot',
+  '4680',
+  'Megapack',
+  'TSLA',
+  'PPF',
+  'vinyl wrap',
+  'high-voltage',
+  'battery',
+  'charging',
+  'autonomous',
+  'fleet',
+];
+
+export function injectRelatedInternalLinks(
+  content: string,
+  currentPost: { id?: string; slug?: string; title: string; category?: string; focusKeywords?: string; tags?: string[] },
+  candidatePool: InternalLinkCandidatePost[],
+  maxLinks = 2
+): string {
+  const cleanBody = String(content || '').trim();
+  if (!cleanBody || !Array.isArray(candidatePool) || candidatePool.length === 0) {
+    return cleanBody;
+  }
+
+  // Respect attribution line at end so internal links live purely inside main content paragraphs
+  const existingInternalSlugs = new Set<string>();
+  const existingMatches = cleanBody.matchAll(/\/\?tab=blog&post=([a-zA-Z0-9_-]+)/g);
+  for (const m of existingMatches) {
+    existingInternalSlugs.add(m[1]);
+  }
+  if (existingInternalSlugs.size >= maxLinks) {
+    return cleanBody;
+  }
+
+  const currentTokens = new Set(
+    `${currentPost.title} ${currentPost.category || ''} ${currentPost.focusKeywords || ''} ${(currentPost.tags || []).join(' ')}`
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 3)
+  );
+
+  const ranked = candidatePool
+    .filter((p) => {
+      if (!p || !p.slug || !p.title) return false;
+      if (currentPost.id && p.id === currentPost.id) return false;
+      if (currentPost.slug && p.slug === currentPost.slug) return false;
+      if (existingInternalSlugs.has(p.slug)) return false;
+      if (p.status && p.status !== 'published') return false;
+      return true;
+    })
+    .map((p) => {
+      let score = 0;
+      if (currentPost.category && p.category === currentPost.category) score += 5;
+      const candText = `${p.title} ${p.focusKeywords || ''} ${(p.tags || []).join(' ')}`.toLowerCase();
+      for (const tok of currentTokens) {
+        if (candText.includes(tok)) score += 1;
+      }
+      return { post: p, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  // Fallback: if fewer than 2 published candidates matched, allow any other available candidate posts
+  const selectedTargets: InternalLinkCandidatePost[] = ranked.slice(0, maxLinks - existingInternalSlugs.size).map((r) => r.post);
+  if (selectedTargets.length === 0) return cleanBody;
+
+  const lines = cleanBody.split('\n');
+  let injectedCount = 0;
+
+  for (const target of selectedTargets) {
+    if (existingInternalSlugs.size + injectedCount >= maxLinks) break;
+    const targetUrl = `/?tab=blog&post=${encodeURIComponent(target.slug)}`;
+    const targetWords = `${target.title} ${target.focusKeywords || ''}`
+      .split(/[^a-zA-Z0-9-]+/)
+      .filter((w) => w.length >= 4);
+
+    // Search eligible prose lines (not headings, not attribution/source links, not already containing an internal link)
+    let linkedInline = false;
+    const phraseCandidates = [
+      ...EV_CONCEPT_PHRASES.filter((ph) =>
+        `${target.title} ${target.focusKeywords || ''} ${target.category || ''}`.toLowerCase().includes(ph.toLowerCase())
+      ),
+      ...targetWords.slice(0, 6),
+    ];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const trimmed = line.trim();
+      if (
+        !trimmed ||
+        trimmed.startsWith('#') ||
+        trimmed.includes('/?tab=blog&post=') ||
+        /Read original (?:coverage|reporting)/i.test(trimmed) ||
+        trimmed.length < 45
+      ) {
+        continue;
+      }
+
+      // Skip if line already has markdown link wrapping everything
+      for (const phrase of phraseCandidates) {
+        const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        // Match plain word not inside [...](...)
+        const rx = new RegExp(`(^|[^\\[/])\\b(${escaped})\\b(?![^\\[]*\\])`, 'i');
+        const m = line.match(rx);
+        if (m) {
+          const matchedWord = m[2];
+          const shortTitle = target.title.length > 52 ? `${target.title.slice(0, 49).trim()}...` : target.title;
+          lines[i] = line.replace(rx, `$1[${matchedWord}](${targetUrl} "${shortTitle.replace(/"/g, '')}")`);
+          linkedInline = true;
+          injectedCount += 1;
+          break;
+        }
+      }
+      if (linkedInline) break;
+    }
+
+    // If no direct keyword hit was available in prose, weave a smooth inline sentence inside a non-attribution body paragraph
+    if (!linkedInline) {
+      const bodyIndices = lines
+        .map((l, idx) => ({ l: l.trim(), idx }))
+        .filter(
+          ({ l }) =>
+            l.length >= 60 &&
+            !l.startsWith('#') &&
+            !l.startsWith('- ') &&
+            !l.includes('/?tab=blog&post=') &&
+            !/Read original (?:coverage|reporting)/i.test(l)
+        );
+      const pickSlot = bodyIndices[Math.min(injectedCount, Math.max(0, bodyIndices.length - 1))];
+      const anchorTitle = target.title.length > 62 ? `${target.title.slice(0, 59).trim()}...` : target.title;
+      const inlineSentence = ` For deeper engineering context, review our briefing on [${anchorTitle}](${targetUrl}).`;
+      if (pickSlot) {
+        const rawLine = lines[pickSlot.idx].trimEnd();
+        const endsWithPunct = /[.!?]$/.test(rawLine);
+        lines[pickSlot.idx] = `${endsWithPunct ? rawLine : `${rawLine}.`}${inlineSentence}`;
+      } else {
+        const attrIdx = lines.findIndex((l) => /Read original (?:coverage|reporting)/i.test(l));
+        const sentenceBlock = `Related reading across the network: [${anchorTitle}](${targetUrl}).`;
+        if (attrIdx > 0) {
+          lines.splice(attrIdx, 0, '', sentenceBlock);
+        } else {
+          lines.push('', sentenceBlock);
+        }
+      }
+      injectedCount += 1;
+    }
+  }
+
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 export function computeArticleContentHash(text: string): string {
   const normalized = (text || '')
     .toLowerCase()
@@ -1046,6 +1218,7 @@ export async function rewriteArticleWithGeminiAndSeo(params: {
     attributionPrefix?: string;
     existingSlugs?: string[];
     existingImageUrls?: string[];
+    existingPosts?: InternalLinkCandidatePost[];
     generateArticleImages?: boolean;
     imageGenerationMode?: 'gemini_editorial_svg' | 'gemini_imagen' | 'source_media';
     isBatchSync?: boolean;
@@ -1355,6 +1528,22 @@ Editorial & SEO Requirements:
   let finalSlug = parsed.slug || slugifyText(parsed.title) || `tesla-brief-${Date.now().toString(36)}`;
   if (existingSet.has(finalSlug)) {
     finalSlug = `${finalSlug.slice(0, 62)}-${Date.now().toString(36).slice(-4)}`;
+  }
+
+  // Automatically weave up to 2 related internal post links into prose sentences for Google SEO
+  if (Array.isArray(options.existingPosts) && options.existingPosts.length > 0) {
+    finalContent = injectRelatedInternalLinks(
+      finalContent,
+      {
+        slug: finalSlug,
+        title: parsed.title,
+        category: parsed.category,
+        focusKeywords: parsed.focusKeywords,
+        tags: parsed.tags,
+      },
+      options.existingPosts,
+      2
+    );
   }
 
   // Track all existing images so zero covers or inline visuals are ever reused

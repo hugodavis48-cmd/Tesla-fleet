@@ -37,7 +37,14 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
   onClose,
   initialTrackingQuery = '',
 }) => {
-  const { vehicleOrders, wonPrizes, currentUser, showToast } = useApp();
+  const {
+    vehicleOrders,
+    wonPrizes,
+    currentUser,
+    showToast,
+    isCurrentUserBenefitsVerified,
+    openVerificationPrompt,
+  } = useApp();
 
   const approvedWonShipments = useMemo(() => {
     return wonPrizes.filter((p) => {
@@ -61,6 +68,10 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
   const [copiedTracking, setCopiedTracking] = useState(false);
 
   const lookupTracking = async (rawQuery: string, notifyIfMissing: boolean) => {
+    if (currentUser && currentUser.role !== 'admin' && !isCurrentUserBenefitsVerified) {
+      openVerificationPrompt('Order Tracking Access');
+      return;
+    }
     const q = rawQuery.trim().toLowerCase();
     if (!q) return;
 
@@ -98,6 +109,13 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
         credentials: 'include',
         headers: tok ? { Authorization: `Bearer ${tok}` } : {},
       });
+      if (res.status === 403) {
+        const errData = await res.json().catch(() => ({}));
+        if (errData?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+          openVerificationPrompt('Order Tracking Access', errData.error);
+          return;
+        }
+      }
       if (res.ok) {
         const data = await res.json();
         if (data?.prize) {
@@ -124,6 +142,11 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (currentUser && currentUser.role !== 'admin' && !isCurrentUserBenefitsVerified) {
+      openVerificationPrompt('Order Tracking Access');
+      onClose();
+      return;
+    }
     if (initialTrackingQuery.trim()) {
       setSearchQuery(initialTrackingQuery);
       void lookupTracking(initialTrackingQuery, false);
@@ -134,7 +157,7 @@ export const OrderTrackingModal: React.FC<OrderTrackingModalProps> = ({
       setSelectedOrder(vehicleOrders[0]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialTrackingQuery]);
+  }, [isOpen, initialTrackingQuery, isCurrentUserBenefitsVerified]);
 
   if (!isOpen) return null;
 

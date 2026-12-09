@@ -172,6 +172,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     generateBlogPostImage,
     approveDraftBlogPosts,
     runAutoBlogSyncNow,
+    backfillBlogInternalLinks,
     showToast,
   } = useApp();
 
@@ -1571,6 +1572,16 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    void backfillBlogInternalLinks();
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>Inject 2 SEO Internal Links / Post</span>
+                </button>
                 <button
                   type="button"
                   disabled={isSyncingAutoBlog}

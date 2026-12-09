@@ -547,6 +547,113 @@ export function validateAndSaveSafeMedia(params: {
   };
 }
 
+const ALLOWED_APP_EXTENSIONS = new Set([
+  '.apk',
+  '.ipa',
+  '.exe',
+  '.dmg',
+  '.msi',
+  '.zip',
+  '.deb',
+  '.appimage',
+  '.mobileconfig',
+]);
+
+export function validateAndSaveAppBinary(params: {
+  appsFilesDir: string;
+  filename: string;
+  dataBase64: string;
+  maxBytes?: number;
+}):
+  | {
+      ok: true;
+      outName: string;
+      downloadPath: string;
+      extension: string;
+      sizeBytes: number;
+    }
+  | { ok: false; statusCode: number; error: string } {
+  const { appsFilesDir, filename, dataBase64, maxBytes = 50 * 1024 * 1024 } = params;
+  const rawName = String(filename || '').trim();
+  const ext = path.extname(rawName).toLowerCase();
+  if (!ext || !ALLOWED_APP_EXTENSIONS.has(ext)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: `Unsupported app binary extension "${ext || 'none'}". Allowed: ${Array.from(ALLOWED_APP_EXTENSIONS).join(', ')}.`,
+    };
+  }
+
+  let b64Clean = String(dataBase64 || '').trim();
+  const dataUriMatch = b64Clean.match(/^data:[a-zA-Z0-9/+.-]+;base64,([A-Za-z0-9+/=\s]+)$/);
+  if (dataUriMatch) {
+    b64Clean = dataUriMatch[1];
+  }
+  b64Clean = b64Clean.replace(/\s+/g, '');
+
+  if (!b64Clean || !/^[A-Za-z0-9+/=]+$/.test(b64Clean)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: 'Invalid base64 binary payload for app file.',
+    };
+  }
+
+  const buffer = Buffer.from(b64Clean, 'base64');
+  if (buffer.length < 32) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: 'Uploaded app package is empty or truncated.',
+    };
+  }
+  if (buffer.length > maxBytes) {
+    return {
+      ok: false,
+      statusCode: 413,
+      error: `Uploaded app package exceeds ${Math.round(maxBytes / (1024 * 1024))} MB limit.`,
+    };
+  }
+
+  // Block embedded HTML/PHP script shells inside binary uploads
+  const headText = buffer.subarray(0, Math.min(512, buffer.length)).toString('utf8');
+  if (/^\s*<(?:!doctype|html|script|svg|php|\?php)/i.test(headText)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: 'Executable web script markup detected inside binary package upload.',
+    };
+  }
+
+  const resolvedDir = path.resolve(appsFilesDir);
+  if (!fs.existsSync(resolvedDir)) {
+    fs.mkdirSync(resolvedDir, { recursive: true });
+  }
+  const rawBase = path.basename(rawName, ext);
+  const cleanBase = rawBase.replace(/[^a-zA-Z0-9_-]/g, '_').replace(/^_+/, '').slice(0, 48);
+  const suffix = `${Date.now().toString(36)}_${crypto.randomBytes(3).toString('hex')}`;
+  const outName = `${cleanBase || 'apex_app'}_${suffix}${ext}`;
+  const resolvedTarget = path.resolve(resolvedDir, outName);
+
+  if (!resolvedTarget.startsWith(resolvedDir + path.sep)) {
+    return {
+      ok: false,
+      statusCode: 400,
+      error: 'Invalid upload destination path.',
+    };
+  }
+
+  fs.writeFileSync(resolvedTarget, buffer);
+
+  return {
+    ok: true,
+    outName,
+    downloadPath: `/apps-files/${outName}`,
+    extension: ext,
+    sizeBytes: buffer.length,
+  };
+}
+
 // ============================================================================
 // 6. HTTP-ONLY COOKIE SESSION HELPERS (REPLACES LOCALSTORAGE TOKENS)
 // ============================================================================
@@ -591,12 +698,12 @@ export function extractSessionTokenFromRequest(req: Request): string | null {
   return null;
 }
 
-export function setSessionCookie(req: Request, res: Response, token: string): void {
-  const maxAgeSec = 7 * 24 * 60 * 60;
+export function setSessionCookie(req: Request, res: Response, token: string, maxAgeSec = 24 * 60 * 60): void {
+  const boundedMaxAge = Math.max(300, Math.min(30 * 24 * 60 * 60, Math.round(maxAgeSec || 24 * 60 * 60)));
   const baseParts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
-    `Max-Age=${maxAgeSec}`,
+    `Max-Age=${boundedMaxAge}`,
     'HttpOnly',
   ];
   if (isHttpsRequest(req)) {

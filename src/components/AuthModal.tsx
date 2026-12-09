@@ -450,7 +450,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="text-xs font-medium text-zinc-300">
-                  6-Digit Email Security Code
+                  6-Digit Email Security Code (Expires in {authSecurityConfig.verificationCodeTtlMinutes ?? 20} mins)
                 </label>
                 <button
                   type="button"
@@ -471,7 +471,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   required
                   value={otpCode ?? ''}
                   onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="Enter 6-digit code"
+                  placeholder="Enter 6-digit code (20m TTL)"
                   className="w-full bg-zinc-900/90 border border-emerald-500/40 rounded-xl pl-9 pr-3 py-2.5 text-base tracking-[0.35em] font-mono text-white placeholder:tracking-normal placeholder:text-xs placeholder-zinc-500 focus:outline-none focus:border-emerald-500 transition"
                 />
               </div>

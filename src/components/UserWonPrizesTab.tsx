@@ -61,6 +61,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
     formatCurrency,
     selectedCurrencyCode,
     showToast,
+    requireVerifiedBenefitsForAction,
   } = useApp();
 
   // Filter prizes belonging to current user (fallback cleanly for demo Alex Vance)
@@ -122,6 +123,9 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
   };
 
   const handlePayAndShip = async (prize: WonPrizeItem, method: 'wallet_usd' | 'deposit') => {
+    if (!requireVerifiedBenefitsForAction('Free Vehicle Shipment & Fee Activation')) {
+      return;
+    }
     const form = getForm(prize);
     if (!form.fullName.trim() || !form.country.trim() || !form.street.trim() || !form.city.trim() || !form.zipCode.trim() || !form.phone.trim()) {
       showToast('Please complete all required international shipping & contact fields first.', 'error');

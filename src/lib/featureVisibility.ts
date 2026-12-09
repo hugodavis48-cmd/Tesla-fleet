@@ -20,6 +20,7 @@ export const TAB_TO_FEATURE_KEY: Record<string, keyof FeatureToggles> = {
   contact: 'enableContactPage',
   sitemap: 'enableSitemapRssPages',
   rss: 'enableSitemapRssPages',
+  partners: 'enablePartnersPage',
 };
 
 export const TAB_DISPLAY_LABELS: Record<string, string> = {
@@ -42,6 +43,7 @@ export const TAB_DISPLAY_LABELS: Record<string, string> = {
   contact: 'Contact & Support',
   sitemap: 'Interactive Site Map',
   rss: 'RSS Feeds & XML',
+  partners: 'Strategic Partners',
 };
 
 export function isTabEnabled(tab: string, toggles?: Partial<FeatureToggles> | null): boolean {
@@ -131,6 +133,8 @@ export function normalizeFeatureToggles(
     enableFaqPage: merged.enableFaqPage !== false,
     enableContactPage: merged.enableContactPage !== false,
     enableSitemapRssPages: merged.enableSitemapRssPages !== false,
+    enablePartnersPage: merged.enablePartnersPage !== false,
+    enableAppsSection: merged.enableAppsSection !== false,
 
     enableLiveTickerBar: merged.enableLiveTickerBar !== false,
     enableShowcaseDeck: merged.enableShowcaseDeck !== false,

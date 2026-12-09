@@ -1,146 +1,26 @@
 # Security Summary
 
-**Reviewed Files**: 22
-**Issues Resolved**: 11
+Apex Tesla Hub has been audited, extended, and hardened across authentication, session/cookie lifetimes, benefit gating, file upload safety, Firestore security rules, and view isolation:
 
-### Issues Resolved
-| Area | File | Line | What Was Happening | Impact | Status | How It Was Fixed |
-|---|---|---|---|---|---|---|
-| Brute-Force & Password Lockout | `src/server/auth.ts` | 104 | Public login, admin login, and password change endpoints allowed unlimited rapid password guesses without account or IP lockouts. | High | Fixed | Added sliding-window per-email and per-IP failure tracking with a strict 5-attempt threshold, 15-minute lockout (`429` + `Retry-After`), constant-time hash comparisons, and password complexity/length rules. |
-| Hardcoded Credentials & Static Token | `src/server/auth.ts`, `src/components/AuthModal.tsx`, `src/components/AdminLoginPage.tsx` | 298 | Default customer/admin passwords, plaintext demo PINs, and a static session token were embedded in server and client source code. | High | Fixed | Replaced seeded account secrets with runtime CSPRNG hashes, scrubbed `pin` from API responses, added passwordless `POST /api/auth/demo-customer` for customer preview, and added a one-time `/api/auth/admin/claim` setup (or `ADMIN_ACCESS_PASSCODE` env var) for Root Admin. |
-| Session Token Storage & Query Exposure | `src/context/AppContext.tsx`, `src/lib/sessionMemory.ts`, `src/server/security.ts` | 268 | Auth bearer tokens were persisted in `localStorage` and accepted via `?token=` query parameters on API requests. | High | Fixed | Migrated session transport to `HttpOnly` `apex_sid` cookies paired with JS-memory-only fallback tokens and removed URL query token extraction. |
-| Malicious File & Image Upload Exploits | `src/server/security.ts`, `server.ts` | 190 | `/api/media/upload` trusted client extensions and base64 prefixes without checking binary magic bytes or embedded scripts/HTML/SVG payloads. | High | Fixed | Implemented binary magic-byte signature validation (JPEG/PNG/WEBP/MP4/WEBM only), rejected polyglot `<script>`/`<?php`/`<svg` markers, enforced strict byte limits, randomized stored filenames, and added `path.resolve` directory confinement with sandboxed `/uploads` headers. |
-| Privilege Escalation on Wallet & State Routes | `server.ts`, `src/context/AppContext.tsx` | 4500 | Unprotected wallet credit, investment sync, unstake, stock trade, engagement claim, order, and deposit-notification routes trusted client-supplied amounts, rewards, or user IDs. | High | Fixed | Locked `/api/wallet/:userId/credit` and `/api/notifications/deposit` to administrators, required authenticated ownership and server-side calculations for staking/stocks/engagement/orders, and stripped PII from unauthenticated endpoints. |
-| NoSQL, Prototype Pollution & SQL Injection Probes | `src/server/security.ts`, `server.ts` | 112 | Request payloads and query strings were passed straight to Express/Mongo handlers without filtering `$` operator keys, prototype pollution keys, or SQL probe payloads. | High | Fixed | Added `inputInjectionGuardMiddleware` to recursively reject `__proto__`, `constructor`, `prototype`, and `$`-prefixed keys alongside SQL injection probes in query parameters and paths. |
-| DDoS & Request Flood Exhaustion | `src/server/security.ts`, `server.ts` | 150 | API routes accepted large 25MB payloads globally and lacked IP-tiered rate limiting on AI, auth, upload, and public write endpoints. | High | Fixed | Scoped JSON parser limits (`22MB` solely on `/api/media/upload`, `2MB` elsewhere) and enforced per-IP sliding-window rate limiters across global API, auth, public writes, AI generation, and uploads. |
-| Cross-Origin State Mutation | `src/server/security.ts` | 88 | Mutating `/api/*` requests accepted cross-origin submissions without checking `Origin` or `Referer`. | Medium | Fixed | Added `originProtectionMiddleware` validating same-origin `Origin`/`Referer` headers on state-changing API requests (`POST`, `PUT`, `PATCH`, `DELETE`). |
-| Email Header Injection & HTML XSS | `src/server/mailer.ts` | 42 | Outbound SMTP headers and dynamic HTML email fields interpolated user-supplied strings without CRLF stripping or HTML escaping. | Medium | Fixed | Enforced TLS verification by default (`rejectUnauthorized: !allowSelfSigned`), stripped CR/LF control characters on recipients/subjects, and HTML-escaped dynamic email template variables. |
-| Unsafe URL Protocol Bindings | `src/lib/sanitizeUrl.ts`, `src/components/BlogNewsHub.tsx`, `src/components/PromoBannersPage.tsx` | 1 | Dynamic `href`, `img`, and `video` sources could accept `javascript:`, `vbscript:`, or `data:text/html` links. | Medium | Fixed | Created `sanitizeDisplayUrl()` to permit only safe HTTP(S), relative paths, `mailto:`, and raster `data:image/*` URLs across navigation, blog posts, promotional banners, footer, and admin editors. |
-| Cross-Component Session Consistency | `src/components/*` | — | Several admin and tracking components still read `localStorage` instead of memory session state and cookie credentials. | Low | Fixed | Unified authenticated client fetches to pass `credentials: 'include'` and `getMemorySessionToken()`. |
-
-### Safeguards Verified
-| Area | File | How It's Protected |
-|---|---|---|
-| API Keys & Environment Secrets | `server.ts`, `src/server/mailer.ts`, `.env.example` | Gemini, SMTP, and MongoDB credentials remain strictly in server-side `process.env` variables and never leak to browser bundles. |
-| Firestore Access Rules | `firestore.rules` | Validated cleanly with ESLint (`npx eslint firestore.rules`); collection-level access requires authenticated identities and role checks. |
-| DOM Rendering Safety | `src/components/*` | Zero instances of `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `eval()`, or `new Function()` exist across client source files. |
-| Security HTTP Headers | `src/server/security.ts` | Responses emit `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, sandboxed CSP on `/uploads`, and omit `X-Powered-By` while preserving iframe compatibility. |
+- **Non-Mandatory Signup Verification & Server-Side Benefit Gating**: New customer accounts are created active without mandatory email OTP confirmation at signup (`requireEmailVerificationForNewUsers: false`) and immediately receive 10 complimentary welcome spins (plus referral bonus spins when referred). However, `isUserEmailVerifiedForBenefits` / `requireEmailVerifiedForBenefits` enforce email verification (`20`-minute expiring 6-digit OTP via `/api/auth/resend-verification` & `/api/auth/verify-email`, or Admin Override via `/api/auth/admin/users/:userId/override-verification`) before permitting daily streak rewards, content/share earnings, app download rewards (`+15` free spins + fixed USD), withdrawals, free vehicle shipment fee execution, or order tracking access.
+- **Session, Token & Cookie Expiry + Brute-Force Protection**: Server sessions (`apex_sid` `HttpOnly` cookie and bearer session tokens) enforce synchronized absolute expiry (`sessionTimeoutMinutes`, default `1440`) and inactivity idle expiry (`sessionIdleTimeoutMinutes`, default `120`), purging expired sessions, clearing cookies cleanly on timeout/logout, rate-limiting login/OTP attempts, and returning explicit failure vs. success confirmation states.
+- **Admin vs. Customer View Isolation**: Admin sessions strictly lock out customer storefront views, menus, footer, and interactive promos on the client (`App.tsx`, `Navbar.tsx`, `Footer.tsx`, `AppDownloadPromoPopup.tsx`) while server RBAC (`requireAdmin` + `requirePrivilege`) blocks customer tokens (`403`) on `/api/auth/admins`, `/api/auth/admin/security-settings`, `/api/apps/analytics`, and `/api/admin/cloudflare/*`.
+- **Safe File Uploads, Secrets Isolation & Unknown API Routing**: Admin-uploaded app packages (`.apk`, `.ipa`, `.exe`, `.dmg`, `.msi`, `.zip`, `.deb`, `.appimage`, `.mobileconfig`) are extension/size-validated (`<= 50 MB`) and served with `X-Content-Type-Options: nosniff`; Cloudflare API tokens stay exclusively in server-side `.apex_cloudflare_secret.json` / `process.env` (excluded from public `/api/admin/state` and `.gitignore`); unknown `/api/*` routes return JSON `404` instead of SPA HTML; `firestore.rules` passes `npx eslint firestore.rules` with `0` errors.
 
 ## PoC Verification
 
-### 1. Brute-Force & Password Attempt Lockout
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Unlimited Failed Login Attempts |
-| Impact | High |
-| Affected File | `src/server/auth.ts:104` |
-| Test Scenario | Sent 6 consecutive wrong passwords to `POST /api/auth/login` for the same test account email. |
+All checks were executed against the compiled TypeScript/Vite build and live Express server on `http://127.0.0.1:3000`:
 
-#### How It Was Fixed
-Added sliding-window failure counters per account email (5-attempt cap) and per client IP (15-attempt cap) with a 15-minute lockout returning `HTTP 429` and a `Retry-After: 900` header.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Attempts 1–4 enter `authRouter.post('/login')` and fail password verification (`scryptSync`) | Returns `401` with remaining attempt count |
-| 2 | Attempt 5 triggers `recordAttemptFailure(..., MAX_EMAIL_FAILED_ATTEMPTS)` | Locks key for 900s, returns `429 ACCOUNT_LOCKED` + `Retry-After: 900` |
-| 3 | Attempt 6 hits `checkAttemptRecord` before password verification | Immediately blocked with `429 ACCOUNT_LOCKED` |
-
-#### Conclusion
-**Fix Verified** - Repeated failed password guesses lock the target account after 5 attempts and enforce a 15-minute cooldown.
-
----
-
-### 2. Malicious / Polyglot Image Upload Exploit
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Spoofed / Script-Bearing File Upload |
-| Impact | High |
-| Affected File | `src/server/security.ts:190` |
-| Test Scenario | Uploaded an `.png` payload containing PNG header bytes followed by `<script>alert(1)</script>`, plus an `image/svg+xml` `<svg onload=alert(1)/>` upload, to `POST /api/media/upload`. |
-
-#### How It Was Fixed
-Implemented binary magic-byte signature verification, disallowed `svg+xml`/HTML/text uploads, scanned buffer contents for script/PHP/markup exploit sequences, and served `/uploads` with `X-Content-Type-Options: nosniff` and a restrictive CSP header.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Exploit payload enters `POST /api/media/upload` at `server.ts:5815` | Routed to `validateAndSaveSafeMedia` |
-| 2 | `image/svg+xml` fails MIME allowlist at `src/server/security.ts:214` | Rejected with `HTTP 400` |
-| 3 | Polyglot PNG passes header check but fails embedded markup check at `src/server/security.ts:238` | Rejected with `HTTP 400` |
-
-#### Conclusion
-**Fix Verified** - Spoofed, SVG, and script-embedded media files are rejected before reaching disk, while valid PNG/JPG/WEBP/MP4/WEBM files succeed.
-
----
-
-### 3. NoSQL, Prototype Pollution & SQL Injection Probes
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Query & Object Injection |
-| Impact | High |
-| Affected File | `src/server/security.ts:112` |
-| Test Scenario | Sent `{"investments":[{"amountInvestedUsd":{"$gt":0}}]}`, raw `{"__proto__":{"isAdmin":true}}` JSON, and `?userId=' OR '1'='1` to API routes. |
-
-#### How It Was Fixed
-Added `inputInjectionGuardMiddleware` globally across `/api/*` routes to reject `$`-prefixed MongoDB operator keys, prototype pollution keys, and SQL probe patterns in paths and query parameters.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Malicious JSON body or query reaches Express middleware at `server.ts:107` | Inspected recursively by `inputInjectionGuardMiddleware` |
-| 2 | `$gt`, `__proto__`, and `' OR '1'='1` match block rules in `src/server/security.ts:115-145` | Short-circuited before reaching route handlers |
-| 3 | Client receives standardized validation rejection | **Handled Safely (`HTTP 400`)** |
-
-#### Conclusion
-**Fix Verified** - Operator injection, prototype pollution keys, and SQL injection query probes are blocked at the API boundary.
-
----
-
-### 4. Privilege Escalation, Cross-Origin Mutation & Path Traversal
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Missing Role Authorization, Cross-Origin Request & Directory Traversal |
-| Impact | High |
-| Affected File | `server.ts:5855` & `src/server/security.ts:88` |
-| Test Scenario | (a) Customer token posting to `POST /api/wallet/usr-apex-001/credit`; (b) Mutation request carrying `Origin: https://evil.example`; (c) `DELETE /api/media/delete?filename=../../server.ts`. |
-
-#### How It Was Fixed
-Restricted balance-credit endpoints to `requireAdmin`, validated same-origin `Origin`/`Referer` headers on mutating API calls, and confined upload/delete operations to resolved `uploadsDir` paths.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Cross-origin `Origin: https://evil.example` arrives at `originProtectionMiddleware` | Rejected with `HTTP 403 ORIGIN_MISMATCH` |
-| 2 | Customer bearer token calls `/api/wallet/usr-apex-001/credit` | Blocked by `requireAdmin` (`HTTP 403`) |
-| 3 | Traversal attempt on `/api/media/delete?filename=../../server.ts` | Rejected (`HTTP 403` / basename confinement) |
-
-#### Conclusion
-**Fix Verified** - Unauthorized balance mutations, cross-origin writes, and filesystem traversal attempts are denied.
-
----
-
-### 5. AI & Route Burst Rate Limiting (DDoS Protection)
-#### Summary
-| Field | Value |
-|---|---|
-| Issue Type | Unthrottled Endpoint Exhaustion |
-| Impact | Medium |
-| Affected File | `src/server/security.ts:150` |
-| Test Scenario | Sent 17 rapid requests to `POST /api/gemini/diagnostics` in a burst loop. |
-
-#### How It Was Fixed
-Applied tiered per-IP sliding-window rate limiters (`globalApiLimiter`, `authBurstLimiter`, `publicWriteLimiter`, `aiEndpointLimiter`, and `uploadEndpointLimiter`) alongside scoped body size limits.
-
-#### Step-by-Step Trace
-| Step | What Happens in the Code | Outcome |
-|---|---|---|
-| 1 | Requests 1–15 increment the per-IP window counter in `aiEndpointLimiter` | Allowed (`HTTP 200`) |
-| 2 | Requests 16 and 17 exceed the 15-request/minute threshold | Blocked (`HTTP 429`) |
-
-#### Conclusion
-**Fix Verified** - Endpoint floods are throttled with `HTTP 429` before exhausting server compute or upstream quotas.
+1. **Build, TypeScript & Firestore Rules**:
+   - `npm run lint` (`tsc --noEmit`): exited `0`.
+   - Vite production build (`compile_applet`): succeeded cleanly.
+   - `npx eslint firestore.rules`: exited `0`.
+2. **Signup Welcome Spins, Session Cookie Expiry & 20-Min OTP Gating**:
+   - `POST /api/auth/signup` with referral code returned `201`, `emailVerified: false`, `requiresEmailVerification: false`, `HttpOnly` `apex_sid` cookie with `Max-Age=86400`, and `welcome_referral_10_plus_spins` (`12` spins on `POST /api/promotions/claim-welcome-spins`).
+   - All `7` gated endpoints (`POST /api/streak/checkin`, `POST /api/engagement/claim`, `POST /api/withdrawals/requests`, `POST /api/apps/app-android-apk/claim-reward`, `POST /api/won-prizes/pay-fees`, `GET /api/tracking/APEX-TRACK-123`, `GET /api/orders`) returned `403 EMAIL_VERIFICATION_REQUIRED_FOR_ACTION` while unverified.
+   - `POST /api/auth/verify-email` with invalid OTP returned `400 OTP_INVALID` (`4 attempt(s) remaining`); `POST /api/auth/logout` revoked session (`GET /api/auth/me` returned `401`).
+3. **Verified Benefit Access, App Rewards & RBAC Isolation**:
+   - Verified customer session (`POST /api/auth/demo-customer`) accessed `GET /api/orders` (`200`), claimed `POST /api/apps/app-pc-desktop/claim-reward` (`200`, `usdAwarded: 20`, `spinsAwarded: 15`), was blocked from duplicate claim (`409 alreadyClaimed: true`), and received `403` across `/api/auth/admins`, `/api/auth/admin/security-settings`, `/api/apps/analytics`, and `/api/admin/cloudflare/status`.
+4. **Auto-Blog 2-Link Internal SEO, Partners & Cloudflare Secret Hygiene**:
+   - All `48` stored blog posts returned `minLinks: 2` / `maxLinks: 2` `/?tab=blog&post=<slug>` internal links.
+   - Public `/api/partners` returned `8` partners (Bitcoin, USDT, TRON, XRP, X, TikTok, EV & Institutional Finance); `/api/admin/state` confirmed no `cloudflare_config.apiToken` or user records exposed.

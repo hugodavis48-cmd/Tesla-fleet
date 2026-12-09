@@ -30,32 +30,34 @@
 - **Service Bays & Custom Studio**: Book high-voltage diagnostics, maintenance, mobile ranger visits, ceramic PPF, and 3M vinyl wrap configurations.
 - **Rental Fleet & Accessories Shop**: Reserve fleet vehicles and purchase EV hardware with an interactive cart and checkout flow.
 - **Fleet Yield Investments & TSLA Stock Hub**: Stake into managed yield pools with automated maturity payouts, interactive Recharts ROI visualizations, live activity feed, and simulated TSLA stock holding controls.
-- **Promotions & Gamification**: Daily check-in streak rewards, probability-weighted Spin Wheel, multi-tier Scratch Cards, referral hub, loyalty tiers, engagement rewards, and won-vehicle fee activation/shipment tracking.
+- **Strategic Partners Showcase & Category Page**: Homepage animated marquee displaying **Bitcoin, USDT, Tron, XRP, X, TikTok**, and institutional EV/financial partners, plus a dedicated **Partners** category view featuring partner bios, 4–5 star ratings, written recommendations, and verified portfolio/investment allocations.
+- **Promotions, Welcome Spins & Gamification**: Every newly registered member receives **10 free signup spins** (plus referrer bonus spins) credited straight into their member vault upon completing signup. Daily check-in streak rewards, probability-weighted Spin Wheel, multi-tier Scratch Cards, referral hub, loyalty tiers, engagement rewards, and won-vehicle fee activation/shipment tracking.
+- **User Dashboard "Apps" Category & Smart OS Download Popups**: Browse & download official **Android (.apk)**, **iOS (.ipa / .mobileconfig)**, and **Desktop PC (.exe / .dmg / .msi / .zip)** builds or verified download links with step-by-step setup guides. Completing download & sign-in/action verification rewards **15 free spins + fixed USD bonus**. Device-aware smart popups automatically target mobile Android visitors with Android builds, iOS visitors with iOS builds, and Desktop visitors with PC software when toggled active by Admin.
+- **Non-Mandatory Signup Email Verification & 20-Minute Benefit-Gate OTP Mini Popup**: Users can finish signing up immediately without blocking on signup email verification, then verify anytime. Until email-verified (or overridden by an Admin), signed-in members attempting restricted actions (**daily blog/site rewards, content engagement earnings, social share earnings, app download rewards, withdrawal requests, free vehicle shipments, or order tracking**) automatically receive a mini OTP verification popup issuing a **6-digit OTP valid for 20 minutes** via email with explicit pass/fail confirmation alerts.
 - **Member Vault & Treasury**: Multi-currency balances (`USD`, `USDT`, `BTC`, `XRP`, `DOGE`, `TRX`, `BNB`), manual cold-vault deposit requests (`USDT TRC-20`, `BTC SegWit`, `XRP Ledger`, `DOGE Mainnet`, `TRX Mainnet`, plus admin-toggleable `Bank Wire`, `CashApp`, and `Zelle`) with QR scan cards and channel-specific TXID/reference forms, verified deposit balance reconciliation, and withdrawal requests with automated email notifications.
-- **Content, Verification & Support**: Editorial EV blog/newsroom (with optional automated InsideEVs feed sync), fullscreen **Image Lightbox** galleries with zoom & mobile swipe across blog posts (covers + inline article visuals), products, vehicles, certified services, wraps, rentals, and investment pools, secure watermarked compliance certificates viewer, searchable FAQs, multilingual translation support, dark/light theme switcher, newsletter subscription, and AI-powered concierge assistant.
+- **Deduplicated Home Navigation & Preferences**: Top horizontal navigation (Menu 1) shows unique page categories only, while the Account & Settings menu (Menu 2) strictly handles wallet/tracking tools and display preferences (`Theme`, `Sound`, `Language`, `Currency`) with zero duplicated links or duplicate preference panels across menus.
+- **Content, Verification & Support**: Editorial EV blog/newsroom (with automated InsideEVs feed sync and **2 contextual SEO internal links per post**), fullscreen **Image Lightbox** galleries across blog/shop/services, compliance certificates viewer, searchable FAQs, multilingual translation support, dark/light/blue themes, newsletter subscription, and AI-powered concierge assistant.
 
-### Executive Operations Suite (`/admin`)
-- Role-based admin portal with 9 granular privilege scopes and role presets.
-- Real-time SSE synchronization across open admin and customer tabs.
-- Dedicated single-purpose management screens (no duplicated controls across pages):
-  - Users, Profiles & KYC Management
+### Executive Operations Suite (`/admin` — Strictly Isolated View)
+- **Strict Admin / User Isolation**: While signed in as an administrator, customer storefront pages, navigation menus, and user modals stay completely off and locked; administrators can browse user pages only after logging out or clicking **Switch to User**.
+- Role-based admin portal with 9 granular privilege scopes, hardened **absolute + idle session & cookie expiration** (`sessionTimeoutMinutes` & `sessionIdleTimeoutMinutes`), and real-time SSE synchronization across open tabs.
+- Dedicated single-purpose management screens:
+  - Users, Profiles, KYC & **Per-User Email Verification Overrides** (`Verify Now`, `Waive Gate`, `Send 20m OTP`, `Revoke`)
+  - **Apps & Software Manager** (Upload APK/iOS/PC binaries or URLs, guides, 15-spin + USD rewards, smart OS popup toggle & download/engagement analytics)
+  - **Partners CMS** (Add/edit/remove partners, star reviews, quotes & portfolio USD investments)
+  - **Cloudflare Connect & Multi-Database Suite** (Connect/disconnect Cloudflare API, configure Pages/Workers/D1/KV/R2, generate `wrangler.toml`, run live deployment & inspect MongoDB/MySQL/Firestore guides)
   - Admin Team & Privileges
-  - Manual Deposit Approvals & Transaction Audits
-  - Withdrawal Approvals & Rejections (with atomic vault refund)
-  - Investments, Pools & Automated ROI Cron Engine
-  - TSLA Stock Hub Manager
+  - Manual Deposit Approvals, Transaction Audits & Withdrawal Approvals (with atomic vault refund)
+  - Investments, Pools & Automated ROI Cron Engine + TSLA Stock Hub Manager
   - Car Sales, Won Prizes, Shipping, Refund Policy, Orders & Coupons
-  - Two-Channel Multi-SMTP Email Marketing & Lead Broadcast Suite
-  - Push/In-App Notifications Hub
+  - Two-Channel Multi-SMTP Email Marketing & Push Notifications Hub
   - Site Editor CMS (Pages, Navigation Menus, Store Products, Manual Gateways, Global Rules, Database Backup)
-  - SEO, Branding & FAQs CMS + Dedicated Webmaster Verification Module
-  - Blog CMS & Editorial Newsroom + Dedicated Engagement Rewards Module
-  - **AI Social Auto-Share & Feed Engine** (Gemini AI copy/ranking, Telegram/Discord/HTTPS webhook & intent connectors, SHA-256 anti-duplicate locking)
+  - SEO, Branding & FAQs CMS + **Webmaster Verification (including Google Analytics `G-` / `GT-` / `UA-` auto-injection)**
+  - Blog CMS & Editorial Newsroom (with automated **2-link SEO internal post linking**) + Engagement Rewards
+  - **AI Social Auto-Share & Feed Engine**
   - Spins & Scratch Rewards CMS + Dedicated Auto Promo Pop-Up Module
   - AI Promotional Banners Studio & Third-Party Ad Slots Manager
-  - Business & Operating License Certificates CMS
-  - Visitor Analytics & Platform Feature Toggles (including canonical **Image Lightbox Controls**)
-  - In-App Admin README & Operations Guide (`Docs / README`)
+  - Business & License Certificates CMS, Visitor Analytics, Platform Feature Toggles & In-App Admin README (`Docs / README`)
 
 ---
 
@@ -83,8 +85,9 @@
 ```text
 .
 ├── README.md                     # Primary project & operations documentation (also served in Admin Docs)
+├── CLOUDFLARE_AND_DATABASES_GUIDE.md # Connect/disconnect guides, capabilities & limitations (Cloudflare, MongoDB, MySQL, Firestore)
 ├── security_spec.md              # Firestore data invariants & adversarial security checklist
-├── walkthrough.md                # Feature walkthrough notes
+├── walkthrough.md                # Feature walkthrough & security verification notes
 ├── package.json                  # Scripts, dependencies, Node >=22 engine requirement
 ├── tsconfig.json                 # TypeScript compiler configuration
 ├── vite.config.ts                # Vite 8 + React + Tailwind v4 configuration
@@ -96,7 +99,7 @@
 ├── firebase-blueprint.json       # Firestore schema blueprint
 ├── firestore.rules               # Production Firestore security rules
 ├── server.ts                     # Unified Express backend, API routes, cron engine & SSE live sync
-├── public/                       # Static assets (logos, promos, certificates, /uploads, /generated-blog)
+├── public/                       # Static assets, logos, promos, certificates, /uploads, /apps-files, /generated-blog
 └── src/
     ├── main.tsx                  # React root bootstrap
     ├── App.tsx                   # Top-level routing & shell
@@ -207,12 +210,13 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `GEMINI_API_KEY` | Optional | *(empty)* | Server-side Google Gemini API key powering the concierge chatbot, ops copilot, AI promo banners, and blog tools. |
 | `FIREBASE_API_KEY` | Optional | Config fallback | Firebase Web API key used server-side for Firebase identity token verification if overriding `firebase-applet-config.json`. |
 
-### Database Persistence (Optional MongoDB)
-
+### Database Persistence & Cloudflare Integration
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `MONGODB_URI` | Optional | *(empty)* | MongoDB connection string (`mongodb+srv://user:pass@cluster.mongodb.net/`). If omitted, server state uses local JSON fallback (`/.apex_admin_state.json`). |
 | `MONGODB_DB_NAME` | Optional | `apex_tesla_hub` | Explicit database name inside MongoDB (overrides any database name in `MONGODB_URI`). |
+| `CLOUDFLARE_ACCOUNT_ID` | Optional | *(empty)* | Cloudflare Account ID for Pages/Workers/D1/KV/R2 status & deployment via Admin Cloudflare Connect. |
+| `CLOUDFLARE_API_TOKEN` | Optional | *(empty)* | Write-only scoped Cloudflare API token (`Pages:Edit`, `Workers:Edit`, `D1:Edit`, `R2:Edit`). Stored encrypted/server-side in `.apex_cloudflare_secret.json` when saved via Admin UI. |
 
 ### Default Fallback SMTP Variables
 
@@ -304,6 +308,13 @@ Manage and monitor MongoDB status directly inside **Admin -> Site Editor -> Glob
 When `MONGODB_URI` is not configured, server state persists locally to `/.apex_admin_state.json`.
 > **Warning:** Ephemeral container filesystems wipe local files on container replacement/redeploy. For durable production hosting, configure `MONGODB_URI` (and mount persistent storage for `/public/uploads` if storing uploaded user/admin media locally).
 
+### 4. Cloudflare Connect & Multi-Database Comparison
+See the dedicated guide **[`CLOUDFLARE_AND_DATABASES_GUIDE.md`](./CLOUDFLARE_AND_DATABASES_GUIDE.md)** (and the interactive **Cloudflare Connect** tab inside `/admin`) for full connect/disconnect workflows, best processes, `wrangler.toml` generation, capabilities, and technical limitations covering:
+- **Cloudflare** (Pages, Workers, D1, KV, R2 — plus origin proxy notes for Node.js SMTP & SSE)
+- **MongoDB / MongoDB Atlas** (12-collection server document engine)
+- **MySQL** (Cloud SQL, RDS, PlanetScale & Cloudflare Hyperdrive pooling)
+- **Firebase & Firestore** (edge security rules, Google Admin sync & secret isolation)
+
 ---
 
 ## 8. First-Time Admin Access & RBAC
@@ -379,14 +390,18 @@ When `MONGODB_URI` is not configured, server state persists locally to `/.apex_a
 ### Single-Source-of-Truth Admin Pages
 Controls are consolidated so each setting lives in one canonical place:
 - **Branding, Logos, Meta Tags & FAQs** -> `SEO & FAQs CMS`
-- **Search Engine Meta Tags & Domain Verification Files** -> `Webmaster Verification`
-- **Editorial Posts & Auto-Newsroom** -> `Blog CMS`
+- **Google Analytics (`G-`/`GT-`/`UA-`), Search Engine Tags & Verification Files** -> `Webmaster Verification`
+- **Editorial Posts, Auto-Newsroom & 2-Link SEO Internal Linking** -> `Blog CMS`
+- **Official Apps, APK / iOS / PC Uploads, Smart OS Popup & 15-Spin Rewards** -> `Apps & Software`
+- **Strategic Partners Slider, Star Reviews & Portfolio USD** -> `Partners CMS`
+- **Cloudflare API Connect, `wrangler.toml` & Multi-DB Status** -> `Cloudflare Connect`
 - **AI Social Auto-Share, Handles & Anti-Duplicate Ledger** -> `Social Auto-Share`
 - **Dwell Time & Social Share Reward Tiers** -> `Engagement Rewards`
 - **Spin Wheel Slices, Odds & Cost** -> `Spins & Rewards CMS`
 - **Welcome Spin Auto Pop-Up Timing & Copy** -> `Auto Promo Pop-Up`
 - **Module Visibility & Image Lightbox Switches** -> `Feature Toggles`
 - **Two-Channel SMTP & Broadcast Engine** -> `Email Marketing Suite -> SMTP Config`
+- **Per-User Email Verification Overrides & Session Expiry (`20m` OTP TTL, `1440m` Session TTL, `120m` Idle Timeout)** -> `Users Management` / `Security`
 
 ### Backups & Exports
 - Regularly export platform snapshots from **Site Editor -> Database / Backup** (`/api/admin/database/export`).
@@ -412,17 +427,19 @@ All admin endpoints enforce `authenticateToken` + `requireAdmin`. User-scoped en
 
 | Group | Key Endpoints | Auth Level |
 | :--- | :--- | :--- |
-| **Auth & Security** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/verify-email`, `POST /api/auth/resend-verification`, `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/admin/claim` | Public / Session |
+| **Auth & Security** | `POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}`, `GET /api/auth/{me,security-policy}`, `POST /api/auth/security-policy` | Public / Session / Admin |
+| **Apps & Software** | `GET /api/apps`, `POST /api/apps/upload`, `POST /api/apps`, `PUT/DELETE /api/apps/:id`, `GET/POST /api/apps/popup-config`, `POST /api/apps/:id/{track-download,claim-reward}`, `GET /api/apps/analytics` | Public / User / Admin |
+| **Partners & Cloudflare** | `GET/POST /api/partners`, `GET /api/cloudflare/status`, `POST /api/cloudflare/{connect,disconnect,config,deploy,wrangler-preview}` | Public / Admin |
 | **Live Sync** | `GET /api/live-sync/version`, `GET /api/live-sync/stream` | Public (non-PII version frame) |
 | **Admin State & Docs** | `GET /api/admin/state`, `POST /api/admin/state`, `GET /api/admin/readme` | Filtered Public / Admin |
 | **Database Ops** | `GET /api/admin/database/status`, `POST /api/admin/database/sync`, `GET /api/admin/database/export` | Admin |
 | **Deposits** | `POST /api/deposits/requests`, `GET /api/deposits/requests/mine`, `GET /api/deposits/requests`, `POST /api/deposits/requests/:id/review`, `GET /api/deposits/:userId`, `POST /api/deposits/record` | User / Admin |
-| **Withdrawals** | `GET /api/withdrawals/requests/mine`, `POST /api/withdrawals/requests`, `GET /api/withdrawals/requests`, `POST /api/withdrawals/requests/:id/review` | User / Admin |
-| **Wallet & Audits** | `GET /api/wallet/:userId`, `POST /api/wallet/:userId/consume`, `POST /api/wallet/:userId/credit`, `POST /api/wallet/:userId/adjust`, `GET /api/security/transaction-audits` | Self / Admin |
+| **Withdrawals** | `GET /api/withdrawals/requests/mine`, `POST /api/withdrawals/requests`, `GET /api/withdrawals/requests`, `POST /api/withdrawals/requests/:id/review` | User / Admin (Verified Benefits) |
+| **Wallet & Audits** | `GET /api/wallet/:userId`, `POST /api/wallet/:userId/{consume,credit,adjust}`, `GET /api/security/transaction-audits` | Self / Admin |
 | **Investments & Cron** | `GET /api/investments`, `POST /api/investments/sync`, `POST /api/investments/:id/unstake`, `POST /api/investments/:id/claim`, `POST /api/investments/:id/force-mature`, `GET /api/cron/status`, `POST /api/cron/trigger` | Public / User / Admin |
-| **Stocks & Rewards** | `GET /api/stocks/holding`, `POST /api/stocks/buy`, `POST /api/stocks/sell`, `GET /api/streak/config`, `POST /api/streak/checkin`, `POST /api/engagement/claim` | User / Admin |
+| **Stocks & Rewards** | `GET /api/stocks/holding`, `POST /api/stocks/{buy,sell}`, `GET /api/streak/config`, `POST /api/streak/checkin`, `POST /api/engagement/claim`, `POST /api/blog/seo-internal-links` | User / Admin |
 | **Promotions** | `GET /api/promotions/spin-config`, `POST /api/promotions/spin`, `POST /api/promotions/scratch`, `POST /api/promotions/activate-coupon`, `POST /api/promotions/claim-welcome-spins` | User / Admin |
-| **Vehicles & Orders** | `GET/POST/PUT/DELETE /api/cars`, `GET/POST /api/orders`, `GET/POST/PUT/DELETE /api/won-prizes`, `POST /api/won-prizes/:id/approve-shipment`, `GET /api/tracking/:trackingNumber` | Public / User / Admin |
+| **Vehicles & Orders** | `GET/POST/PUT/DELETE /api/cars`, `GET/POST /api/orders`, `GET/POST/PUT/DELETE /api/won-prizes`, `POST /api/won-prizes/:id/approve-shipment`, `POST /api/won-prizes/pay-fees`, `GET /api/tracking/:trackingNumber` | Public / User (Verified Benefits) / Admin |
 | **Mailer & Broadcasts** | `GET /api/mailer/channels-status`, `GET /api/mailer/state`, `GET /api/mailer/logs`, `POST /api/mailer/test`, `POST /api/mailer/send-campaign`, `POST /api/mailer/asset-alert`, `POST /api/mailer/broadcast/{start,pause,resume,cancel,rotate-smtp}` | Admin |
 | **AI Social Auto-Share** | `GET/POST /api/social-auto-share/state`, `POST /api/social-auto-share/{config,ai-draft,run,share-one}`, `POST /api/social-auto-share/records/:id/mark-published`, `DELETE /api/social-auto-share/records/:id` | Admin |
 | **Media & SEO** | `POST /api/media/upload`, `GET /api/media/list`, `DELETE /api/media/delete`, `POST /api/seo/sync`, `GET/POST /api/verifications` | User / Admin |
@@ -476,9 +493,10 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST https://your-domain.com/api/wit
 
 Built-in protections already implemented across the codebase:
 - **Password Security**: Per-user salted `crypto.scryptSync` (64-byte key length) with timing-safe comparison and automated login lockouts.
-- **Session & RBAC Enforcement**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`.
+- **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` `SameSite=Lax` cookies (`apex_sid`) synchronized with both absolute (`sessionTimeoutMinutes`, default 1440m) and sliding idle (`sessionIdleTimeoutMinutes`, default 120m) server expiration.
+- **20-Minute Benefit OTP & Admin Isolation**: Benefit-gated endpoints strictly enforce `403 EMAIL_VERIFICATION_REQUIRED_FOR_ACTION` for unverified users until a 6-digit OTP (20m TTL) is verified or waived by Admin. Admin sessions isolate `/admin` away from storefront customer routes.
 - **HMAC Ledger Integrity**: Deposits and vault credits are cross-checked against HMAC-signed records (`transactionValidator.ts`) with atomic single-refund protection on declined withdrawals.
-- **Input & Output Hygiene**: Control-character stripping (`stripControlChars`), HTML escaping (`escapeHtml`) across all outbound emails, safe URL validation (`sanitizeUrl`), and strict file-type/size validation on media uploads (`validateAndSaveSafeMedia`).
+- **Input & Output Hygiene**: Control-character stripping (`stripControlChars`), HTML escaping (`escapeHtml`) across all outbound emails, safe URL validation (`sanitizeUrl`), and strict file-type/size validation on media & app binary uploads (`validateAndSaveSafeMedia` + `.apk`/`.ipa`/`.exe` allowlists).
 - **Rate Limiting**: Dedicated Express limiters (`globalApiLimiter`, `publicWriteLimiter`, `aiEndpointLimiter`, `uploadEndpointLimiter`).
 - **TLS Verification**: Nodemailer enforces valid TLS certificates by default (`rejectUnauthorized: true`).
 - **Firestore Security Rules**: Strict owner-only PII isolation, immutable role/audit fields, server-timestamp checks, and admin-only sensitive settings (see `/security_spec.md`).
@@ -489,11 +507,11 @@ Built-in protections already implemented across the codebase:
 - [ ] Confirm `SMTP_ALLOW_SELF_SIGNED` is unset or `false`.
 - [ ] Verify SPF, DKIM, and DMARC records for your Users Management SMTP domain.
 - [ ] Connect `MONGODB_URI` with least-privilege DB credentials and IP/network restrictions.
+- [ ] Keep `.apex_cloudflare_secret.json`, `.env`, and `/.apex_admin_state.json` excluded from Git commits and public backups.
 - [ ] Deploy and lint `firestore.rules`; confirm anonymous reads cannot access `/users`, `/admin_settings/smtp_config`, or `/transaction_audits`.
-- [ ] Enable HTTPS with HSTS at your edge proxy / domain host.
-- [ ] Restrict `GEMINI_API_KEY` API scopes and billing quotas in Google Cloud Console.
-- [ ] Verify `.env` and `/.apex_admin_state.json` are excluded from Git commits and public backups.
-- [ ] Schedule periodic rotation for `ADMIN_ACCESS_PASSCODE`, SMTP app passwords, and API keys.
+- [ ] Enable HTTPS with HSTS at your edge proxy / Cloudflare Proxy and bypass cache on `/api/live-sync/stream`.
+- [ ] Restrict `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN` scopes and billing quotas.
+- [ ] Schedule periodic rotation for `ADMIN_ACCESS_PASSCODE`, Cloudflare API tokens, SMTP app passwords, and API keys.
 
 ---
 

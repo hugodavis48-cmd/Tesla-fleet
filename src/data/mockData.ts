@@ -2225,6 +2225,8 @@ export const DEFAULT_FEATURE_TOGGLES: FeatureToggles = {
   enableFaqPage: true,
   enableContactPage: true,
   enableSitemapRssPages: true,
+  enablePartnersPage: true,
+  enableAppsSection: true,
 
   // Homepage Sections & UI Module Toggles
   enableLiveTickerBar: true,
@@ -2863,13 +2865,12 @@ export const INITIAL_NAVIGATION_MENUS: NavigationMenuItem[] = [
   { id: 'menu-referrals', label: 'Referrals', targetTab: 'referrals', location: 'navbar', order: 10, badge: '$25-$200', isVisible: true, iconName: 'Users', isSystem: true },
   { id: 'menu-social', label: 'Social', targetTab: 'social', location: 'navbar', order: 11, isVisible: true, iconName: 'Share2', isSystem: true },
   { id: 'menu-blog', label: 'News & Blog', targetTab: 'blog', location: 'navbar', order: 12, highlight: true, badge: 'EARN ¢', isVisible: true, iconName: 'Newspaper', isSystem: true },
-  { id: 'menu-shop', label: 'Store', targetTab: 'shop', location: 'navbar', order: 13, isVisible: true, isSystem: true },
-  { id: 'menu-about', label: 'About', targetTab: 'about', location: 'navbar', order: 14, isVisible: true, isSystem: true },
-  { id: 'menu-faq', label: 'FAQ', targetTab: 'faq', location: 'navbar', order: 15, isVisible: true, isSystem: true },
-  { id: 'menu-contact', label: 'Contact', targetTab: 'contact', location: 'navbar', order: 16, isVisible: true, isSystem: true },
-
-  // Dropdown Quick Items
-  { id: 'menu-drop-banners', label: 'Promo Marketing Banners', targetTab: 'banners', location: 'dropdown', order: 1, badge: 'AD KIT', isVisible: true, iconName: 'Megaphone', isSystem: true },
+  { id: 'menu-partners', label: 'Partners', targetTab: 'partners', location: 'navbar', order: 13, badge: 'PRO', isVisible: true, iconName: 'Handshake', isSystem: true },
+  { id: 'menu-shop', label: 'Store', targetTab: 'shop', location: 'navbar', order: 14, isVisible: true, isSystem: true },
+  { id: 'menu-about', label: 'About', targetTab: 'about', location: 'navbar', order: 15, isVisible: true, isSystem: true },
+  { id: 'menu-faq', label: 'FAQ', targetTab: 'faq', location: 'navbar', order: 16, isVisible: true, isSystem: true },
+  { id: 'menu-contact', label: 'Contact', targetTab: 'contact', location: 'navbar', order: 17, isVisible: true, isSystem: true },
+  { id: 'menu-banners', label: 'Promo Banners', targetTab: 'banners', location: 'navbar', order: 18, badge: 'AD KIT', isVisible: true, iconName: 'Megaphone', isSystem: true },
 
   // Footer Services Column
   { id: 'menu-f-diag', label: 'High-Voltage Diagnostics', targetTab: 'services', location: 'footer_services', order: 1, isVisible: true },
@@ -3096,17 +3097,21 @@ export const INITIAL_SITEMAP_ENTRIES: SitemapEntry[] = [
   { id: 'sm-faq', path: 'faq', title: 'Frequently Asked Questions', description: 'Detailed answers on shipping won vehicles, yields, servicing, and crypto deposits.', category: 'Trust', priority: 0.7, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-12' },
   { id: 'sm-blog', path: 'blog', title: 'EV News & Engineering Blog', description: 'Technical Tesla diagnostics guides, 3M cleanroom wrap briefings, Robotaxi yield analysis & earn-per-share engagement.', category: 'Editorial', priority: 0.9, changeFreq: 'daily', isActive: true, lastMod: '2026-11-15' },
   { id: 'sm-rss', path: 'rss', title: 'RSS Feeds & Live Syndication', description: 'Subscribe to Apex Tesla Hub RSS XML updates for yields, promotions, and fleet news.', category: 'Feeds', priority: 0.6, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
+  { id: 'sm-partners', path: 'partners', title: 'Strategic EV, Crypto & Financial Partners', description: 'Explore Bitcoin, USDT, Tron, XRP, X, TikTok and institutional EV capital partnerships.', category: 'Trust', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-12-08' },
   { id: 'sm-dashboard', path: 'dashboard', title: 'Member Account Dashboard (Private)', description: 'Private authenticated account dashboard excluded from search engine indexing.', category: 'Private', priority: 0.1, changeFreq: 'monthly', isActive: false, noIndex: true, disallowCrawl: true, lastMod: '2026-11-15' },
   { id: 'sm-tracking', path: 'tracking', title: 'Private Order Tracking Portal', description: 'Customer-specific VIN & order tracking portal excluded from search crawlers.', category: 'Private', priority: 0.1, changeFreq: 'monthly', isActive: false, noIndex: true, disallowCrawl: true, lastMod: '2026-11-15' },
   { id: 'sm-admin', path: 'admin', title: 'Administrator Console (Restricted)', description: 'Restricted administrative console strictly blocked via noindex and robots.txt Disallow.', category: 'Private', priority: 0.0, changeFreq: 'monthly', isActive: false, noIndex: true, disallowCrawl: true, lastMod: '2026-11-15' },
 ];
 
 export const DEFAULT_AUTH_SECURITY_CONFIG = {
-  requireEmailVerificationForNewUsers: true,
+  requireEmailVerificationForNewUsers: false,
   requireEmailVerificationForExistingUsers: false,
+  requireEmailVerifyForRewards: true,
   maxPasswordAttempts: 5,
   lockoutMinutes: 15,
-  verificationCodeTtlMinutes: 15,
+  verificationCodeTtlMinutes: 20,
+  sessionTimeoutMinutes: 1440,
+  sessionIdleTimeoutMinutes: 120,
   passwordResetEnabled: true,
   passwordResetMaxAttempts: 5,
 };
@@ -3397,7 +3402,7 @@ export const INITIAL_BLOG_POSTS: BlogPost[] = [
     featured: true,
     excerpt: 'A technical look at 800V dual-subpack isolation testing, pyrofuse health checks, and why 16V/48V auxiliary bus telemetry prevents unexpected bricking.',
     content: `## Why 800V High-Voltage Telemetry Matters for 2026 Cybertruck Owners
-Modern 4680 structural battery packs deliver extraordinary sustained discharge for Cyberbeast 845 HP launches and heavy-duty towing. However, millimeter-level thermal expansion across laser-welded busbars means proactive non-destructive impedance scanning is critical after your first 15,000 miles.
+Modern 4680 structural battery packs deliver extraordinary sustained discharge for Cyberbeast 845 HP launches and heavy-duty towing. However, millimeter-level thermal expansion across laser-welded busbars means proactive non-destructive impedance scanning is critical after your first 15,000 miles—especially when preparing high-load flagships as outlined in our [Model S Plaid track telemetry guide](/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry).
 
 At Apex Tesla Hub service bays, master technicians utilize calibrated high-voltage oscilloscopes and CAN-FD telemetry loggers rather than trial-and-error part swaps. Every inspection generates a signed cell-balance certificate stored directly inside your digital garage.
 
@@ -3408,7 +3413,7 @@ At Apex Tesla Hub service bays, master technicians utilize calibrated high-volta
 - **Stage 4 — Pyrofuses & Contactor Arc Wear**: Reads milli-ohm contact resistance inside main pack contactors to flag wear 6+ months before fault codes appear.
 
 ## Mobile Ranger vs. Cleanroom Technology Center Bays
-Routine HEPA Bioweapon Defense Mode swaps, 16V auxiliary battery upgrades, and tire torque balancing are completed curbside via our 24/7 Mobile Ranger Fleet. Full pack isolation and inverter coolant servicing take place inside our OSHA-certified Fremont and Austin high-voltage bays with instant crypto or USD vault checkout.`,
+Routine HEPA Bioweapon Defense Mode swaps, 16V auxiliary battery upgrades, and tire torque balancing are completed curbside via our 24/7 Mobile Ranger Fleet. Full pack isolation, enclosed prep in our [40-point Cyberbeast delivery QA checklist](/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist), and inverter coolant servicing take place inside our OSHA-certified Fremont and Austin high-voltage bays with instant crypto or USD vault checkout.`,
     coverImageUrl: '/cert-hv-safety.jpg',
     authorName: 'Dr. Marcus Vance',
     authorRole: 'Lead HV Powertrain Engineer',
@@ -3436,7 +3441,7 @@ Routine HEPA Bioweapon Defense Mode swaps, 16V auxiliary battery upgrades, and t
     featured: false,
     excerpt: 'Discover how positive-pressure HEPA studios, 3M 2080 cast vinyls, and aliphatic urethane PPF shield factory clearcoats from gravel and UV fade.',
     content: `## Paint Thickness Reality on High-Speed EVs
-Electric sedans and trucks slice through highway air with minimal engine masking, making front fascias and rocker panels magnets for road grit. Factory clearcoats measure under 2 mils — thin enough that a single track weekend leaves permanent pitting without protective film.
+Electric sedans and trucks slice through highway air with minimal engine masking, making front fascias and rocker panels magnets for road grit. Factory clearcoats measure under 2 mils — thin enough that a single track weekend—like those analyzed in our [Model S Plaid track preparation guide](/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry)—leaves permanent pitting without protective film.
 
 ## Inside an ISO Class-100 Cleanroom Bay
 Standard garages trap airborne lint under vinyl adhesive. Our custom wrap studios operate under continuous laminar HEPA airflow with 48% controlled humidity:
@@ -3445,7 +3450,7 @@ Standard garages trap airborne lint under vinyl adhesive. Our custom wrap studio
 - **Hydrophobic SiO2 Top-Seal**: Locks satin stealth finishes against acid rain, brake dust, and road tar for 60+ months.
 
 ## Visualizing Your Spec Before Booking
-Inside our Custom Studio tab, members can preview finish palettes (Satin Stealth Black, Liquid Titanium Chrome, Cyber-Cyan) and generate photorealistic wrap concept visualizations before reserving a bay slot with USDT, BTC, or USD vault balance.`,
+Inside our Custom Studio tab, members can preview finish palettes (Satin Stealth Black, Liquid Titanium Chrome, Cyber-Cyan) and coordinate carrier dispatch alongside our [Cyberbeast enclosed delivery protocol](/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist) before reserving a bay slot with USDT, BTC, or USD vault balance.`,
     coverImageUrl: '/cert-wrap-cleanroom.jpg',
     authorName: 'Elena Rostova',
     authorRole: 'Cleanroom Studio Director',
@@ -3473,10 +3478,10 @@ Inside our Custom Studio tab, members can preview finish palettes (Satin Stealth
     featured: true,
     excerpt: 'A transparent breakdown of revenue streams powering 14.8% to 22.6% APY Robotaxi & Supercharger Megawatt staking pools on Apex Tesla Hub.',
     content: `## Where Real EV Infrastructure Yield Comes From
-Unlike unbacked inflationary token farms, Apex Tesla Hub fleet pools generate cashflow from physical mobility demand across high-utilization metropolitan corridors in Austin, Fremont, and Nevada:
+Unlike unbacked inflationary token farms, Apex Tesla Hub fleet pools generate cashflow from physical mobility demand across high-utilization metropolitan corridors in Austin, Fremont, and Nevada, settled through the rails detailed in our [multi-chain crypto treasury guide](/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026):
 - **Commercial Robotaxi & Cybercab Mileage**: Peak urban ride utilization averages 14.5 active hours per vehicle daily with regenerative energy recovery.
 - **V4 Megawatt Charging Spreads**: Commercial fast-charging corridors capture off-peak Megapack battery storage arbitrage at 250kW–350kW dispense rates.
-- **Short-Term Exotic Track & Executive Rentals**: Cyberbeast and Model S Plaid daily charters maintain 85%+ fleet occupancy across weekends.
+- **Short-Term Exotic Track & Executive Rentals**: Cyberbeast and Model S Plaid daily charters backed by [800V high-voltage diagnostics](/?tab=blog&post=800v-cybertruck-high-voltage-diagnostics-guide) maintain 85%+ fleet occupancy across weekends.
 
 ## Automated Daily Settlement & Multi-Sig Custody
 Participant principals and yields are protected by hardware-backed multi-signature custody wallets with published proof-of-reserves. Every 24 hours, automated settlement engines credit USD or USDT directly into member vaults with downloadable settlement certificates.`,
@@ -3507,7 +3512,7 @@ Participant principals and yields are protected by hardware-backed multi-signatu
     featured: false,
     excerpt: 'See how NASDAQ: TSLA spot liquidity pairs with 7-to-30 day Fast-ROI cycles and instant Web3 wallet settlement for global EV investors.',
     content: `## Bridging High-Growth EV Equities with Instant Settlement
-Traditional brokerage wires lock investor liquidity behind 3-day T+2 banking bottlenecks. Apex Tesla Hub pairs live NASDAQ: TSLA price telemetry with short-cycle 7, 14, and 30-day accelerated equity allocations.
+Traditional brokerage wires lock investor liquidity behind 3-day T+2 banking bottlenecks. Apex Tesla Hub pairs live NASDAQ: TSLA price telemetry with short-cycle 7, 14, and 30-day accelerated equity allocations and [autonomous Robotaxi & V4 Supercharger fleet yields](/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics).
 
 ## Supported Multi-Chain Settlement Rails
 - **USDT (TRC-20 & ERC-20)**: Sub-minute confirmation finality and zero platform deposit fees.
@@ -3515,7 +3520,7 @@ Traditional brokerage wires lock investor liquidity behind 3-day T+2 banking bot
 - **Bank Wire, CashApp & Zelle Rails**: Admin-verified domestic and cross-border fiat settlement channels alongside manual BTC/USDT cold-vault deposits.
 
 ## Tiered Loyalty Advantages
-Members scaling through Plaid Member and Founders Club tiers unlock priority withdrawal turnaround, complimentary enclosed vehicle shipping credits, and boosted engagement reward multipliers across the entire portal.`,
+Members scaling through Plaid Member and Founders Club tiers unlock priority withdrawal turnaround, complimentary enclosed freight matching our [nationwide vehicle delivery protocol](/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist), and boosted engagement reward multipliers across the entire portal.`,
     coverImageUrl: '/img-supercharger-node.jpg',
     authorName: 'Devon Brooks',
     authorRole: 'Capital Markets Desk',
@@ -3543,10 +3548,10 @@ Members scaling through Plaid Member and Founders Club tiers unlock priority wit
     featured: false,
     excerpt: 'From VIN allocation and torque verification to air-ride enclosed transport and our 7-day money-back escrow guarantee, review our full delivery protocol.',
     content: `## Factory-Direct Ordering Without Dealership Markup
-Ordering a 2026 Cybertruck Cyberbeast or Model S Plaid directly through Apex Tesla Hub eliminates regional dealer markups while locking in transparent enclosed freight rates and full escrow safety.
+Ordering a 2026 Cybertruck Cyberbeast or Model S Plaid directly through Apex Tesla Hub eliminates regional dealer markups while locking in transparent enclosed freight rates and full escrow safety, alongside optional [Class-100 cleanroom PPF protection](/?tab=blog&post=class-100-cleanroom-3m-satin-stealth-ppf-science).
 
 ## Our 40-Point Pre-Carrier Staging Checklist
-- **Precision Panel & Seal Alignment**: Laser gap audit across doors, falcon wings, and powered tonneau covers.
+- **Precision Panel & Seal Alignment**: Laser gap audit across doors, falcon wings, and powered tonneau covers plus [800V high-voltage diagnostics](/?tab=blog&post=800v-cybertruck-high-voltage-diagnostics-guide).
 - **90% Pre-Conditioned Delivery SoC**: Vehicles board air-ride enclosed carriers charged and calibrated so you can drive immediately upon unloading.
 - **Full VIN Documentation & 7-Day Trial Protection**: Title packet, export clearance (when international), and 1,000-mile / 7-day refund escrow active from touchdown.
 
@@ -3579,12 +3584,12 @@ Every vehicle order and Spin-and-Win car grand prize includes GPS waypoint check
     featured: false,
     excerpt: 'Data-backed insights on tri-motor torque vectoring, forged unsprung wheel weight reduction, and carbon-ceramic thermal limits for high-speed EV driving.',
     content: `## Taming 1,020 Horsepower Under Repeated Braking
-With a 1.99-second 0–60 mph launch and 200 mph top speed capability, stock commuter pads reach thermal saturation rapidly under heavy circuit braking.
+With a 1.99-second 0–60 mph launch and 200 mph top speed capability, stock commuter pads reach thermal saturation rapidly under heavy circuit braking—just as high-load packs rely on [non-destructive 800V telemetry audits](/?tab=blog&post=800v-cybertruck-high-voltage-diagnostics-guide).
 
 ## Essential Track Upgrades in Apex Service Bays
 - **High-Temp DOT 5.1 Synthetic Flush**: Raises wet boiling point to keep pedal travel consistent lap after lap.
 - **21" Monoblock Forged Wheel Swap**: Cuts 26 lbs of rotating unsprung mass, sharpening turn-in response while boosting highway Wh/mi efficiency by 4%.
-- **Custom Negative Camber Alignment**: Maximizes shoulder contact patch during lateral cornering loads above 1.15G.
+- **Custom Negative Camber Alignment**: Maximizes shoulder contact patch during lateral cornering loads above 1.15G, best paired with [self-healing cleanroom stealth PPF](/?tab=blog&post=class-100-cleanroom-3m-satin-stealth-ppf-science).
 
 ## Schedule Pre-Track Inspection
 Reserve a Bay 1–18 performance slot in our Service tab or explore Track-Spec forged hardware inside the Store.`,
@@ -3981,6 +3986,20 @@ export const DEFAULT_SITE_VERIFICATION_CONFIG: import('../types').SiteVerificati
       updatedAt: '2026-12-08',
     },
     {
+      id: 'verify-google-analytics',
+      provider: 'google_analytics',
+      label: 'Google Analytics 4 (GA4 Verification & Measurement ID)',
+      verificationType: 'meta_tag',
+      metaName: 'google-analytics-id',
+      metaContent: '',
+      htmlFilename: '',
+      htmlFileContent: '',
+      enabled: false,
+      verifiedStatus: 'pending',
+      notes: 'Enter your GA4 Measurement ID (e.g. G-XXXXXXXXXX) to enable live gtag.js measurement & Google Analytics ownership verification.',
+      updatedAt: '2026-12-08',
+    },
+    {
       id: 'verify-google-html',
       provider: 'google',
       label: 'Google Search Console (HTML Verification File)',
@@ -4154,3 +4173,240 @@ export const DEFAULT_PROMO_POPUP_CONFIG: import('../types').PromoPopupConfig = {
   campaignExpiresAt: '',
   updatedAt: '2026-12-08',
 };
+
+export const DEFAULT_APP_POPUP_CONFIG: import('../types').AppPopupConfig = {
+  enabled: true,
+  showForNewUsers: true,
+  showForExistingUsers: true,
+  headline: 'Install Official Apex Tesla Hub App & Claim 15 Free Spins',
+  subtitle:
+    'Download our verified companion build for your device, sign in, and complete the quick launch check to unlock 15 Free Promotional Spins + fixed vault rewards.',
+  ctaLabel: 'Download App & Claim 15 Free Spins',
+  delaySeconds: 4,
+  cooldownHours: 12,
+  updatedAt: '2026-12-08',
+};
+
+export const DEFAULT_APP_RELEASES: import('../types').AppReleaseItem[] = [
+  {
+    id: 'app-android-apk',
+    title: 'Apex Tesla Hub Android Companion (APK)',
+    platform: 'android',
+    version: 'v4.8.2 APK',
+    deliveryMode: 'url',
+    externalUrl: 'https://apex-tesla.io/downloads/apex-tesla-hub-v4.8.2.apk',
+    fileName: 'apex-tesla-hub-v4.8.2.apk',
+    guideText:
+      '1. Download the official Android APK package and tap Install (enable Trusted Apps if prompted).\n2. Launch Apex Tesla Hub on your Android phone and sign in with your registered email.\n3. Open your Vault tab once inside the app, then return here and click "Confirm Action & Claim" to credit +15 Free Spins and $15.00 USD.',
+    requiredActionLabel: 'Download APK, Sign In & Sync Vault Telemetry',
+    rewardUsd: 15,
+    rewardSpins: 15,
+    isActive: true,
+    downloadsCount: 1842,
+    completionsCount: 1290,
+    createdAt: '2026-12-08',
+    updatedAt: '2026-12-08',
+  },
+  {
+    id: 'app-ios-mobile',
+    title: 'Apex Tesla Hub for iPhone & iPad (iOS)',
+    platform: 'ios',
+    version: 'v4.8.2 iOS',
+    deliveryMode: 'url',
+    externalUrl: 'https://apex-tesla.io/downloads/apex-tesla-hub-ios.mobileconfig',
+    fileName: 'apex-tesla-hub-ios.mobileconfig',
+    guideText:
+      '1. Tap Get iOS App on iPhone or iPad Safari and allow the signed Apex profile / web-clip installation.\n2. Open the installed Apex Tesla Hub iOS icon from your Home Screen and log in to your account.\n3. Verify your active fleet session and click Claim Reward below to unlock 15 Free Spins + $15.00 USD.',
+    requiredActionLabel: 'Install iOS App Profile & Sign In',
+    rewardUsd: 15,
+    rewardSpins: 15,
+    isActive: true,
+    downloadsCount: 1530,
+    completionsCount: 1104,
+    createdAt: '2026-12-08',
+    updatedAt: '2026-12-08',
+  },
+  {
+    id: 'app-pc-desktop',
+    title: 'Apex Telemetry & Trading Terminal (Windows EXE)',
+    platform: 'pc',
+    version: 'v4.8.2 Win64 EXE',
+    deliveryMode: 'url',
+    externalUrl: 'https://apex-tesla.io/downloads/ApexTeslaTerminal-Setup-4.8.2.exe',
+    fileName: 'ApexTeslaTerminal-Setup-4.8.2.exe',
+    guideText:
+      '1. Download ApexTeslaTerminal-Setup.exe on your Windows/PC workstation and run the installer.\n2. Launch the desktop terminal, connect your Apex member email, and inspect live TSLA & Fleet quotes.\n3. Click "Confirm Action & Claim" below to receive +15 Free Spins and $20.00 USD desktop bonus.',
+    requiredActionLabel: 'Run PC Software Installer & Log In',
+    rewardUsd: 20,
+    rewardSpins: 15,
+    isActive: true,
+    downloadsCount: 964,
+    completionsCount: 742,
+    createdAt: '2026-12-08',
+    updatedAt: '2026-12-08',
+  },
+];
+
+export const DEFAULT_PARTNERS_CATALOG: import('../types').PartnerBrand[] = [
+  {
+    id: 'partner-bitcoin',
+    name: 'Bitcoin (BTC Institutional Liquidity)',
+    tagline: 'Layer-1 Sovereign Settlement Partner',
+    category: 'Crypto & Settlement',
+    logoType: 'bitcoin',
+    accentColor: '#F7931A',
+    bio: 'Bitcoin native cold-storage settlement rails power Apex Tesla Hub multi-signature fleet custody, vehicle escrow purchases, and instant zero-chargeback global vehicle allocations.',
+    rating: 5,
+    reviewHeadline: 'Best-in-class BTC fleet escrow & instant settlement',
+    reviewQuote:
+      'Apex Tesla Hub delivers verifiable reserve settlement and transparent autonomous Robotaxi yields unmatched in the EV asset sector. Every custody milestone executes cleanly.',
+    reviewerName: 'Marcus Vance',
+    reviewerRole: 'Managing Partner, Sovereign EV Custody Alliance',
+    portfolioInvestmentUsd: 185000000,
+    partnershipSince: '2024-03',
+    websiteUrl: 'https://bitcoin.org',
+    isFeatured: true,
+    order: 1,
+  },
+  {
+    id: 'partner-usdt',
+    name: 'Tether (USDT TRC20 / ERC20)',
+    tagline: 'Digital Dollar Treasury & Yield Settlement',
+    category: 'Crypto & Settlement',
+    logoType: 'usdt',
+    accentColor: '#26A17B',
+    bio: 'USDT dollar-denominated liquidity underpins Apex daily staking distributions, 7-day vehicle refund escrow protection, and low-fee cross-border settlements.',
+    rating: 5,
+    reviewHeadline: 'Seamless zero-slippage USD vault settlements',
+    reviewQuote:
+      'Our institutional liquidity desks rely on Apex automated USDT rails for rapid fleet allocations and predictable daily settlement cycles across 40+ jurisdictions.',
+    reviewerName: 'Elena Rostova',
+    reviewerRole: 'Head of Stablecoin Liquidity Markets',
+    portfolioInvestmentUsd: 142500000,
+    partnershipSince: '2024-05',
+    websiteUrl: 'https://tether.to',
+    isFeatured: true,
+    order: 2,
+  },
+  {
+    id: 'partner-tron',
+    name: 'TRON Network (TRX)',
+    tagline: 'Ultra-Low-Fee High-Throughput Mobility Rail',
+    category: 'Crypto & Settlement',
+    logoType: 'tron',
+    accentColor: '#FF060A',
+    bio: 'TRON high-throughput settlement infrastructure supports instant sub-second confirmation for Supercharger mega-node staking payouts and international member withdrawals.',
+    rating: 4.9,
+    reviewHeadline: 'Lightning-fast TRC20 execution & dependable reporting',
+    reviewQuote:
+      'High transaction velocity with minimal fees makes TRON + Apex Tesla Hub an effortless treasury bridge for active EV fleet participants worldwide.',
+    reviewerName: 'Justin L. Zhao',
+    reviewerRole: 'Ecosystem Infrastructure Advisor',
+    portfolioInvestmentUsd: 96400000,
+    partnershipSince: '2024-08',
+    websiteUrl: 'https://tron.network',
+    isFeatured: true,
+    order: 3,
+  },
+  {
+    id: 'partner-xrp',
+    name: 'XRP Ledger & Cross-Border FX',
+    tagline: '3-Second Enterprise Settlement Architecture',
+    category: 'Crypto & Settlement',
+    logoType: 'xrp',
+    accentColor: '#38BDF8',
+    bio: 'XRPL deterministic finality facilitates institutional fleet financing and international vehicle freight clearing with verifiable cryptographic destination tags.',
+    rating: 4.9,
+    reviewHeadline: 'Institutional precision for global EV logistics',
+    reviewQuote:
+      'Apex combines enterprise destination-tag compliance with crystal-clear shipment audit trails. Moving cross-border EV acquisition capital takes seconds instead of days.',
+    reviewerName: 'David Schwartzberg',
+    reviewerRole: 'Principal Settlement Architect',
+    portfolioInvestmentUsd: 112000000,
+    partnershipSince: '2024-07',
+    websiteUrl: 'https://xrpl.org',
+    isFeatured: true,
+    order: 4,
+  },
+  {
+    id: 'partner-x',
+    name: 'X (Twitter) EV Creator Wire',
+    tagline: 'Real-Time EV Intelligence & Community Distribution',
+    category: 'Social & Media',
+    logoType: 'x',
+    accentColor: '#E4E4E7',
+    bio: 'Verified real-time Tesla FSD updates, Supercharger V4 telemetry alerts, and ambassador campaign syndication connect thousands of EV owners daily via X.',
+    rating: 5,
+    reviewHeadline: 'Real-time EV intelligence & unbeatable engagement rewards',
+    reviewQuote:
+      'Our creator syndicates love sharing Apex telemetry briefs on X — verified conversion tracking, clean media kits, and immediate ambassador payouts make it our #1 EV partner.',
+    reviewerName: 'Aria Sterling',
+    reviewerRole: 'Director, Global Mobility Media Collective',
+    portfolioInvestmentUsd: 48500000,
+    partnershipSince: '2025-01',
+    websiteUrl: 'https://x.com',
+    isFeatured: true,
+    order: 5,
+  },
+  {
+    id: 'partner-tiktok',
+    name: 'TikTok Mobility Studio',
+    tagline: 'Short-Form EV Wraps & Delivery Showcase Partner',
+    category: 'Social & Media',
+    logoType: 'tiktok',
+    accentColor: '#FE2C55',
+    bio: 'Showcasing custom 3M Stealth wraps, Plaid track launches, and Spin-and-Win customer Tesla deliveries across millions of short-form automotive enthusiasts.',
+    rating: 4.8,
+    reviewHeadline: 'Highest organic creator reach in EV lifestyle',
+    reviewQuote:
+      'From satin wrap reveals to enclosed Cyberbeast unboxings, Apex Tesla Hub provides studio-grade creative kits and instant verification rewards our audience trusts.',
+    reviewerName: 'Devon Brooks',
+    reviewerRole: 'Executive Producer, DriveFuture Creators',
+    portfolioInvestmentUsd: 39200000,
+    partnershipSince: '2025-02',
+    websiteUrl: 'https://www.tiktok.com',
+    isFeatured: true,
+    order: 6,
+  },
+  {
+    id: 'partner-ev-fleet',
+    name: 'BlackRock EV Infra & Supercharger Capital',
+    tagline: 'Institutional Megawatt Charging & Fleet Syndicate',
+    category: 'Institutional Finance',
+    logoType: 'finance',
+    accentColor: '#10B981',
+    bio: 'Co-investing across V4 Supercharger expansion corridors, autonomous urban Robotaxi hubs, and commercial Megapack grid balancing infrastructure.',
+    rating: 5,
+    reviewHeadline: 'Disciplined operational utilization & audited yield',
+    reviewQuote:
+      'Apex fleet telematics offer transparent utilization metrics rarely seen in alternative mobility pools. Capital preservation and cleanroom service standards remain exemplary.',
+    reviewerName: 'Jonathan Mercer, CFA',
+    reviewerRole: 'Managing Director, Clean Energy Infrastructure Desk',
+    portfolioInvestmentUsd: 265000000,
+    partnershipSince: '2024-02',
+    websiteUrl: 'https://apex-tesla.io',
+    isFeatured: true,
+    order: 7,
+  },
+  {
+    id: 'partner-ev-tuning',
+    name: 'Unplugged EV Aero & Carbon Engineering',
+    tagline: 'OEM+ Forged Wheels, Carbon Brakes & Track R&D',
+    category: 'EV & Fleet Tech',
+    logoType: 'ev',
+    accentColor: '#E82127',
+    bio: 'Supplying track-calibrated carbon-ceramic braking packages, forged monoblock wheels, and wind-tunnel validated dry carbon aero for Apex Service Bays.',
+    rating: 5,
+    reviewHeadline: 'Precision fitment & certified high-voltage bay execution',
+    reviewQuote:
+      'Every Apex technician team meets strict factory torque and thermal calibration tolerances. Easily the most reliable independent Tesla performance partner in North America.',
+    reviewerName: 'Henrik Solberg',
+    reviewerRole: 'Chief Motorsport Engineer, Nordic EV Dynamics',
+    portfolioInvestmentUsd: 64800000,
+    partnershipSince: '2024-09',
+    websiteUrl: 'https://apex-tesla.io',
+    isFeatured: true,
+    order: 8,
+  },
+];
+

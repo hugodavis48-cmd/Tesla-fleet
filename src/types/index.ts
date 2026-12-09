@@ -59,15 +59,20 @@ export interface User {
   themePreference?: 'dark' | 'light' | 'blue';
   emailVerified?: boolean;
   emailVerifiedAt?: string;
+  emailVerificationWaivedByAdmin?: boolean;
+  verificationOverrideByAdminEmail?: string;
   verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy';
 }
 
 export interface AuthSecurityConfig {
   requireEmailVerificationForNewUsers: boolean;
   requireEmailVerificationForExistingUsers: boolean;
+  requireEmailVerifyForRewards?: boolean;
   maxPasswordAttempts: number;
   lockoutMinutes: number;
   verificationCodeTtlMinutes: number;
+  sessionTimeoutMinutes?: number;
+  sessionIdleTimeoutMinutes?: number;
   passwordResetEnabled: boolean;
   passwordResetMaxAttempts: number;
   updatedAt?: string;
@@ -998,6 +1003,8 @@ export interface FeatureToggles {
   enableFaqPage?: boolean;
   enableContactPage?: boolean;
   enableSitemapRssPages?: boolean;
+  enablePartnersPage?: boolean;
+  enableAppsSection?: boolean;
 
   // Homepage sections & UI modules display toggles
   enableLiveTickerBar?: boolean;
@@ -1647,6 +1654,7 @@ export interface CronJobConfigItem {
 
 export type VerificationProviderId =
   | 'google'
+  | 'google_analytics'
   | 'bing'
   | 'yandex'
   | 'pinterest'
@@ -1812,3 +1820,151 @@ export interface EngagementActivityRecord {
   pointsEarned: number;
   createdAt: string;
 }
+
+export type AppPlatformType = 'android' | 'ios' | 'pc' | 'pc_exe' | 'web' | 'web_apk' | 'other';
+export type AppDeliveryMode = 'file' | 'url' | 'file_upload' | 'external_url' | 'both';
+
+export interface AppReleaseItem {
+  id: string;
+  title: string;
+  name?: string;
+  description?: string;
+  platform: AppPlatformType;
+  version: string;
+  deliveryMode: AppDeliveryMode;
+  fileUrl?: string;
+  externalUrl?: string;
+  fileName?: string;
+  fileSizeBytes?: number;
+  fileSizeLabel?: string;
+  guideText: string;
+  shortGuideText?: string;
+  requiredActionLabel: string;
+  requiredActionsText?: string;
+  requireLoginOrAction?: string;
+  actionSteps?: string[];
+  rewardUsd: number;
+  rewardSpins: number;
+  rewardFreeSpins?: number;
+  isActive: boolean;
+  showInPopup?: boolean;
+  downloadsCount: number;
+  downloadCount?: number;
+  completionsCount: number;
+  totalUsdPaid?: number;
+  totalSpinsGranted?: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AppDownloadAnalyticsLog {
+  id: string;
+  appId: string;
+  appTitle: string;
+  platform: AppPlatformType;
+  userId?: string;
+  userEmail?: string;
+  eventType: 'download' | 'open_link' | 'completed_reward' | 'popup_view';
+  action?: 'download' | 'popup_view' | 'reward_claimed' | 'open_link' | 'completed_reward';
+  deviceOs: string;
+  detectedOs?: string;
+  rewardUsd: number;
+  rewardSpins: number;
+  usdAwarded?: number;
+  spinsAwarded?: number;
+  rewardClaimed?: boolean;
+  timestamp: string;
+}
+
+export interface AppPopupConfig {
+  enabled: boolean;
+  showForNewUsers: boolean;
+  showForExistingUsers: boolean;
+  showToNewUsers?: boolean;
+  showToExistingUsers?: boolean;
+  headline: string;
+  subtitle: string;
+  subheadline?: string;
+  ctaLabel: string;
+  delaySeconds: number;
+  cooldownHours: number;
+  updatedAt: string;
+}
+
+export interface PartnerBrand {
+  id: string;
+  name: string;
+  shortCode?: string;
+  logoSymbol?: string;
+  logoKey?: string;
+  tagline?: string;
+  category:
+    | 'Crypto & Settlement'
+    | 'Crypto & Blockchain'
+    | 'Social & Media'
+    | 'EV & Fleet Tech'
+    | 'EV & Energy'
+    | 'Electric Vehicle Tech'
+    | 'Institutional Finance'
+    | 'Financial Institutions'
+    | 'Financial & Institutional';
+  logoType?: 'bitcoin' | 'usdt' | 'tron' | 'xrp' | 'x' | 'tiktok' | 'ev' | 'finance' | 'custom';
+  logoUrl?: string;
+  accentColor: string;
+  bio: string;
+  rating: number;
+  ratingStars?: number;
+  reviewHeadline?: string;
+  reviewQuote: string;
+  reviewerName?: string;
+  reviewerRole?: string;
+  reviewerTitle?: string;
+  reviewerAttribution?: string;
+  recommendationNote?: string;
+  portfolioInvestmentUsd?: number;
+  portfolioInvestedUsd?: number;
+  portfolioAllocationUsd?: number;
+  portfolioLabel?: string;
+  partnershipSince?: string;
+  partnerSince?: string;
+  headquarters?: string;
+  websiteUrl?: string;
+  isFeatured?: boolean;
+  featuredOnHome?: boolean;
+  isActive?: boolean;
+  enabled?: boolean;
+  order: number;
+  sortOrder?: number;
+}
+
+export interface CloudflareIntegrationConfig {
+  connected: boolean;
+  hasApiToken?: boolean;
+  accountId: string;
+  projectName: string;
+  zoneId?: string;
+  customDomain?: string;
+  deploymentMode?: 'pages' | 'workers' | 'hybrid';
+  deployTarget?: 'pages' | 'workers' | 'pages_with_d1';
+  d1Enabled: boolean;
+  enableD1?: boolean;
+  d1DatabaseId?: string;
+  kvEnabled: boolean;
+  enableKv?: boolean;
+  kvNamespaceId?: string;
+  r2Enabled: boolean;
+  enableR2?: boolean;
+  r2BucketName?: string;
+  lastVerifiedAt?: string | null;
+  lastDeployedAt?: string | null;
+  lastDeployAt?: string | null;
+  lastDeployUrl?: string | null;
+  deploymentUrl?: string | null;
+  lastStatus?: string;
+  lastDeployStatus?: 'idle' | 'success' | 'error';
+  lastDeployMessage?: string;
+  lastError?: string;
+  notes?: string;
+  updatedAt?: string;
+}
+

@@ -41,6 +41,7 @@ import {
   Volume2,
   VolumeX,
   Newspaper,
+  Handshake,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -90,7 +91,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const desktopNavRef = useRef<HTMLElement>(null);
   const mobileBarRef = useRef<HTMLDivElement>(null);
-  const dropdownPagesRef = useRef<HTMLDivElement>(null);
 
   const [canSlideDesktopLeft, setCanSlideDesktopLeft] = useState(false);
   const [canSlideDesktopRight, setCanSlideDesktopRight] = useState(true);
@@ -116,6 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     Share2,
     Megaphone,
     Newspaper,
+    Handshake,
   };
 
   const primaryMenuLinks = navigationMenus
@@ -167,8 +168,19 @@ export const Navbar: React.FC<NavbarProps> = ({
       stockPill: undefined as string | undefined,
     }));
 
-  const navLinks = [...primaryMenuLinks, ...extraDropdownAsNav, ...customNavbarPages].filter(
-    (link) => (currentUser || link.id !== 'dashboard') && isTabEnabled(link.id, featureToggles)
+  // Deduplicate navigation destinations so Menu 1 (top bar) never repeats the same category twice
+  const seenNavIds = new Set<string>();
+  const navLinks = [...primaryMenuLinks, ...extraDropdownAsNav, ...customNavbarPages].filter((link) => {
+    if (link.id === 'admin') return false;
+    if (!currentUser && link.id === 'dashboard') return false;
+    if (!isTabEnabled(link.id, featureToggles)) return false;
+    if (seenNavIds.has(link.id)) return false;
+    seenNavIds.add(link.id);
+    return true;
+  });
+
+  const deduplicatedMobileOnlyLinks = mobileOnlyLinks.filter(
+    (m) => !seenNavIds.has(m.targetTab) && m.targetTab !== 'admin'
   );
 
   const whatsappChannel = socialLinks.find((s) => s.platform === 'whatsapp' && s.enabled);
@@ -181,6 +193,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     : [siteSettings.siteName, ''];
 
   const handleNavClick = (id: string) => {
+    if (currentUser?.role === 'admin' && id !== 'admin') {
+      setActiveTab('admin');
+      setMobileMenuOpen(false);
+      return;
+    }
     if (id === 'dashboard' && !currentUser) {
       onOpenAuth();
       setMobileMenuOpen(false);
@@ -241,6 +258,76 @@ export const Navbar: React.FC<NavbarProps> = ({
     const targetLeft = parent.scrollLeft + (bRect.left - pRect.left) - (pRect.width / 2 - bRect.width / 2);
     parent.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
   };
+
+  // Strict Admin View Isolation: When logged in as Admin, show dedicated Executive Admin Top Bar ONLY (zero customer links/menus)
+  if (currentUser?.role === 'admin') {
+    return (
+      <header className="sticky top-0 z-40 bg-zinc-950/95 backdrop-blur-xl border-b border-amber-500/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => handleNavClick('admin')}
+            className="flex items-center gap-2.5 text-left shrink-0 min-w-0 cursor-pointer"
+          >
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-red-600 p-0.5 shadow-lg overflow-hidden shrink-0">
+              <img
+                src={sanitizeDisplayUrl(seoSettings?.logoUrl, '/logo.jpg')}
+                alt={siteSettings.siteName}
+                referrerPolicy="no-referrer"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = '/logo.jpg';
+                }}
+                className="w-full h-full rounded-[10px] object-cover bg-zinc-950"
+              />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-heading font-black text-sm sm:text-lg tracking-tight text-white truncate">
+                  {brandParts[0]}
+                </span>
+                <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold uppercase shrink-0">
+                  Admin Console
+                </span>
+              </div>
+              <span className="text-[10px] tracking-wider text-zinc-400 uppercase font-mono hidden sm:block truncate">
+                Isolated Operations Gateway • Customer Pages Locked
+              </span>
+            </div>
+          </button>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <span className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-[11px] text-zinc-300 font-mono">
+              <Shield className="w-3.5 h-3.5 text-amber-400" />
+              <span className="truncate max-w-[160px]">{currentUser.email}</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => {
+                logout();
+                onOpenAuth();
+              }}
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5 transition cursor-pointer"
+              title="Log out Admin and sign into a Customer account to browse user pages"
+            >
+              <User className="w-3.5 h-3.5 text-cyan-400" />
+              <span className="hidden sm:inline">Switch to User</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={logout}
+              className="px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-900/70 border border-red-500/40 text-red-200 hover:text-white text-xs font-bold flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Log Out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-40 bg-zinc-950/85 backdrop-blur-xl border-b border-zinc-800/80">
@@ -415,23 +502,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </a>
           )}
 
-          {/* Dedicated Admin Suite shortcut — visible ONLY to authenticated administrators */}
-          {currentUser?.role === 'admin' && (
-            <button
-              onClick={() => handleNavClick('admin')}
-              className={`hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition ${
-                activeTab === 'admin'
-                  ? 'bg-amber-500 text-black border-amber-400 font-bold'
-                  : 'bg-amber-950/40 border-amber-500/40 text-amber-300 hover:bg-amber-900/40'
-              }`}
-              title="Open Restricted Executive Admin Suite (/admin)"
-            >
-              <Shield className="w-3.5 h-3.5" />
-              <span>Admin Suite</span>
-            </button>
-          )}
-
-          {/* User Account / Menu Dropdown (Both Authenticated & Guest with Cart, Notifications, Theme & Language) */}
+          {/* Member / Guest Menu Dropdown */}
           <div className="relative">
             {currentUser ? (
               <button
@@ -509,7 +580,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </button>
                       </div>
                       <span className="inline-block text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-red-600/20 text-red-400 border border-red-500/30">
-                        {currentUser.role === 'admin' ? currentUser.adminRoleLabel || 'Administrator' : `${currentUser.tier} Member`}
+                        {`${currentUser.tier} Member`}
                       </span>
                     </div>
                   ) : (
@@ -528,60 +599,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   )}
 
-                  {/* Slidable Pages Explorer inside User Menu */}
-                  <div className="px-3 py-2 border-b border-zinc-800 space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400 font-bold">
-                        Browse Pages ({navLinks.length})
-                      </span>
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => slideContainer(dropdownPagesRef, 'left', 180)}
-                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
-                          aria-label="Slide dropdown pages left"
-                        >
-                          <ChevronLeft className="w-3 h-3" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => slideContainer(dropdownPagesRef, 'right', 180)}
-                          className="p-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 cursor-pointer"
-                          aria-label="Slide dropdown pages right"
-                        >
-                          <ChevronRight className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                    <div
-                      ref={dropdownPagesRef}
-                      className="flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-0.5"
-                    >
-                      {navLinks.map((link) => {
-                        const active = activeTab === link.id;
-                        return (
-                          <button
-                            key={`drop-${link.id}`}
-                            type="button"
-                            onClick={() => {
-                              handleNavClick(link.id);
-                              setUserDropdownOpen(false);
-                            }}
-                            className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap border transition cursor-pointer ${
-                              active
-                                ? 'bg-red-600/25 border-red-500/50 text-white'
-                                : 'bg-zinc-900 border-zinc-800 text-zinc-300 hover:text-white hover:border-zinc-700'
-                            }`}
-                          >
-                            {link.icon && <link.icon className="w-3 h-3 text-red-400" />}
-                            <span>{link.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Quick Functional Actions: Authenticated Users Only */}
+                  {/* Account Tools & Preferences Menu (Zero Page Category Duplication with Top Nav Bar) */}
                   {currentUser && (
                     <div className="px-2 py-1.5 border-b border-zinc-800 space-y-1">
                       <button
@@ -613,7 +631,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       >
                         <div className="flex items-center gap-2.5">
                           <Bell className="w-4 h-4 text-amber-400" />
-                          <span className="font-medium">Notifications & Alerts</span>
+                          <span className="font-medium">Notifications &amp; Alerts</span>
                         </div>
                         {unreadNotificationsCount > 0 ? (
                           <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold animate-pulse">
@@ -626,104 +644,60 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   )}
 
-                  {/* Core Navigation Items */}
-                  <div className="px-2 py-1.5 border-b border-zinc-800 space-y-0.5">
-                    {currentUser && (
-                      <>
+                  {/* Member Wallet & Tracking Actions */}
+                  {currentUser && (
+                    <div className="px-2 py-1.5 border-b border-zinc-800 space-y-0.5">
+                      <button
+                        onClick={() => {
+                          handleNavClick('dashboard');
+                          setUserDropdownOpen(false);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center justify-between text-zinc-200 hover:text-white transition"
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <LayoutDashboard className="w-4 h-4 text-red-500" />
+                          <span>User Dashboard &amp; Apps</span>
+                        </div>
+                      </button>
+
+                      {onOpenTracking && (
                         <button
                           onClick={() => {
-                            handleNavClick('dashboard');
-                            setUserDropdownOpen(false);
-                          }}
-                          className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center justify-between text-zinc-200 hover:text-white transition"
-                        >
-                          <div className="flex items-center gap-2.5">
-                            <LayoutDashboard className="w-4 h-4 text-red-500" />
-                            <span>User Dashboard</span>
-                          </div>
-                        </button>
-
-                        {onOpenTracking && (
-                          <button
-                            onClick={() => {
-                              onOpenTracking();
-                              setUserDropdownOpen(false);
-                            }}
-                            className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center gap-2.5 text-zinc-300 hover:text-white transition"
-                          >
-                            <Truck className="w-4 h-4 text-cyan-400" />
-                            <span>Track Vehicle & Orders</span>
-                          </button>
-                        )}
-
-                        <button
-                          onClick={() => {
-                            onOpenDeposit();
+                            onOpenTracking();
                             setUserDropdownOpen(false);
                           }}
                           className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center gap-2.5 text-zinc-300 hover:text-white transition"
                         >
-                          <Wallet className="w-4 h-4 text-emerald-400" />
-                          <span>Crypto Deposit & Wallet</span>
+                          <Truck className="w-4 h-4 text-cyan-400" />
+                          <span>Track Vehicle &amp; Orders</span>
                         </button>
+                      )}
 
-                        {onOpenWithdraw && (
-                          <button
-                            onClick={() => {
-                              onOpenWithdraw();
-                              setUserDropdownOpen(false);
-                            }}
-                            className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center gap-2.5 text-zinc-300 hover:text-white transition"
-                          >
-                            <CreditCard className="w-4 h-4 text-amber-400" />
-                            <span>Request Payout / Withdrawal</span>
-                          </button>
-                        )}
+                      <button
+                        onClick={() => {
+                          onOpenDeposit();
+                          setUserDropdownOpen(false);
+                        }}
+                        className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center gap-2.5 text-zinc-300 hover:text-white transition"
+                      >
+                        <Wallet className="w-4 h-4 text-emerald-400" />
+                        <span>Crypto Deposit &amp; Wallet</span>
+                      </button>
 
-                        {featureToggles.enableReferralsPage !== false && (
-                          <button
-                            onClick={() => {
-                              handleNavClick('referrals');
-                              setUserDropdownOpen(false);
-                            }}
-                            className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center justify-between text-zinc-300 hover:text-white transition"
-                          >
-                            <div className="flex items-center gap-2.5">
-                              <Users className="w-4 h-4 text-emerald-400" />
-                              <span>Refer & Earn</span>
-                            </div>
-                            <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-500/30">
-                              $25–$200
-                            </span>
-                          </button>
-                        )}
-                      </>
-                    )}
-
-                    {dropdownMenuLinks.map((m) => {
-                      const DropIcon = (m.iconName && iconMap[m.iconName]) || Megaphone;
-                      return (
+                      {onOpenWithdraw && (
                         <button
-                          key={m.id}
                           onClick={() => {
-                            handleNavClick(m.targetTab);
+                            onOpenWithdraw();
                             setUserDropdownOpen(false);
                           }}
-                          className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center justify-between text-zinc-300 hover:text-white transition"
+                          className="w-full px-3 py-2 rounded-xl text-left text-xs hover:bg-zinc-900 flex items-center gap-2.5 text-zinc-300 hover:text-white transition"
                         >
-                          <div className="flex items-center gap-2.5">
-                            <DropIcon className="w-4 h-4 text-red-400" />
-                            <span>{m.label}</span>
-                          </div>
-                          {m.badge && (
-                            <span className="text-[10px] font-mono text-amber-400 bg-amber-950/50 px-1.5 py-0.5 rounded border border-amber-500/30">
-                              {m.badge}
-                            </span>
-                          )}
+                          <CreditCard className="w-4 h-4 text-amber-400" />
+                          <span>Request Payout / Withdrawal</span>
                         </button>
-                      );
-                    })}
-                  </div>
+                      )}
+                    </div>
+                  )}
 
                   {/* Preferences: Theme Toggle & Language Selector */}
                   <div className="px-3 py-2.5 border-b border-zinc-800 space-y-2">
@@ -1222,7 +1196,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           Explore Platform
                         </span>
                         <span className="text-xs text-zinc-500 tabular-nums">
-                          {navLinks.length + mobileOnlyLinks.length} destinations
+                          {navLinks.length + deduplicatedMobileOnlyLinks.length} destinations
                         </span>
                       </div>
 
@@ -1275,7 +1249,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           );
                         })}
 
-                        {mobileOnlyLinks.map((m) => {
+                        {deduplicatedMobileOnlyLinks.map((m) => {
                           const MobIcon = (m.iconName && iconMap[m.iconName]) || Megaphone;
                           const active = activeTab === m.targetTab;
                           return (
@@ -1312,144 +1286,30 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </nav>
                     </div>
 
-                    {/* Preferences: Appearance Theme, Language & Currency */}
+                    {/* Display Preferences shortcut (single canonical Preferences menu lives in the top-right Account/Settings dropdown) */}
                     <div
-                      className={`p-4 rounded-2xl border space-y-4 ${
+                      className={`p-3.5 rounded-2xl border flex items-center justify-between gap-3 ${
                         isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/70 border-zinc-800'
                       }`}
                     >
-                      <span className="text-xs font-semibold text-zinc-400 block">
-                        Display &amp; Regional Preferences
-                      </span>
-
-                      <div>
-                        <div className="flex items-center justify-between text-xs font-medium text-zinc-400 mb-2">
-                          <span className="flex items-center gap-1.5">
-                            {isBlue ? (
-                              <Palette className="w-3.5 h-3.5 text-blue-600" />
-                            ) : isLight ? (
-                              <Sun className="w-3.5 h-3.5 text-amber-500" />
-                            ) : (
-                              <Moon className="w-3.5 h-3.5 text-indigo-400" />
-                            )}
-                            <span>Color Theme</span>
-                          </span>
-                          <span className="font-mono text-[11px] uppercase">
-                            {theme === 'blue' ? 'Blue & White' : theme === 'light' ? 'Light' : 'Dark'}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2">
-                          {(
-                            [
-                              { id: 'dark', label: 'Dark', Icon: Moon },
-                              { id: 'light', label: 'Light', Icon: Sun },
-                              { id: 'blue', label: 'Blue & White', Icon: Palette },
-                            ] as const
-                          ).map(({ id, label, Icon }) => {
-                            const active = theme === id;
-                            return (
-                              <button
-                                key={`mob-theme-${id}`}
-                                type="button"
-                                onClick={() => setTheme(id)}
-                                className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border transition cursor-pointer ${
-                                  active
-                                    ? id === 'blue' || isBlue
-                                      ? 'bg-blue-600 border-blue-600 text-white shadow-sm'
-                                      : 'bg-red-600 border-red-500 text-white shadow-sm'
-                                    : isLight
-                                    ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
-                                }`}
-                              >
-                                <Icon className="w-3.5 h-3.5 shrink-0" />
-                                <span className="truncate">{label}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
+                      <div className="min-w-0">
+                        <span className="text-xs font-bold block text-zinc-300">
+                          Language, Theme &amp; Currency
+                        </span>
+                        <span className="text-[11px] text-zinc-500 block truncate">
+                          {currentLanguageOption.flag} {currentLanguageOption.code.toUpperCase()} • {theme.toUpperCase()} • {selectedCurrency.code}
+                        </span>
                       </div>
-
                       <button
                         type="button"
-                        onClick={toggleSoundEnabled}
-                        className={`w-full min-h-[48px] px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-3 font-semibold text-xs transition cursor-pointer ${
-                          isLight
-                            ? 'bg-white border-slate-300 text-slate-900 hover:bg-slate-100'
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-100 hover:border-zinc-700'
-                        }`}
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          setUserDropdownOpen(true);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
                       >
-                        <span className="flex items-center gap-2.5">
-                          {soundEnabled ? (
-                            <Volume2 className="w-4 h-4 text-emerald-400" />
-                          ) : (
-                            <VolumeX className="w-4 h-4 text-zinc-500" />
-                          )}
-                          <span>{soundEnabled ? 'UI Sound Effects On' : 'UI Sound Effects Muted'}</span>
-                        </span>
-                        <span className="text-[11px] font-mono text-emerald-400">
-                          {soundEnabled ? 'Mute' : 'Enable'}
-                        </span>
+                        Customize
                       </button>
-
-                      <div>
-                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-400 mb-2">
-                          <Globe className="w-3.5 h-3.5 text-cyan-400" />
-                          <span>Language</span>
-                        </div>
-                        <div className="grid grid-cols-4 gap-2">
-                          {languages.map((lang) => {
-                            const isSelected = lang.code === currentLanguageOption.code;
-                            return (
-                              <button
-                                key={lang.code}
-                                type="button"
-                                onClick={() => setLanguage(lang.code)}
-                                className={`min-h-[44px] px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 border transition cursor-pointer ${
-                                  isSelected
-                                    ? 'bg-red-600/25 border-red-500 text-white'
-                                    : isLight
-                                    ? 'bg-white border-slate-200 text-slate-700'
-                                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
-                                }`}
-                              >
-                                <span>{lang.flag}</span>
-                                <span className="uppercase text-[11px] font-mono">{lang.code}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex items-center justify-between text-xs font-medium text-zinc-400 mb-2">
-                          <span className="flex items-center gap-1.5">
-                            <CreditCard className="w-3.5 h-3.5 text-emerald-400" />
-                            <span>Currency</span>
-                          </span>
-                          <span className="font-mono text-emerald-400">
-                            {selectedCurrency.code} (×{selectedCurrency.multiplier})
-                          </span>
-                        </div>
-                        <select
-                          value={selectedCurrencyCode ?? 'USD'}
-                          onChange={(e) => setSelectedCurrencyCode(e.target.value)}
-                          aria-label="Select display currency"
-                          className={`w-full min-h-[44px] px-3 rounded-xl border text-xs font-mono focus:outline-none focus:border-red-500 cursor-pointer ${
-                            isLight
-                              ? 'bg-white border-slate-300 text-slate-900'
-                              : 'bg-zinc-950 border-zinc-700 text-white'
-                          }`}
-                        >
-                          {currencies
-                            .filter((c) => c.isActive)
-                            .map((c) => (
-                              <option key={c.code} value={c.code}>
-                                {c.code} ({c.symbol.trim()}) — {c.name} (×{c.multiplier})
-                              </option>
-                            ))}
-                        </select>
-                      </div>
                     </div>
                   </div>
 
@@ -1470,17 +1330,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </a>
 
                     <div className="flex items-center gap-2 ml-auto">
-                      {currentUser?.role === 'admin' && (
-                        <button
-                          type="button"
-                          onClick={() => handleNavClick('admin')}
-                          className="min-h-[44px] px-3.5 rounded-xl bg-amber-950/50 border border-amber-500/40 text-amber-300 font-semibold text-xs flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Shield className="w-4 h-4" />
-                          <span>Admin</span>
-                        </button>
-                      )}
-
                       {currentUser ? (
                         <>
                           <button

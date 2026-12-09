@@ -187,12 +187,17 @@ export const PUBLIC_ADMIN_SETTING_SECTIONS = [
   'ad_manager_config',
   'promo_popup_config',
   'auth_security_config',
+  'app_releases',
+  'app_popup_config',
+  'partners_catalog',
 ] as const;
 
 export const PROTECTED_ADMIN_SETTING_SECTIONS = [
   'smtp_config',
   'won_prizes',
   'engagement_rewards',
+  'cloudflare_config',
+  'app_download_logs',
 ] as const;
 
 const BOOTSTRAPPED_ADMIN_EMAILS = new Set([
@@ -914,6 +919,8 @@ export async function loadManagedUsersFromFirestore(): Promise<User[]> {
           walletAddress: String(d.walletAddress || ''),
           twoFactorEnabled: Boolean(d.twoFactorEnabled),
           emailVerified: d.emailVerified !== undefined ? Boolean(d.emailVerified) : true,
+          emailVerificationWaivedByAdmin: d.emailVerificationWaivedByAdmin !== undefined ? Boolean(d.emailVerificationWaivedByAdmin) : undefined,
+          verificationOverrideByAdminEmail: typeof d.verificationOverrideByAdminEmail === 'string' ? d.verificationOverrideByAdminEmail : undefined,
           verificationSource:
             d.verificationSource === 'email_otp' ||
             d.verificationSource === 'google_oauth' ||
@@ -974,6 +981,8 @@ export async function saveManagedUserToFirestore(
       walletAddress: (user.walletAddress || '').slice(0, 128),
       twoFactorEnabled: Boolean(user.twoFactorEnabled),
       ...(user.emailVerified !== undefined ? { emailVerified: Boolean(user.emailVerified) } : {}),
+      ...(user.emailVerificationWaivedByAdmin !== undefined ? { emailVerificationWaivedByAdmin: Boolean(user.emailVerificationWaivedByAdmin) } : {}),
+      ...(user.verificationOverrideByAdminEmail ? { verificationOverrideByAdminEmail: String(user.verificationOverrideByAdminEmail).slice(0, 200) } : {}),
       ...(user.verificationSource ? { verificationSource: user.verificationSource } : {}),
       updatedByUid: auth.currentUser.uid,
       updatedAt: serverTimestamp(),

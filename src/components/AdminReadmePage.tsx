@@ -69,7 +69,7 @@ type DocSectionId =
 
 interface EnvVarDoc {
   name: string;
-  group: 'Security & Access' | 'Runtime & Server' | 'AI & Firebase' | 'Database (MongoDB)' | 'Fallback SMTP';
+  group: 'Security & Access' | 'Runtime & Server' | 'AI & Firebase' | 'Database (MongoDB)' | 'Cloudflare Edge' | 'Fallback SMTP';
   requirement: 'Required (Prod)' | 'Recommended (Prod)' | 'Optional';
   defaultVal: string;
   description: string;
@@ -154,6 +154,20 @@ const ENV_VARS: EnvVarDoc[] = [
     description: 'Explicit MongoDB database name (overrides any database segment inside MONGODB_URI).',
   },
   {
+    name: 'CLOUDFLARE_ACCOUNT_ID',
+    group: 'Cloudflare Edge',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Cloudflare Account ID used by Cloudflare Connect for Pages, Workers, D1, KV, and R2 inspection/deploys.',
+  },
+  {
+    name: 'CLOUDFLARE_API_TOKEN',
+    group: 'Cloudflare Edge',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Write-only scoped Cloudflare API Token (stored server-side in .apex_cloudflare_secret.json when saved in Admin).',
+  },
+  {
     name: 'SMTP_HOST',
     group: 'Fallback SMTP',
     requirement: 'Optional',
@@ -222,6 +236,10 @@ FIREBASE_API_KEY=replace-with-firebase-web-api-key
 MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
 MONGODB_DB_NAME=apex_tesla_hub
 
+# Optional Cloudflare Connect (Pages / Workers / D1 / KV / R2)
+CLOUDFLARE_ACCOUNT_ID=replace-with-cloudflare-account-id
+CLOUDFLARE_API_TOKEN=replace-with-scoped-cloudflare-token
+
 # Default Fallback SMTP (TLS verified by default)
 SMTP_HOST=smtp.yourprovider.com
 SMTP_PORT=587
@@ -278,12 +296,16 @@ const PRIVILEGE_SCOPES = [
 
 const CANONICAL_PAGE_MAP = [
   { area: 'Branding, Logos, Meta Tags & FAQs', tab: 'seo_faq_cms', label: 'SEO & FAQs CMS' },
-  { area: 'Search Engine & Domain Verification Files', tab: 'webmaster_verify', label: 'Webmaster Verification' },
-  { area: 'Editorial Blog & InsideEVs Auto-Newsroom', tab: 'blog_rewards_cms', label: 'Blog CMS' },
+  { area: 'Google Analytics (G-/GT-/UA-) & Search Verification', tab: 'webmaster_verify', label: 'Webmaster Tools' },
+  { area: 'Apps, APK / iOS / PC Uploads, Smart OS Popup & 15-Spin Rewards', tab: 'apps_manager', label: 'Apps & Software' },
+  { area: 'Strategic Partners Slider, Reviews & Portfolio USD', tab: 'partners_cms', label: 'Partners CMS' },
+  { area: 'Cloudflare API Connect, wrangler.toml & Multi-DB Guides', tab: 'cloudflare_connect', label: 'Cloudflare Connect' },
+  { area: 'Editorial Blog, Auto-Newsroom & 2-Link SEO Linking', tab: 'blog_rewards_cms', label: 'Blog CMS' },
   { area: 'AI Social Auto-Share & Anti-Duplicate Ledger', tab: 'social_auto_share', label: 'Social Auto-Share' },
   { area: 'Dwell Time & Social Share Reward Tiers', tab: 'engagement_rewards', label: 'Engagement Rewards' },
   { area: 'Spin Wheel Slices, Odds & Cost / Spin', tab: 'spins_cms', label: 'Spins & Rewards' },
   { area: 'Welcome Spin Auto Pop-Up Copy & Timing', tab: 'promo_popup_cms', label: 'Auto Promo Pop-Up' },
+  { area: 'Per-User Verification Overrides & 20m OTP Policy', tab: 'users_mgmt', label: 'Users Mgmt' },
   { area: 'Master On/Off & Image Lightbox Switches', tab: 'feature_switches', label: 'Feature Toggles' },
   { area: 'Users Mgmt SMTP & Bulk Broadcast Pool', tab: 'email_marketing', subTab: 'smtp', label: 'SMTP Config' },
   { area: 'Manual Deposit Approvals & Ledger Audits', tab: 'deposits_mgmt', label: 'Deposits Mgmt' },
@@ -295,9 +317,19 @@ const CANONICAL_PAGE_MAP = [
 
 const API_GROUPS = [
   {
-    group: 'Auth & Security',
-    auth: 'Public / Session',
-    routes: 'POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim}, GET /api/auth/me',
+    group: 'Auth, OTP & Overrides',
+    auth: 'Public / Session / Admin',
+    routes: 'POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}, GET/POST /api/auth/security-policy, GET /api/auth/me',
+  },
+  {
+    group: 'Apps & Software Manager',
+    auth: 'Public / User / Admin',
+    routes: 'GET /api/apps, POST /api/apps/upload, POST/PUT/DELETE /api/apps(/:id), GET/POST /api/apps/popup-config, POST /api/apps/:id/{track-download,claim-reward}, GET /api/apps/analytics',
+  },
+  {
+    group: 'Partners & Cloudflare',
+    auth: 'Public / Admin',
+    routes: 'GET/POST /api/partners, GET /api/cloudflare/status, POST /api/cloudflare/{connect,disconnect,config,deploy,wrangler-preview}',
   },
   {
     group: 'Real-Time Live Sync',
@@ -320,7 +352,7 @@ const API_GROUPS = [
     routes: 'POST /api/deposits/requests, GET /api/deposits/requests/mine, GET /api/deposits/requests, POST /api/deposits/requests/:id/review, POST /api/deposits/record',
   },
   {
-    group: 'Withdrawals',
+    group: 'Withdrawals (Verified Gate)',
     auth: 'User / Admin',
     routes: 'GET /api/withdrawals/requests/mine, POST /api/withdrawals/requests, GET /api/withdrawals/requests, POST /api/withdrawals/requests/:id/review',
   },
@@ -335,9 +367,9 @@ const API_GROUPS = [
     routes: 'GET /api/investments, POST /api/investments/{sync,:id/unstake,:id/claim,:id/force-mature}, GET /api/cron/status, POST /api/cron/trigger',
   },
   {
-    group: 'Stocks, Streaks & Rewards',
+    group: 'Stocks, Streaks & Blog SEO',
     auth: 'User / Admin',
-    routes: 'GET /api/stocks/holding, POST /api/stocks/{buy,sell}, GET/POST /api/streak/{config,checkin}, POST /api/engagement/claim',
+    routes: 'GET /api/stocks/holding, POST /api/stocks/{buy,sell}, GET/POST /api/streak/{config,checkin}, POST /api/engagement/claim, POST /api/blog/seo-internal-links',
   },
   {
     group: 'Promotions',
@@ -347,7 +379,7 @@ const API_GROUPS = [
   {
     group: 'Vehicles, Orders & Prizes',
     auth: 'Public / User / Admin',
-    routes: 'GET/POST/PUT/DELETE /api/cars, GET/POST /api/orders, GET/POST/PUT/DELETE /api/won-prizes, POST /api/won-prizes/:id/approve-shipment, GET /api/tracking/:trackingNumber',
+    routes: 'GET/POST/PUT/DELETE /api/cars, GET/POST /api/orders, GET/POST/PUT/DELETE /api/won-prizes, POST /api/won-prizes/{:id/approve-shipment,pay-fees}, GET /api/tracking/:trackingNumber',
   },
   {
     group: 'Two-Channel Mailer',
@@ -589,15 +621,15 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   );
   const showDatabase = matchesSection(
     'database',
-    'database storage persistence firebase firestore rules mongodb atlas collections local json fallback .apex_admin_state.json backup export cloud sync'
+    'database storage persistence cloudflare pages workers d1 kv r2 wrangler mysql hyperdrive firebase firestore rules mongodb atlas collections local json fallback .apex_admin_state.json backup export cloud sync connect disconnect capabilities limitations'
   );
   const showRbac = matchesSection(
     'rbac',
-    'admin access login passcode claim rbac roles privileges super_admin manage_admins manage_users manage_investments manage_withdrawals manage_cars_store manage_site_cms manage_marketing manage_fleet_ops lockout'
+    'admin access login passcode claim rbac roles privileges isolation switch to user super_admin manage_admins manage_users manage_investments manage_withdrawals manage_cars_store manage_site_cms manage_marketing manage_fleet_ops lockout session timeout idle'
   );
   const showOperations = matchesSection(
     'operations',
-    'operations runbook deposits usdt btc xrp doge trx tron wire cashapp zelle gateways approve reject atomic refund cron roi maturity canonical page map seo webmaster blog engagement spins popup feature toggles'
+    'operations runbook deposits usdt btc xrp doge trx tron wire cashapp zelle gateways approve reject atomic refund cron roi maturity canonical page map seo webmaster google analytics blog internal linking 2 links engagement spins 10 free 15 spins apk ios exe popup partners verification 20m otp override feature toggles'
   );
   const showApi =
     (activeSection === 'all' || activeSection === 'api') &&
@@ -1234,41 +1266,68 @@ npm run dev`}
               </section>
             )}
 
-            {/* 5. DATABASE & CLOUD SYNC */}
+            {/* 5. CLOUDFLARE CONNECT & MULTI-DATABASE ARCHITECTURE */}
             {showDatabase && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
-                <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
-                  <Database className="w-5 h-5 text-emerald-400 shrink-0" />
-                  <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                    5. Database, Cloud Sync &amp; Storage Setup
-                  </h4>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <Database className="w-5 h-5 text-emerald-400 shrink-0" />
+                    <h4 className="font-heading font-bold text-base sm:text-lg text-white">
+                      5. Cloudflare Connect &amp; Multi-Database Guide
+                    </h4>
+                  </div>
+                  {onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('cloudflare_connect')}
+                      className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold flex items-center gap-1 w-fit cursor-pointer"
+                    >
+                      <span>Open Cloudflare Connect</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
-                    <span className="font-heading font-bold text-sm text-white block">Firebase Firestore</span>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Full connect/disconnect workflows, best processes, capabilities &amp; limitations are documented in{' '}
+                  <code className="text-cyan-300">/CLOUDFLARE_AND_DATABASES_GUIDE.md</code>.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="p-4 rounded-2xl bg-amber-950/15 border border-amber-500/30 space-y-2">
+                    <span className="font-heading font-bold text-sm text-amber-300 block">
+                      Cloudflare (Pages, Workers, D1, KV, R2)
+                    </span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      <strong>Connect/Disconnect:</strong> Enter scoped API token + Account ID in <strong>Cloudflare Connect</strong> (or <code className="text-zinc-200">.env</code>). Stored write-only in <code className="text-zinc-200">.apex_cloudflare_secret.json</code>; disconnecting deletes secrets immediately.
+                    </p>
                     <p className="text-zinc-400 leading-relaxed">
-                      Configured via <code className="text-zinc-200">firebase-applet-config.json</code> and secured by{' '}
-                      <code className="text-zinc-200">firestore.rules</code> (see <code className="text-zinc-200">security_spec.md</code>). Use{' '}
-                      <strong>Firestore Sync</strong> in the Admin header to connect Google Admin auth and publish storefront settings.
+                      <strong>Capabilities &amp; Limitations:</strong> Global CDN, Pages static deploy (<code className="text-zinc-200">/dist</code>), D1/KV/R2 bindings &amp; <code className="text-zinc-200">wrangler.toml</code> export. However, Node.js TCP SMTP (<code className="text-zinc-200">nodemailer</code>) &amp; <code className="text-zinc-200">/api/live-sync/stream</code> SSE must remain on Node origin behind Cloudflare Proxy (bypass cache on SSE), and uploaded APK/EXE files should use R2 in multi-instance setups.
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
-                    <span className="font-heading font-bold text-sm text-white block">MongoDB (Recommended)</span>
+                    <span className="font-heading font-bold text-sm text-emerald-300 block">MongoDB / Atlas (Recommended Server DB)</span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      <strong>Connect/Disconnect:</strong> Set <code className="text-zinc-200">MONGODB_URI</code> + <code className="text-zinc-200">MONGODB_DB_NAME</code> and click Sync in <strong>Site Editor → Database</strong>. Removing <code className="text-zinc-200">MONGODB_URI</code> safely falls back to <code className="text-zinc-200">.apex_admin_state.json</code>.
+                    </p>
                     <p className="text-zinc-400 leading-relaxed">
-                      Set <code className="text-zinc-200">MONGODB_URI</code> to persist 12 normalized collections (
-                      <code className="text-zinc-300">users</code>, <code className="text-zinc-300">sessions</code>,{' '}
-                      <code className="text-zinc-300">deposit_requests</code>, <code className="text-zinc-300">deposit_records</code>,{' '}
-                      <code className="text-zinc-300">transaction_audits</code>, <code className="text-zinc-300">investments</code>,{' '}
-                      <code className="text-zinc-300">won_prizes</code>, <code className="text-zinc-300">blog_posts</code>,{' '}
-                      <code className="text-zinc-300">site_state</code>, etc.).
+                      <strong>Capabilities &amp; Limitations:</strong> Persists 12 normalized collections (<code className="text-zinc-300">users</code>, <code className="text-zinc-300">sessions</code>, <code className="text-zinc-300">deposit_records</code>, <code className="text-zinc-300">investments</code>, <code className="text-zinc-300">won_prizes</code>, <code className="text-zinc-300">site_state</code>). Requires egress TLS &amp; IP allowlisting; local JSON fallback loses data if an ephemeral container rebuilds.
                     </p>
                   </div>
                   <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
-                    <span className="font-heading font-bold text-sm text-white block">Local JSON Fallback</span>
+                    <span className="font-heading font-bold text-sm text-cyan-300 block">MySQL (Cloud SQL / RDS / Hyperdrive)</span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      <strong>Best Connect Process:</strong> Provision MySQL 8+ with TLS (<code className="text-zinc-200">SSL_MODE=REQUIRED</code>) and <code className="text-zinc-200">mysql2</code>/Drizzle, or use <strong>Cloudflare Hyperdrive</strong> to pool TCP queries from edge Workers. Drain pool &amp; clear <code className="text-zinc-200">DATABASE_URL</code> to disconnect.
+                    </p>
                     <p className="text-zinc-400 leading-relaxed">
-                      When MongoDB is not configured, server state writes to{' '}
-                      <code className="text-zinc-200">.apex_admin_state.json</code>. Ephemeral containers wipe local files
-                      on redeploy — configure <code className="text-zinc-200">MONGODB_URI</code> and export backups regularly.
+                      <strong>Capabilities &amp; Limitations:</strong> Strong ACID transactions &amp; SQL reporting. Not wired out-of-the-box without adding a <code className="text-zinc-200">mysql2</code> adapter &amp; SQL schema migrations; standard Workers require Hyperdrive for MySQL TCP.
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+                    <span className="font-heading font-bold text-sm text-white block">Firebase &amp; Firestore</span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      <strong>Connect/Disconnect:</strong> Uses <code className="text-zinc-200">firebase-applet-config.json</code> + <code className="text-zinc-200">firestore.rules</code>. Click <strong>Cloud Sync</strong> in Admin header to sign in with Google Admin Auth (or sign out to disconnect sync).
+                    </p>
+                    <p className="text-zinc-400 leading-relaxed">
+                      <strong>Capabilities &amp; Limitations:</strong> Real-time listeners, edge-enforced rules (<code className="text-zinc-200">npx eslint firestore.rules</code>), and public catalogs (<code className="text-zinc-300">partners_catalog</code>, <code className="text-zinc-300">app_releases</code>). 1 MiB doc limit; never place SMTP passwords, OTPs, or Cloudflare tokens in Firestore public docs.
                     </p>
                   </div>
                 </div>
@@ -1327,21 +1386,21 @@ npm run dev`}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                    <span className="font-bold text-emerald-300 block">Deposits &amp; Gateways Workflow</span>
+                    <span className="font-bold text-emerald-300 block">10 Signup Spins &amp; 20-Min OTP Benefit Gate</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      <strong>USDT, BTC, XRP, DOGE &amp; TRX</strong> vaults are active by default; <strong>Bank Wire, CashApp &amp; Zelle</strong> start toggled OFF and can be enabled anytime in <strong>Site Editor → Gateways</strong> (syncs immediately via SSE). Verify settled receipt before approval to write an HMAC-signed record and credit balance.
+                      Every new signup receives <strong>10 free spins</strong> (+ referral bonus) without mandatory signup verification. Unverified users see an automatic <strong>20-minute OTP mini popup</strong> when requesting daily streak rewards, blog/share earnings, app download rewards, withdrawals, won-vehicle shipments, or order tracking. Admins can override anytime in <strong>Users Mgmt</strong>.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                    <span className="font-bold text-cyan-300 block">Withdrawals Workflow</span>
+                    <span className="font-bold text-cyan-300 block">Apps Manager &amp; Device-Aware OS Popups</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Member submission triggers a pending email. <strong>Approve</strong> with payout TX hash to settle; <strong>Reject</strong> to issue a single atomic vault refund and notify the member automatically.
+                      Upload <strong>Android (.apk)</strong>, <strong>iOS (.ipa/.mobileconfig)</strong>, or <strong>PC (.exe/.dmg/.msi)</strong> installers or links inside <strong>Apps &amp; Software</strong> with <strong>15 free spins + USD</strong> rewards. Active popups auto-serve Android files to Android devices, iOS files to iOS devices, and PC software to Desktop visitors.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                    <span className="font-bold text-amber-300 block">ROI Cron &amp; Backups</span>
+                    <span className="font-bold text-amber-300 block">GA4, 2-Link Auto Blog &amp; View Isolation</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Monitor automated investment settlements or run a manual cycle in <strong>Investments &amp; Cron</strong>. Export database JSON snapshots regularly via <strong>Site Editor</strong>.
+                      Configure live <strong>Google Analytics</strong> (<code className="text-zinc-200">G-</code>) in Webmaster Tools and run <strong>2-link SEO internal linking</strong> across blog posts. Signed-in Admins remain isolated inside <code className="text-zinc-200">/admin</code> with deduplicated home menus &amp; enforced session/cookie expiry (<code className="text-zinc-200">1440m</code> TTL / <code className="text-zinc-200">120m</code> idle).
                     </p>
                   </div>
                 </div>
@@ -1481,11 +1540,11 @@ NODE_ENV=production PORT=3000 npm run start`}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                   {[
                     'Salted scryptSync (64-byte) password hashing + brute-force lockout',
-                    '64-char cryptographic session tokens & RBAC route guards',
+                    'Synchronized session & HttpOnly cookie TTL + sliding idle expiry',
+                    'Strict Admin /admin view isolation & 20-min OTP benefit gating',
                     'HMAC-signed deposit records & single atomic withdrawal refunds',
-                    'HTML escaping (escapeHtml) & control-char stripping on all emails',
-                    'Safe media upload validation & URL sanitization (sanitizeUrl)',
-                    'Rate limiters across auth, public writes, AI & uploads',
+                    'HTML escaping (escapeHtml) & safe APK/EXE upload magic-byte checks',
+                    'Rate limiters across auth, public writes, AI & binary uploads',
                   ].map((defense) => (
                     <div
                       key={defense}

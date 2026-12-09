@@ -45,6 +45,11 @@ import {
   Share2,
   Mail,
   KeyRound,
+  Package,
+  Laptop,
+  ExternalLink,
+  Gift,
+  Sparkles,
 } from 'lucide-react';
 import { TeslaVehicle, ServiceBooking, UserKycData, FeaturedStockPlan, EngagementActionType } from '../types';
 import { ReferralHub } from './ReferralHub';
@@ -151,10 +156,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
     verifyEmailCode,
     resendVerificationCode,
     requestPasswordReset,
+    appReleases,
+    appDownloadLogs,
+    trackAppDownload,
+    claimAppReward,
+    isCurrentUserBenefitsVerified,
+    requireVerifiedBenefitsForAction,
+    openVerificationPrompt,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
-    'garage' | 'loyalty' | 'engagement' | 'won_prizes' | 'stocks' | 'services' | 'history' | 'wallet' | 'investments' | 'notifications' | 'kyc' | 'referrals' | 'security'
+    'garage' | 'apps' | 'loyalty' | 'engagement' | 'won_prizes' | 'stocks' | 'services' | 'history' | 'wallet' | 'investments' | 'notifications' | 'kyc' | 'referrals' | 'security'
   >(() => {
     try {
       const target = sessionStorage.getItem('apex_dashboard_target_tab');
@@ -234,6 +246,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [emailVerifyOtp, setEmailVerifyOtp] = useState('');
   const [isSendingVerifyOtp, setIsSendingVerifyOtp] = useState(false);
   const [isConfirmingVerifyOtp, setIsConfirmingVerifyOtp] = useState(false);
+  const [securityOtpAlert, setSecurityOtpAlert] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [claimingAppId, setClaimingAppId] = useState<string | null>(null);
+  const [downloadedAppIds, setDownloadedAppIds] = useState<Record<string, boolean>>({});
 
   // KYC Submission state
   const [kycForm, setKycForm] = useState<UserKycData>({
@@ -746,6 +761,43 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       </div>
 
+      {/* Email Verification Benefit Gate Banner (Welcome 10 Spins unlocked; verify email with 20m OTP for rewards, withdrawals & shipping) */}
+      {currentUser && currentUser.role !== 'admin' && !isCurrentUserBenefitsVerified && (
+        <div className="p-4 sm:p-5 rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-950/40 via-zinc-950 to-zinc-950 flex flex-col md:flex-row md:items-center justify-between gap-4 shadow-lg">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-300 shrink-0 mt-0.5">
+              <Mail className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-heading font-bold text-sm text-white">
+                  Verify Your Email to Unlock Earnings, Withdrawals &amp; Shipments
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold">
+                  10 SIGNUP SPINS READY
+                </span>
+              </div>
+              <p className="text-xs text-zinc-300 leading-relaxed">
+                Your account &amp; signup spins are active, while daily check-in rewards, content &amp; share earnings, app download rewards, withdrawals, free vehicle shipments, and order tracking require a quick 6-digit email OTP (expires in 20 minutes).
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              openVerificationPrompt(
+                'Unlock Rewards, Withdrawals & Shipments',
+                'Request a 6-digit verification code (valid for 20 minutes) to unlock all member rewards, payouts, app download bonuses, and shipment tracking.'
+              )
+            }
+            className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition shadow-md"
+          >
+            <ShieldCheck className="w-4 h-4" />
+            <span>Verify Email (20m OTP)</span>
+          </button>
+        </div>
+      )}
+
       {/* Deposit-Based Loyalty Tier & Multipliers Overview Strip */}
       <div className="rounded-2xl border border-zinc-800 bg-zinc-950 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-4">
@@ -810,8 +862,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       <div className="flex items-center gap-2 border-b border-zinc-800 pb-2 overflow-x-auto flex-nowrap whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {(() => {
           const engSum = getUserEngagementSummary(displayUser);
+          const activeAppsCount = (appReleases || []).filter((a) => a.isActive).length;
           return [
           { id: 'garage', label: 'My Digital Garage', count: vehicles.length, icon: Car },
+          { id: 'apps', label: 'Apps & Downloads', count: activeAppsCount, icon: Smartphone, badge: activeAppsCount > 0 ? '15⚡ + USD' : undefined },
           { id: 'loyalty', label: 'Loyalty & Tiers', icon: Crown, badge: `${loyaltySummary.activeTier.name.toUpperCase()} ${loyaltySummary.activeTier.multiplierLabel}` },
           { id: 'engagement', label: 'Engagement Rewards', icon: Coins, badge: `${engSum.totalCents.toFixed(0)}¢` },
           { id: 'won_prizes', label: 'Pending Shipments & Prizes', count: userWonPrizesCount, icon: Trophy, badge: userWonPrizesCount > 0 ? `${userWonPrizesCount} PRIZES` : undefined },
@@ -874,7 +928,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
           {/* Pending Shipments for Won Vehicles */}
           <PendingShipmentsSection
             onOpenDeposit={onOpenDeposit}
-            onOpenTracking={onOpenTracking}
+            onOpenTracking={(trackNo) => {
+              if (!requireVerifiedBenefitsForAction('Order Tracking Access')) return;
+              onOpenTracking?.(trackNo);
+            }}
             onManageAllWonPrizes={() => setActiveTab('won_prizes')}
           />
 
@@ -986,6 +1043,211 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Tab: Official Apps, APK, iOS & Desktop Software Vault */}
+      {activeTab === 'apps' && (
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-zinc-950 via-zinc-900/80 to-red-950/20 border border-zinc-800 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[10px] font-mono font-bold flex items-center gap-1">
+                  <Sparkles className="w-3 h-3" />
+                  <span>15 FREE SPINS + FIXED USD REWARDS</span>
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 text-[10px] font-mono">
+                  Android APK • iOS • PC Software • Web APK
+                </span>
+              </div>
+              <h3 className="font-heading font-black text-2xl text-white">
+                Apex Official Apps &amp; Software Center
+              </h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Download official Android APKs, iOS mobile packages, PC desktop suites, or Web APK installers managed by Apex Administrators. Follow each app&apos;s quick installation guide below, sign in or launch the app, and claim fixed USD + 15 free spins straight into your vault.
+              </p>
+            </div>
+            <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 shrink-0 text-left lg:text-right space-y-1">
+              <span className="text-[10px] font-mono uppercase text-zinc-500 block">Your Claimed App Rewards</span>
+              <span className="font-heading font-black text-xl text-emerald-400 tabular-nums">
+                {appDownloadLogs.filter(
+                  (l) =>
+                    l.userId === currentUser.id &&
+                    (l.rewardClaimed || l.eventType === 'completed_reward' || l.action === 'reward_claimed')
+                ).length}{' '}
+                / {(appReleases || []).filter((a) => a.isActive).length} Completed
+              </span>
+              {!isCurrentUserBenefitsVerified && (
+                <button
+                  type="button"
+                  onClick={() => openVerificationPrompt('App Download & Engagement Rewards (15 Free Spins + USD)')}
+                  className="mt-1 px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[10px] font-bold block lg:ml-auto cursor-pointer hover:bg-amber-500/30"
+                >
+                  Verify Email (20m OTP) to Claim Rewards →
+                </button>
+              )}
+            </div>
+          </div>
+
+          {(appReleases || []).filter((a) => a.isActive).length === 0 ? (
+            <div className="p-12 text-center rounded-3xl bg-zinc-950 border border-zinc-800 space-y-3">
+              <Package className="w-12 h-12 text-zinc-600 mx-auto" />
+              <p className="text-white font-bold text-base">No Apps Published Yet</p>
+              <p className="text-xs text-zinc-400">Administrators have not published any downloadable apps or software packages yet.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {(appReleases || [])
+                .filter((a) => a.isActive)
+                .map((app) => {
+                  const userLog = appDownloadLogs.find(
+                    (l) =>
+                      l.appId === app.id &&
+                      (l.userId === currentUser.id ||
+                        (currentUser.email && l.userEmail?.toLowerCase() === currentUser.email.toLowerCase()))
+                  );
+                  const alreadyClaimed = Boolean(
+                    userLog?.rewardClaimed ||
+                      userLog?.eventType === 'completed_reward' ||
+                      userLog?.action === 'reward_claimed'
+                  );
+                  const hasStarted = Boolean(downloadedAppIds[app.id] || userLog);
+                  const downloadHref =
+                    app.fileUrl && !app.externalUrl
+                      ? `/api/apps/${encodeURIComponent(app.id)}/download`
+                      : app.externalUrl || app.fileUrl || '#';
+                  const isPc = app.platform === 'pc' || app.platform === 'pc_exe';
+                  const isWeb = app.platform === 'web_apk' || app.platform === 'web';
+                  const platformLabel =
+                    app.platform === 'android'
+                      ? 'Android APK'
+                      : app.platform === 'ios'
+                      ? 'iOS Mobile'
+                      : isPc
+                      ? 'PC / Desktop Software'
+                      : isWeb
+                      ? 'Web App / PWA APK'
+                      : 'Official Utility';
+                  const appTitle = app.title || app.name || 'Apex Companion App';
+                  const appSpins = Number(app.rewardSpins ?? app.rewardFreeSpins ?? 15);
+                  const appDownloads = Number(app.downloadsCount ?? app.downloadCount ?? 0);
+                  const appGuide = app.guideText || app.shortGuideText || app.description || '';
+                  const appRequiredAction =
+                    app.requiredActionLabel ||
+                    app.requiredActionsText ||
+                    app.requireLoginOrAction ||
+                    'Download, install & sign in to complete';
+
+                  return (
+                    <div
+                      key={app.id}
+                      className="rounded-3xl bg-zinc-950 border border-zinc-800 hover:border-red-500/40 transition p-6 flex flex-col justify-between gap-5 shadow-xl"
+                    >
+                      <div className="space-y-4">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-12 h-12 rounded-2xl bg-red-600/15 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0">
+                              {isPc ? (
+                                <Laptop className="w-6 h-6" />
+                              ) : isWeb ? (
+                                <Globe className="w-6 h-6" />
+                              ) : (
+                                <Smartphone className="w-6 h-6" />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-[10px] font-mono font-bold text-cyan-300">
+                                  {platformLabel}
+                                </span>
+                                <span className="text-[10px] font-mono text-zinc-500">
+                                  {app.version?.startsWith('v') ? app.version : `v${app.version}`}{' '}
+                                  {app.fileSizeLabel ? `• ${app.fileSizeLabel}` : ''}
+                                </span>
+                              </div>
+                              <h4 className="font-heading font-black text-lg text-white mt-1 truncate">
+                                {appTitle}
+                              </h4>
+                            </div>
+                          </div>
+
+                          <div className="text-right shrink-0">
+                            <span className="px-2.5 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-mono font-bold block">
+                              +${Number(app.rewardUsd || 0).toFixed(2)} &amp; {appSpins}⚡
+                            </span>
+                            {alreadyClaimed && (
+                              <span className="text-[10px] font-mono text-emerald-400 block mt-1">✓ REWARD CLAIMED</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {app.description && app.description !== appGuide && (
+                          <p className="text-xs text-zinc-300 leading-relaxed">{app.description}</p>
+                        )}
+
+                        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-zinc-800 space-y-1.5 text-xs">
+                          <span className="text-[10px] font-mono uppercase text-amber-400 font-bold block">
+                            Quick Install &amp; Execution Guide
+                          </span>
+                          <p className="text-zinc-300 leading-relaxed whitespace-pre-line">{appGuide}</p>
+                          <div className="text-[11px] font-mono text-zinc-400 pt-1 border-t border-zinc-800/80 flex items-center justify-between gap-2">
+                            <span>Required: {appRequiredAction}</span>
+                            <span>{appDownloads.toLocaleString()} downloads</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-zinc-800/80">
+                        <a
+                          href={downloadHref}
+                          target={app.externalUrl ? '_blank' : undefined}
+                          rel={app.externalUrl ? 'noopener noreferrer' : undefined}
+                          download={!app.externalUrl ? (app.fileName || `${app.id}`) : undefined}
+                          onClick={() => {
+                            setDownloadedAppIds((prev) => ({ ...prev, [app.id]: true }));
+                            void trackAppDownload(app.id);
+                          }}
+                          className="flex-1 py-2.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                        >
+                          {app.externalUrl ? <ExternalLink className="w-4 h-4 text-cyan-400" /> : <Download className="w-4 h-4 text-cyan-400" />}
+                          <span>{app.externalUrl ? 'Open Official Link / Execute' : `Download ${app.fileName || 'Installer'}`}</span>
+                        </a>
+
+                        <button
+                          type="button"
+                          disabled={alreadyClaimed || claimingAppId === app.id}
+                          onClick={async () => {
+                            if (!hasStarted && !alreadyClaimed) {
+                              showToast('Download or launch the app link first, then click Claim Reward after signing in/executing.', 'info');
+                            }
+                            setClaimingAppId(app.id);
+                            try {
+                              await claimAppReward(app.id);
+                            } finally {
+                              setClaimingAppId(null);
+                            }
+                          }}
+                          className={`flex-1 py-2.5 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
+                            alreadyClaimed
+                              ? 'bg-emerald-950/50 border border-emerald-500/30 text-emerald-400 cursor-default'
+                              : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white shadow-md shadow-red-950/40'
+                          }`}
+                        >
+                          <Gift className="w-4 h-4" />
+                          <span>
+                            {alreadyClaimed
+                              ? 'Reward Credited ✓'
+                              : claimingAppId === app.id
+                              ? 'Verifying...'
+                              : `Claim +$${Number(app.rewardUsd || 0).toFixed(2)} & ${appSpins} Spins`}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+            </div>
+          )}
         </div>
       )}
 
@@ -1324,7 +1586,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </button>
               {onOpenWithdraw && (
                 <button
-                  onClick={onOpenWithdraw}
+                  onClick={() => {
+                    if (!requireVerifiedBenefitsForAction('Withdrawal Requests')) return;
+                    onOpenWithdraw();
+                  }}
                   className="px-5 py-3 rounded-2xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-heading font-bold text-xs flex items-center gap-2 shrink-0 transition cursor-pointer"
                 >
                   <ArrowDownLeft className="w-4 h-4 text-red-400" />
@@ -1784,62 +2049,110 @@ export const Dashboard: React.FC<DashboardProps> = ({
             </div>
 
             {/* Email Verification & Brute-Force Guard Banner */}
-            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Mail className="w-4 h-4 text-sky-400" />
-                  <span className="text-sm font-bold text-white">Email Verification &amp; Brute-Force Guard</span>
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
-                      displayUser.emailVerified !== false
-                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
-                    }`}
-                  >
-                    {displayUser.emailVerified !== false ? 'VERIFIED' : 'UNVERIFIED'}
-                  </span>
+            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Mail className="w-4 h-4 text-sky-400" />
+                    <span className="text-sm font-bold text-white">Email Verification (20m OTP) &amp; Brute-Force Guard</span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                        isCurrentUserBenefitsVerified
+                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                          : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                      }`}
+                    >
+                      {displayUser.emailVerificationWaivedByAdmin
+                        ? 'ADMIN OVERRIDE UNLOCKED'
+                        : displayUser.emailVerified !== false
+                        ? 'VERIFIED'
+                        : 'UNVERIFIED'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-400">
+                    {displayUser.email} • OTP TTL: {authSecurityConfig.verificationCodeTtlMinutes ?? 20}m • Brute-force shield: {authSecurityConfig.maxPasswordAttempts} max attempts ({authSecurityConfig.lockoutMinutes}m lockout)
+                  </p>
                 </div>
-                <p className="text-xs text-zinc-400">
-                  {displayUser.email} • Brute-force shield: {authSecurityConfig.maxPasswordAttempts} max attempts ({authSecurityConfig.lockoutMinutes}m lockout)
-                </p>
+
+                {currentUser && currentUser.emailVerified === false && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={emailVerifyOtp ?? ''}
+                      onChange={(e) => setEmailVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="6-digit OTP"
+                      className="w-32 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white tracking-widest focus:outline-none focus:border-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={isConfirmingVerifyOtp || emailVerifyOtp.length !== 6}
+                      onClick={async () => {
+                        setSecurityOtpAlert(null);
+                        setIsConfirmingVerifyOtp(true);
+                        const res = await verifyEmailCode(currentUser.email, emailVerifyOtp);
+                        setIsConfirmingVerifyOtp(false);
+                        if (res.success) {
+                          setEmailVerifyOtp('');
+                          setSecurityOtpAlert({
+                            type: 'success',
+                            text: res.message || 'Email verified successfully! All rewards, withdrawals & tracking restrictions have been lifted.',
+                          });
+                        } else {
+                          setSecurityOtpAlert({
+                            type: 'error',
+                            text: res.error || 'Verification failed or OTP expired (20m window). Please request a new OTP and try again.',
+                          });
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                    >
+                      {isConfirmingVerifyOtp ? 'Checking...' : 'Verify Email'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSendingVerifyOtp}
+                      onClick={async () => {
+                        setSecurityOtpAlert(null);
+                        setIsSendingVerifyOtp(true);
+                        const res = await resendVerificationCode(currentUser.email);
+                        setIsSendingVerifyOtp(false);
+                        if (res.success) {
+                          setSecurityOtpAlert({
+                            type: 'success',
+                            text: res.message || `Fresh 6-digit OTP dispatched to ${currentUser.email}. Valid for ${authSecurityConfig.verificationCodeTtlMinutes ?? 20} minutes.`,
+                          });
+                        } else {
+                          setSecurityOtpAlert({
+                            type: 'error',
+                            text: res.error || 'Unable to send verification OTP right now.',
+                          });
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 text-xs font-semibold cursor-pointer"
+                    >
+                      {isSendingVerifyOtp ? 'Sending...' : 'Request New OTP'}
+                    </button>
+                  </div>
+                )}
               </div>
 
-              {currentUser && currentUser.emailVerified === false && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={emailVerifyOtp ?? ''}
-                    onChange={(e) => setEmailVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="6-digit OTP"
-                    className="w-32 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white tracking-widest focus:outline-none focus:border-emerald-500"
-                  />
-                  <button
-                    type="button"
-                    disabled={isConfirmingVerifyOtp || emailVerifyOtp.length !== 6}
-                    onClick={async () => {
-                      setIsConfirmingVerifyOtp(true);
-                      await verifyEmailCode(currentUser.email, emailVerifyOtp);
-                      setIsConfirmingVerifyOtp(false);
-                      setEmailVerifyOtp('');
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
-                  >
-                    {isConfirmingVerifyOtp ? 'Checking...' : 'Verify Email'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isSendingVerifyOtp}
-                    onClick={async () => {
-                      setIsSendingVerifyOtp(true);
-                      await resendVerificationCode(currentUser.email);
-                      setIsSendingVerifyOtp(false);
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 text-xs font-semibold cursor-pointer"
-                  >
-                    {isSendingVerifyOtp ? 'Sending...' : 'Email Code'}
-                  </button>
+              {securityOtpAlert && (
+                <div
+                  role="alert"
+                  className={`p-3 rounded-xl border text-xs flex items-center gap-2 ${
+                    securityOtpAlert.type === 'success'
+                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+                      : 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+                  }`}
+                >
+                  {securityOtpAlert.type === 'success' ? (
+                    <CheckCircle className="w-4 h-4 text-emerald-400 shrink-0" />
+                  ) : (
+                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  )}
+                  <span>{securityOtpAlert.text}</span>
                 </div>
               )}
             </div>
@@ -2699,7 +3012,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Tab: Won Prizes & International Shipping */}
       {activeTab === 'won_prizes' && (
-        <UserWonPrizesTab onOpenDeposit={onOpenDeposit} onOpenTracking={onOpenTracking} />
+        <UserWonPrizesTab
+          onOpenDeposit={onOpenDeposit}
+          onOpenTracking={(trackNo) => {
+            if (!requireVerifiedBenefitsForAction('Order Tracking Access')) return;
+            onOpenTracking?.(trackNo);
+          }}
+        />
       )}
 
       {/* Tab: Fleet Investments & ROI Dashboard Board */}

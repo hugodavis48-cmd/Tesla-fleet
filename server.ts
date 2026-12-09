@@ -15,7 +15,9 @@ import {
   requireSelfOrAdmin,
   getAuthenticatedUser,
   getPrimaryAdminEmail,
+  isUserEmailVerifiedForBenefits,
   registerWelcomeReferralHook,
+  registerPostSignupSpinsHook,
   registerAuthStateChangeHook,
 } from './src/server/auth.ts';
 import {
@@ -27,6 +29,8 @@ import {
   aiEndpointLimiter,
   uploadEndpointLimiter,
   validateAndSaveSafeMedia,
+  validateAndSaveAppBinary,
+  sanitizeSafeHttpUrl,
   stripUnsafeHtmlTags,
   stripControlChars,
   escapeHtml,
@@ -65,7 +69,12 @@ import {
   hydrateValidatorState,
   signValidationPayload,
 } from './src/server/transactionValidator.ts';
-import { INITIAL_MANUAL_DEPOSIT_METHODS } from './src/data/mockData.ts';
+import {
+  INITIAL_MANUAL_DEPOSIT_METHODS,
+  DEFAULT_APP_RELEASES,
+  DEFAULT_APP_POPUP_CONFIG,
+  DEFAULT_PARTNERS_CATALOG,
+} from './src/data/mockData.ts';
 import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
   type ServerAutoBlogConfig,
@@ -79,6 +88,7 @@ import {
   fetchInsideEvsTeslaFeed,
   findDuplicateArticleReason,
   generateBlogArticleImage,
+  injectRelatedInternalLinks,
   isAllowedInsideEvsUrl,
   normalizeUrlKey,
   rewriteArticleWithGeminiAndSeo,
@@ -108,9 +118,13 @@ const __dirname = path.dirname(__filename);
 
 const publicDir = path.join(__dirname, 'public');
 const uploadsDir = path.join(publicDir, 'uploads');
+const appsFilesDir = path.join(publicDir, 'apps-files');
 const generatedBlogDir = path.join(publicDir, 'generated-blog');
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
+}
+if (!fs.existsSync(appsFilesDir)) {
+  fs.mkdirSync(appsFilesDir, { recursive: true });
 }
 if (!fs.existsSync(generatedBlogDir)) {
   fs.mkdirSync(generatedBlogDir, { recursive: true });
@@ -123,8 +137,9 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(securityHeadersMiddleware);
 app.use(originProtectionMiddleware);
-// Allow larger payloads specifically for validated media uploads; tighten all other JSON endpoints against DDoS body flooding
+// Allow larger payloads specifically for validated media & app package uploads; tighten all other JSON endpoints against DDoS body flooding
 app.use('/api/media/upload', express.json({ limit: '22mb' }));
+app.use('/api/apps/upload', express.json({ limit: '68mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(inputInjectionGuardMiddleware);
 app.use('/api/', globalApiLimiter);
@@ -134,7 +149,14 @@ const staticMediaHeaders = (res: express.Response) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; media-src 'self'; sandbox");
 };
 
+const appBinaryAttachmentHeaders = (res: express.Response, filePath: string) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Disposition', `attachment; filename="${path.basename(filePath).replace(/"/g, '')}"`);
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+};
+
 app.use('/uploads', express.static(uploadsDir, { setHeaders: staticMediaHeaders }));
+app.use('/apps-files', express.static(appsFilesDir, { setHeaders: appBinaryAttachmentHeaders }));
 app.use('/generated-blog', express.static(generatedBlogDir, { setHeaders: staticMediaHeaders }));
 app.use(express.static(publicDir));
 app.use('/api/auth', authRouter);
@@ -2718,13 +2740,76 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   }
 })();
 
+// Helper: Enforce email verification before granting rewards, app credits, shipments, tracking, or withdrawals
+function requireEmailVerifiedForBenefits(req: express.Request, res: express.Response, actionLabel: string): boolean {
+  const caller = (req as any).user;
+  if (isUserEmailVerifiedForBenefits(caller)) {
+    return true;
+  }
+  res.status(403).json({
+    error: `Email verification via 6-digit OTP is required before accessing ${actionLabel}. Request an OTP in your Verification Popup or Dashboard (expires in 20 minutes).`,
+    code: 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION',
+    requiresEmailVerification: true,
+    action: actionLabel,
+  });
+  return false;
+}
+
+// Automatically credit 10 welcome free spins (+2 if referred) right on user signup
+registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
+  if (!userId) return;
+  const trackers = serverSpinSystemConfig.userTrackers || {};
+  const existing = trackers[userId] || {
+    paidSpinsCount: 0,
+    totalWinsCount: 0,
+    freeSpinOfferWinsUsed: 0,
+    freeSpinOffersRedeemed: 0,
+    activeOfferSpinsRemaining: 0,
+    redeemedCouponCodes: [],
+    welcomeSpinsGranted: false,
+  };
+  if (existing.welcomeSpinsGranted) return;
+
+  const st = readServerAdminState();
+  const popupCfg = (st.promo_popup_config || {}) as Record<string, any>;
+  const baseWelcome = Math.max(10, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
+  const spinsAdded = referredBy ? baseWelcome + 2 : baseWelcome;
+
+  serverSpinSystemConfig.userTrackers = {
+    ...trackers,
+    [userId]: {
+      ...existing,
+      welcomeSpinsGranted: true,
+      freeSpinOffersRedeemed: (existing.freeSpinOffersRedeemed || 0) + 1,
+      activeOfferSpinsRemaining: (existing.activeOfferSpinsRemaining || 0) + spinsAdded,
+      lastReason: referredBy ? 'welcome_referral_10_plus_spins' : 'welcome_bonus_10_spins',
+    },
+  };
+
+  serverUserNotifications.unshift({
+    id: `notif-signup-spins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: `🎉 ${spinsAdded} Welcome Free Spins Credited!`,
+    message: `Welcome to Apex Tesla Hub! ${spinsAdded} free promotional spins${referredBy ? ' (including referral bonus)' : ''} are ready in Spin & Win. Wins credit directly to your vault.`,
+    type: 'success',
+    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: userId,
+    targetUserEmail: email || '',
+    readBy: [],
+    actionUrl: 'promotions',
+    actionLabel: 'Spin & Win Now',
+  });
+  if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+  persistServerGameAndCronState();
+});
+
 // Credit verified $25 welcome free_win bonus server-side once when a referred user registers
 registerWelcomeReferralHook((refInfo) => {
   if (!refInfo?.userId || !refInfo.referralCode) return;
   creditVerifiedFreeWinBalance(refInfo.userId, 25, serverWallets);
   const st = readServerAdminState();
   const popupCfg = (st.promo_popup_config || {}) as Record<string, any>;
-  const baseWelcome = Math.max(1, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
+  const baseWelcome = Math.max(10, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
   const totalRefSpins = baseWelcome + 2;
   serverUserNotifications.unshift({
     id: `notif-ref-welcome-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -3609,6 +3694,7 @@ app.get('/api/streak/state/:userId', authenticateToken, requireSelfOrAdmin, (req
 });
 
 app.post('/api/streak/checkin', authenticateToken, requireSelfOrAdmin, (req, res) => {
+  if (!requireEmailVerifiedForBenefits(req, res, 'Daily Streak Rewards')) return;
   const { userId, userTier } = req.body || {};
   if (!userId) {
     return res.status(400).json({ error: 'userId is required for streak check-in.' });
@@ -5064,6 +5150,9 @@ app.post('/api/won-prizes/:id/approve-shipment', authenticateToken, requireAdmin
 
 app.get('/api/tracking/:trackingNumber', authenticateToken, (req, res) => {
   const caller = (req as any).user;
+  if (caller?.role !== 'admin' && !requireEmailVerifiedForBenefits(req, res, 'Order & Shipment Tracking')) {
+    return;
+  }
   const queryTrack = String(req.params.trackingNumber || '').trim().toLowerCase();
   if (!queryTrack) {
     return res.status(400).json({ error: 'Tracking number is required.' });
@@ -5107,6 +5196,7 @@ app.delete('/api/won-prizes/:id', authenticateToken, requireAdmin, (req, res) =>
 });
 
 app.post('/api/won-prizes/pay-fees', authenticateToken, requireSelfOrAdmin, (req, res) => {
+  if (!requireEmailVerifiedForBenefits(req, res, 'Free Vehicle Shipments')) return;
   const {
     userId,
     prizeId,
@@ -5523,6 +5613,7 @@ app.get('/api/withdrawals/requests', authenticateToken, requireAdmin, (_req, res
 });
 
 app.post('/api/withdrawals/requests', publicWriteLimiter, authenticateToken, (req, res) => {
+  if (!requireEmailVerifiedForBenefits(req, res, 'Withdrawal Requests')) return;
   const caller = (req as any).user;
   const body = req.body || {};
   const amountUsd = Number(body.amountUsd);
@@ -6266,6 +6357,7 @@ app.post('/api/stocks/sell', authenticateToken, (req, res) => {
 });
 
 app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, res) => {
+  if (!requireEmailVerifiedForBenefits(req, res, 'Content Engagement & Blog Rewards')) return;
   const caller = (req as any).user;
   const { actionType, rawBaseCents, actionKey } = req.body || {};
   const allowedActions = new Set([
@@ -7023,6 +7115,7 @@ app.post('/api/cars/refund-policy', authenticateToken, requireAdmin, (req, res) 
 app.get('/api/orders', authenticateToken, (req, res) => {
   const caller = (req as any).user;
   if (caller?.role !== 'admin') {
+    if (!requireEmailVerifiedForBenefits(req, res, 'Order Tracking & Access')) return;
     return res.json(serverVehicleOrders.filter((o) => o.userId === caller?.id));
   }
   const { userId } = req.query;
@@ -7323,6 +7416,8 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
     } else if (k === 'blog_posts' || k === 'blog_comments' || k === 'auto_blog_config' || k === 'auto_blog_logs') {
       scopes.add('blog');
       scopes.add('site_state');
+    } else if (k === 'app_releases' || k === 'app_popup_config' || k === 'partners_catalog') {
+      scopes.add('site_state');
     } else if (k === 'manual_deposits' || k === 'manualDeposits') {
       scopes.add('site_state');
       scopes.add('deposits');
@@ -7595,6 +7690,9 @@ app.get('/api/admin/state', (req, res) => {
     socialAutoShareLogs: _sasl,
     auto_gateways: _ag,
     newsletterSubscribers: _ns,
+    cloudflare_config: _cfc,
+    cloudflareConfig: _cfc2,
+    app_download_logs: _adl,
     spinSystemConfig: rawSpinCfg,
     ...publicState
   } = state as Record<string, any>;
@@ -7871,27 +7969,36 @@ app.get('/api/verifications', (req, res) => {
 
 app.post('/api/verifications', authenticateToken, requireAdmin, (req, res) => {
   const raw = req.body?.config || req.body || {};
+  const gaMeasurementRegex = /^(?:G-[A-Z0-9]{6,16}|GT-[A-Z0-9]{6,16}|UA-\d{4,12}-\d{1,4})$/i;
   const entries = Array.isArray(raw.entries)
-    ? raw.entries.slice(0, 40).map((e: any, idx: number) => ({
-        id: sanitizeMetaValue(e?.id || `verify-${Date.now()}-${idx}`, 80),
-        provider: sanitizeMetaValue(e?.provider || 'custom_meta', 40),
-        label: String(e?.label || 'Verification Record').trim().slice(0, 140),
-        verificationType: ['meta_tag', 'html_file', 'xml_auth', 'dns_txt'].includes(e?.verificationType)
-          ? e.verificationType
-          : 'meta_tag',
-        metaName: sanitizeMetaValue(e?.metaName || '', 120),
-        metaContent: sanitizeMetaValue(e?.metaContent || '', 300),
-        htmlFilename: sanitizeVerificationFile(e?.htmlFilename || ''),
-        htmlFileContent: String(e?.htmlFileContent || '').slice(0, 2000),
-        enabled: Boolean(e?.enabled),
-        verifiedStatus: ['pending', 'active', 'error'].includes(e?.verifiedStatus)
-          ? e.verifiedStatus
-          : e?.enabled
-          ? 'active'
-          : 'pending',
-        notes: String(e?.notes || '').slice(0, 300),
-        updatedAt: new Date().toISOString().slice(0, 10),
-      }))
+    ? raw.entries.slice(0, 40).map((e: any, idx: number) => {
+        const provider = sanitizeMetaValue(e?.provider || 'custom_meta', 40);
+        let metaContent = sanitizeMetaValue(e?.metaContent || '', 300);
+        let enabled = Boolean(e?.enabled);
+        if (provider === 'google_analytics' && metaContent && !gaMeasurementRegex.test(metaContent)) {
+          enabled = false;
+        }
+        return {
+          id: sanitizeMetaValue(e?.id || `verify-${Date.now()}-${idx}`, 80),
+          provider,
+          label: String(e?.label || 'Verification Record').trim().slice(0, 140),
+          verificationType: ['meta_tag', 'html_file', 'xml_auth', 'dns_txt'].includes(e?.verificationType)
+            ? e.verificationType
+            : 'meta_tag',
+          metaName: sanitizeMetaValue(e?.metaName || '', 120),
+          metaContent,
+          htmlFilename: sanitizeVerificationFile(e?.htmlFilename || ''),
+          htmlFileContent: String(e?.htmlFileContent || '').slice(0, 2000),
+          enabled,
+          verifiedStatus: ['pending', 'active', 'error'].includes(e?.verifiedStatus)
+            ? e.verifiedStatus
+            : enabled
+            ? 'active'
+            : 'pending',
+          notes: String(e?.notes || '').slice(0, 300),
+          updatedAt: new Date().toISOString().slice(0, 10),
+        };
+      })
     : [];
 
   const nextCfg = {
@@ -8710,6 +8817,15 @@ async function runInsideEvsAutoBlogSyncCycle(
             attributionPrefix: config.attributionPrefix,
             existingSlugs: runningSlugs,
             existingImageUrls: Array.from(runningUsedImages),
+            existingPosts: [...posts, ...newPosts].map((p) => ({
+              id: p.id,
+              slug: p.slug,
+              title: p.title,
+              category: p.category,
+              focusKeywords: p.focusKeywords,
+              tags: p.tags,
+              status: p.status,
+            })),
             generateArticleImages: Boolean(config.generateArticleImages ?? true),
             imageGenerationMode: config.imageGenerationMode || 'gemini_editorial_svg',
             isBatchSync: true,
@@ -8928,6 +9044,15 @@ app.post('/api/blog/insideevs/rewrite-import', authenticateToken, requireAdmin, 
         attributionPrefix: config.attributionPrefix,
         existingSlugs: posts.map((p) => p.slug),
         existingImageUrls: Array.from(usedImages),
+        existingPosts: posts.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          title: p.title,
+          category: p.category,
+          focusKeywords: p.focusKeywords,
+          tags: p.tags,
+          status: p.status,
+        })),
         generateArticleImages:
           typeof generateArticleImages === 'boolean'
             ? generateArticleImages
@@ -8976,6 +9101,19 @@ app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) =>
     const category = (body.category || config.defaultCategory || 'EV Engineering & Diagnostics') as ServerBlogCategory;
     const excerpt = String(body.excerpt || '').trim() || content.replace(/[#*-]/g, '').trim().slice(0, 155);
     const cleanSlug = requestedSlug || `article-${Date.now().toString(36)}`;
+    const focusKeywords = String(body.focusKeywords || '').trim() || 'Tesla, EV engineering, Apex Tesla Hub';
+    const linkedContent = injectRelatedInternalLinks(
+      content,
+      {
+        slug: cleanSlug,
+        title,
+        category,
+        focusKeywords,
+        tags: Array.isArray(body.tags) ? body.tags : [],
+      },
+      posts,
+      2
+    );
 
     let coverImageUrl = typeof body.coverImageUrl === 'string' ? body.coverImageUrl.trim() : '';
     let imageGeneratedWithAi = false;
@@ -9056,8 +9194,7 @@ app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) =>
     const today = new Date().toISOString().split('T')[0];
     const seoTitle = String(body.seoTitle || '').trim() || `${title} | Apex Tesla Hub`;
     const metaDescription = String(body.metaDescription || '').trim() || excerpt;
-    const focusKeywords = String(body.focusKeywords || '').trim() || 'Tesla, EV engineering, Apex Tesla Hub';
-    const wordCount = content.split(/\s+/).filter(Boolean).length;
+    const wordCount = linkedContent.split(/\s+/).filter(Boolean).length;
     const status = body.status === 'draft' || body.status === 'scheduled' ? body.status : 'published';
 
     const newPost: ServerBlogPostRecord = {
@@ -9069,7 +9206,7 @@ app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) =>
       status,
       featured: Boolean(body.featured),
       excerpt,
-      content,
+      content: linkedContent,
       coverImageUrl,
       contentImages: uniqueContentImages,
       authorName: String(body.authorName || 'Apex Editorial Desk').trim(),
@@ -9707,6 +9844,925 @@ app.delete(
   }
 );
 
+// ============================================================================
+// BLOG 2-LINK INTERNAL LINKING BACKFILL ENDPOINT
+// ============================================================================
+app.post('/api/blog/backfill-internal-links', authenticateToken, requireAdmin, (_req, res) => {
+  const { posts } = getStoredAutoBlogState();
+  let updatedCount = 0;
+  const nextPosts = posts.map((post) => {
+    const existingCount = (post.content.match(/\/\?tab=blog&post=[a-zA-Z0-9_-]+/g) || []).length;
+    if (existingCount >= 2) return post;
+    const linked = injectRelatedInternalLinks(post.content, post, posts, 2);
+    if (linked !== post.content) {
+      updatedCount += 1;
+      return {
+        ...post,
+        content: linked,
+        updatedAt: new Date().toISOString().split('T')[0],
+      };
+    }
+    return post;
+  });
+  writeServerAdminState({ blog_posts: nextPosts });
+  return res.json({ success: true, updatedCount, posts: nextPosts });
+});
+
+// ============================================================================
+// ADMIN APPS / SOFTWARE FILE RELEASES, OS-AWARE POPUP & 15 FREE SPINS REWARD
+// ============================================================================
+function getStoredAppsData() {
+  const st = readServerAdminState();
+  const apps = Array.isArray(st.app_releases) && st.app_releases.length > 0
+    ? (st.app_releases as any[])
+    : DEFAULT_APP_RELEASES.map((a) => ({ ...a }));
+  const popupConfig = st.app_popup_config && typeof st.app_popup_config === 'object'
+    ? (st.app_popup_config as Record<string, any>)
+    : { ...DEFAULT_APP_POPUP_CONFIG };
+  const logs = Array.isArray(st.app_download_logs) ? (st.app_download_logs as any[]) : [];
+  return { apps, popupConfig, logs };
+}
+
+app.get('/api/apps', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const { apps, popupConfig } = getStoredAppsData();
+  const isAdmin = caller?.role === 'admin';
+  const visibleApps = isAdmin ? apps : apps.filter((a) => a && a.isActive !== false);
+  return res.json({
+    success: true,
+    apps: visibleApps,
+    popupConfig,
+  });
+});
+
+app.post('/api/apps/upload', uploadEndpointLimiter, authenticateToken, requireAdmin, (req, res) => {
+  const filename = req.body?.filename || req.body?.fileName;
+  const dataBase64 = req.body?.dataBase64 || req.body?.base64Data;
+  if (!filename || !dataBase64) {
+    return res.status(400).json({ error: 'fileName and base64Data are required.' });
+  }
+  const saved = validateAndSaveAppBinary({
+    appsFilesDir,
+    filename: String(filename),
+    dataBase64: String(dataBase64),
+    maxBytes: 50 * 1024 * 1024,
+  });
+  if (!saved.ok) {
+    const errRes = saved as { ok: false; statusCode: number; error: string };
+    return res.status(errRes.statusCode).json({ error: errRes.error });
+  }
+  const ext = saved.extension.toLowerCase();
+  const inferredPlatform =
+    ext === '.apk'
+      ? 'android'
+      : ext === '.ipa' || ext === '.mobileconfig'
+      ? 'ios'
+      : ['.exe', '.msi', '.dmg', '.deb', '.appimage'].includes(ext)
+      ? 'pc_exe'
+      : 'other';
+  const sizeLabel =
+    saved.sizeBytes >= 1024 * 1024
+      ? `${(saved.sizeBytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(saved.sizeBytes / 1024))} KB`;
+  return res.json({
+    success: true,
+    url: saved.downloadPath,
+    fileUrl: saved.downloadPath,
+    fileName: saved.outName,
+    extension: saved.extension,
+    platform: inferredPlatform,
+    sizeBytes: saved.sizeBytes,
+    fileSizeBytes: saved.sizeBytes,
+    sizeLabel,
+  });
+});
+
+app.post('/api/apps', authenticateToken, requireAdmin, (req, res) => {
+  const { apps } = getStoredAppsData();
+  const body = req.body || {};
+  const title = stripControlChars(body.title || body.name || '', 120);
+  if (!title) {
+    return res.status(400).json({ error: 'App title is required.' });
+  }
+  const allowedPlatforms = ['android', 'ios', 'pc', 'pc_exe', 'web', 'web_apk', 'other'];
+  const rawPlatform = allowedPlatforms.includes(body.platform) ? body.platform : 'android';
+  const platform = rawPlatform === 'pc' ? 'pc_exe' : rawPlatform === 'web' ? 'web_apk' : rawPlatform;
+  const deliveryMode = ['file', 'url', 'file_upload', 'external_url', 'both'].includes(body.deliveryMode)
+    ? body.deliveryMode
+    : 'url';
+  const fileUrl = body.fileUrl ? sanitizeSafeHttpUrl(body.fileUrl, true) : undefined;
+  const externalUrl = body.externalUrl ? sanitizeSafeHttpUrl(body.externalUrl, false) : undefined;
+
+  if (!fileUrl && !externalUrl) {
+    return res.status(400).json({ error: 'Provide either an uploaded package fileUrl or a valid http/https externalUrl.' });
+  }
+
+  const nowIso = new Date().toISOString();
+  const guideText = stripUnsafeHtmlTags(
+    body.guideText ||
+      body.shortGuideText ||
+      body.description ||
+      'Install or open the official package, sign in with your Apex account, and confirm completion to claim your reward.',
+    1200
+  );
+  const requiredActionLabel = stripControlChars(
+    body.requiredActionLabel ||
+      body.requiredActionsText ||
+      body.requireLoginOrAction ||
+      'Download, install & sign in to complete',
+    240
+  );
+  const rewardSpins = Math.max(0, Math.min(100, Math.round(Number(body.rewardSpins ?? body.rewardFreeSpins ?? 15))));
+  const newApp = {
+    id: `app-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    title,
+    name: title,
+    description: guideText,
+    platform,
+    version: stripControlChars(body.version || '1.0.0', 32),
+    deliveryMode,
+    fileName: body.fileName ? stripControlChars(body.fileName, 140) : undefined,
+    fileUrl: fileUrl || undefined,
+    externalUrl: externalUrl || undefined,
+    fileSizeBytes: Number(body.fileSizeBytes || 0) || undefined,
+    fileSizeLabel: body.fileSizeLabel ? stripControlChars(body.fileSizeLabel, 40) : undefined,
+    guideText,
+    shortGuideText: guideText,
+    requiredActionLabel,
+    requiredActionsText: requiredActionLabel,
+    requireLoginOrAction: requiredActionLabel,
+    actionSteps: Array.isArray(body.actionSteps)
+      ? body.actionSteps.slice(0, 8).map((s: any) => stripControlChars(String(s), 200)).filter(Boolean)
+      : [
+          'Download or open the package for your device',
+          'Sign in with your verified Apex Tesla Hub email',
+          'Return to Dashboard -> Apps & Claim 15 Free Spins + USD reward',
+        ],
+    rewardUsd: Math.max(0, Math.min(500, Number(body.rewardUsd ?? 10))),
+    rewardSpins,
+    rewardFreeSpins: rewardSpins,
+    isActive: body.isActive !== false,
+    showInPopup: body.showInPopup !== false,
+    downloadsCount: 0,
+    completionsCount: 0,
+    totalUsdPaid: 0,
+    totalSpinsGranted: 0,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  const nextApps = [newApp, ...apps];
+  writeServerAdminState({ app_releases: nextApps });
+  return res.status(201).json({ success: true, app: newApp, apps: nextApps });
+});
+
+app.put('/api/apps/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { apps } = getStoredAppsData();
+  const existing = apps.find((a) => a.id === id);
+  if (!existing) {
+    return res.status(404).json({ error: 'App entry not found.' });
+  }
+  const body = req.body || {};
+  const fileUrl = body.fileUrl !== undefined ? (body.fileUrl ? sanitizeSafeHttpUrl(body.fileUrl, true) : undefined) : existing.fileUrl;
+  const externalUrl = body.externalUrl !== undefined ? (body.externalUrl ? sanitizeSafeHttpUrl(body.externalUrl, false) : undefined) : existing.externalUrl;
+  const nextTitle =
+    body.title !== undefined || body.name !== undefined
+      ? stripControlChars(body.title ?? body.name ?? existing.title, 120)
+      : existing.title;
+  const rawPlatform = ['android', 'ios', 'pc', 'pc_exe', 'web', 'web_apk', 'other'].includes(body.platform)
+    ? body.platform
+    : existing.platform;
+  const platform = rawPlatform === 'pc' ? 'pc_exe' : rawPlatform === 'web' ? 'web_apk' : rawPlatform;
+  const nextGuide =
+    body.guideText !== undefined || body.shortGuideText !== undefined
+      ? stripUnsafeHtmlTags(body.guideText ?? body.shortGuideText ?? existing.guideText, 1200)
+      : existing.guideText;
+  const nextRequired =
+    body.requiredActionLabel !== undefined || body.requiredActionsText !== undefined
+      ? stripControlChars(body.requiredActionLabel ?? body.requiredActionsText ?? existing.requiredActionLabel, 240)
+      : existing.requiredActionLabel;
+  const nextSpins =
+    body.rewardSpins !== undefined || body.rewardFreeSpins !== undefined
+      ? Math.max(0, Math.min(100, Math.round(Number(body.rewardSpins ?? body.rewardFreeSpins))))
+      : existing.rewardSpins;
+
+  const updated = {
+    ...existing,
+    title: nextTitle,
+    name: nextTitle,
+    description: nextGuide,
+    platform,
+    version: body.version !== undefined ? stripControlChars(body.version, 32) : existing.version,
+    deliveryMode: ['file', 'url', 'file_upload', 'external_url', 'both'].includes(body.deliveryMode) ? body.deliveryMode : existing.deliveryMode,
+    fileName: body.fileName !== undefined ? stripControlChars(body.fileName, 140) : existing.fileName,
+    fileUrl,
+    externalUrl,
+    fileSizeBytes: body.fileSizeBytes !== undefined ? Number(body.fileSizeBytes || 0) : existing.fileSizeBytes,
+    fileSizeLabel: body.fileSizeLabel !== undefined ? stripControlChars(body.fileSizeLabel, 40) : existing.fileSizeLabel,
+    guideText: nextGuide,
+    shortGuideText: nextGuide,
+    requiredActionLabel: nextRequired,
+    requiredActionsText: nextRequired,
+    requireLoginOrAction: nextRequired,
+    actionSteps: Array.isArray(body.actionSteps)
+      ? body.actionSteps.slice(0, 8).map((s: any) => stripControlChars(String(s), 200)).filter(Boolean)
+      : existing.actionSteps,
+    rewardUsd: body.rewardUsd !== undefined ? Math.max(0, Math.min(500, Number(body.rewardUsd))) : existing.rewardUsd,
+    rewardSpins: nextSpins,
+    rewardFreeSpins: nextSpins,
+    isActive: typeof body.isActive === 'boolean' ? body.isActive : existing.isActive,
+    showInPopup: typeof body.showInPopup === 'boolean' ? body.showInPopup : existing.showInPopup,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextApps = apps.map((a) => (a.id === id ? updated : a));
+  writeServerAdminState({ app_releases: nextApps });
+  return res.json({ success: true, app: updated, apps: nextApps });
+});
+
+app.delete('/api/apps/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { apps } = getStoredAppsData();
+  const target = apps.find((a) => a.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'App entry not found.' });
+  }
+  if (target.fileUrl && typeof target.fileUrl === 'string' && target.fileUrl.startsWith('/apps-files/')) {
+    const fileBase = path.basename(target.fileUrl);
+    const resolved = path.resolve(appsFilesDir, fileBase);
+    if (resolved.startsWith(path.resolve(appsFilesDir) + path.sep) && fs.existsSync(resolved)) {
+      try {
+        fs.unlinkSync(resolved);
+      } catch {
+        // non-fatal cleanup
+      }
+    }
+  }
+  const nextApps = apps.filter((a) => a.id !== id);
+  writeServerAdminState({ app_releases: nextApps });
+  return res.json({ success: true, apps: nextApps });
+});
+
+app.post('/api/apps/popup-config', authenticateToken, requireAdmin, (req, res) => {
+  const { popupConfig } = getStoredAppsData();
+  const body = req.body || {};
+  const showNew =
+    typeof body.showForNewUsers === 'boolean'
+      ? body.showForNewUsers
+      : typeof body.showToNewUsers === 'boolean'
+      ? body.showToNewUsers
+      : Boolean(popupConfig.showForNewUsers ?? popupConfig.showToNewUsers ?? true);
+  const showExisting =
+    typeof body.showForExistingUsers === 'boolean'
+      ? body.showForExistingUsers
+      : typeof body.showToExistingUsers === 'boolean'
+      ? body.showToExistingUsers
+      : Boolean(popupConfig.showForExistingUsers ?? popupConfig.showToExistingUsers ?? true);
+  const subtitle = stripControlChars(body.subtitle ?? body.subheadline ?? popupConfig.subtitle ?? popupConfig.subheadline ?? '', 260);
+  const nextCfg = {
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : popupConfig.enabled,
+    showForNewUsers: showNew,
+    showToNewUsers: showNew,
+    showForExistingUsers: showExisting,
+    showToExistingUsers: showExisting,
+    headline: stripControlChars(body.headline ?? popupConfig.headline, 140),
+    subtitle,
+    subheadline: subtitle,
+    ctaLabel: stripControlChars(body.ctaLabel ?? popupConfig.ctaLabel ?? 'Download & Claim 15 Free Spins', 80),
+    delaySeconds: Math.max(0, Math.min(60, Number(body.delaySeconds ?? popupConfig.delaySeconds ?? 4))),
+    cooldownHours: Math.max(0, Math.min(168, Number(body.cooldownHours ?? popupConfig.cooldownHours ?? 12))),
+    updatedAt: new Date().toISOString(),
+  };
+  writeServerAdminState({ app_popup_config: nextCfg });
+  return res.json({ success: true, config: nextCfg, popupConfig: nextCfg });
+});
+
+app.get('/api/apps/analytics', authenticateToken, requireAdmin, (_req, res) => {
+  const { apps, logs, popupConfig } = getStoredAppsData();
+  const totalDownloads = apps.reduce((s, a) => s + (Number(a.downloadsCount) || 0), 0);
+  const totalCompletions = apps.reduce((s, a) => s + (Number(a.completionsCount) || 0), 0);
+  const totalRewardUsdPaid = logs
+    .filter((l) => l.eventType === 'completed_reward' || l.action === 'reward_claimed')
+    .reduce((s, l) => s + (Number(l.usdAwarded ?? l.rewardUsd) || 0), 0);
+  const totalSpinsGranted = logs
+    .filter((l) => l.eventType === 'completed_reward' || l.action === 'reward_claimed')
+    .reduce((s, l) => s + (Number(l.spinsAwarded ?? l.rewardSpins) || 0), 0);
+  return res.json({
+    success: true,
+    apps,
+    summary: {
+      totalApps: apps.length,
+      activeApps: apps.filter((a) => a.isActive !== false).length,
+      totalDownloads,
+      totalCompletions,
+      totalRewardUsdPaid: Number(totalRewardUsdPaid.toFixed(2)),
+      totalSpinsGranted,
+      popupEnabled: Boolean(popupConfig.enabled),
+    },
+    logs: logs.slice(0, 200),
+  });
+});
+
+app.get('/api/apps/:id/download', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { apps, logs } = getStoredAppsData();
+  const target = apps.find((a) => a.id === id && a.isActive !== false);
+  if (!target) {
+    return res.status(404).json({ error: 'Downloadable app package not found.' });
+  }
+  const caller = getAuthenticatedUser(req);
+  const ua = String(req.headers['user-agent'] || '');
+  const detectedOs = /android/i.test(ua)
+    ? 'android'
+    : /iphone|ipad|ipod/i.test(ua)
+    ? 'ios'
+    : 'pc';
+
+  const nextApps = apps.map((a) =>
+    a.id === id ? { ...a, downloadsCount: (Number(a.downloadsCount) || 0) + 1 } : a
+  );
+  const logItem = {
+    id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    appId: target.id,
+    appTitle: target.title,
+    platform: target.platform,
+    userId: caller?.id,
+    userEmail: caller?.email,
+    eventType: 'download' as const,
+    detectedOs,
+    rewardUsd: 0,
+    rewardSpins: 0,
+    timestamp: new Date().toISOString(),
+  };
+  writeServerAdminState({
+    app_releases: nextApps,
+    app_download_logs: [logItem, ...logs].slice(0, 300),
+  });
+
+  if (target.fileUrl && typeof target.fileUrl === 'string' && target.fileUrl.startsWith('/apps-files/')) {
+    const fileBase = path.basename(target.fileUrl);
+    const resolved = path.resolve(appsFilesDir, fileBase);
+    if (resolved.startsWith(path.resolve(appsFilesDir) + path.sep) && fs.existsSync(resolved)) {
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return res.download(resolved, target.fileName || fileBase);
+    }
+  }
+  if (target.externalUrl) {
+    const safeExt = sanitizeSafeHttpUrl(target.externalUrl, false);
+    if (safeExt) {
+      return res.redirect(302, safeExt);
+    }
+  }
+  return res.status(404).json({ error: 'App binary file or URL is unavailable.' });
+});
+
+app.post('/api/apps/:id/track-download', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { apps, logs } = getStoredAppsData();
+  const target = apps.find((a) => a.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'App entry not found.' });
+  }
+  const caller = getAuthenticatedUser(req);
+  const detectedOs = ['android', 'ios', 'pc'].includes(req.body?.detectedOs) ? req.body.detectedOs : 'pc';
+  const eventType = req.body?.eventType === 'popup_view' ? 'popup_view' : 'download';
+  const nextApps =
+    eventType === 'download'
+      ? apps.map((a) => (a.id === id ? { ...a, downloadsCount: (Number(a.downloadsCount) || 0) + 1 } : a))
+      : apps;
+  const logItem = {
+    id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    appId: target.id,
+    appTitle: target.title,
+    platform: target.platform,
+    userId: caller?.id,
+    userEmail: caller?.email,
+    eventType,
+    detectedOs,
+    rewardUsd: 0,
+    rewardSpins: 0,
+    timestamp: new Date().toISOString(),
+  };
+  writeServerAdminState({
+    app_releases: nextApps,
+    app_download_logs: [logItem, ...logs].slice(0, 300),
+  });
+  return res.json({ success: true, apps: nextApps });
+});
+
+app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (req, res) => {
+  if (!requireEmailVerifiedForBenefits(req, res, 'Mobile & Software App Rewards')) return;
+  const caller = (req as any).user;
+  const id = String(req.params.id || '').trim();
+  const { apps, logs } = getStoredAppsData();
+  const target = apps.find((a) => a.id === id && a.isActive !== false);
+  if (!target) {
+    return res.status(404).json({ error: 'App release not found.' });
+  }
+
+  const alreadyClaimed = logs.some(
+    (l) => l.appId === id && l.userId === caller.id && l.eventType === 'completed_reward'
+  );
+  if (alreadyClaimed) {
+    return res.status(409).json({
+      error: `Reward for "${target.title}" has already been claimed on your account.`,
+      alreadyClaimed: true,
+    });
+  }
+
+  const rewardUsd = Math.max(0, Math.min(500, Number(target.rewardUsd ?? 10)));
+  const rewardSpins = Math.max(1, Math.min(100, Math.round(Number(target.rewardSpins ?? 15))));
+
+  if (rewardUsd > 0) {
+    creditVerifiedFreeWinBalance(caller.id, rewardUsd, serverWallets);
+  }
+
+  const trackers = serverSpinSystemConfig.userTrackers || {};
+  const existingTracker = trackers[caller.id] || {
+    paidSpinsCount: 0,
+    totalWinsCount: 0,
+    freeSpinOfferWinsUsed: 0,
+    freeSpinOffersRedeemed: 0,
+    activeOfferSpinsRemaining: 0,
+    redeemedCouponCodes: [],
+    welcomeSpinsGranted: false,
+  };
+  const nextTracker = {
+    ...existingTracker,
+    freeSpinOffersRedeemed: (existingTracker.freeSpinOffersRedeemed || 0) + 1,
+    activeOfferSpinsRemaining: (existingTracker.activeOfferSpinsRemaining || 0) + rewardSpins,
+    lastReason: `app_reward_${id}`,
+  };
+  serverSpinSystemConfig.userTrackers = { ...trackers, [caller.id]: nextTracker };
+
+  const nextApps = apps.map((a) =>
+    a.id === id
+      ? {
+          ...a,
+          completionsCount: (Number(a.completionsCount) || 0) + 1,
+          totalUsdPaid: Number(((Number(a.totalUsdPaid) || 0) + rewardUsd).toFixed(2)),
+          totalSpinsGranted: (Number(a.totalSpinsGranted) || 0) + rewardSpins,
+        }
+      : a
+  );
+  const detectedOs = String(req.body?.detectedOs || 'pc').slice(0, 40);
+  const rewardLog = {
+    id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
+    appId: target.id,
+    appTitle: target.title,
+    platform: target.platform,
+    userId: caller.id,
+    userEmail: caller.email,
+    eventType: 'completed_reward' as const,
+    action: 'reward_claimed' as const,
+    deviceOs: detectedOs,
+    detectedOs,
+    rewardUsd,
+    rewardSpins,
+    usdAwarded: rewardUsd,
+    spinsAwarded: rewardSpins,
+    rewardClaimed: true,
+    timestamp: new Date().toISOString(),
+  };
+
+  serverUserNotifications.unshift({
+    id: `notif-app-reward-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    title: `🎁 App Reward Unlocked: +${rewardSpins} Free Spins & $${rewardUsd.toFixed(2)}`,
+    message: `Completed "${target.title}" engagement! $${rewardUsd.toFixed(2)} USD credited to your vault and ${rewardSpins} free promotional spins activated.`,
+    type: 'success',
+    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: caller.id,
+    targetUserEmail: caller.email || '',
+    readBy: [],
+    actionUrl: 'promotions',
+    actionLabel: 'Use Free Spins',
+  });
+  if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+  writeServerAdminState({
+    app_releases: nextApps,
+    app_download_logs: [rewardLog, ...logs].slice(0, 300),
+  });
+  persistServerGameAndCronState();
+
+  return res.json({
+    success: true,
+    rewardUsd,
+    usdAwarded: rewardUsd,
+    rewardSpins,
+    spinsAwarded: rewardSpins,
+    message: `Unlocked +$${rewardUsd.toFixed(2)} USD & +${rewardSpins} Free Spins for completing "${target.title}"!`,
+    tracker: nextTracker,
+    wallet: getOrInitServerWallet(caller.id),
+    apps: nextApps,
+  });
+});
+
+// ============================================================================
+// PARTNERS CATALOG & ENDORSEMENTS API
+// ============================================================================
+app.get('/api/partners', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const st = readServerAdminState();
+  const list =
+    Array.isArray(st.partners_catalog) && st.partners_catalog.length > 0
+      ? (st.partners_catalog as any[])
+      : DEFAULT_PARTNERS_CATALOG.map((p) => ({ ...p }));
+  const visible =
+    caller?.role === 'admin'
+      ? list
+      : list.filter((p) => p && p.enabled !== false && p.isActive !== false);
+  return res.json({ success: true, partners: visible });
+});
+
+app.post('/api/partners', authenticateToken, requireAdmin, (req, res) => {
+  const incoming = Array.isArray(req.body?.partners) ? req.body.partners : null;
+  if (!incoming) {
+    return res.status(400).json({ error: 'partners array is required.' });
+  }
+  const allowedCategories = [
+    'Crypto & Settlement',
+    'Crypto & Blockchain',
+    'Social & Media',
+    'EV & Fleet Tech',
+    'EV & Energy',
+    'Electric Vehicle Tech',
+    'Institutional Finance',
+    'Financial Institutions',
+    'Financial & Institutional',
+  ];
+  const cleanList = incoming.slice(0, 60).map((p: any, idx: number) => {
+    const portfolioUsd = Math.max(
+      0,
+      Number(p?.portfolioAllocationUsd ?? p?.portfolioInvestmentUsd ?? p?.portfolioInvestedUsd ?? 0)
+    );
+    const ratingVal = Math.min(5, Math.max(4, Number(p?.rating ?? p?.ratingStars ?? 5)));
+    const featured = p?.featuredOnHome !== false && p?.isFeatured !== false;
+    const active = p?.enabled !== false && p?.isActive !== false;
+    const since = stripControlChars(String(p?.partnershipSince || p?.partnerSince || '2025'), 24);
+    const sortOrd = Number.isFinite(Number(p?.order ?? p?.sortOrder)) ? Number(p?.order ?? p?.sortOrder) : idx + 1;
+    return {
+      id: stripControlChars(p?.id || `partner-${Date.now()}-${idx}`, 80),
+      name: stripControlChars(p?.name || 'Partner', 120),
+      shortCode: p?.shortCode ? stripControlChars(p.shortCode, 16) : undefined,
+      slug: slugifyText(String(p?.slug || p?.name || `partner-${idx}`)),
+      category: allowedCategories.includes(p?.category) ? p.category : 'Crypto & Blockchain',
+      logoType: p?.logoType ? stripControlChars(p.logoType, 32) : undefined,
+      logoKey: p?.logoKey ? stripControlChars(p.logoKey, 40) : undefined,
+      logoUrl: p?.logoUrl ? sanitizeSafeHttpUrl(p.logoUrl, true) || undefined : undefined,
+      accentColor: stripControlChars(p?.accentColor || '#ef4444', 24),
+      tagline: stripControlChars(p?.tagline || '', 180),
+      bio: stripUnsafeHtmlTags(p?.bio || '', 1200),
+      websiteUrl: p?.websiteUrl ? sanitizeSafeHttpUrl(p.websiteUrl, false) || undefined : undefined,
+      headquarters: p?.headquarters ? stripControlChars(p.headquarters, 80) : undefined,
+      portfolioAllocationUsd: portfolioUsd,
+      portfolioInvestmentUsd: portfolioUsd,
+      portfolioInvestedUsd: portfolioUsd,
+      portfolioLabel: p?.portfolioLabel ? stripControlChars(p.portfolioLabel, 120) : undefined,
+      rating: ratingVal,
+      ratingStars: ratingVal,
+      reviewHeadline: stripControlChars(p?.reviewHeadline || '', 180),
+      reviewQuote: stripUnsafeHtmlTags(p?.reviewQuote || '', 800),
+      recommendationNote: p?.recommendationNote ? stripControlChars(p.recommendationNote, 280) : undefined,
+      reviewerName: stripControlChars(p?.reviewerName || '', 120),
+      reviewerRole: stripControlChars(p?.reviewerRole || p?.reviewerTitle || '', 120),
+      reviewerTitle: stripControlChars(p?.reviewerTitle || p?.reviewerRole || '', 120),
+      reviewerAttribution: p?.reviewerAttribution ? stripControlChars(p.reviewerAttribution, 160) : undefined,
+      partnershipSince: since,
+      partnerSince: since,
+      featuredOnHome: featured,
+      isFeatured: featured,
+      enabled: active,
+      isActive: active,
+      order: sortOrd,
+      sortOrder: sortOrd,
+    };
+  });
+  writeServerAdminState({ partners_catalog: cleanList });
+  return res.json({ success: true, partners: cleanList });
+});
+
+// ============================================================================
+// CLOUDFLARE CONNECT / DISCONNECT / WRANGLER.TOML / PAGES & WORKERS DEPLOY API
+// ============================================================================
+const CLOUDFLARE_SECRET_FILE = path.join(process.cwd(), '.apex_cloudflare_secret.json');
+let runtimeCloudflareApiToken = String(process.env.CLOUDFLARE_API_TOKEN || '').trim();
+
+function loadCloudflareSecretToken(): string {
+  if (runtimeCloudflareApiToken) return runtimeCloudflareApiToken;
+  try {
+    if (fs.existsSync(CLOUDFLARE_SECRET_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CLOUDFLARE_SECRET_FILE, 'utf-8'));
+      if (parsed?.apiToken) {
+        runtimeCloudflareApiToken = String(parsed.apiToken).trim();
+      }
+    }
+  } catch {
+    // ignore secret read error
+  }
+  return runtimeCloudflareApiToken;
+}
+
+function saveCloudflareSecretToken(token: string) {
+  runtimeCloudflareApiToken = token.trim();
+  try {
+    if (!runtimeCloudflareApiToken) {
+      if (fs.existsSync(CLOUDFLARE_SECRET_FILE)) fs.unlinkSync(CLOUDFLARE_SECRET_FILE);
+    } else {
+      fs.writeFileSync(
+        CLOUDFLARE_SECRET_FILE,
+        JSON.stringify({ apiToken: runtimeCloudflareApiToken, updatedAt: new Date().toISOString() }, null, 2),
+        'utf-8'
+      );
+    }
+  } catch {
+    // non-fatal
+  }
+}
+
+function buildWranglerToml(cfg: Record<string, any>): string {
+  const projectName = slugifyText(String(cfg.projectName || 'apex-tesla-hub')) || 'apex-tesla-hub';
+  const lines = [
+    `name = "${projectName}"`,
+    `compatibility_date = "2026-01-01"`,
+    `pages_build_output_dir = "dist"`,
+  ];
+  if (cfg.accountId) {
+    lines.push(`account_id = "${String(cfg.accountId).replace(/[^a-zA-Z0-9_-]/g, '')}"`);
+  }
+  if (cfg.enableKv) {
+    lines.push('', '[[kv_namespaces]]', 'binding = "APEX_KV_CACHE"', `id = "${String(cfg.kvNamespaceId || 'REPLACE_WITH_KV_NAMESPACE_ID')}"`);
+  }
+  if (cfg.enableD1) {
+    lines.push(
+      '',
+      '[[d1_databases]]',
+      'binding = "APEX_D1_DB"',
+      `database_name = "${projectName}-d1"`,
+      `database_id = "${String(cfg.d1DatabaseId || 'REPLACE_WITH_D1_DATABASE_ID')}"`
+    );
+  }
+  if (cfg.enableR2) {
+    lines.push(
+      '',
+      '[[r2_buckets]]',
+      'binding = "APEX_MEDIA_R2"',
+      `bucket_name = "${String(cfg.r2BucketName || `${projectName}-media`)}"`
+    );
+  }
+  return lines.join('\n') + '\n';
+}
+
+function getSanitizedCloudflareConfig() {
+  const st = readServerAdminState();
+  const raw = (st.cloudflare_config || {}) as Record<string, any>;
+  const tokenPresent = Boolean(loadCloudflareSecretToken());
+  const d1 = Boolean(raw.d1Enabled ?? raw.enableD1);
+  const kv = Boolean(raw.kvEnabled ?? raw.enableKv);
+  const r2 = Boolean(raw.r2Enabled ?? raw.enableR2);
+  const deployUrl = raw.deploymentUrl || raw.lastDeployUrl || undefined;
+  const deployMsg = raw.lastDeployMessage || raw.lastError || undefined;
+  const cfg = {
+    connected: Boolean(raw.connected),
+    accountId: String(raw.accountId || ''),
+    projectName: String(raw.projectName || 'apex-tesla-hub'),
+    customDomain: String(raw.customDomain || ''),
+    deployTarget: ['pages', 'workers', 'pages_with_d1'].includes(raw.deployTarget) ? raw.deployTarget : 'pages',
+    d1Enabled: d1,
+    enableD1: d1,
+    kvEnabled: kv,
+    enableKv: kv,
+    r2Enabled: r2,
+    enableR2: r2,
+    d1DatabaseId: String(raw.d1DatabaseId || ''),
+    kvNamespaceId: String(raw.kvNamespaceId || ''),
+    r2BucketName: String(raw.r2BucketName || ''),
+    hasApiToken: tokenPresent,
+    lastDeployAt: raw.lastDeployAt || undefined,
+    lastDeployUrl: deployUrl,
+    deploymentUrl: deployUrl,
+    lastDeployStatus: raw.lastDeployStatus || 'idle',
+    lastDeployMessage: deployMsg,
+    lastError: raw.lastError || undefined,
+    updatedAt: raw.updatedAt || undefined,
+  };
+  return cfg;
+}
+
+app.get('/api/admin/cloudflare/status', authenticateToken, requireAdmin, (_req, res) => {
+  const config = getSanitizedCloudflareConfig();
+  return res.json({
+    success: true,
+    hasToken: config.hasApiToken,
+    config,
+    wranglerToml: buildWranglerToml(config),
+  });
+});
+
+app.post('/api/admin/cloudflare/connect', authenticateToken, requireAdmin, async (req, res) => {
+  const body = req.body || {};
+  const accountId = String(body.accountId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  const projectName = slugifyText(String(body.projectName || 'apex-tesla-hub')) || 'apex-tesla-hub';
+  const customDomain = stripControlChars(body.customDomain || '', 140);
+  const deployTarget = ['pages', 'workers', 'pages_with_d1'].includes(body.deployTarget) ? body.deployTarget : 'pages';
+  const apiTokenInput = typeof body.apiToken === 'string' ? body.apiToken.trim() : '';
+
+  if (apiTokenInput) {
+    saveCloudflareSecretToken(apiTokenInput);
+  }
+  const activeToken = loadCloudflareSecretToken();
+
+  let verifyNote = 'Saved Cloudflare binding metadata and wrangler.toml profile.';
+  let connected = Boolean(accountId);
+  let verifiedWithCloudflare = false;
+
+  if (activeToken) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const cfRes = await fetch('https://api.cloudflare.com/client/v4/user/tokens/verify', {
+        headers: { Authorization: `Bearer ${activeToken}` },
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const cfJson = (await cfRes.json()) as any;
+      if (cfRes.ok && cfJson?.success) {
+        connected = true;
+        verifiedWithCloudflare = true;
+        verifyNote = `Cloudflare API Token verified (${cfJson?.result?.status || 'active'}).`;
+      } else {
+        verifyNote = cfJson?.errors?.[0]?.message || 'Cloudflare rejected token verification — check token scopes (Pages:Edit, Workers:Edit, D1:Edit).';
+      }
+    } catch (err: any) {
+      verifyNote = `Saved profile; live Cloudflare API reachability check returned: ${err?.message || 'network unavailable'}.`;
+    }
+  }
+
+  const d1 = Boolean(body.d1Enabled ?? body.enableD1);
+  const kv = Boolean(body.kvEnabled ?? body.enableKv);
+  const r2 = Boolean(body.r2Enabled ?? body.enableR2);
+  const nextRaw = {
+    connected,
+    accountId,
+    projectName,
+    customDomain,
+    deployTarget,
+    d1Enabled: d1,
+    enableD1: d1,
+    kvEnabled: kv,
+    enableKv: kv,
+    r2Enabled: r2,
+    enableR2: r2,
+    d1DatabaseId: stripControlChars(body.d1DatabaseId || '', 80),
+    kvNamespaceId: stripControlChars(body.kvNamespaceId || '', 80),
+    r2BucketName: stripControlChars(body.r2BucketName || '', 80),
+    lastDeployStatus: connected ? 'idle' : 'error',
+    lastDeployMessage: verifyNote,
+    lastError: connected ? undefined : verifyNote,
+    updatedAt: new Date().toISOString(),
+  };
+
+  writeServerAdminState({ cloudflare_config: nextRaw });
+  const sanitized = getSanitizedCloudflareConfig();
+  return res.json({
+    success: true,
+    hasToken: sanitized.hasApiToken,
+    verifiedWithCloudflare,
+    message: verifyNote,
+    config: sanitized,
+    wranglerToml: buildWranglerToml(sanitized),
+  });
+});
+
+app.post('/api/admin/cloudflare/disconnect', authenticateToken, requireAdmin, (_req, res) => {
+  saveCloudflareSecretToken('');
+  writeServerAdminState({
+    cloudflare_config: {
+      connected: false,
+      accountId: '',
+      projectName: 'apex-tesla-hub',
+      customDomain: '',
+      deployTarget: 'pages',
+      d1Enabled: false,
+      enableD1: false,
+      kvEnabled: false,
+      enableKv: false,
+      r2Enabled: false,
+      enableR2: false,
+      lastDeployStatus: 'idle',
+      lastDeployMessage: 'Disconnected from Cloudflare.',
+      updatedAt: new Date().toISOString(),
+    },
+  });
+  const config = getSanitizedCloudflareConfig();
+  return res.json({
+    success: true,
+    hasToken: false,
+    message: 'Cloudflare integration disconnected and API token purged from server.',
+    config,
+    wranglerToml: buildWranglerToml(config),
+  });
+});
+
+app.post('/api/admin/cloudflare/deploy', authenticateToken, requireAdmin, async (_req, res) => {
+  const current = getSanitizedCloudflareConfig();
+  const token = loadCloudflareSecretToken();
+  const wranglerToml = buildWranglerToml(current);
+  try {
+    fs.writeFileSync(path.join(process.cwd(), 'wrangler.toml'), wranglerToml, 'utf-8');
+  } catch {
+    // non-fatal on read-only fs
+  }
+
+  if (!current.accountId || !token) {
+    const msg =
+      'wrangler.toml written cleanly. Provide Cloudflare Account ID + API Token to verify live project deployment, or run `npx wrangler pages deploy dist`.';
+    const updatedRaw = {
+      ...current,
+      lastDeployStatus: 'error',
+      lastDeployMessage: msg,
+      lastError: msg,
+      updatedAt: new Date().toISOString(),
+    };
+    writeServerAdminState({ cloudflare_config: updatedRaw });
+    return res.json({
+      success: true,
+      hasToken: Boolean(token),
+      mode: 'cli_manifest_ready',
+      message: msg,
+      config: getSanitizedCloudflareConfig(),
+      wranglerToml,
+    });
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    const cfProjUrl = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(current.accountId)}/pages/projects/${encodeURIComponent(current.projectName)}`;
+    const projRes = await fetch(cfProjUrl, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    const projJson = (await projRes.json()) as any;
+    const pagesDomain = projJson?.result?.subdomain || `${current.projectName}.pages.dev`;
+    const deployUrl = current.customDomain
+      ? `https://${current.customDomain.replace(/^https?:\/\//i, '')}`
+      : `https://${pagesDomain}`;
+
+    const apiErr = projRes.ok
+      ? undefined
+      : projJson?.errors?.[0]?.message ||
+        'Cloudflare Pages project not found — create project in Cloudflare Dashboard or run npx wrangler pages deploy dist.';
+    const msg = projRes.ok
+      ? `wrangler.toml synced and Cloudflare Pages target "${current.projectName}" verified (${deployUrl}). Push static dist/ via Wrangler CLI or GitHub integration to publish updates.`
+      : `wrangler.toml ready. Cloudflare API note: ${apiErr}`;
+
+    const nextRaw = {
+      ...current,
+      connected: true,
+      lastDeployAt: new Date().toISOString(),
+      lastDeployUrl: deployUrl,
+      deploymentUrl: deployUrl,
+      lastDeployStatus: projRes.ok ? 'success' : 'error',
+      lastDeployMessage: msg,
+      lastError: apiErr,
+      updatedAt: new Date().toISOString(),
+    };
+    writeServerAdminState({ cloudflare_config: nextRaw });
+    return res.json({
+      success: true,
+      hasToken: true,
+      deploymentUrl: deployUrl,
+      mode: projRes.ok ? 'cloudflare_connected_verified' : 'cli_manifest_ready',
+      message: msg,
+      config: getSanitizedCloudflareConfig(),
+      wranglerToml,
+    });
+  } catch (err: any) {
+    const msg = `wrangler.toml written. Network check failed: ${err?.message || 'offline'}`;
+    const nextRaw = {
+      ...current,
+      lastDeployAt: new Date().toISOString(),
+      lastDeployStatus: 'error',
+      lastDeployMessage: msg,
+      lastError: msg,
+      updatedAt: new Date().toISOString(),
+    };
+    writeServerAdminState({ cloudflare_config: nextRaw });
+    return res.json({
+      success: true,
+      hasToken: true,
+      mode: 'cli_manifest_ready',
+      message: msg,
+      config: getSanitizedCloudflareConfig(),
+      wranglerToml,
+    });
+  }
+});
+
 // Background InsideEVs Auto-Blog Scheduler (ticks every 60s; hydrates initial Tesla wire on empty state)
 setTimeout(() => {
   const { config, posts } = getStoredAutoBlogState();
@@ -9727,17 +10783,35 @@ setInterval(() => {
 }, 60000);
 
 async function initServerMongoPersistence(): Promise<void> {
+  const applyStartupBlogNormalization = (list: any[]) => {
+    const cleanedAttribution = list.map((p: any) =>
+      p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
+        ? { ...p, content: stripOriginalSourceAttributionLabel(p.content) }
+        : p
+    );
+    let changed = cleanedAttribution.some((p: any, idx: number) => p !== list[idx]);
+    const linked = cleanedAttribution.map((post: any) => {
+      if (!post || typeof post.content !== 'string') return post;
+      const existingCount = (post.content.match(/\/\?tab=blog&post=[a-zA-Z0-9_-]+/g) || []).length;
+      if (existingCount >= 2) return post;
+      const updatedBody = injectRelatedInternalLinks(post.content, post, cleanedAttribution, 2);
+      if (updatedBody !== post.content) {
+        changed = true;
+        return { ...post, content: updatedBody };
+      }
+      return post;
+    });
+    return { posts: linked, changed };
+  };
+
   try {
     const authRes = await initAuthMongoStorage();
     const mongoState = await loadFullStateFromMongo();
     if (mongoState) {
       const merged = { ...readServerAdminState(), ...mongoState };
       if (Array.isArray(merged.blog_posts)) {
-        merged.blog_posts = merged.blog_posts.map((p: any) =>
-          p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
-            ? { ...p, content: stripOriginalSourceAttributionLabel(p.content) }
-            : p
-        );
+        const normalized = applyStartupBlogNormalization(merged.blog_posts);
+        merged.blog_posts = normalized.posts;
       }
       serverAdminStateMemoryCache = merged;
       try {
@@ -9762,13 +10836,9 @@ async function initServerMongoPersistence(): Promise<void> {
       const localState = readServerAdminState();
       const rawLocalPosts = localState.blog_posts;
       if (Array.isArray(rawLocalPosts)) {
-        const cleaned = rawLocalPosts.map((p: any) =>
-          p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
-            ? { ...p, content: stripOriginalSourceAttributionLabel(p.content) }
-            : p
-        );
-        if (cleaned.some((p: any, idx: number) => p !== rawLocalPosts[idx])) {
-          writeServerAdminState({ blog_posts: cleaned });
+        const normalized = applyStartupBlogNormalization(rawLocalPosts);
+        if (normalized.changed) {
+          writeServerAdminState({ blog_posts: normalized.posts });
         }
       }
       if (isMongoConnected()) {
@@ -9809,6 +10879,11 @@ async function startServer() {
       return res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
     }
     next(err);
+  });
+
+  // Never serve SPA index.html for unknown /api/* routes
+  app.use('/api', (_req, res) => {
+    return res.status(404).json({ error: 'API endpoint not found.' });
   });
 
   if (!isProd) {

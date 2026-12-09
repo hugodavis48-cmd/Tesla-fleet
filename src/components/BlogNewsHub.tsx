@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 import { BlogCategory, BlogContentImage, BlogPost, SocialSharePlatformId } from '../types';
@@ -58,9 +58,13 @@ const formatCentsLabel = (cents: number): string => {
   return `${clean}¢ ($${(clean / 100).toFixed(2)})`;
 };
 
-const renderInlineRichText = (text: string, isLight: boolean): React.ReactNode[] => {
+const renderInlineRichText = (
+  text: string,
+  isLight: boolean,
+  onNavigatePostSlug?: (slug: string) => void
+): React.ReactNode[] => {
   const nodes: React.ReactNode[] = [];
-  const tokenRegex = /(\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*)/g;
+  const tokenRegex = /(\[([^\]]+)\]\(((?:https?:\/\/|\/\?tab=blog&post=)[^\s)]+)\)|\*\*([^*]+)\*\*)/g;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   let partKey = 0;
@@ -70,18 +74,34 @@ const renderInlineRichText = (text: string, isLight: boolean): React.ReactNode[]
       nodes.push(text.slice(lastIdx, match.index));
     }
     if (match[2] && match[3]) {
-      nodes.push(
-        <a
-          key={`lnk-${partKey++}`}
-          href={sanitizeDisplayUrl(match[3], '#')}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-red-500 hover:text-red-400 underline underline-offset-2 decoration-red-500/40 transition"
-        >
-          <span>{match[2]}</span>
-          <ExternalLink className="w-2.5 h-2.5 inline shrink-0" />
-        </a>
-      );
+      const targetHref = match[3];
+      const internalMatch = targetHref.match(/^\/\?tab=blog&post=([a-zA-Z0-9_-]+)/);
+      if (internalMatch && onNavigatePostSlug) {
+        const targetSlug = internalMatch[1];
+        nodes.push(
+          <button
+            key={`ilnk-${partKey++}`}
+            type="button"
+            onClick={() => onNavigatePostSlug(targetSlug)}
+            className="inline font-semibold text-red-500 hover:text-red-400 underline underline-offset-2 decoration-red-500/40 transition cursor-pointer text-left"
+          >
+            {match[2]}
+          </button>
+        );
+      } else {
+        nodes.push(
+          <a
+            key={`lnk-${partKey++}`}
+            href={sanitizeDisplayUrl(targetHref, '#')}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 text-[11px] font-medium text-red-500 hover:text-red-400 underline underline-offset-2 decoration-red-500/40 transition"
+          >
+            <span>{match[2]}</span>
+            <ExternalLink className="w-2.5 h-2.5 inline shrink-0" />
+          </a>
+        );
+      }
     } else if (match[4]) {
       nodes.push(
         <strong key={`bld-${partKey++}`} className={isLight ? 'font-bold text-slate-900' : 'font-bold text-white'}>
@@ -158,7 +178,8 @@ const renderArticleBody = (
   content: string,
   isLight: boolean,
   contentImages: BlogContentImage[] = [],
-  onOpenContentImage?: (contentImageIndex: number) => void
+  onOpenContentImage?: (contentImageIndex: number) => void,
+  onNavigatePostSlug?: (slug: string) => void
 ) => {
   const sanitizedContent = (content || '')
     .replace(/(?:^|\r?\n)[ \t]*(?:#{1,6}[ \t]+|[*-][ \t]+)?Original Source Attribution[ \t]*:?[ \t]*(?=\r?\n|$)/gi, '')
@@ -209,7 +230,7 @@ const renderArticleBody = (
             }`}
           >
             {lines.map((line, lIdx) => (
-              <li key={lIdx}>{renderInlineRichText(line.trim().replace(/^[-*]\s+/, ''), isLight)}</li>
+              <li key={lIdx}>{renderInlineRichText(line.trim().replace(/^[-*]\s+/, ''), isLight, onNavigatePostSlug)}</li>
             ))}
           </ul>
         );
@@ -221,7 +242,7 @@ const renderArticleBody = (
               isLight ? 'text-slate-700' : 'text-zinc-300'
             }`}
           >
-            {renderInlineRichText(trimmed, isLight)}
+            {renderInlineRichText(trimmed, isLight, onNavigatePostSlug)}
           </p>
         );
       }
@@ -367,22 +388,39 @@ export const BlogNewsHub: React.FC = () => {
     currentUser && activePost && userReadPostDates[`${currentUser.id}::${activePost.id}`] === todayKey
   );
 
-  // Reading dwell timer inside open article
+  const claimedPostAttemptRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    claimedPostAttemptRef.current = null;
+  }, [activePost?.id, currentUser?.id]);
+
+  // Reading dwell timer inside open article (pure state updater; reward triggers in effect below)
   useEffect(() => {
     if (!activePost || !currentUser || !engagementRewardConfig.enabled || hasClaimedReadToday) return;
     const minDwell = Math.max(5, engagementRewardConfig.readMinDwellSeconds || 20);
     const interval = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-      setReadElapsedSec((prev) => {
-        const next = prev + 1;
-        if (next === minDwell) {
-          claimBlogReadReward(activePost.id);
-        }
-        return Math.min(minDwell, next);
-      });
+      setReadElapsedSec((prev) => Math.min(minDwell, prev + 1));
     }, 1000);
     return () => window.clearInterval(interval);
   }, [activePost?.id, currentUser?.id, engagementRewardConfig.enabled, engagementRewardConfig.readMinDwellSeconds, hasClaimedReadToday]);
+
+  useEffect(() => {
+    if (!activePost || !currentUser || !engagementRewardConfig.enabled || hasClaimedReadToday) return;
+    const minDwell = Math.max(5, engagementRewardConfig.readMinDwellSeconds || 20);
+    if (readElapsedSec >= minDwell && claimedPostAttemptRef.current !== activePost.id) {
+      claimedPostAttemptRef.current = activePost.id;
+      claimBlogReadReward(activePost.id);
+    }
+  }, [
+    readElapsedSec,
+    activePost?.id,
+    currentUser?.id,
+    engagementRewardConfig.enabled,
+    engagementRewardConfig.readMinDwellSeconds,
+    hasClaimedReadToday,
+    claimBlogReadReward,
+  ]);
 
   const tierLabel = currentUser?.tier || 'Standard';
   const tierMultiplier = getUserTierMultiplier(tierLabel);
@@ -901,7 +939,11 @@ export const BlogNewsHub: React.FC = () => {
                     activePost.contentImages || [],
                     blogLightboxEnabled
                       ? (imgIdx) => openBlogLightbox(buildPostGallery(activePost), imgIdx + 1)
-                      : undefined
+                      : undefined,
+                    (slug) => {
+                      setActiveBlogPostSlug(slug);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }
                   )}
                 </div>
 

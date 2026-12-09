@@ -90,6 +90,8 @@ export interface StoredUser {
   themePreference?: 'dark' | 'light' | 'blue';
   emailVerified?: boolean;
   emailVerifiedAt?: string;
+  emailVerificationWaivedByAdmin?: boolean;
+  verificationOverrideByAdminEmail?: string;
   verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy';
   verificationCodeHash?: string;
   verificationCodeExpiresAt?: number;
@@ -105,9 +107,12 @@ export interface StoredUser {
 export interface AuthSecurityConfig {
   requireEmailVerificationForNewUsers: boolean;
   requireEmailVerificationForExistingUsers: boolean;
+  requireEmailVerifyForRewards: boolean;
   maxPasswordAttempts: number;
   lockoutMinutes: number;
   verificationCodeTtlMinutes: number;
+  sessionTimeoutMinutes: number;
+  sessionIdleTimeoutMinutes: number;
   passwordResetEnabled: boolean;
   passwordResetMaxAttempts: number;
   updatedAt?: string;
@@ -115,11 +120,14 @@ export interface AuthSecurityConfig {
 }
 
 let authSecurityConfig: AuthSecurityConfig = {
-  requireEmailVerificationForNewUsers: true,
+  requireEmailVerificationForNewUsers: false,
   requireEmailVerificationForExistingUsers: false,
+  requireEmailVerifyForRewards: true,
   maxPasswordAttempts: 5,
   lockoutMinutes: 15,
-  verificationCodeTtlMinutes: 15,
+  verificationCodeTtlMinutes: 20,
+  sessionTimeoutMinutes: 1440,
+  sessionIdleTimeoutMinutes: 120,
   passwordResetEnabled: true,
   passwordResetMaxAttempts: 5,
   updatedAt: new Date().toISOString(),
@@ -128,6 +136,26 @@ let authSecurityConfig: AuthSecurityConfig = {
 
 export function getAuthSecurityConfig(): AuthSecurityConfig {
   return { ...authSecurityConfig };
+}
+
+export function getSessionMaxAgeSeconds(): number {
+  const mins = Math.max(15, Math.min(43200, Math.round(Number(authSecurityConfig.sessionTimeoutMinutes) || 1440)));
+  return mins * 60;
+}
+
+export function computeSessionExpiryIso(): string {
+  return new Date(Date.now() + getSessionMaxAgeSeconds() * 1000).toISOString();
+}
+
+export function isUserEmailVerifiedForBenefits(user: StoredUser | null | undefined): boolean {
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  if (!authSecurityConfig.requireEmailVerifyForRewards) return true;
+  if (user.emailVerified === true) return true;
+  if (user.emailVerified === undefined && !authSecurityConfig.requireEmailVerificationForExistingUsers) return true;
+  if (user.emailVerificationWaivedByAdmin === true) return true;
+  if (user.verificationSource === 'google_oauth' || user.verificationSource === 'admin_manual') return true;
+  return false;
 }
 
 export function updateAuthSecurityConfig(
@@ -143,6 +171,10 @@ export function updateAuthSecurityConfig(
       typeof patch.requireEmailVerificationForExistingUsers === 'boolean'
         ? patch.requireEmailVerificationForExistingUsers
         : authSecurityConfig.requireEmailVerificationForExistingUsers,
+    requireEmailVerifyForRewards:
+      typeof patch.requireEmailVerifyForRewards === 'boolean'
+        ? patch.requireEmailVerifyForRewards
+        : authSecurityConfig.requireEmailVerifyForRewards,
     maxPasswordAttempts: Math.max(
       3,
       Math.min(15, Math.round(Number(patch.maxPasswordAttempts ?? authSecurityConfig.maxPasswordAttempts) || 5))
@@ -153,7 +185,15 @@ export function updateAuthSecurityConfig(
     ),
     verificationCodeTtlMinutes: Math.max(
       5,
-      Math.min(60, Math.round(Number(patch.verificationCodeTtlMinutes ?? authSecurityConfig.verificationCodeTtlMinutes) || 15))
+      Math.min(60, Math.round(Number(patch.verificationCodeTtlMinutes ?? authSecurityConfig.verificationCodeTtlMinutes) || 20))
+    ),
+    sessionTimeoutMinutes: Math.max(
+      15,
+      Math.min(43200, Math.round(Number(patch.sessionTimeoutMinutes ?? authSecurityConfig.sessionTimeoutMinutes) || 1440))
+    ),
+    sessionIdleTimeoutMinutes: Math.max(
+      10,
+      Math.min(1440, Math.round(Number(patch.sessionIdleTimeoutMinutes ?? authSecurityConfig.sessionIdleTimeoutMinutes) || 120))
     ),
     passwordResetEnabled:
       typeof patch.passwordResetEnabled === 'boolean'
@@ -181,6 +221,13 @@ let welcomeReferralHook: WelcomeReferralHook | null = null;
 
 export function registerWelcomeReferralHook(hook: WelcomeReferralHook) {
   welcomeReferralHook = hook;
+}
+
+type PostSignupSpinsHook = (params: { userId: string; email: string; referredBy?: string }) => void;
+let postSignupSpinsHook: PostSignupSpinsHook | null = null;
+
+export function registerPostSignupSpinsHook(hook: PostSignupSpinsHook) {
+  postSignupSpinsHook = hook;
 }
 
 type AuthStateChangeHook = () => void;
@@ -408,6 +455,8 @@ export function sanitizeUser(user: StoredUser, activeSessionToken?: string) {
     pinSet: Boolean(user.pinSet || pin),
     accountStatus: user.accountStatus || 'active',
     emailVerified: user.emailVerified !== undefined ? Boolean(user.emailVerified) : true,
+    emailVerificationWaivedByAdmin: Boolean(user.emailVerificationWaivedByAdmin),
+    verificationOverrideByAdminEmail: user.verificationOverrideByAdminEmail,
     verificationSource: user.verificationSource || 'legacy',
     activeSession: activeSession
       ? {
@@ -454,6 +503,9 @@ function seedInitialUsers() {
       pinSet: true,
       memberSince: 'March 2024',
       tier: 'Plaid Member',
+      accountStatus: 'active',
+      emailVerified: true,
+      verificationSource: 'legacy',
       referralCode: 'APEX-ALEX-99',
       referralEarningsUsd: 350.0,
       referralCount: 3,
@@ -696,12 +748,26 @@ export async function initAuthMongoStorage() {
   return result;
 }
 
+function isSessionExpiredOrIdle(session: ServerSession): { invalid: boolean; reason?: string } {
+  const now = Date.now();
+  if (new Date(session.expiresAt).getTime() <= now) {
+    return { invalid: true, reason: 'Session has expired. Please sign in again.' };
+  }
+  const idleMinutes = Math.max(10, Number(authSecurityConfig.sessionIdleTimeoutMinutes) || 120);
+  const lastActiveMs = new Date(session.lastActive || session.loginAt).getTime();
+  if (Number.isFinite(lastActiveMs) && now - lastActiveMs > idleMinutes * 60 * 1000) {
+    return { invalid: true, reason: `Session timed out after ${idleMinutes} minutes of inactivity.` };
+  }
+  return { invalid: false };
+}
+
 export function getAuthenticatedUser(req: Request): StoredUser | null {
   const token = extractSessionTokenFromRequest(req);
   if (!token) return null;
   const session = sessionsDatabase.get(token);
   if (!session || session.status !== 'active') return null;
-  if (new Date(session.expiresAt).getTime() < Date.now()) {
+  const check = isSessionExpiredOrIdle(session);
+  if (check.invalid) {
     session.status = 'expired';
     void upsertSessionInMongo(session);
     return null;
@@ -727,10 +793,12 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
     return res.status(401).json({ error: 'Session has been revoked or terminated.' });
   }
 
-  if (new Date(session.expiresAt).getTime() < Date.now()) {
+  const check = isSessionExpiredOrIdle(session);
+  if (check.invalid) {
     session.status = 'expired';
     void upsertSessionInMongo(session);
-    return res.status(401).json({ error: 'Session has expired. Please sign in again.' });
+    clearSessionCookie(req, res);
+    return res.status(401).json({ error: check.reason || 'Session has expired. Please sign in again.', code: 'SESSION_EXPIRED' });
   }
 
   // Find user
@@ -740,6 +808,7 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   }
   if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
     session.status = 'revoked';
+    clearSessionCookie(req, res);
     return res.status(403).json({ error: `Account is currently ${user.accountStatus}. Contact Apex Support.` });
   }
 
@@ -846,7 +915,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
     const userAvatar = verifiedSignupAvatars[Math.floor(Math.random() * verifiedSignupAvatars.length)];
 
     const verificationOtp = generateSixDigitOtp();
-    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 20;
     const newUserId = `usr-${Date.now()}`;
 
     const newUser: StoredUser = {
@@ -882,26 +951,34 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
     };
 
     usersDatabase.set(normalizedEmail, newUser);
+    // Automatically credit new user welcome free spins (10 + referred bonus) on registration
+    try {
+      postSignupSpinsHook?.({ userId: newUser.id, email: newUser.email, referredBy: newUser.referredBy });
+    } catch {
+      // non-fatal spin init
+    }
     persistAuthStore();
     void upsertUserInMongo(newUser);
 
-    // Send 6-digit verification email strictly via Users Management & OTP Verification SMTP
-    let verificationMailStatus: string = 'queued';
+    // Dispatch verification OTP email when verification is mandatory during signup; otherwise user can request OTP anytime via mini popup or Dashboard
+    let verificationMailStatus: string = 'deferred';
     let verificationMailHost = '';
-    try {
-      const otpMailRes = await sendEmailVerificationCodeEmail({
-        email: newUser.email,
-        name: newUser.name,
-        code: verificationOtp,
-        ttlMinutes,
-      });
-      verificationMailStatus = otpMailRes.status;
-      verificationMailHost = otpMailRes.host;
-    } catch (otpMailErr) {
-      console.warn('[Signup OTP Mailer] Failed to dispatch verification code:', otpMailErr);
+    if (authSecurityConfig.requireEmailVerificationForNewUsers) {
+      try {
+        const otpMailRes = await sendEmailVerificationCodeEmail({
+          email: newUser.email,
+          name: newUser.name,
+          code: verificationOtp,
+          ttlMinutes,
+        });
+        verificationMailStatus = otpMailRes.status;
+        verificationMailHost = otpMailRes.host;
+      } catch (otpMailErr) {
+        console.warn('[Signup OTP Mailer] Failed to dispatch verification code:', otpMailErr);
+      }
     }
 
-    // If Admin requires email verification for new users, pause session issuance until OTP code confirmed
+    // If Admin explicitly switches mandatory pre-login verification ON, pause session until OTP code confirmed
     if (authSecurityConfig.requireEmailVerificationForNewUsers) {
       return res.status(201).json({
         success: true,
@@ -915,11 +992,11 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
         message:
           verificationMailStatus === 'delivered'
             ? `Account created! Enter the 6-digit verification code sent to ${newUser.email} via Users Management SMTP to activate your dashboard.`
-            : `Account created! Verification OTP for ${newUser.email} is queued (configure Users Management SMTP credentials in Admin → Email & SMTP for live delivery).`,
+            : `Account created! Verification OTP for ${newUser.email} is queued (expires in ${ttlMinutes} minutes).`,
       });
     }
 
-    // Verification for new signups is currently turned OFF by Admin — establish session immediately
+    // Default flow: Email verification during signup is NOT mandatory — establish session immediately & grant welcome spins
     const token = generateToken();
     const userAgent = req.headers['user-agent'] || 'Web Browser';
     const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
@@ -931,7 +1008,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
       device: userAgent.includes('Mobile') ? 'Mobile Device' : 'Desktop Browser',
       ip: clientIp.replace('::ffff:', ''),
       loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      expiresAt: computeSessionExpiryIso(),
       lastActive: new Date().toISOString(),
       status: 'active',
     };
@@ -943,7 +1020,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
     }
     persistAuthStore();
     void upsertSessionInMongo(session);
-    setSessionCookie(req, res, token);
+    setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     let emailNotificationStatus: string = verificationMailStatus;
     try {
@@ -1024,9 +1101,13 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
     }
 
     if (Date.now() > user.verificationCodeExpiresAt) {
+      user.verificationCodeHash = undefined;
+      user.verificationCodeExpiresAt = undefined;
+      persistAuthStore();
       return res.status(400).json({
-        error: 'This verification code has expired. Click Resend Code to generate a new 6-digit code.',
+        error: `This verification code has expired (${authSecurityConfig.verificationCodeTtlMinutes || 20} min limit). Request a new OTP code and try again.`,
         code: 'OTP_EXPIRED',
+        expired: true,
       });
     }
 
@@ -1042,8 +1123,9 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
       persistAuthStore();
       return res.status(400).json({
         error: fail.lockedNow
-          ? 'Too many incorrect verification codes. Request a new code after cooldown.'
-          : `Incorrect verification code. ${fail.attemptsRemaining} attempt(s) remaining.`,
+          ? 'Verification failed — maximum attempts reached. Please request a new OTP code to try again.'
+          : `Incorrect OTP verification code. ${fail.attemptsRemaining} attempt(s) remaining or request a new OTP code.`,
+        code: 'OTP_INVALID',
         attemptsRemaining: fail.attemptsRemaining,
       });
     }
@@ -1067,25 +1149,32 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
       welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
     }
 
-    const token = generateToken();
-    const userAgent = String(req.headers['user-agent'] || 'Web Browser');
-    const session: ServerSession = {
-      id: `sess-${Date.now()}`,
-      token,
-      userId: user.id,
-      device: userAgent.includes('Mobile') ? 'Mobile Browser' : 'Desktop Device',
-      ip: clientIp,
-      loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      lastActive: new Date().toISOString(),
-      status: 'active',
-    };
+    const existingAuthUser = getAuthenticatedUser(req);
+    const existingToken = extractSessionTokenFromRequest(req);
+    let activeToken = existingToken && existingAuthUser?.id === user.id ? existingToken : '';
+    let session = activeToken ? sessionsDatabase.get(activeToken) : undefined;
 
-    sessionsDatabase.set(token, session);
+    if (!session || session.status !== 'active') {
+      activeToken = generateToken();
+      const userAgent = String(req.headers['user-agent'] || 'Web Browser');
+      session = {
+        id: `sess-${Date.now()}`,
+        token: activeToken,
+        userId: user.id,
+        device: userAgent.includes('Mobile') ? 'Mobile Browser' : 'Desktop Device',
+        ip: clientIp,
+        loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+        expiresAt: computeSessionExpiryIso(),
+        lastActive: new Date().toISOString(),
+        status: 'active',
+      };
+      sessionsDatabase.set(activeToken, session);
+      setSessionCookie(req, res, activeToken, getSessionMaxAgeSeconds());
+    }
+
     persistAuthStore();
     void upsertUserInMongo(user);
     void upsertSessionInMongo(session);
-    setSessionCookie(req, res, token);
 
     try {
       await sendRegistrationNotificationEmail({
@@ -1102,9 +1191,9 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
 
     return res.json({
       success: true,
-      message: `Email verified! Welcome to Apex Tesla Hub, ${user.name}.`,
-      token,
-      user: sanitizeUser(user, token),
+      message: `Email verification succeeded! All platform rewards, downloads, tracking, and withdrawal privileges are now unlocked for ${user.name}.`,
+      token: activeToken,
+      user: sanitizeUser(user, activeToken),
       session: {
         id: session.id,
         device: session.device,
@@ -1119,7 +1208,7 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
   }
 });
 
-// 1A-RESEND: RESEND EMAIL VERIFICATION CODE (with 45s cooldown)
+// 1A-RESEND: RESEND EMAIL VERIFICATION CODE (with 45s cooldown & 20-minute OTP TTL)
 authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, res: Response) => {
   try {
     const authedUser = getAuthenticatedUser(req);
@@ -1145,11 +1234,12 @@ authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, r
     }
 
     const otp = generateSixDigitOtp();
-    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 20;
     user.verificationCodeHash = hashOneTimeCode(otp, user.id);
     user.verificationCodeExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
     user.verificationCodeAttempts = 0;
     user.verificationLastSentAt = Date.now();
+    failedOtpByEmail.delete(`verify:${emailRaw}`);
     persistAuthStore();
     void upsertUserInMongo(user);
 
@@ -1162,13 +1252,14 @@ authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, r
 
     return res.json({
       success: true,
+      ttlMinutes,
       emailNotificationStatus: mailRes.status,
       smtpChannel: 'users_otp',
       smtpHost: mailRes.host,
       message:
         mailRes.status === 'delivered'
-          ? `A new 6-digit verification code has been emailed to ${user.email} via Users Management SMTP.`
-          : `A new 6-digit verification code for ${user.email} was queued (configure live Users Management SMTP in Admin → Email & SMTP).`,
+          ? `A 6-digit OTP (expires in ${ttlMinutes} minutes) was emailed to ${user.email}.`
+          : `A 6-digit OTP (expires in ${ttlMinutes} minutes) was generated for ${user.email}. Check SMTP settings if not received.`,
     });
   } catch (err) {
     console.error('Error resending verification code:', err);
@@ -1280,6 +1371,11 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
         verificationSource: 'google_oauth',
       };
       usersDatabase.set(normalizedEmail, user);
+      try {
+        postSignupSpinsHook?.({ userId: user.id, email: user.email, referredBy: user.referredBy });
+      } catch {
+        // non-fatal
+      }
     } else {
       if (googleAccount.photoUrl && !user.avatar) {
         user.avatar = googleAccount.photoUrl;
@@ -1302,7 +1398,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
       device: userAgent.includes('Mobile') ? 'Mobile Browser (Google OAuth)' : 'Desktop Browser (Google OAuth)',
       ip: clientIp.replace('::ffff:', ''),
       loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      expiresAt: computeSessionExpiryIso(),
       lastActive: new Date().toISOString(),
       status: 'active',
     };
@@ -1315,7 +1411,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
     persistAuthStore();
     void upsertUserInMongo(user);
     void upsertSessionInMongo(session);
-    setSessionCookie(req, res, token);
+    setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     let emailNotificationStatus: string | undefined;
     if (isNewUser) {
@@ -1375,7 +1471,7 @@ authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response
     device: userAgent.includes('Mobile') ? 'Mobile Browser (Demo)' : 'Desktop Browser (Demo)',
     ip: clientIp,
     loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    expiresAt: computeSessionExpiryIso(),
     lastActive: new Date().toISOString(),
     status: 'active',
   };
@@ -1383,7 +1479,7 @@ authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response
   sessionsDatabase.set(token, session);
   persistAuthStore();
   void upsertSessionInMongo(session);
-  setSessionCookie(req, res, token);
+  setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
   return res.json({
     success: true,
@@ -1508,7 +1604,7 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
         Boolean(user.verificationCodeExpiresAt && user.verificationCodeExpiresAt > Date.now());
       if (!hasValidCode) {
         const otp = generateSixDigitOtp();
-        const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+        const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 20;
         user.verificationCodeHash = hashOneTimeCode(otp, user.id);
         user.verificationCodeExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
         user.verificationCodeAttempts = 0;
@@ -1546,7 +1642,7 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
       device: userAgent.includes('Mobile') ? 'Mobile Browser' : 'Desktop Device',
       ip: clientIp,
       loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      expiresAt: computeSessionExpiryIso(),
       lastActive: new Date().toISOString(),
       status: 'active',
     };
@@ -1554,7 +1650,7 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
     sessionsDatabase.set(token, session);
     persistAuthStore();
     void upsertSessionInMongo(session);
-    setSessionCookie(req, res, token);
+    setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     return res.json({
       success: true,
@@ -1622,7 +1718,7 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
     device: userAgent.includes('Mobile') ? 'Mobile Admin Console' : 'Desktop Admin Console',
     ip: clientIp,
     loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-    expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+    expiresAt: computeSessionExpiryIso(),
     lastActive: new Date().toISOString(),
     status: 'active',
   };
@@ -1631,7 +1727,7 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
   persistAuthStore();
   void upsertUserInMongo(rootAdmin);
   void upsertSessionInMongo(session);
-  setSessionCookie(req, res, token);
+  setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
   return res.json({
     success: true,
@@ -1747,7 +1843,7 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
       device: userAgent.includes('Mobile') ? 'Mobile Admin Console' : 'Desktop Admin Console',
       ip: clientIp,
       loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
-      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      expiresAt: computeSessionExpiryIso(),
       lastActive: new Date().toISOString(),
       status: 'active',
     };
@@ -1755,7 +1851,7 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
     sessionsDatabase.set(token, session);
     persistAuthStore();
     void upsertSessionInMongo(session);
-    setSessionCookie(req, res, token);
+    setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     return res.json({
       success: true,
@@ -1962,7 +2058,7 @@ authRouter.post('/password-reset/request', authBurstLimiter, async (req: Request
     }
 
     const resetCode = generateSixDigitOtp();
-    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 20;
     user.passwordResetCodeHash = hashOneTimeCode(resetCode, user.id);
     user.passwordResetExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
     user.passwordResetAttempts = 0;
@@ -2132,10 +2228,19 @@ authRouter.get(
         lockedAccounts.push({ key, retryAfterSec: Math.ceil((rec.lockedUntil - now) / 1000) });
       }
     });
-    const usersVerificationMap: Record<string, { emailVerified: boolean; verificationSource?: string; accountStatus?: string }> = {};
+    const usersVerificationMap: Record<
+      string,
+      {
+        emailVerified: boolean;
+        emailVerificationWaivedByAdmin: boolean;
+        verificationSource?: string;
+        accountStatus?: string;
+      }
+    > = {};
     usersDatabase.forEach((u) => {
       const entry = {
         emailVerified: u.emailVerified !== undefined ? Boolean(u.emailVerified) : true,
+        emailVerificationWaivedByAdmin: Boolean(u.emailVerificationWaivedByAdmin),
         verificationSource: u.verificationSource || 'legacy',
         accountStatus: u.accountStatus || 'active',
       };
@@ -2163,7 +2268,7 @@ authRouter.put(
     return res.json({
       success: true,
       policy: updated,
-      message: 'Authentication, lockout & email verification security policies updated across site.',
+      message: 'Authentication, session timeout, lockout & email verification security policies updated.',
     });
   }
 );
@@ -2174,9 +2279,11 @@ authRouter.patch(
   requireAdmin,
   requirePrivilege('manage_users'),
   (req: Request, res: Response) => {
+    const actor = (req as any).user as StoredUser;
     const targetIdOrEmail = String(req.params.userId || '').trim();
-    const { emailVerified, email, name } = req.body || {};
+    const { emailVerified, waiveVerification, email, name } = req.body || {};
     const desired = Boolean(emailVerified);
+    const waived = typeof waiveVerification === 'boolean' ? waiveVerification : desired;
 
     let target =
       Array.from(usersDatabase.values()).find((u) => u.id === targetIdOrEmail) ||
@@ -2213,14 +2320,18 @@ authRouter.patch(
         accountStatus: 'active',
         emailVerified: desired,
         emailVerifiedAt: desired ? new Date().toISOString() : undefined,
+        emailVerificationWaivedByAdmin: waived,
+        verificationOverrideByAdminEmail: actor.email,
         verificationSource: 'admin_manual',
       };
       usersDatabase.set(cleanEmail, target);
     } else {
       target.emailVerified = desired;
       target.emailVerifiedAt = desired ? new Date().toISOString() : undefined;
+      target.emailVerificationWaivedByAdmin = waived;
+      target.verificationOverrideByAdminEmail = actor.email;
       target.verificationSource = 'admin_manual';
-      if (desired) {
+      if (desired || waived) {
         target.verificationCodeHash = undefined;
         target.verificationCodeExpiresAt = undefined;
         target.verificationCodeAttempts = 0;
@@ -2233,7 +2344,117 @@ authRouter.patch(
     return res.json({
       success: true,
       user: sanitizeUser(target),
-      message: `${target.name} (${target.email}) marked as ${desired ? 'Email Verified' : 'Unverified'}.`,
+      message: `${target.name} (${target.email}) marked as ${
+        desired ? 'Email Verified (Admin Override)' : waived ? 'Restrictions Waived by Admin' : 'Unverified'
+      }.`,
+    });
+  }
+);
+
+authRouter.post(
+  '/admin/users/:userId/override-verification',
+  authenticateToken,
+  requireAdmin,
+  requirePrivilege('manage_users'),
+  async (req: Request, res: Response) => {
+    const actor = (req as any).user as StoredUser;
+    const targetIdOrEmail = String(req.params.userId || '').trim();
+    const { action, email, name } = req.body || {};
+
+    let target =
+      Array.from(usersDatabase.values()).find((u) => u.id === targetIdOrEmail) ||
+      (email ? usersDatabase.get(String(email).trim().toLowerCase()) : undefined) ||
+      usersDatabase.get(targetIdOrEmail.toLowerCase());
+
+    if (!target) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(404).json({ error: 'User account record not found.' });
+      }
+      const { salt, hash } = hashPassword(crypto.randomBytes(24).toString('hex'));
+      target = {
+        id: isValidIdentifierParam(targetIdOrEmail) ? targetIdOrEmail : `usr-${Date.now()}`,
+        name: stripControlChars(String(name || cleanEmail.split('@')[0]), 120),
+        email: cleanEmail,
+        passwordHash: hash,
+        passwordSalt: salt,
+        role: 'customer',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        bio: '',
+        location: 'United States',
+        preferredServiceCenter: 'Apex Fremont Technology Center',
+        phone: '',
+        walletAddress: `0x${crypto.createHash('sha256').update(cleanEmail).digest('hex').slice(0, 40)}`,
+        twoFactorEnabled: false,
+        pinSet: false,
+        memberSince: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        tier: 'Standard',
+        referralCode: `APEX-${Math.floor(1000 + Math.random() * 8999)}`,
+        referralEarningsUsd: 0,
+        referralCount: 0,
+        referredUsers: [],
+        accountStatus: 'active',
+        emailVerified: false,
+        verificationSource: 'email_otp',
+      };
+      usersDatabase.set(cleanEmail, target);
+    }
+
+    const clean = target.email.toLowerCase();
+    if (action === 'verify_now') {
+      target.emailVerified = true;
+      target.emailVerifiedAt = new Date().toISOString();
+      target.emailVerificationWaivedByAdmin = true;
+      target.verificationOverrideByAdminEmail = actor.email;
+      target.verificationSource = 'admin_manual';
+      target.verificationCodeHash = undefined;
+      target.verificationCodeExpiresAt = undefined;
+      failedOtpByEmail.delete(`verify:${clean}`);
+    } else if (action === 'waive_only') {
+      target.emailVerificationWaivedByAdmin = true;
+      target.verificationOverrideByAdminEmail = actor.email;
+    } else if (action === 'revoke_verification') {
+      target.emailVerified = false;
+      target.emailVerifiedAt = undefined;
+      target.emailVerificationWaivedByAdmin = false;
+      target.verificationOverrideByAdminEmail = actor.email;
+      target.verificationSource = 'email_otp';
+    } else if (action === 'send_fresh_otp') {
+      const otp = generateSixDigitOtp();
+      const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 20;
+      target.verificationCodeHash = hashOneTimeCode(otp, target.id);
+      target.verificationCodeExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
+      target.verificationCodeAttempts = 0;
+      target.verificationLastSentAt = Date.now();
+      failedOtpByEmail.delete(`verify:${clean}`);
+      persistAuthStore();
+      void upsertUserInMongo(target);
+      try {
+        await sendEmailVerificationCodeEmail({
+          email: target.email,
+          name: target.name,
+          code: otp,
+          ttlMinutes,
+        });
+      } catch {
+        // queued
+      }
+      return res.json({
+        success: true,
+        user: sanitizeUser(target),
+        message: `Fresh 6-digit OTP (20-min expiry) dispatched to ${target.email}.`,
+      });
+    } else {
+      return res.status(400).json({ error: 'Unknown verification override action.' });
+    }
+
+    persistAuthStore();
+    void upsertUserInMongo(target);
+
+    return res.json({
+      success: true,
+      user: sanitizeUser(target),
+      message: `Admin override applied (${action}) for ${target.email}.`,
     });
   }
 );

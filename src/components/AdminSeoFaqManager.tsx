@@ -993,6 +993,8 @@ export const AdminSeoFaqManager: React.FC<{
                     const defaultMetaName =
                       p === 'google'
                         ? 'google-site-verification'
+                        : p === 'google_analytics'
+                        ? 'google-analytics-id'
                         : p === 'bing'
                         ? 'msvalidate.01'
                         : p === 'yandex'
@@ -1012,6 +1014,7 @@ export const AdminSeoFaqManager: React.FC<{
                   className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                 >
                   <option value="google">Google Search Console</option>
+                  <option value="google_analytics">Google Analytics 4 (G-XXXXXXX Measurement ID)</option>
                   <option value="bing">Microsoft Bing Webmaster</option>
                   <option value="yandex">Yandex Webmaster</option>
                   <option value="pinterest">Pinterest Business</option>

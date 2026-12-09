@@ -91,6 +91,10 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
 3. Staking & Yield: Vehicle and Supercharger staking APYs (14.8% to 22.6%) reflect distributed commercial fleet operations. Yield payouts are automated daily.
 4. Independent Affiliation: Apex Tesla Hub is an independent engineering and customization network dedicated to Tesla vehicle owners and enthusiasts.`;
 
+  if (currentUser?.role === 'admin') {
+    return null;
+  }
+
   return (
     <footer className="bg-black border-t border-zinc-900 text-zinc-400 text-xs">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-10">
@@ -344,8 +348,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                       customFooterPages.length +
                       2 +
                       (showCertificatesItem ? 1 : 0) +
-                      (showSitemapRssItems ? 2 : 0) +
-                      (currentUser?.role === 'admin' ? 1 : 0)}{' '}
+                      (showSitemapRssItems ? 2 : 0)}{' '}
                     options
                   </span>
                   <ChevronDown
@@ -483,21 +486,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                         <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                       </button>
                     </>
-                  )}
-
-                  {currentUser?.role === 'admin' && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setOpenCategoryDropdown(null);
-                        onNavigate('admin');
-                      }}
-                      className="w-full px-3 py-2.5 rounded-lg text-left text-xs text-amber-400 hover:text-amber-300 hover:bg-zinc-900 font-bold font-mono flex items-center justify-between gap-2 transition cursor-pointer"
-                    >
-                      <span className="truncate">Executive Admin Suite (/admin)</span>
-                      <ChevronRight className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                    </button>
                   )}
 
                   {showSitemapRssItems && (

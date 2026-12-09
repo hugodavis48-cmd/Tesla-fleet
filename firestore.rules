@@ -228,7 +228,10 @@ service cloud.firestore {
         'site_verifications',
         'ad_manager_config',
         'promo_popup_config',
-        'auth_security_config'
+        'auth_security_config',
+        'app_releases',
+        'app_popup_config',
+        'partners_catalog'
       ];
     }
 
@@ -549,6 +552,8 @@ service cloud.firestore {
           'walletAddress',
           'twoFactorEnabled',
           'emailVerified',
+          'emailVerificationWaivedByAdmin',
+          'verificationOverrideByAdminEmail',
           'verificationSource',
           'updatedByUid',
           'updatedAt'
@@ -573,6 +578,8 @@ service cloud.firestore {
         data.walletAddress is string && data.walletAddress.size() <= 128 &&
         data.twoFactorEnabled is bool &&
         (!('emailVerified' in data) || data.emailVerified is bool) &&
+        (!('emailVerificationWaivedByAdmin' in data) || data.emailVerificationWaivedByAdmin is bool) &&
+        (!('verificationOverrideByAdminEmail' in data) || (data.verificationOverrideByAdminEmail is string && data.verificationOverrideByAdminEmail.size() <= 200)) &&
         (!('verificationSource' in data) || data.verificationSource in ['email_otp', 'google_oauth', 'admin_manual', 'legacy']) &&
         isValidId(data.updatedByUid) &&
         data.updatedByUid == request.auth.uid &&

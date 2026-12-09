@@ -79,6 +79,8 @@ import {
   BookOpen,
   Share2,
   Maximize2,
+  Cloud,
+  Save,
 } from 'lucide-react';
 import {
   SmtpConfig,
@@ -120,6 +122,7 @@ import {
   CronJobId,
   CronJobConfigItem,
   DepositRequest,
+  PartnerBrand,
 } from '../types';
 import { AdminVisitorAnalytics } from './AdminVisitorAnalytics';
 import { AdminSeoFaqManager } from './AdminSeoFaqManager';
@@ -132,6 +135,8 @@ import { AdminAdsManager } from './AdminAdsManager';
 import { AdminPromoPopupManager } from './AdminPromoPopupManager';
 import { AdminReadmePage } from './AdminReadmePage';
 import { AdminSocialAutoShareManager } from './AdminSocialAutoShareManager';
+import { AdminAppsManager } from './AdminAppsManager';
+import { AdminCloudflareManager } from './AdminCloudflareManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -265,6 +270,9 @@ type AdminTab =
   | 'visitors_analytics'
   | 'email_marketing'
   | 'fleet_ops'
+  | 'apps_manager'
+  | 'partners_cms'
+  | 'cloudflare_connect'
   | 'readme_docs';
 
 const ADMIN_PRIVILEGE_CATALOG: {
@@ -514,11 +522,23 @@ export const AdminDashboard: React.FC = () => {
     adminFetchSecurityOverview,
     adminUpdateAuthSecurityConfig,
     adminToggleUserEmailVerification,
+    adminOverrideUserVerification,
     adminUnlockSecurityLockouts,
+    appReleases,
+    partnersCatalog,
+    savePartnersCatalog,
+    cloudflareStatus,
   } = useApp();
   const { isLight } = useTheme();
 
   const [activeAdminTab, setActiveAdminTab] = useState<AdminTab>('users_kyc');
+  const [partnersDraft, setPartnersDraft] = useState<PartnerBrand[]>(() => partnersCatalog || []);
+  const [editingPartnerId, setEditingPartnerId] = useState<string | null>(null);
+  const [isSavingPartners, setIsSavingPartners] = useState(false);
+
+  useEffect(() => {
+    setPartnersDraft(partnersCatalog || []);
+  }, [partnersCatalog]);
 
   // Admin Team & Privileges State
   const [adminProvisionMode, setAdminProvisionMode] = useState<'create' | 'upgrade'>('create');
@@ -1315,6 +1335,33 @@ export const AdminDashboard: React.FC = () => {
       badge: 'Live Telematics',
     },
     {
+      id: 'apps_manager',
+      requiredPrivilege: 'manage_marketing',
+      label: 'Apps, APK, Software & OS Popups',
+      shortLabel: 'Apps & APK',
+      description: 'Upload Android APKs, iOS/PC software, external links, 15-spin rewards, OS popups & download analytics',
+      icon: Smartphone,
+      badge: `${(appReleases || []).length} Apps`,
+    },
+    {
+      id: 'partners_cms',
+      requiredPrivilege: 'manage_site_cms',
+      label: 'Partners Slider & Portfolio Hub',
+      shortLabel: 'Partners CMS',
+      description: 'Manage Bitcoin, USDT, Tron, XRP, X, TikTok & EV partners, bios, 4–5 star reviews & portfolio allocations',
+      icon: Star,
+      badge: `${(partnersCatalog || []).length} Brands`,
+    },
+    {
+      id: 'cloudflare_connect',
+      requiredPrivilege: 'super_admin',
+      label: 'Cloudflare Connect, Cloud & DB Deploy',
+      shortLabel: 'Cloudflare & DB',
+      description: 'Connect/disconnect Cloudflare Pages & Workers, bind D1/KV/R2, copy wrangler.toml & view Multi-DB guides',
+      icon: Cloud,
+      badge: cloudflareStatus?.config?.connected ? 'CF Connected' : 'Setup',
+    },
+    {
       id: 'readme_docs',
       label: 'Admin README & Operations Guide',
       shortLabel: 'Docs / README',
@@ -2034,6 +2081,91 @@ export const AdminDashboard: React.FC = () => {
               </div>
             </div>
 
+            {/* Benefit Gate Toggle + Session Absolute/Idle & 20-Min OTP Expiration Settings */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  void adminUpdateAuthSecurityConfig({
+                    requireEmailVerifyForRewards: !(authSecurityConfig.requireEmailVerifyForRewards !== false),
+                  })
+                }
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                  authSecurityConfig.requireEmailVerifyForRewards !== false
+                    ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                }`}
+              >
+                <div>
+                  <span className="font-bold block text-white">Benefit Verification Gate</span>
+                  <span className="text-[10px]">
+                    {authSecurityConfig.requireEmailVerifyForRewards !== false
+                      ? 'OTP required for rewards, payouts & shipping'
+                      : 'All benefits open without OTP'}
+                  </span>
+                </div>
+                {authSecurityConfig.requireEmailVerifyForRewards !== false ? (
+                  <ToggleRight className="w-6 h-6 text-emerald-400 shrink-0" />
+                ) : (
+                  <ToggleLeft className="w-6 h-6 text-zinc-500 shrink-0" />
+                )}
+              </button>
+
+              <div className="p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+                <label className="text-[10px] font-mono text-zinc-400 block mb-1">
+                  EMAIL OTP EXPIRY (MINS)
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={60}
+                  value={authSecurityConfig.verificationCodeTtlMinutes ?? 20}
+                  onChange={(e) =>
+                    void adminUpdateAuthSecurityConfig({
+                      verificationCodeTtlMinutes: Math.max(5, Math.min(60, Number(e.target.value) || 20)),
+                    })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+                <label className="text-[10px] font-mono text-zinc-400 block mb-1">
+                  SESSION ABSOLUTE TTL (MINS)
+                </label>
+                <input
+                  type="number"
+                  min={15}
+                  max={10080}
+                  value={authSecurityConfig.sessionTimeoutMinutes ?? 1440}
+                  onChange={(e) =>
+                    void adminUpdateAuthSecurityConfig({
+                      sessionTimeoutMinutes: Math.max(15, Math.min(10080, Number(e.target.value) || 1440)),
+                    })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+                <label className="text-[10px] font-mono text-zinc-400 block mb-1">
+                  SESSION IDLE TIMEOUT (MINS)
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={1440}
+                  value={authSecurityConfig.sessionIdleTimeoutMinutes ?? 120}
+                  onChange={(e) =>
+                    void adminUpdateAuthSecurityConfig({
+                      sessionIdleTimeoutMinutes: Math.max(5, Math.min(1440, Number(e.target.value) || 120)),
+                    })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
+                />
+              </div>
+            </div>
+
             {/* Compact Read-Only Users Management OTP SMTP Routing Status Strip */}
             <div className="p-3 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
               <div className="flex items-start sm:items-center gap-2.5 min-w-0">
@@ -2222,26 +2354,81 @@ export const AdminDashboard: React.FC = () => {
                               <BadgeCheck className="w-3 h-3" />
                               <span>KYC: {u.kycStatus?.toUpperCase() || 'UNVERIFIED'}</span>
                             </span>
-                            <div>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  void adminToggleUserEmailVerification(
-                                    u.id,
-                                    u.emailVerified === false,
-                                    { email: u.email, name: u.name }
-                                  )
-                                }
-                                title="Click to toggle user's email verification status"
-                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border cursor-pointer transition ${
-                                  u.emailVerified !== false
-                                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/30 hover:bg-sky-500/25'
-                                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40 hover:bg-amber-500/25'
+                            <div className="space-y-1">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border ${
+                                  u.emailVerificationWaivedByAdmin
+                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                                    : u.emailVerified !== false
+                                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                                 }`}
                               >
                                 <Mail className="w-2.5 h-2.5" />
-                                <span>{u.emailVerified !== false ? 'EMAIL VERIFIED' : 'EMAIL UNVERIFIED'}</span>
-                              </button>
+                                <span>
+                                  {u.emailVerificationWaivedByAdmin
+                                    ? 'ADMIN WAIVED'
+                                    : u.emailVerified !== false
+                                    ? 'EMAIL VERIFIED'
+                                    : 'EMAIL UNVERIFIED'}
+                                </span>
+                              </span>
+                              <div className="flex flex-wrap gap-1">
+                                {u.emailVerified === false && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void adminOverrideUserVerification(u.id, 'verify_now', {
+                                        email: u.email,
+                                        name: u.name,
+                                      })
+                                    }
+                                    className="px-1.5 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 text-[9px] font-mono font-bold cursor-pointer"
+                                  >
+                                    Verify Now
+                                  </button>
+                                )}
+                                {!u.emailVerificationWaivedByAdmin && u.emailVerified === false && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void adminOverrideUserVerification(u.id, 'waive_only', {
+                                        email: u.email,
+                                        name: u.name,
+                                      })
+                                    }
+                                    className="px-1.5 py-0.5 rounded bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 text-[9px] font-mono font-bold cursor-pointer"
+                                  >
+                                    Waive Gate
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void adminOverrideUserVerification(u.id, 'send_fresh_otp', {
+                                      email: u.email,
+                                      name: u.name,
+                                    })
+                                  }
+                                  className="px-1.5 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-sky-300 border border-zinc-700 text-[9px] font-mono cursor-pointer"
+                                >
+                                  Send 20m OTP
+                                </button>
+                                {(u.emailVerified !== false || u.emailVerificationWaivedByAdmin) && u.role !== 'admin' && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void adminOverrideUserVerification(u.id, 'revoke_verification', {
+                                        email: u.email,
+                                        name: u.name,
+                                      })
+                                    }
+                                    className="px-1.5 py-0.5 rounded bg-rose-950/50 hover:bg-rose-900/60 text-rose-300 border border-rose-500/30 text-[9px] font-mono cursor-pointer"
+                                  >
+                                    Revoke
+                                  </button>
+                                )}
+                              </div>
                             </div>
                             {u.kycData && (
                               <span className="text-[9px] text-zinc-500 font-mono block">
@@ -2468,20 +2655,50 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                     <div>
                       <span className="text-[10px] text-zinc-500 block">EMAIL VERIFICATION</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void adminToggleUserEmailVerification(u.id, u.emailVerified === false, {
-                            email: u.email,
-                            name: u.name,
-                          })
-                        }
-                        className={`font-bold uppercase cursor-pointer underline ${
-                          u.emailVerified !== false ? 'text-sky-400' : 'text-amber-400'
-                        }`}
-                      >
-                        {u.emailVerified !== false ? 'VERIFIED (TOGGLE)' : 'UNVERIFIED (TOGGLE)'}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span
+                          className={`font-bold uppercase ${
+                            u.emailVerificationWaivedByAdmin
+                              ? 'text-emerald-400'
+                              : u.emailVerified !== false
+                              ? 'text-sky-400'
+                              : 'text-amber-400'
+                          }`}
+                        >
+                          {u.emailVerificationWaivedByAdmin
+                            ? 'WAIVED'
+                            : u.emailVerified !== false
+                            ? 'VERIFIED'
+                            : 'UNVERIFIED'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void adminOverrideUserVerification(
+                              u.id,
+                              u.emailVerified === false ? 'verify_now' : 'revoke_verification',
+                              { email: u.email, name: u.name }
+                            )
+                          }
+                          className="underline text-[10px] text-cyan-300 cursor-pointer"
+                        >
+                          {u.emailVerified === false ? 'Verify Now' : 'Revoke'}
+                        </button>
+                        {u.emailVerified === false && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void adminOverrideUserVerification(u.id, 'waive_only', {
+                                email: u.email,
+                                name: u.name,
+                              })
+                            }
+                            className="underline text-[10px] text-emerald-300 cursor-pointer"
+                          >
+                            Waive
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
@@ -11536,6 +11753,299 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB: BUSINESS & OPERATING LICENSE CERTIFICATES CMS */}
       {activeAdminTab === 'certificates_cms' && hasAdminPrivilege('manage_site_cms') && (
         <AdminCertificatesManager />
+      )}
+
+      {/* TAB: APPS, APK, SOFTWARE & DEVICE-AWARE POPUP MANAGER */}
+      {activeAdminTab === 'apps_manager' && hasAdminPrivilege('manage_marketing') && (
+        <AdminAppsManager />
+      )}
+
+      {/* TAB: PARTNERS BRAND SLIDER & PORTFOLIO HUB CMS */}
+      {activeAdminTab === 'partners_cms' && hasAdminPrivilege('manage_site_cms') && (
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <div className="p-6 rounded-3xl bg-zinc-950 border border-zinc-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h3 className="font-heading font-black text-xl text-white flex items-center gap-2">
+                <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
+                <span>Strategic Partners Slider &amp; Portfolio Hub ({partnersDraft.length})</span>
+              </h3>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Configure homepage brand slides (Bitcoin, USDT, Tron, XRP, X, TikTok &amp; EV allies), 4–5 star ratings, testimonials, and portfolio allocations.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const fresh: PartnerBrand = {
+                    id: `prt-${Date.now().toString(36)}`,
+                    name: 'New Strategic Partner',
+                    shortCode: 'NSP',
+                    category: 'Crypto & Blockchain',
+                    logoUrl: '/logo.jpg',
+                    accentColor: '#10b981',
+                    rating: 5,
+                    portfolioAllocationUsd: 2500000,
+                    portfolioInvestmentUsd: 2500000,
+                    partnerSince: '2026',
+                    partnershipSince: '2026',
+                    headquarters: 'Global',
+                    bio: 'Institutional partner integrated with Apex Tesla Hub liquidity and EV infrastructure.',
+                    reviewQuote: 'Fast execution, clear settlement records, and top-tier electric mobility growth.',
+                    recommendationNote: 'Recommended for institutional crypto & EV portfolio diversification.',
+                    featuredOnHome: true,
+                    isFeatured: true,
+                    isActive: true,
+                    enabled: true,
+                    order: partnersDraft.length + 1,
+                  };
+                  setPartnersDraft((prev) => [...prev, fresh]);
+                  setEditingPartnerId(fresh.id);
+                }}
+                className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-4 h-4 text-emerald-400" />
+                <span>Add Partner</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSavingPartners}
+                onClick={async () => {
+                  setIsSavingPartners(true);
+                  const ok = await savePartnersCatalog(partnersDraft);
+                  setIsSavingPartners(false);
+                  if (ok) showToast('Partners catalog published across homepage slider and Partners page!', 'success');
+                }}
+                className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg shadow-emerald-950/40"
+              >
+                <Save className="w-4 h-4" />
+                <span>{isSavingPartners ? 'Saving...' : 'Save & Publish Partners'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {partnersDraft.map((p, idx) => {
+              const isEditing = editingPartnerId === p.id;
+              const partnerUsd = Number(
+                p.portfolioAllocationUsd ?? p.portfolioInvestmentUsd ?? p.portfolioInvestedUsd ?? 0
+              );
+              const partnerRating = Number(p.rating ?? p.ratingStars ?? 5);
+              return (
+                <div
+                  key={p.id}
+                  className="p-5 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="w-11 h-11 rounded-2xl border border-zinc-700 flex items-center justify-center font-mono font-black text-xs text-white shrink-0"
+                        style={{ backgroundColor: `${p.accentColor || '#ef4444'}22`, borderColor: `${p.accentColor || '#ef4444'}66` }}
+                      >
+                        {p.shortCode || p.name.slice(0, 3).toUpperCase()}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="font-heading font-bold text-base text-white truncate">{p.name}</h4>
+                        <span className="text-[11px] font-mono text-zinc-400 block">
+                          {p.category} • ${partnerUsd.toLocaleString()} Portfolio • {partnerRating.toFixed(1)}★
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setEditingPartnerId(isEditing ? null : p.id)}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs text-zinc-200 cursor-pointer"
+                      >
+                        {isEditing ? 'Collapse' : 'Edit'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPartnersDraft((prev) => prev.filter((item) => item.id !== p.id))}
+                        className="p-1.5 rounded-lg bg-zinc-900 hover:bg-rose-950/60 border border-zinc-800 text-zinc-400 hover:text-rose-400 cursor-pointer"
+                        title="Remove partner"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isEditing ? (
+                    <div className="space-y-2.5 pt-2 border-t border-zinc-800 text-xs">
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Brand Name</label>
+                          <input
+                            type="text"
+                            value={p.name}
+                            onChange={(e) =>
+                              setPartnersDraft((prev) => prev.map((it, i) => (i === idx ? { ...it, name: e.target.value } : it)))
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Short Ticker / Code</label>
+                          <input
+                            type="text"
+                            value={p.shortCode}
+                            onChange={(e) =>
+                              setPartnersDraft((prev) => prev.map((it, i) => (i === idx ? { ...it, shortCode: e.target.value } : it)))
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Category</label>
+                          <select
+                            value={p.category}
+                            onChange={(e) =>
+                              setPartnersDraft((prev) =>
+                                prev.map((it, i) => (i === idx ? { ...it, category: e.target.value as PartnerBrand['category'] } : it))
+                              )
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-white"
+                          >
+                            <option value="Crypto & Blockchain">Crypto &amp; Blockchain</option>
+                            <option value="Social & Media">Social &amp; Media</option>
+                            <option value="Electric Vehicle Tech">Electric Vehicle Tech</option>
+                            <option value="Financial & Institutional">Financial &amp; Institutional</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Rating (4.0–5.0)</label>
+                          <input
+                            type="number"
+                            min={4}
+                            max={5}
+                            step={0.1}
+                            value={partnerRating}
+                            onChange={(e) => {
+                              const nextR = Math.max(4, Math.min(5, Number(e.target.value) || 5));
+                              setPartnersDraft((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, rating: nextR, ratingStars: nextR } : it
+                                )
+                              );
+                            }}
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Portfolio ($ USD)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={partnerUsd}
+                            onChange={(e) => {
+                              const nextUsd = Math.max(0, Number(e.target.value) || 0);
+                              setPartnersDraft((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx
+                                    ? {
+                                        ...it,
+                                        portfolioAllocationUsd: nextUsd,
+                                        portfolioInvestmentUsd: nextUsd,
+                                        portfolioInvestedUsd: nextUsd,
+                                      }
+                                    : it
+                                )
+                              );
+                            }}
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-emerald-400 font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Logo URL / Path</label>
+                          <input
+                            type="text"
+                            value={p.logoUrl}
+                            onChange={(e) =>
+                              setPartnersDraft((prev) => prev.map((it, i) => (i === idx ? { ...it, logoUrl: e.target.value } : it)))
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] text-zinc-400 block mb-1">Accent Hex Color</label>
+                          <input
+                            type="text"
+                            value={p.accentColor || '#ef4444'}
+                            onChange={(e) =>
+                              setPartnersDraft((prev) => prev.map((it, i) => (i === idx ? { ...it, accentColor: e.target.value } : it)))
+                            }
+                            className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-1">Partner Bio Details</label>
+                        <textarea
+                          rows={2}
+                          value={p.bio}
+                          onChange={(e) =>
+                            setPartnersDraft((prev) => prev.map((it, i) => (i === idx ? { ...it, bio: e.target.value } : it)))
+                          }
+                          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-1">4–5 Star Positive Review Quote</label>
+                        <textarea
+                          rows={2}
+                          value={p.reviewQuote}
+                          onChange={(e) =>
+                            setPartnersDraft((prev) => prev.map((it, i) => (i === idx ? { ...it, reviewQuote: e.target.value } : it)))
+                          }
+                          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg p-2 text-white"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-1">Recommendation Note</label>
+                        <input
+                          type="text"
+                          value={p.recommendationNote}
+                          onChange={(e) =>
+                            setPartnersDraft((prev) =>
+                              prev.map((it, i) => (i === idx ? { ...it, recommendationNote: e.target.value } : it))
+                            )
+                          }
+                          className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white"
+                        />
+                      </div>
+                      <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer pt-1">
+                        <input
+                          type="checkbox"
+                          checked={p.featuredOnHome !== false && p.isFeatured !== false}
+                          onChange={(e) =>
+                            setPartnersDraft((prev) =>
+                              prev.map((it, i) =>
+                                i === idx ? { ...it, featuredOnHome: e.target.checked, isFeatured: e.target.checked } : it
+                              )
+                            )
+                          }
+                          className="w-4 h-4 accent-amber-500"
+                        />
+                        <span>Display in Homepage Partners Brand Slider</span>
+                      </label>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-400 line-clamp-2">{p.bio}</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: CLOUDFLARE CONNECT, CLOUD, D1/KV/R2 & DEPLOY */}
+      {activeAdminTab === 'cloudflare_connect' && hasAdminPrivilege('super_admin') && (
+        <AdminCloudflareManager onOpenReadme={() => setActiveAdminTab('readme_docs')} />
       )}
 
       {/* TAB: ADMIN README & OPERATIONS DOCUMENTATION */}

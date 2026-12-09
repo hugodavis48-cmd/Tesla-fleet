@@ -126,6 +126,11 @@ import {
   AdUnitItem,
   PromoPopupConfig,
   AuthSecurityConfig,
+  AppReleaseItem,
+  AppPopupConfig,
+  AppDownloadAnalyticsLog,
+  PartnerBrand,
+  CloudflareIntegrationConfig,
 } from '../types';
 import { INITIAL_INVESTMENT_ACTIVITIES } from '../components/InvestmentActivityTable';
 import {
@@ -176,6 +181,9 @@ import {
   DEFAULT_AD_MANAGER_CONFIG,
   DEFAULT_PROMO_POPUP_CONFIG,
   DEFAULT_AUTH_SECURITY_CONFIG,
+  DEFAULT_APP_POPUP_CONFIG,
+  DEFAULT_APP_RELEASES,
+  DEFAULT_PARTNERS_CATALOG,
 } from '../data/mockData';
 
 
@@ -232,7 +240,7 @@ interface AppContextType {
     verificationEmail?: string;
     error?: string;
   }>;
-  verifyEmailCode: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
+  verifyEmailCode: (email: string, code: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   resendVerificationCode: (email?: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   requestPasswordReset: (email: string) => Promise<{ success: boolean; message?: string; error?: string }>;
   confirmPasswordReset: (
@@ -976,6 +984,62 @@ interface AppContextType {
   ) => Promise<void>;
   // Visitor Analytics Tracker
   trackVisitorAction: (action: string, pageTab: string, details?: string) => void;
+  // Benefit Gating & Mini Email OTP Verification Modal
+  isCurrentUserBenefitsVerified: boolean;
+  verificationPromptModal: { isOpen: boolean; actionLabel: string; message?: string };
+  openVerificationPrompt: (actionLabel: string, message?: string) => void;
+  closeVerificationPrompt: () => void;
+  requireVerifiedBenefitsForAction: (actionLabel: string, message?: string) => boolean;
+  adminOverrideUserVerification: (
+    userId: string,
+    action: 'verify_now' | 'waive_only' | 'revoke_verification' | 'send_fresh_otp',
+    userHint?: { email?: string; name?: string }
+  ) => Promise<{ success: boolean; error?: string; message?: string }>;
+  // Blog 2-Link Internal SEO Backfill
+  backfillBlogInternalLinks: () => Promise<{ success: boolean; updatedCount: number; message?: string }>;
+  // Apps, APKs, Software & Device-Aware Promo Popup
+  appReleases: AppReleaseItem[];
+  appPopupConfig: AppPopupConfig;
+  appDownloadLogs: AppDownloadAnalyticsLog[];
+  uploadAppBinary: (file: File) => Promise<{
+    url: string;
+    fileName: string;
+    fileSizeBytes: number;
+    platform: AppReleaseItem['platform'];
+  }>;
+  createAppRelease: (
+    item: Omit<
+      AppReleaseItem,
+      'id' | 'downloadsCount' | 'completionsCount' | 'totalUsdPaid' | 'totalSpinsGranted' | 'createdAt' | 'updatedAt'
+    >
+  ) => Promise<{ success: boolean; item?: AppReleaseItem; error?: string }>;
+  updateAppRelease: (id: string, updates: Partial<AppReleaseItem>) => Promise<{ success: boolean; error?: string }>;
+  deleteAppRelease: (id: string) => Promise<{ success: boolean; error?: string }>;
+  saveAppPopupConfig: (updates: Partial<AppPopupConfig>) => Promise<{ success: boolean; error?: string }>;
+  fetchAppAnalytics: () => Promise<void>;
+  trackAppDownload: (appId: string, detectedOs?: string) => Promise<void>;
+  claimAppReward: (
+    appId: string,
+    proofActionText?: string,
+    detectedOs?: string
+  ) => Promise<{
+    success: boolean;
+    requiresVerification?: boolean;
+    usdAwarded?: number;
+    spinsAwarded?: number;
+    message?: string;
+  }>;
+  // Partners Brand Slider & Page
+  partnersCatalog: PartnerBrand[];
+  savePartnersCatalog: (partners: PartnerBrand[]) => Promise<boolean>;
+  // Cloudflare Connect & Multi-Database Deploy
+  cloudflareStatus: { config: CloudflareIntegrationConfig; hasToken: boolean; wranglerToml: string } | null;
+  fetchCloudflareStatus: () => Promise<void>;
+  connectCloudflare: (
+    payload: Partial<CloudflareIntegrationConfig> & { apiToken?: string }
+  ) => Promise<{ success: boolean; verifiedWithCloudflare?: boolean; message?: string; error?: string }>;
+  disconnectCloudflare: () => Promise<{ success: boolean; message?: string }>;
+  deployCloudflare: () => Promise<{ success: boolean; deploymentUrl?: string; message?: string; error?: string }>;
 }
 
 
@@ -2216,6 +2280,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     userName?: string;
   } | null>(null);
 
+  const [verificationPromptModal, setVerificationPromptModal] = useState<{
+    isOpen: boolean;
+    actionLabel: string;
+    message?: string;
+  }>({ isOpen: false, actionLabel: '' });
+
+  // Admin Apps & Software Manager + Partners Catalog + Cloudflare Connect
+  const [appReleases, setAppReleases] = useState<AppReleaseItem[]>(() => {
+    const saved = localStorage.getItem('apex_app_releases_v1');
+    const parsed = safeJsonParse<AppReleaseItem[] | null>(saved, null);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_APP_RELEASES;
+  });
+  const [appPopupConfig, setAppPopupConfig] = useState<AppPopupConfig>(() => {
+    const saved = localStorage.getItem('apex_app_popup_config_v1');
+    const parsed = safeJsonParse<Partial<AppPopupConfig> | null>(saved, null);
+    return parsed && typeof parsed === 'object'
+      ? { ...DEFAULT_APP_POPUP_CONFIG, ...stripUndefined(parsed) }
+      : DEFAULT_APP_POPUP_CONFIG;
+  });
+  const [appDownloadLogs, setAppDownloadLogs] = useState<AppDownloadAnalyticsLog[]>([]);
+  const [partnersCatalog, setPartnersCatalog] = useState<PartnerBrand[]>(() => {
+    const saved = localStorage.getItem('apex_partners_catalog_v1');
+    const parsed = safeJsonParse<PartnerBrand[] | null>(saved, null);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_PARTNERS_CATALOG;
+  });
+  const [cloudflareStatus, setCloudflareStatus] = useState<{
+    config: CloudflareIntegrationConfig;
+    hasToken: boolean;
+    wranglerToml: string;
+  } | null>(null);
+
   const welcomeFreeSpinsCount = Math.max(
     0,
     Math.min(100, Number(promoPopupConfig.welcomeFreeSpinsCount ?? 10))
@@ -2251,6 +2346,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const blogNav = INITIAL_NAVIGATION_MENUS.find((m) => m.id === 'menu-blog');
       if (blogNav) next = [...next, blogNav];
     }
+    const hasNavPartners = next.some(
+      (m) => m.id === 'menu-partners' || (m.location === 'navbar' && m.targetTab === 'partners')
+    );
+    if (!hasNavPartners) {
+      const partnersNav = INITIAL_NAVIGATION_MENUS.find((m) => m.id === 'menu-partners');
+      if (partnersNav) next = [...next, partnersNav];
+    }
     const hasFooterBlog = next.some(
       (m) => m.id === 'menu-f-blog' || (m.location === 'footer_legal' && m.targetTab === 'blog')
     );
@@ -2270,6 +2372,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!next.some((e) => e.path === 'blog')) {
       const blogEntry = INITIAL_SITEMAP_ENTRIES.find((e) => e.path === 'blog');
       if (blogEntry) next = [...next, blogEntry];
+    }
+    if (!next.some((e) => e.path === 'partners')) {
+      const partnersEntry = INITIAL_SITEMAP_ENTRIES.find((e) => e.path === 'partners');
+      if (partnersEntry) next = [...next, partnersEntry];
     }
     return next;
   };
@@ -3044,7 +3150,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('apex_auth_security_config_v1', JSON.stringify(authSecurityConfig));
   }, [authSecurityConfig]);
 
-  // Live DOM <head> injector for Webmaster Site Verification Meta Tags & Google AdSense / Ads Scripts
+  useEffect(() => {
+    localStorage.setItem('apex_app_releases_v1', JSON.stringify(appReleases));
+  }, [appReleases]);
+
+  useEffect(() => {
+    localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(appPopupConfig));
+  }, [appPopupConfig]);
+
+  useEffect(() => {
+    localStorage.setItem('apex_partners_catalog_v1', JSON.stringify(partnersCatalog));
+  }, [partnersCatalog]);
+
+  // Live DOM <head> injector for Webmaster Site Verification Meta Tags & Google Analytics 4 (G-...) + Google AdSense / Ads Scripts
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.querySelectorAll('meta[data-apex-verify]').forEach((el) => el.remove());
@@ -3066,6 +3184,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       metaEl.setAttribute('content', safeContent);
       metaEl.setAttribute('data-apex-verify', entry.id);
       document.head.appendChild(metaEl);
+    }
+
+    // Google Analytics 4 verification & live measurement script injector
+    const gaEntry = (siteVerifications.entries || []).find(
+      (e) => e && e.enabled && e.provider === 'google_analytics'
+    );
+    const gaMeasurementId = String(gaEntry?.metaContent || '').trim().toUpperCase();
+    const validGaId = /^(?:G-[A-Z0-9]{6,16}|GT-[A-Z0-9]{6,16}|UA-\d{4,12}-\d{1,4})$/.test(gaMeasurementId);
+    const existingGaScript = document.getElementById('apex-ga4-gtag-script');
+    const existingGaInit = document.getElementById('apex-ga4-init-script');
+
+    if (gaEntry && validGaId) {
+      const gaSrc = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gaMeasurementId)}`;
+      if (!existingGaScript || existingGaScript.getAttribute('src') !== gaSrc) {
+        existingGaScript?.remove();
+        existingGaInit?.remove();
+        const gaScript = document.createElement('script');
+        gaScript.id = 'apex-ga4-gtag-script';
+        gaScript.async = true;
+        gaScript.src = gaSrc;
+        document.head.appendChild(gaScript);
+
+        const initScript = document.createElement('script');
+        initScript.id = 'apex-ga4-init-script';
+        initScript.textContent = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config',${JSON.stringify(gaMeasurementId)},{anonymize_ip:true});`;
+        document.head.appendChild(initScript);
+      }
+    } else {
+      existingGaScript?.remove();
+      existingGaInit?.remove();
     }
   }, [siteVerifications]);
 
@@ -3736,6 +3884,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           ...sec,
         }));
+      }
+      if (Array.isArray(sections.app_releases) && sections.app_releases.length > 0) {
+        setAppReleases(sections.app_releases as AppReleaseItem[]);
+      }
+      if (sections.app_popup_config && typeof sections.app_popup_config === 'object') {
+        setAppPopupConfig((prev) => ({
+          ...DEFAULT_APP_POPUP_CONFIG,
+          ...prev,
+          ...stripUndefined(sections.app_popup_config as Partial<AppPopupConfig>),
+        }));
+      }
+      if (Array.isArray(sections.app_download_logs)) {
+        setAppDownloadLogs(sections.app_download_logs as AppDownloadAnalyticsLog[]);
+      }
+      if (Array.isArray(sections.partners_catalog) && sections.partners_catalog.length > 0) {
+        setPartnersCatalog(sections.partners_catalog as PartnerBrand[]);
       }
     };
 
@@ -4902,6 +5066,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [currentUser?.id, currentUser?.role, sessionToken, applyServerWallet]);
 
+  const isCurrentUserBenefitsVerified = useMemo(() => {
+    if (!currentUser) return false;
+    if (currentUser.role === 'admin') return true;
+    if (!authSecurityConfig.requireEmailVerifyForRewards) return true;
+    return Boolean(currentUser.emailVerified || currentUser.emailVerificationWaivedByAdmin);
+  }, [currentUser, authSecurityConfig.requireEmailVerifyForRewards]);
+
+  const openVerificationPrompt = useCallback(
+    (actionLabel: string, message?: string) => {
+      setVerificationPromptModal({
+        isOpen: true,
+        actionLabel,
+        message:
+          message ||
+          `Verify your email address with a 6-digit OTP (expires in 20 minutes) to unlock ${actionLabel}.`,
+      });
+    },
+    []
+  );
+
+  const closeVerificationPrompt = useCallback(() => {
+    setVerificationPromptModal((prev) => ({ ...prev, isOpen: false }));
+  }, []);
+
   const requireSignedIn = (actionLabel?: string): boolean => {
     if (!currentUser) {
       if (typeof window !== 'undefined') {
@@ -4916,6 +5104,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     return true;
+  };
+
+  const requireVerifiedBenefitsForAction = (actionLabel: string, message?: string): boolean => {
+    if (!requireSignedIn(actionLabel)) return false;
+    if (isCurrentUserBenefitsVerified) return true;
+    openVerificationPrompt(actionLabel, message);
+    return false;
   };
 
   const login = async (
@@ -5409,7 +5604,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const verifyEmailCode = async (
     email: string,
     code: string
-  ): Promise<{ success: boolean; error?: string }> => {
+  ): Promise<{ success: boolean; message?: string; error?: string }> => {
     try {
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
@@ -5424,6 +5619,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: errMsg };
       }
       setPendingVerificationEmail(null);
+      setVerificationPromptModal((prev) => ({ ...prev, isOpen: false }));
       setMemorySessionToken(data.token);
       setSessionToken(data.token);
       setCurrentUser(data.user);
@@ -5438,9 +5634,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         applyPostSignupBonusAndSpins(data.user, data.token, pendingVerificationMeta);
         setPendingVerificationMeta(null);
       } else {
-        showToast(data.message || 'Email address verified!', 'success');
+        showToast(data.message || 'Email verified! All account rewards & withdrawals are now unlocked.', 'success');
       }
-      return { success: true };
+      return { success: true, message: data.message };
     } catch {
       const err = 'Unable to verify email code right now.';
       showToast(err, 'error');
@@ -5704,6 +5900,60 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: true, message: data.message };
     } catch {
       return { success: false, error: 'Network error clearing lockouts.' };
+    }
+  };
+
+  const adminOverrideUserVerification = async (
+    userId: string,
+    action: 'verify_now' | 'waive_only' | 'revoke_verification' | 'send_fresh_otp',
+    userHint?: { email?: string; name?: string }
+  ): Promise<{ success: boolean; error?: string; message?: string }> => {
+    const targetUser = allUsers.find((u) => u.id === userId);
+    const email = userHint?.email || targetUser?.email;
+    const name = userHint?.name || targetUser?.name;
+
+    if (!sessionToken || currentUser?.role !== 'admin') {
+      return { success: false, error: 'Administrator session required.' };
+    }
+    try {
+      const res = await fetch(`/api/auth/admin/users/${encodeURIComponent(userId)}/override-verification`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ action, email, name }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Override action failed.', 'error');
+        return { success: false, error: data.error };
+      }
+      const nextVerified = action === 'verify_now' ? true : action === 'revoke_verification' ? false : undefined;
+      const nextWaived = action === 'waive_only' ? true : action === 'revoke_verification' ? false : undefined;
+      setAllUsers((prev) =>
+        prev.map((u) => {
+          if (u.id !== userId && (!email || u.email.toLowerCase() !== email.toLowerCase())) return u;
+          return {
+            ...u,
+            ...(nextVerified !== undefined ? { emailVerified: nextVerified } : {}),
+            ...(nextWaived !== undefined ? { emailVerificationWaivedByAdmin: nextWaived } : {}),
+            verificationOverrideByAdminEmail: currentUser.email,
+            verificationSource: 'admin_manual',
+          };
+        })
+      );
+      if (canAccessAdminFirestore() && targetUser) {
+        void saveManagedUserToFirestore({
+          ...targetUser,
+          ...(nextVerified !== undefined ? { emailVerified: nextVerified } : {}),
+          ...(nextWaived !== undefined ? { emailVerificationWaivedByAdmin: nextWaived } : {}),
+          verificationOverrideByAdminEmail: currentUser.email,
+          verificationSource: 'admin_manual',
+        });
+      }
+      showToast(data.message || 'Verification override updated.', 'success');
+      return { success: true, message: data.message };
+    } catch {
+      return { success: false, error: 'Network error applying verification override.' };
     }
   };
 
@@ -9310,6 +9560,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!requireSignedIn('request a withdrawal')) {
       return { success: false, message: 'Please sign in or register to request a withdrawal.' };
     }
+    if (!requireVerifiedBenefitsForAction('Withdrawal Requests')) {
+      return { success: false, message: 'Please verify your email via OTP before submitting withdrawal requests.' };
+    }
     if (!featureToggles.enableWithdrawals || !withdrawalSettings.enabled) {
       const msg = 'Withdrawals are temporarily disabled by the platform administrator.';
       showToast(msg, 'error');
@@ -9403,8 +9656,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify(newReq),
       });
+      const wdrData = await wdrRes.json();
+      if (wdrRes.status === 403 && wdrData?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+        openVerificationPrompt('Withdrawal Requests', wdrData.error);
+        return { success: false, message: wdrData.error || 'Email verification required.' };
+      }
       if (wdrRes.ok) {
-        const wdrData = await wdrRes.json();
         if (wdrData?.request?.id) {
           setWithdrawalRequests((prev) => [
             wdrData.request,
@@ -10978,6 +11235,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
       const data = await res.json();
+      if (res.status === 403 && data?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+        openVerificationPrompt('Free Vehicle Shipment & Fee Activation', data.error);
+        return { success: false, message: data.error || 'Email verification required before prize shipment activation.' };
+      }
       if (!res.ok) {
         if (data?.wallet && typeof data.wallet.usd === 'number') {
           applyServerWallet(data.wallet, currentUser.id);
@@ -11369,6 +11630,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ad_manager_config: adManagerConfig,
     promo_popup_config: promoPopupConfig,
     auth_security_config: authSecurityConfig,
+    app_releases: appReleases,
+    app_popup_config: appPopupConfig,
+    partners_catalog: partnersCatalog,
   });
 
   // Business & Operating License Certificates CMS CRUD
@@ -12240,6 +12504,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!targetUser) {
         return { awardedCents: 0, awardedUsd: 0, reason: 'auth_required' };
       }
+      if (
+        !params.overrideUser &&
+        !params.skipWalletCredit &&
+        targetUser.id === currentUser?.id &&
+        !isCurrentUserBenefitsVerified
+      ) {
+        return { awardedCents: 0, awardedUsd: 0, reason: 'email_verification_required' };
+      }
       if (!engagementRewardConfig.enabled && !params.ignoreDailyCap) {
         return { awardedCents: 0, awardedUsd: 0, reason: 'rewards_paused' };
       }
@@ -12393,40 +12665,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const timer = window.setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
       currentTabDwellSecondsRef.current += 1;
-      setActivePlatformSeconds((prev) => {
-        const threshold = Math.max(15, Number(engagementRewardConfig.timeOnPlatformIntervalSeconds) || 60);
-        const next = prev + 1;
-        if (next >= threshold) {
-          const currentPage = activeRouteTabRef.current || 'home';
-          const res = creditEngagementCentsInternal({
-            actionType: 'time_on_platform',
-            rawBaseCents: engagementRewardConfig.timeOnPlatformCentsPerInterval,
-            description: `Active Page Dwell on /${currentPage} (${threshold}s verified)`,
-          });
-          recordActivityEvent({
-            activityType: 'page_dwell',
-            pageTab: currentPage,
-            dwellSeconds: threshold,
-            targetTitle: `Dwell Session (/${currentPage})`,
-            centsEarned: res.awardedCents,
-            pointsEarned: Math.max(1, Math.round(res.awardedCents + threshold / 30)),
-          });
-          currentTabDwellSecondsRef.current = 0;
-          if (res.awardedCents > 0) {
-            playSuccessSound('default');
-            setToastMessage({
-              text: `Active Time Reward: +${res.awardedCents.toFixed(1)}¢ ($${res.awardedUsd.toFixed(2)}) credited (${getUserTierMultiplier().toFixed(2)}× tier boost)!`,
-              type: 'success',
-            });
-            window.setTimeout(() => setToastMessage(null), 4000);
-          }
-          return 0;
-        }
-        return next;
-      });
+      setActivePlatformSeconds((prev) => prev + 1);
     }, 1000);
     return () => window.clearInterval(timer);
+  }, [currentUser, engagementRewardConfig.enabled]);
+
+  useEffect(() => {
+    if (!currentUser || !engagementRewardConfig.enabled) return;
+    const threshold = Math.max(15, Number(engagementRewardConfig.timeOnPlatformIntervalSeconds) || 60);
+    if (activePlatformSeconds < threshold) return;
+    const currentPage = activeRouteTabRef.current || 'home';
+    const res = creditEngagementCentsInternal({
+      actionType: 'time_on_platform',
+      rawBaseCents: engagementRewardConfig.timeOnPlatformCentsPerInterval,
+      description: `Active Page Dwell on /${currentPage} (${threshold}s verified)`,
+    });
+    recordActivityEvent({
+      activityType: 'page_dwell',
+      pageTab: currentPage,
+      dwellSeconds: threshold,
+      targetTitle: `Dwell Session (/${currentPage})`,
+      centsEarned: res.awardedCents,
+      pointsEarned: Math.max(1, Math.round(res.awardedCents + threshold / 30)),
+    });
+    currentTabDwellSecondsRef.current = 0;
+    setActivePlatformSeconds(0);
+    if (res.awardedCents > 0) {
+      playSuccessSound('default');
+      setToastMessage({
+        text: `Active Time Reward: +${res.awardedCents.toFixed(1)}¢ ($${res.awardedUsd.toFixed(2)}) credited (${getUserTierMultiplier().toFixed(2)}× tier boost)!`,
+        type: 'success',
+      });
+      window.setTimeout(() => setToastMessage(null), 4000);
+    }
   }, [
+    activePlatformSeconds,
     currentUser,
     engagementRewardConfig.enabled,
     engagementRewardConfig.timeOnPlatformIntervalSeconds,
@@ -12448,6 +12721,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const post = blogPosts.find((p) => p.id === postId);
     if (!post) return { awardedCents: 0, awardedUsd: 0, reason: 'not_found' };
     if (!currentUser) return { awardedCents: 0, awardedUsd: 0, reason: 'auth_required' };
+    if (!isCurrentUserBenefitsVerified) {
+      openVerificationPrompt('Blog Read Rewards & Earnings');
+      return { awardedCents: 0, awardedUsd: 0, reason: 'email_verification_required' };
+    }
     const dayKey = getTodayKey();
     const readKey = `${currentUser.id}::${postId}`;
     if (userReadPostDates[readKey] === dayKey) {
@@ -12487,6 +12764,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (!currentUser) {
       return { awardedCents: 0, awardedUsd: 0, shareOrdinalToday: 0, reason: 'auth_required' };
+    }
+    if (!isCurrentUserBenefitsVerified) {
+      openVerificationPrompt('Article Share Rewards');
+      return { awardedCents: 0, awardedUsd: 0, shareOrdinalToday: 0, reason: 'email_verification_required' };
     }
 
     const dayKey = getTodayKey();
@@ -12574,6 +12855,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       let res = { awardedCents: 0, awardedUsd: 0 };
       if (!params.skipReward && !alreadyClaimed && engagementRewardConfig.enabled) {
+        if (!isCurrentUserBenefitsVerified) {
+          openVerificationPrompt('Social Share Earnings');
+          return { awardedCents: 0, awardedUsd: 0 };
+        }
         const rawBaseCents = Number(
           engagementRewardConfig.socialSharePlatformCents ??
             engagementRewardConfig.shareArticleBaseCents ??
@@ -13020,6 +13305,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const backfillBlogInternalLinks = async (): Promise<{
+    success: boolean;
+    updatedCount: number;
+    message?: string;
+  }> => {
+    try {
+      const res = await fetch('/api/blog/backfill-internal-links', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data?.error || 'Failed to backfill internal links.', 'error');
+        return { success: false, updatedCount: 0, message: data?.error };
+      }
+      if (Array.isArray(data.posts)) {
+        setBlogPosts(data.posts as BlogPost[]);
+      }
+      showToast(
+        data.message || `SEO Backfill complete: ${data.updatedCount || 0} article(s) updated with 2 internal links.`,
+        'success'
+      );
+      return { success: true, updatedCount: Number(data.updatedCount || 0), message: data.message };
+    } catch {
+      return { success: false, updatedCount: 0, message: 'Network error during backfill.' };
+    }
+  };
+
   const aiRewriteDraftArticle = async (input: {
     title: string;
     excerpt?: string;
@@ -13341,6 +13655,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!requireSignedIn('claim your daily check-in streak') || !currentUser) {
       return { success: false, pointsAwarded: 0, centsAwarded: 0, milestoneSpins: 0, message: 'Sign in required.' };
     }
+    if (!requireVerifiedBenefitsForAction('Daily Check-In Streak Rewards')) {
+      return { success: false, pointsAwarded: 0, centsAwarded: 0, milestoneSpins: 0, message: 'Email verification required before claiming daily rewards.' };
+    }
     if (!dailyStreakConfig.enabled) {
       const msg = 'Daily Streak Tracker is currently paused by administration.';
       showToast(msg, 'info');
@@ -13351,10 +13668,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const res = await fetch('/api/streak/checkin', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ userId: uid, userTier: currentUser.tier || 'Standard' }),
       });
       const data = await res.json();
+      if (res.status === 403 && data?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+        openVerificationPrompt('Daily Check-In Streak Rewards', data.error);
+        return {
+          success: false,
+          pointsAwarded: 0,
+          centsAwarded: 0,
+          milestoneSpins: 0,
+          message: data.error || 'Email verification required.',
+        };
+      }
       if (res.ok && data.alreadyClaimed) {
         if (data.state) setUserStreakStatesById((prev) => ({ ...prev, [uid]: data.state }));
         showToast(data.message || 'Today’s daily streak check-in has already been claimed.', 'info');
@@ -13942,6 +14270,313 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         adminUnlockSecurityLockouts,
         investmentActivities,
         appendInvestmentActivity,
+        // Benefit Gating, Apps Manager, Partners & Cloudflare
+        isCurrentUserBenefitsVerified,
+        verificationPromptModal,
+        openVerificationPrompt,
+        closeVerificationPrompt,
+        requireVerifiedBenefitsForAction,
+        adminOverrideUserVerification,
+        backfillBlogInternalLinks,
+        appReleases,
+        appPopupConfig,
+        appDownloadLogs,
+        uploadAppBinary: async (file: File) => {
+          const base64Data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read selected file.'));
+            reader.readAsDataURL(file);
+          });
+          const res = await fetch('/api/apps/upload', {
+            method: 'POST',
+            credentials: 'include',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ fileName: file.name, base64Data }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.url) {
+            throw new Error(data?.error || 'App binary upload failed.');
+          }
+          return {
+            url: String(data.url),
+            fileName: String(data.fileName || file.name),
+            fileSizeBytes: Number(data.fileSizeBytes || file.size),
+            platform: (data.platform as AppReleaseItem['platform']) || 'android',
+          };
+        },
+        createAppRelease: async (item) => {
+          try {
+            const res = await fetch('/api/apps', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(item),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to add app release.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.apps)) setAppReleases(data.apps);
+            showToast(`Published "${data.app?.title || item.title}" to Apps & Downloads!`, 'success');
+            return { success: true, item: data.app };
+          } catch {
+            return { success: false, error: 'Network error adding app.' };
+          }
+        },
+        updateAppRelease: async (id, updates) => {
+          try {
+            const res = await fetch(`/api/apps/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(updates),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to update app.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.apps)) setAppReleases(data.apps);
+            showToast('App release updated.', 'success');
+            return { success: true };
+          } catch {
+            return { success: false, error: 'Network error updating app.' };
+          }
+        },
+        deleteAppRelease: async (id) => {
+          try {
+            const res = await fetch(`/api/apps/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to delete app.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.apps)) setAppReleases(data.apps);
+            showToast('App release deleted.', 'info');
+            return { success: true };
+          } catch {
+            return { success: false, error: 'Network error deleting app.' };
+          }
+        },
+        saveAppPopupConfig: async (updates) => {
+          const next = { ...appPopupConfig, ...updates, updatedAt: new Date().toISOString() };
+          setAppPopupConfig(next);
+          try {
+            const res = await fetch('/api/apps/popup-config', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(next),
+            });
+            const data = await res.json();
+            if (res.ok && data?.config) setAppPopupConfig(data.config);
+            showToast('Device-aware App Popup settings saved!', 'success');
+            return { success: res.ok };
+          } catch {
+            return { success: false, error: 'Network error saving popup config.' };
+          }
+        },
+        fetchAppAnalytics: async () => {
+          try {
+            const res = await fetch('/api/apps/analytics', {
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            const data = await res.json();
+            if (res.ok && Array.isArray(data?.logs)) {
+              setAppDownloadLogs(data.logs);
+            }
+            if (res.ok && Array.isArray(data?.apps)) {
+              setAppReleases(data.apps);
+            }
+          } catch {
+            // ignore
+          }
+        },
+        trackAppDownload: async (appId, detectedOs) => {
+          try {
+            const res = await fetch(`/api/apps/${encodeURIComponent(appId)}/track-download`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ detectedOs: detectedOs || navigator.platform || 'Unknown' }),
+            });
+            const data = await res.json();
+            if (res.ok && Array.isArray(data?.apps)) {
+              setAppReleases(data.apps);
+            }
+          } catch {
+            // non-fatal
+          }
+        },
+        claimAppReward: async (appId, proofActionText, detectedOs) => {
+          if (!requireSignedIn('claim app download rewards')) {
+            return { success: false, message: 'Please sign in first.' };
+          }
+          if (!requireVerifiedBenefitsForAction('App Download & Engagement Rewards (15 Free Spins + USD)')) {
+            return {
+              success: false,
+              requiresVerification: true,
+              message: 'Verify your email with a 20-minute OTP first to unlock app rewards.',
+            };
+          }
+          try {
+            const res = await fetch(`/api/apps/${encodeURIComponent(appId)}/claim-reward`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({
+                proofActionText: proofActionText || 'Installed app & verified login session',
+                detectedOs: detectedOs || navigator.platform || 'Unknown',
+              }),
+            });
+            const data = await res.json();
+            if (res.status === 403 && data?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+              openVerificationPrompt('App Download & Engagement Rewards (15 Free Spins + USD)', data.error);
+              return { success: false, requiresVerification: true, message: data.error };
+            }
+            if (!res.ok) {
+              showToast(data?.error || 'Could not claim app reward.', 'error');
+              return { success: false, message: data?.error };
+            }
+            if (data.wallet && currentUser?.id) applyServerWallet(data.wallet, currentUser.id);
+            if (data.tracker && typeof data.tracker.activeOfferSpinsRemaining === 'number') {
+              setAvailableSpins(Math.max(0, Number(data.tracker.activeOfferSpinsRemaining)));
+            } else if (data.spinsAwarded) {
+              setAvailableSpins((prev) => prev + Number(data.spinsAwarded || 0));
+            }
+            if (Array.isArray(data.apps)) setAppReleases(data.apps);
+            showToast(
+              data.message || `Claimed +$${data.usdAwarded || 0} & +${data.spinsAwarded || 15} Free Spins!`,
+              'success'
+            );
+            return {
+              success: true,
+              usdAwarded: Number(data.usdAwarded || 0),
+              spinsAwarded: Number(data.spinsAwarded || 0),
+              message: data.message,
+            };
+          } catch {
+            return { success: false, message: 'Network error claiming app reward.' };
+          }
+        },
+        partnersCatalog,
+        savePartnersCatalog: async (partners) => {
+          setPartnersCatalog(partners);
+          try {
+            const res = await fetch('/api/partners', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ partners }),
+            });
+            if (canAccessAdminFirestore()) {
+              void saveAdminSectionToFirestore('partners_catalog', partners).catch(() => {});
+            }
+            showToast(res.ok ? 'Partners showcase & page updated!' : 'Saved locally.', res.ok ? 'success' : 'info');
+            return res.ok;
+          } catch {
+            return false;
+          }
+        },
+        cloudflareStatus,
+        fetchCloudflareStatus: async () => {
+          try {
+            const res = await fetch('/api/admin/cloudflare/status', {
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data?.config) {
+              setCloudflareStatus({
+                config: data.config,
+                hasToken: Boolean(data.hasToken),
+                wranglerToml: String(data.wranglerToml || ''),
+              });
+            }
+          } catch {
+            // ignore
+          }
+        },
+        connectCloudflare: async (payload) => {
+          try {
+            const res = await fetch('/api/admin/cloudflare/connect', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (res.ok && data?.config) {
+              setCloudflareStatus({
+                config: data.config,
+                hasToken: Boolean(data.hasToken),
+                wranglerToml: String(data.wranglerToml || ''),
+              });
+              showToast(data.message || 'Cloudflare integration connected!', 'success');
+              return {
+                success: true,
+                verifiedWithCloudflare: Boolean(data.verifiedWithCloudflare),
+                message: data.message,
+              };
+            }
+            showToast(data?.error || 'Cloudflare connection failed.', 'error');
+            return { success: false, error: data?.error };
+          } catch {
+            return { success: false, error: 'Network error connecting Cloudflare.' };
+          }
+        },
+        disconnectCloudflare: async () => {
+          try {
+            const res = await fetch('/api/admin/cloudflare/disconnect', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+            });
+            const data = await res.json();
+            if (data?.config) {
+              setCloudflareStatus((prev) => ({
+                config: data.config,
+                hasToken: false,
+                wranglerToml: prev?.wranglerToml || '',
+              }));
+            }
+            showToast(data.message || 'Cloudflare integration disconnected.', 'info');
+            return { success: true, message: data.message };
+          } catch {
+            return { success: false };
+          }
+        },
+        deployCloudflare: async () => {
+          try {
+            const res = await fetch('/api/admin/cloudflare/deploy', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+            });
+            const data = await res.json();
+            if (res.ok && data?.config) {
+              setCloudflareStatus((prev) => ({
+                config: data.config,
+                hasToken: Boolean(prev?.hasToken),
+                wranglerToml: String(data.wranglerToml || prev?.wranglerToml || ''),
+              }));
+              showToast(data.message || 'Cloudflare deployment prepared!', 'success');
+              return { success: true, deploymentUrl: data.deploymentUrl, message: data.message };
+            }
+            showToast(data?.error || 'Cloudflare deploy failed.', 'error');
+            return { success: false, error: data?.error };
+          } catch {
+            return { success: false, error: 'Network error deploying to Cloudflare.' };
+          }
+        },
       }}
     >
 

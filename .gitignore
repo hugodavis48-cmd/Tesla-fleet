@@ -7,3 +7,5 @@ coverage/
 .env*
 !.env.example
 .apex_auth_sessions.json
+.apex_cloudflare_secret.json
+public/apps-files/

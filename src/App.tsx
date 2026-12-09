@@ -45,6 +45,10 @@ import { WinActivationPolicyModal } from './components/WinActivationPolicyModal'
 import { BlogNewsHub } from './components/BlogNewsHub';
 import { AdSlotBanner } from './components/AdSlotBanner';
 import { WelcomeSpinPromoPopup } from './components/WelcomeSpinPromoPopup';
+import { PartnersShowcase } from './components/PartnersShowcase';
+import { PartnersPage } from './components/PartnersPage';
+import { AppDownloadPromoPopup } from './components/AppDownloadPromoPopup';
+import { EmailVerificationMiniPopup } from './components/EmailVerificationMiniPopup';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { isTabEnabled, TAB_DISPLAY_LABELS } from './lib/featureVisibility';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, Lock, Home } from 'lucide-react';
@@ -57,6 +61,7 @@ const KNOWN_ROUTE_TABS = new Set([
   'wraps',
   'rentals',
   'investment',
+  'partners',
   'promotions',
   'coupons',
   'tracking',
@@ -92,9 +97,21 @@ const resolveTabFromLocation = (): string => {
 };
 
 const MainAppContent: React.FC = () => {
-  const { currentUser, userRole, toastMessage, sitePages, siteSettings, featureToggles, showToast, trackVisitorAction, setActiveRouteTab } = useApp();
+  const {
+    currentUser,
+    userRole,
+    toastMessage,
+    sitePages,
+    siteSettings,
+    featureToggles,
+    showToast,
+    trackVisitorAction,
+    setActiveRouteTab,
+    requireVerifiedBenefitsForAction,
+  } = useApp();
   const { isLight, isBlue } = useTheme();
   const prefersReducedMotion = useReducedMotion();
+  const isAdminSession = currentUser?.role === 'admin';
 
   const [activeTab, setActiveTabState] = useState<string>(() => resolveTabFromLocation());
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
@@ -110,12 +127,27 @@ const MainAppContent: React.FC = () => {
     setActiveRouteTab(activeTab);
   }, [activeTab, setActiveRouteTab]);
 
+  // Strict Admin Isolation: While logged in as Admin, keep storefront/customer pages inaccessible until logged out / switched
+  React.useEffect(() => {
+    if (isAdminSession && activeTab !== 'admin') {
+      setActiveTabState('admin');
+      if (typeof window !== 'undefined' && window.location.pathname !== '/admin') {
+        window.history.replaceState({ tab: 'admin' }, '', '/admin');
+      }
+    }
+  }, [isAdminSession, activeTab]);
+
   React.useEffect(() => {
     trackVisitorAction('Session Initialized', activeTab, 'Loaded Apex Tesla Hub portal');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const setActiveTab = React.useCallback((tab: string) => {
+    if (isAdminSession && tab !== 'admin') {
+      showToast('Customer pages are locked while logged in as Admin. Log out or switch to a Customer account to visit user pages.', 'info');
+      setActiveTabState('admin');
+      return;
+    }
     if (tab !== 'home' && tab !== 'admin' && !isTabEnabled(tab, featureToggles)) {
       showToast(`${TAB_DISPLAY_LABELS[tab] || tab} is currently disabled by administrator.`, 'info');
       return;
@@ -130,6 +162,9 @@ const MainAppContent: React.FC = () => {
       if (!currentUser) {
         setIsAuthModalOpen(true);
         showToast('Please sign in or register to track orders.', 'error');
+        return;
+      }
+      if (!requireVerifiedBenefitsForAction('Order & Delivery Tracking')) {
         return;
       }
       setIsOrderTrackingOpen(true);
@@ -160,7 +195,7 @@ const MainAppContent: React.FC = () => {
         window.history.pushState({ tab }, '', targetUrl);
       }
     }
-  }, [currentUser, featureToggles, showToast, trackVisitorAction]);
+  }, [currentUser, featureToggles, isAdminSession, requireVerifiedBenefitsForAction, showToast, trackVisitorAction]);
 
   const openDepositModalGated = React.useCallback(() => {
     if (!currentUser) {
@@ -177,8 +212,24 @@ const MainAppContent: React.FC = () => {
       showToast('Please sign in or register to request a withdrawal.', 'error');
       return;
     }
+    if (!requireVerifiedBenefitsForAction('Withdrawal Requests')) {
+      return;
+    }
     setIsWithdrawModalOpen(true);
-  }, [currentUser, showToast]);
+  }, [currentUser, requireVerifiedBenefitsForAction, showToast]);
+
+  const openTrackingModalGated = React.useCallback((trackNo?: string) => {
+    if (!currentUser) {
+      setIsAuthModalOpen(true);
+      showToast('Please sign in or register to track orders.', 'error');
+      return;
+    }
+    if (!requireVerifiedBenefitsForAction('Order & Delivery Tracking')) {
+      return;
+    }
+    if (trackNo) setTrackingInitialQuery(trackNo);
+    setIsOrderTrackingOpen(true);
+  }, [currentUser, requireVerifiedBenefitsForAction, showToast]);
 
   React.useEffect(() => {
     const onPopState = () => {
@@ -220,6 +271,7 @@ const MainAppContent: React.FC = () => {
     'wraps',
     'rentals',
     'investment',
+    'partners',
     'promotions',
     'coupons',
     'tracking',
@@ -255,14 +307,14 @@ const MainAppContent: React.FC = () => {
           : 'bg-[#07090e] text-slate-100 selection:bg-red-600 selection:text-white'
       }`}
     >
-      {/* Proof-of-fair Live Winning Ticker Bar */}
-      {featureToggles.enableLiveTickerBar !== false && (
+      {/* Proof-of-fair Live Winning Ticker Bar (hidden during isolated Admin sessions) */}
+      {!isAdminSession && featureToggles.enableLiveTickerBar !== false && (
         <LiveWinningTicker
           onNavigateToCoupons={() => {
             setActiveTab('coupons');
             window.scrollTo({ top: 0, behavior: 'smooth' });
           }}
-          onNavigateToTracking={() => setIsOrderTrackingOpen(true)}
+          onNavigateToTracking={() => openTrackingModalGated()}
           onNavigateToInvestment={() => {
             setActiveTab('investment');
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -296,18 +348,15 @@ const MainAppContent: React.FC = () => {
           }
           setIsCartModalOpen(true);
         }}
-        onOpenTracking={() => {
-          if (!currentUser) {
-            setIsAuthModalOpen(true);
-            showToast('Please sign in or register to track orders.', 'error');
-            return;
-          }
-          setIsOrderTrackingOpen(true);
-        }}
+        onOpenTracking={() => openTrackingModalGated()}
       />
 
         {/* Tab routing container */}
       <main className="flex-1 w-full min-w-0">
+        {isAdminSession ? (
+          <AdminDashboard />
+        ) : (
+          <>
         {siteSettings.maintenanceMode && userRole !== 'admin' && (
           <div className="bg-amber-500/15 border-b border-amber-500/40 text-amber-300 px-4 py-2.5 text-xs text-center flex items-center justify-center gap-2 font-medium">
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
@@ -376,6 +425,16 @@ const MainAppContent: React.FC = () => {
                 }}
                 onOpenDeposit={openDepositModalGated}
                 onOpenCart={() => setIsCartModalOpen(true)}
+              />
+            )}
+
+            {/* Strategic Crypto, Mobility & Financial Partners Slider */}
+            {featureToggles.enablePartnersPage !== false && (
+              <PartnersShowcase
+                onOpenPartnersPage={() => {
+                  setActiveTab('partners');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
               />
             )}
 
@@ -521,16 +580,15 @@ const MainAppContent: React.FC = () => {
           />
         )}
 
+        {activeTab === 'partners' && <PartnersPage />}
+
         {activeTab === 'dashboard' && (
           <Dashboard
             onOpenDeposit={openDepositModalGated}
-            onOpenWithdraw={() => setIsWithdrawModalOpen(true)}
+            onOpenWithdraw={openWithdrawModalGated}
             onNavigateToServices={() => setActiveTab('services')}
             onOpenAuth={() => setIsAuthModalOpen(true)}
-            onOpenTracking={(trackNo) => {
-              setTrackingInitialQuery(trackNo || '');
-              setIsOrderTrackingOpen(true);
-            }}
+            onOpenTracking={(trackNo) => openTrackingModalGated(trackNo)}
           />
         )}
 
@@ -594,14 +652,16 @@ const MainAppContent: React.FC = () => {
             )}
           </motion.div>
         </AnimatePresence>
+          </>
+        )}
       </main>
 
-      {/* Global Footer Ad Slot (Admin Controlled) */}
-      {activeTab !== 'admin' && (
+      {/* Global Footer Ad Slot (Admin Controlled — hidden in Admin isolation) */}
+      {!isAdminSession && activeTab !== 'admin' && (
         <AdSlotBanner placement="footer" currentTab={activeTab} className="pt-2 pb-6" />
       )}
 
-      {/* Footer */}
+      {/* Footer (renders null for Admin sessions) */}
       <Footer
         onNavigate={(tab) => {
           setActiveTab(tab);
@@ -610,69 +670,84 @@ const MainAppContent: React.FC = () => {
         onOpenDeposit={openDepositModalGated}
       />
 
-      {/* Floating Gemini AI Chatbot Concierge */}
-      {featureToggles.enableAiChatbot !== false && (
-        <GeminiChatbot
-          initialPrompt={chatbotPrompt}
-          onClearInitialPrompt={() => setChatbotPrompt(null)}
-        />
+      {/* Non-Admin Interactive Overlays, Popups & Customer Modals */}
+      {!isAdminSession && (
+        <>
+          {featureToggles.enableAiChatbot !== false && (
+            <GeminiChatbot
+              initialPrompt={chatbotPrompt}
+              onClearInitialPrompt={() => setChatbotPrompt(null)}
+            />
+          )}
+
+          <WelcomeSpinPromoPopup
+            activeTab={activeTab}
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenRegister={() => {
+              setAuthModalInitialMode('register');
+              setIsAuthModalOpen(true);
+            }}
+          />
+
+          <AppDownloadPromoPopup
+            onNavigateToDashboardApps={() => {
+              setActiveTab('dashboard');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAuth={() => {
+              setAuthModalInitialMode('register');
+              setIsAuthModalOpen(true);
+            }}
+          />
+
+          <EmailVerificationMiniPopup />
+
+          <DepositModal
+            isOpen={isDepositModalOpen}
+            onClose={() => setIsDepositModalOpen(false)}
+          />
+
+          <WithdrawModal
+            isOpen={isWithdrawModalOpen}
+            onClose={() => setIsWithdrawModalOpen(false)}
+            onOpenDeposit={() => {
+              setIsWithdrawModalOpen(false);
+              setIsDepositModalOpen(true);
+            }}
+          />
+
+          <AuthModal
+            isOpen={isAuthModalOpen}
+            initialMode={authModalInitialMode}
+            onClose={() => setIsAuthModalOpen(false)}
+            onNavigateToAdmin={() => {
+              setIsAuthModalOpen(false);
+              setActiveTab('admin');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+
+          <CartModal
+            isOpen={isCartModalOpen}
+            onClose={() => setIsCartModalOpen(false)}
+            onOpenDeposit={openDepositModalGated}
+          />
+
+          <OrderTrackingModal
+            isOpen={isOrderTrackingOpen}
+            initialTrackingQuery={trackingInitialQuery}
+            onClose={() => {
+              setIsOrderTrackingOpen(false);
+              setTrackingInitialQuery('');
+            }}
+          />
+
+          <WinActivationPolicyModal onOpenDeposit={openDepositModalGated} />
+        </>
       )}
-
-      {/* Automated Promotional Welcome Spins Pop-Up */}
-      <WelcomeSpinPromoPopup
-        activeTab={activeTab}
-        onNavigate={(tab) => {
-          setActiveTab(tab);
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onOpenRegister={() => {
-          setAuthModalInitialMode('register');
-          setIsAuthModalOpen(true);
-        }}
-      />
-
-      {/* Modals */}
-      <DepositModal
-        isOpen={isDepositModalOpen}
-        onClose={() => setIsDepositModalOpen(false)}
-      />
-
-      <WithdrawModal
-        isOpen={isWithdrawModalOpen}
-        onClose={() => setIsWithdrawModalOpen(false)}
-        onOpenDeposit={() => {
-          setIsWithdrawModalOpen(false);
-          setIsDepositModalOpen(true);
-        }}
-      />
-
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        initialMode={authModalInitialMode}
-        onClose={() => setIsAuthModalOpen(false)}
-        onNavigateToAdmin={() => {
-          setIsAuthModalOpen(false);
-          setActiveTab('admin');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-      />
-
-      <CartModal
-        isOpen={isCartModalOpen}
-        onClose={() => setIsCartModalOpen(false)}
-        onOpenDeposit={openDepositModalGated}
-      />
-
-      <OrderTrackingModal
-        isOpen={isOrderTrackingOpen}
-        initialTrackingQuery={trackingInitialQuery}
-        onClose={() => {
-          setIsOrderTrackingOpen(false);
-          setTrackingInitialQuery('');
-        }}
-      />
-
-      <WinActivationPolicyModal onOpenDeposit={openDepositModalGated} />
 
       {/* Global Toast Notification */}
       {toastMessage && (
