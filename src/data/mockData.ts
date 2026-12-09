@@ -1,4 +1,4 @@
-import {
+import type {
   CryptoNetworkInfo,
   InvestmentPool,
   ProductItem,
@@ -43,7 +43,7 @@ import {
   SpinSystemConfig,
   CronJobConfigItem,
   AutoBlogConfig,
-} from '../types';
+} from '../types/index.ts';
 
 
 export const CRYPTO_NETWORKS: Record<string, CryptoNetworkInfo> = {

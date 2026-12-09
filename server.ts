@@ -1,5 +1,4 @@
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import dotenv from 'dotenv';
 import crypto from 'crypto';
@@ -10856,10 +10855,16 @@ async function initServerMongoPersistence(): Promise<void> {
 
 // Vite middleware setup for Development or Static serving for Production
 async function startServer() {
-  await initServerMongoPersistence();
-
   const isProd = process.env.NODE_ENV === 'production';
   const httpServer = http.createServer(app);
+
+  // Health probe endpoints for Cloud Run / load balancers
+  app.get('/api/health', (_req, res) => {
+    return res.status(200).json({ ok: true, port: PORT, status: 'healthy' });
+  });
+  app.get('/healthz', (_req, res) => {
+    return res.status(200).send('ok');
+  });
 
   // Graceful fallback middleware if MongoDB is offline (direct TCP blocked in container)
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
@@ -10887,6 +10892,7 @@ async function startServer() {
   });
 
   if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -10896,9 +10902,14 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    app.use(express.static(path.join(__dirname, 'dist')));
+    const distDir = path.join(__dirname, 'dist');
+    app.use(express.static(distDir));
     app.get('*', (_req, res) => {
-      res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+      const indexFile = path.join(distDir, 'index.html');
+      if (fs.existsSync(indexFile)) {
+        return res.sendFile(indexFile);
+      }
+      return res.status(200).send('Apex Tesla Hub server ready');
     });
   }
 
@@ -10911,6 +10922,7 @@ async function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Apex Tesla Hub server running on http://0.0.0.0:${PORT}`);
+    void initServerMongoPersistence();
   });
 }
 
