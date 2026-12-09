@@ -353,9 +353,11 @@ export interface WalletBalances {
   usdt: number;
   xrp: number;
   bnb: number;
+  doge?: number;
+  trx?: number;
 }
 
-export type CryptoCurrency = 'BTC' | 'USDT' | 'XRP' | 'BNB';
+export type CryptoCurrency = 'BTC' | 'USDT' | 'XRP' | 'BNB' | 'DOGE' | 'TRX';
 
 export interface CryptoNetworkInfo {
   currency: CryptoCurrency;
@@ -1006,6 +1008,14 @@ export interface FeatureToggles {
   enableAiChatbot?: boolean;
   enableCryptoDeposits?: boolean;
 
+  // Media & Image Lightbox display toggles (canonical in Feature Toggles)
+  enableImageLightbox?: boolean;
+  enableBlogLightbox?: boolean;
+  enableProductLightbox?: boolean;
+  enableServiceLightbox?: boolean;
+  enableLightboxZoom?: boolean;
+  enableLightboxThumbnails?: boolean;
+
   // Extended aliases for streamlined components
   teslaStocksEnabled?: boolean;
   spotTradingEnabled?: boolean;
@@ -1620,6 +1630,7 @@ export type CronJobId =
   | 'email_broadcast_cron'
   | 'email_failure_digest_cron'
   | 'auto_blog_sync_cron'
+  | 'social_auto_share_cron'
   | 'promo_popup_ad_scheduler'
   | 'webmaster_sitemap_ping_cron';
 

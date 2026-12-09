@@ -60,7 +60,10 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
     selectedCurrencyCode,
     setSelectedCurrencyCode,
     formatCurrency,
+    featureToggles,
   } = useApp();
+  const productLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableProductLightbox !== false;
 
   const [selectedModelFilter, setSelectedModelFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -1312,9 +1315,11 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
       )}
       {/* Vehicle Showroom Lightbox */}
       <ImageLightbox
-        isOpen={lightboxIndex !== null}
+        isOpen={productLightboxEnabled && lightboxIndex !== null}
         onClose={() => setLightboxIndex(null)}
         initialIndex={lightboxIndex ?? 0}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
         images={displayedCars.map((c) => ({
           url: c.image,
           title: `${c.year} Tesla ${c.model} ${c.trim}`,

@@ -43,9 +43,21 @@ export const DepositModal: React.FC<DepositModalProps> = ({
   const { isBlue } = useTheme();
 
   const enabledManualMethods = useMemo(
-    () => manualDepositMethods.filter((m) => m.enabled ?? m.isActive ?? true),
+    () => manualDepositMethods.filter((m) => (m.enabled ?? m.isActive ?? true) && m.isActive !== false),
     [manualDepositMethods]
   );
+
+  const categoryTabs = useMemo(() => {
+    const fiatCount = enabledManualMethods.filter((m) => (m.category || 'fiat') === 'fiat').length;
+    const walletCount = enabledManualMethods.filter((m) => m.category === 'e_wallet').length;
+    const cryptoCount = enabledManualMethods.filter((m) => m.category === 'crypto').length;
+    return [
+      { id: 'all' as const, label: 'All Channels', count: enabledManualMethods.length },
+      ...(cryptoCount > 0 ? [{ id: 'crypto' as const, label: 'Crypto Vaults', count: cryptoCount }] : []),
+      ...(fiatCount > 0 ? [{ id: 'fiat' as const, label: 'Bank Wire', count: fiatCount }] : []),
+      ...(walletCount > 0 ? [{ id: 'e_wallet' as const, label: 'CashApp / Zelle', count: walletCount }] : []),
+    ];
+  }, [enabledManualMethods]);
 
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'fiat' | 'e_wallet' | 'crypto'>('all');
   const filteredMethods = useMemo(
@@ -55,6 +67,12 @@ export const DepositModal: React.FC<DepositModalProps> = ({
         : enabledManualMethods.filter((m) => (m.category || 'fiat') === categoryFilter),
     [enabledManualMethods, categoryFilter]
   );
+
+  useEffect(() => {
+    if (!categoryTabs.some((t) => t.id === categoryFilter)) {
+      setCategoryFilter('all');
+    }
+  }, [categoryTabs, categoryFilter]);
 
   const [selectedMethodId, setSelectedMethodId] = useState<string>(
     enabledManualMethods[0]?.id || ''
@@ -87,10 +105,79 @@ export const DepositModal: React.FC<DepositModalProps> = ({
     [filteredMethods, enabledManualMethods, selectedMethodId]
   );
 
-  const methodTitle = activeMethod?.title || activeMethod?.name || 'Manual Bank Wire';
+  const methodTitle = activeMethod?.title || activeMethod?.name || 'Treasury Deposit Channel';
   const methodAddress = activeMethod?.accountNumber || activeMethod?.accountDetails || '';
   const methodCurrency = (activeMethod?.currencySymbol || activeMethod?.currency || 'USD').toUpperCase();
   const methodCategory: 'fiat' | 'e_wallet' | 'crypto' = activeMethod?.category || 'fiat';
+
+  const inputCopy = useMemo(() => {
+    if (methodCategory === 'crypto') {
+      const txPlaceholderMap: Record<string, string> = {
+        USDT: 'Paste full USDT (TRC-20) transaction hash / TXID',
+        BTC: 'Paste full Bitcoin (BTC) transaction ID / TXID',
+        XRP: 'Paste XRP Ledger transaction hash / TXID',
+        DOGE: 'Paste Dogecoin (DOGE) transaction ID / TXID',
+        TRX: 'Paste TRON (TRX) transaction hash / TXID',
+        BNB: 'Paste BNB Smart Chain transaction hash (TXID)',
+      };
+      const senderPlaceholderMap: Record<string, string> = {
+        USDT: 'e.g. T9yD...7kPq (optional sending TRON address)',
+        TRX: 'e.g. T9yD...7kPq (optional sending TRON address)',
+        BTC: 'e.g. bc1q...9e3a (optional sending BTC address)',
+        XRP: 'e.g. rU2m...4xQp (optional sending XRP wallet)',
+        DOGE: 'e.g. D8xP...3kL9 (optional sending DOGE address)',
+        BNB: 'e.g. 0x71C...89B (optional sending BSC wallet)',
+      };
+      return {
+        txLabel: `${methodCurrency} Blockchain TXID / Transaction Hash`,
+        txPlaceholder:
+          txPlaceholderMap[methodCurrency] ||
+          `Paste full ${methodCurrency} blockchain transaction hash (TXID)`,
+        senderLabel: `Sending ${methodCurrency} Wallet Address (Optional)`,
+        senderPlaceholder:
+          senderPlaceholderMap[methodCurrency] ||
+          `e.g. Your sending ${methodCurrency} wallet address`,
+        proofPlaceholder: 'e.g. Block explorer TX link or transfer confirmation notes',
+        txValidationMsg: `Enter your ${methodCurrency} Blockchain Transaction Hash / TXID (min 4 characters).`,
+      };
+    }
+    if (methodCategory === 'e_wallet') {
+      return {
+        txLabel: 'Payment Confirmation ID / Reference Number',
+        txPlaceholder: 'Enter transfer confirmation number or receipt ID',
+        senderLabel: 'Sender Handle / Email / Phone (Optional)',
+        senderPlaceholder: 'e.g. $sender or sender@email.com',
+        proofPlaceholder: 'e.g. Receipt screenshot reference or payment timestamp',
+        txValidationMsg: 'Enter your Payment Confirmation ID or Reference Number (min 4 characters).',
+      };
+    }
+    return {
+      txLabel: 'Bank Wire Confirmation / Reference Number',
+      txPlaceholder: 'Enter Fedwire / SWIFT / SEPA wire confirmation reference',
+      senderLabel: 'Sending Bank Account / Institution (Optional)',
+      senderPlaceholder: 'e.g. Chase Checking •••4421',
+      proofPlaceholder: 'e.g. Wire receipt PDF reference or bank settlement ID',
+      txValidationMsg: 'Enter your Bank Wire Confirmation Reference (min 4 characters).',
+    };
+  }, [methodCategory, methodCurrency]);
+
+  const activeChannelsSummary = useMemo(() => {
+    const coins = Array.from(
+      new Set(
+        enabledManualMethods
+          .filter((m) => m.category === 'crypto')
+          .map((m) => (m.currencySymbol || m.currency || '').toUpperCase())
+          .filter(Boolean)
+      )
+    );
+    const hasFiat = enabledManualMethods.some((m) => (m.category || 'fiat') === 'fiat');
+    const hasEWallet = enabledManualMethods.some((m) => m.category === 'e_wallet');
+    const parts: string[] = [];
+    if (coins.length > 0) parts.push(`${coins.join(', ')} Cold Vaults`);
+    if (hasFiat) parts.push('Bank Wire');
+    if (hasEWallet) parts.push('Instant E-Wallet');
+    return parts.length > 0 ? `${parts.join(' • ')} • Admin Confirmed` : 'Manual Admin-Confirmed Treasury';
+  }, [enabledManualMethods]);
 
   // Generate QR code when a crypto cold vault channel is active
   useEffect(() => {
@@ -170,7 +257,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
     }
     const cleanRef = txReference.trim();
     if (cleanRef.length < 4) {
-      showToast('Enter your Transfer Reference, Wire ID, or TX Hash (min 4 characters).', 'error');
+      showToast(inputCopy.txValidationMsg, 'error');
       return;
     }
 
@@ -225,7 +312,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 Manual Treasury Deposit &amp; Verification
               </h3>
               <p className="text-xs text-zinc-400 truncate">
-                Bank Wire, CashApp, Zelle &amp; Cold-Vault Crypto • Admin Confirmed
+                {activeChannelsSummary}
               </p>
             </div>
           </div>
@@ -248,47 +335,32 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 Administrator Receipt Confirmation Required
               </p>
               <p className="text-zinc-300 leading-relaxed">
-                Complete your transfer using one of the official treasury channels below, then submit your payment reference or transaction hash. Funds are credited to your spendable vault immediately after an administrator confirms receipt.
+                Complete your transfer using one of the official treasury channels below, then submit your payment reference or blockchain TXID. Funds are credited to your spendable vault immediately after an administrator confirms receipt.
               </p>
             </div>
           </div>
 
           {/* Category Filter Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {[
-              { id: 'all', label: 'All Channels', count: enabledManualMethods.length },
-              {
-                id: 'fiat',
-                label: 'Bank Wire',
-                count: enabledManualMethods.filter((m) => (m.category || 'fiat') === 'fiat').length,
-              },
-              {
-                id: 'e_wallet',
-                label: 'CashApp / Zelle',
-                count: enabledManualMethods.filter((m) => m.category === 'e_wallet').length,
-              },
-              {
-                id: 'crypto',
-                label: 'Crypto Vaults',
-                count: enabledManualMethods.filter((m) => m.category === 'crypto').length,
-              },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setCategoryFilter(tab.id as typeof categoryFilter)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition cursor-pointer ${
-                  categoryFilter === tab.id
-                    ? isBlue
-                      ? 'bg-blue-600 border-blue-600 text-white'
-                      : 'bg-red-600 border-red-500 text-white'
-                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-                }`}
-              >
-                {tab.label} ({tab.count})
-              </button>
-            ))}
-          </div>
+          {categoryTabs.length > 1 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {categoryTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setCategoryFilter(tab.id)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border whitespace-nowrap shrink-0 transition cursor-pointer ${
+                    categoryFilter === tab.id
+                      ? isBlue
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-red-600 border-red-500 text-white'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {tab.label} ({tab.count})
+                </button>
+              ))}
+            </div>
+          )}
 
           {enabledManualMethods.length === 0 ? (
             <div className="p-6 rounded-2xl bg-zinc-900 border border-zinc-800 text-center space-y-2">
@@ -512,7 +584,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
                 <div>
                   <label className="text-xs font-semibold text-zinc-300 block mb-1">
-                    Wire Reference / CashApp ID / Zelle Confirmation / Blockchain TX Hash <span className="text-rose-500">*</span>
+                    {inputCopy.txLabel} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
@@ -520,11 +592,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                     minLength={4}
                     value={txReference}
                     onChange={(e) => setTxReference(e.target.value)}
-                    placeholder={
-                      methodCategory === 'crypto'
-                        ? 'Paste full TXID / transaction hash (e.g. 0x... or TRON hash)'
-                        : 'Enter bank wire confirmation #, CashApp Cashtag TX, or Zelle Ref ID'
-                    }
+                    placeholder={inputCopy.txPlaceholder}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-700 focus:border-emerald-500 text-xs font-mono text-white outline-none"
                   />
                 </div>
@@ -532,18 +600,14 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="text-xs font-semibold text-zinc-300 block mb-1">
-                      Sender Account / Cashtag / Wallet (Optional)
+                      {inputCopy.senderLabel}
                     </label>
                     <input
                       type="text"
                       maxLength={200}
                       value={senderDetails}
                       onChange={(e) => setSenderDetails(e.target.value)}
-                      placeholder={
-                        methodCategory === 'crypto'
-                          ? 'e.g. 0x71C...89B or TRON wallet'
-                          : 'e.g. Chase •••4421 / $alexvance / alex@zelle'
-                      }
+                      placeholder={inputCopy.senderPlaceholder}
                       className="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 text-xs font-mono text-white outline-none"
                     />
                   </div>
@@ -571,7 +635,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
                     maxLength={500}
                     value={proofNote}
                     onChange={(e) => setProofNote(e.target.value)}
-                    placeholder="e.g. Explorer TX link, wire confirmation code, or receipt notes"
+                    placeholder={inputCopy.proofPlaceholder}
                     className="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-emerald-500 text-xs text-white outline-none"
                   />
                 </div>
@@ -681,7 +745,7 @@ export const DepositModal: React.FC<DepositModalProps> = ({
 
           {/* Concierge Support Footer */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-zinc-800 text-[11px] text-zinc-400">
-            <span>Need expedited wire verification for high-value vehicle purchases?</span>
+            <span>Need expedited treasury verification for high-value vehicle purchases?</span>
             <a
               href={whatsappUrl}
               target="_blank"

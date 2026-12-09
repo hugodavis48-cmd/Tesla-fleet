@@ -77,6 +77,8 @@ import {
   Download,
   LayoutGrid,
   BookOpen,
+  Share2,
+  Maximize2,
 } from 'lucide-react';
 import {
   SmtpConfig,
@@ -129,6 +131,7 @@ import { AdminBlogRewardsManager } from './AdminBlogRewardsManager';
 import { AdminAdsManager } from './AdminAdsManager';
 import { AdminPromoPopupManager } from './AdminPromoPopupManager';
 import { AdminReadmePage } from './AdminReadmePage';
+import { AdminSocialAutoShareManager } from './AdminSocialAutoShareManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -256,6 +259,7 @@ type AdminTab =
   | 'ads_manager'
   | 'promo_popup_cms'
   | 'blog_rewards_cms'
+  | 'social_auto_share'
   | 'engagement_rewards'
   | 'certificates_cms'
   | 'visitors_analytics'
@@ -1201,6 +1205,15 @@ export const AdminDashboard: React.FC = () => {
       description: 'Write SEO-optimized articles, approve automated news drafts & moderate comments',
       icon: Newspaper,
       badge: featureToggles.enableBlogPage !== false ? 'Blog ON' : 'Blog OFF',
+    },
+    {
+      id: 'social_auto_share',
+      requiredPrivilege: 'manage_marketing',
+      label: 'AI Social Auto-Share & Feed Engine',
+      shortLabel: 'Social Auto-Share',
+      description: 'Auto-share unshared blog posts, products & services to official social handles with Gemini AI & SHA-256 anti-duplicate locking',
+      icon: Share2,
+      badge: 'AI Dedup',
     },
     {
       id: 'engagement_rewards',
@@ -3286,7 +3299,7 @@ export const AdminDashboard: React.FC = () => {
                 </h3>
               </div>
               <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-                Create and delete custom site pages, configure menu display locations, edit social connect URLs (WhatsApp, X, Telegram), manage manual deposit gateways (Bank Wire, CashApp, Zelle), and adjust live catalog items.
+                Create and delete custom site pages, configure menu display locations, edit social connect URLs (WhatsApp, X, Telegram), toggle manual deposit gateways (USDT, BTC, XRP, DOGE, TRX + optional Bank Wire, CashApp, Zelle), and adjust live catalog items.
               </p>
             </div>
 
@@ -4025,7 +4038,7 @@ export const AdminDashboard: React.FC = () => {
                     Manual Deposit Gateways & Custom Banking Rails
                   </h4>
                   <p className="text-xs text-zinc-400">
-                    Configure institutional Wire transfer accounts, CashApp, Zelle, and customized off-chain deposit methods.
+                    Manage active crypto vaults (USDT, BTC, XRP, DOGE, TRX) and toggle optional fiat or e-wallet channels (Bank Wire, CashApp, Zelle). Changes sync immediately across all pages; every user deposit requires admin confirmation after receipt.
                   </p>
                 </div>
                 <button
@@ -4034,21 +4047,21 @@ export const AdminDashboard: React.FC = () => {
                     setDepositForm({
                       title: '',
                       name: '',
-                      category: 'fiat',
-                      currency: 'USD',
-                      currencySymbol: '$',
+                      category: 'crypto',
+                      currency: 'USDT',
+                      currencySymbol: 'USDT',
                       accountName: '',
                       accountNumber: '',
                       accountDetails: '',
                       routingOrBank: '',
                       instructions: '',
-                      minDepositUsd: 100,
+                      minDepositUsd: 25,
                       maxDepositUsd: 500000,
-                      processingTime: '1-3 Hours',
+                      processingTime: 'Admin Verified (5 - 20 Mins)',
                       feePercent: 0,
                       isActive: true,
                       enabled: true,
-                      requiresProofUpload: false,
+                      requiresProofUpload: true,
                     });
                     setIsDepositModalOpen(true);
                   }}
@@ -4060,102 +4073,140 @@ export const AdminDashboard: React.FC = () => {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {manualDepositMethods.map((method) => (
-                  <div
-                    key={method.id}
-                    className="p-5 rounded-2xl bg-zinc-900/80 border border-zinc-800 hover:border-zinc-700 transition space-y-3"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-heading font-bold text-white text-base">
-                            {method.title || method.name}
-                          </span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-emerald-400 border border-zinc-700">
-                            {method.currencySymbol || method.currency}
-                          </span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-950 text-cyan-400 border border-zinc-700">
-                            {method.category || 'fiat'}
-                          </span>
+                {manualDepositMethods.map((method) => {
+                  const isMethodEnabled = Boolean(method.enabled ?? method.isActive ?? true) && method.isActive !== false;
+                  const isCrypto = method.category === 'crypto';
+                  return (
+                    <div
+                      key={method.id}
+                      className={`p-5 rounded-2xl border transition space-y-3 ${
+                        isMethodEnabled
+                          ? 'bg-zinc-900/85 border-zinc-800 hover:border-zinc-700'
+                          : 'bg-zinc-950/60 border-zinc-800/70 opacity-85'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-heading font-bold text-white text-base">
+                              {method.title || method.name}
+                            </span>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-800 text-emerald-400 border border-zinc-700">
+                              {method.currencySymbol || method.currency}
+                            </span>
+                            <span className="px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-zinc-950 text-cyan-400 border border-zinc-700">
+                              {isCrypto ? 'CRYPTO VAULT' : method.category === 'e_wallet' ? 'E-WALLET' : 'BANK WIRE'}
+                            </span>
+                          </div>
+                          <span className="text-xs text-zinc-400 block truncate">{method.accountName}</span>
                         </div>
-                        <span className="text-xs text-zinc-400">{method.accountName}</span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingDepositId(method.id);
+                              setDepositForm({
+                                title: method.title || method.name || '',
+                                name: method.name || method.title || '',
+                                category: method.category || 'fiat',
+                                currency: method.currency || method.currencySymbol || 'USD',
+                                currencySymbol: method.currencySymbol || '$',
+                                accountName: method.accountName || '',
+                                accountNumber: method.accountNumber || '',
+                                accountDetails: method.accountDetails || '',
+                                routingOrBank: method.routingOrBank || '',
+                                instructions: method.instructions || '',
+                                minDepositUsd: method.minDepositUsd,
+                                maxDepositUsd: method.maxDepositUsd,
+                                processingTime: method.processingTime || 'Admin Verified',
+                                feePercent: method.feePercent || 0,
+                                isActive: isMethodEnabled,
+                                enabled: isMethodEnabled,
+                                requiresProofUpload: method.requiresProofUpload ?? true,
+                              });
+                              setIsDepositModalOpen(true);
+                            }}
+                            title="Edit channel"
+                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200 cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteManualDepositMethod(method.id)}
+                            title="Delete channel"
+                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-900/50 text-rose-400 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => {
-                            setEditingDepositId(method.id);
-                            setDepositForm({
-                              title: method.title || method.name || '',
-                              name: method.name || method.title || '',
-                              category: method.category || 'fiat',
-                              currency: method.currency || 'USD',
-                              currencySymbol: method.currencySymbol || '$',
-                              accountName: method.accountName || '',
-                              accountNumber: method.accountNumber || '',
-                              accountDetails: method.accountDetails || '',
-                              routingOrBank: method.routingOrBank || '',
-                              instructions: method.instructions || '',
-                              minDepositUsd: method.minDepositUsd,
-                              maxDepositUsd: method.maxDepositUsd,
-                              processingTime: method.processingTime || '1-3 Hours',
-                              feePercent: method.feePercent || 0,
-                              isActive: method.isActive ?? true,
-                              enabled: method.enabled ?? method.isActive ?? true,
-                              requiresProofUpload: method.requiresProofUpload ?? false,
-                            });
-                            setIsDepositModalOpen(true);
-                          }}
-                          className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-200"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        <button
-                          onClick={() => deleteManualDepositMethod(method.id)}
-                          className="p-1.5 rounded-lg bg-zinc-800 hover:bg-rose-900/50 text-rose-400"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    </div>
 
-                    <div className="p-3 rounded-xl bg-black/60 font-mono text-xs space-y-1 text-zinc-300">
-                      <div className="flex justify-between">
-                        <span className="text-zinc-500">Account / Tag:</span>
-                        <span className="text-emerald-400 font-bold">{method.accountNumber}</span>
-                      </div>
-                      {method.routingOrBank && (
-                        <div className="flex justify-between">
-                          <span className="text-zinc-500">Routing / Bank:</span>
-                          <span>{method.routingOrBank}</span>
+                      <div className="p-3 rounded-xl bg-black/60 font-mono text-xs space-y-1 text-zinc-300">
+                        <div className="flex justify-between gap-2">
+                          <span className="text-zinc-500 shrink-0">
+                            {isCrypto ? 'Vault Address:' : 'Account / Handle:'}
+                          </span>
+                          <span className="text-emerald-400 font-bold break-all text-right">{method.accountNumber}</span>
                         </div>
-                      )}
-                      <div className="flex justify-between">
-                        <span className="text-zinc-500">Min / Max:</span>
-                        <span>
-                          ${method.minDepositUsd.toLocaleString()} - ${method.maxDepositUsd.toLocaleString()} USD
+                        {method.routingOrBank && (
+                          <div className="flex justify-between gap-2">
+                            <span className="text-zinc-500 shrink-0">
+                              {isCrypto ? 'Network:' : 'Routing / Bank:'}
+                            </span>
+                            <span className="text-right break-all">{method.routingOrBank}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between gap-2">
+                          <span className="text-zinc-500 shrink-0">Min / Max:</span>
+                          <span className="tabular-nums">
+                            ${method.minDepositUsd.toLocaleString()} - ${method.maxDepositUsd.toLocaleString()} USD
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="text-[11px] text-zinc-400 leading-relaxed italic bg-zinc-950/60 p-2.5 rounded-lg">
+                        {method.instructions}
+                      </p>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1 border-t border-zinc-800/70">
+                        <span
+                          className={`font-mono text-[11px] font-semibold ${
+                            isMethodEnabled ? 'text-emerald-400' : 'text-zinc-500'
+                          }`}
+                        >
+                          {isMethodEnabled ? '● Active in Deposit Modal' : '○ Disabled (Hidden from Users)'}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateManualDepositMethod(method.id, {
+                              enabled: !isMethodEnabled,
+                              isActive: !isMethodEnabled,
+                            })
+                          }
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer inline-flex items-center gap-1.5 ${
+                            isMethodEnabled
+                              ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300 hover:bg-rose-950/40 hover:border-rose-500/40 hover:text-rose-300'
+                              : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:bg-emerald-950/50 hover:border-emerald-500/40 hover:text-emerald-300'
+                          }`}
+                        >
+                          {isMethodEnabled ? (
+                            <>
+                              <ToggleRight className="w-4 h-4 text-emerald-400" />
+                              <span>Enabled (Click to Turn Off)</span>
+                            </>
+                          ) : (
+                            <>
+                              <ToggleLeft className="w-4 h-4 text-zinc-400" />
+                              <span>Disabled (Click to Turn On)</span>
+                            </>
+                          )}
+                        </button>
                       </div>
                     </div>
-
-                    <p className="text-[11px] text-zinc-400 leading-relaxed italic bg-zinc-950/60 p-2.5 rounded-lg">
-                      {method.instructions}
-                    </p>
-
-                    <div className="flex items-center justify-between text-xs pt-1">
-                      <span className={`font-mono text-[10px] ${method.enabled ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                        {method.enabled ? '● Active in Deposit Modal' : '○ Disabled'}
-                      </span>
-                      <button
-                        onClick={() =>
-                          updateManualDepositMethod(method.id, { enabled: !method.enabled })
-                        }
-                        className="text-xs text-zinc-400 hover:text-white underline font-mono"
-                      >
-                        Toggle Status
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -7669,6 +7720,109 @@ export const AdminDashboard: React.FC = () => {
               })}
             </div>
           </div>
+
+          {/* Card: Media & Image Lightbox Display Controls (Canonical Single Source of Truth) */}
+          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+              <div>
+                <h3 className="text-lg font-heading font-black text-white flex items-center gap-2">
+                  <Maximize2 className="w-5 h-5 text-cyan-400" />
+                  Media &amp; Image Lightbox Controls
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Control fullscreen image lightbox inspection, zoom, thumbnail strips, and swipe galleries across blog posts, products, vehicles, and certified services.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  updateFeatureToggles({
+                    enableImageLightbox: true,
+                    enableBlogLightbox: true,
+                    enableProductLightbox: true,
+                    enableServiceLightbox: true,
+                    enableLightboxZoom: true,
+                    enableLightboxThumbnails: true,
+                  });
+                  showToast('All image lightbox features enabled.');
+                }}
+                className="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25 cursor-pointer shrink-0"
+              >
+                Enable All Lightboxes
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              {[
+                {
+                  key: 'enableImageLightbox' as const,
+                  label: 'Master Site-Wide Image Lightbox',
+                  desc: 'Global switch enabling fullscreen image previews with keyboard & mobile swipe support.',
+                },
+                {
+                  key: 'enableBlogLightbox' as const,
+                  label: 'Blog & Article Image Lightbox',
+                  desc: 'Click-to-expand cover photos, inline article figures, featured story & related briefings.',
+                },
+                {
+                  key: 'enableProductLightbox' as const,
+                  label: 'Products & Vehicle Sales Lightbox',
+                  desc: 'Fullscreen gallery inspection across the accessories shop and Tesla vehicle showroom.',
+                },
+                {
+                  key: 'enableServiceLightbox' as const,
+                  label: 'Services, Wraps, Rentals & Pools',
+                  desc: 'Expandable photos for certified service packages, custom wraps, rental fleet & staking pools.',
+                },
+                {
+                  key: 'enableLightboxZoom' as const,
+                  label: 'Interactive Zoom (100% / 150% / 200%)',
+                  desc: 'Allow click-to-zoom and toolbar +/- magnification controls inside the lightbox viewer.',
+                },
+                {
+                  key: 'enableLightboxThumbnails' as const,
+                  label: 'Gallery Thumbnail Strip',
+                  desc: 'Display the scrollable multi-image thumbnail switcher bar at the bottom of galleries.',
+                },
+              ].map((sw) => {
+                const isEnabled = featureToggles[sw.key] !== false;
+                return (
+                  <div
+                    key={sw.key}
+                    className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3 flex flex-col justify-between"
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Maximize2 className={`w-4 h-4 shrink-0 ${isEnabled ? 'text-cyan-400' : 'text-zinc-600'}`} />
+                          <h4 className="text-xs font-bold text-white truncate">{sw.label}</h4>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateFeatureToggles({ [sw.key]: !isEnabled });
+                            showToast(`${sw.label} ${!isEnabled ? 'ENABLED' : 'DISABLED'}`);
+                          }}
+                          className={`text-xl transition-colors cursor-pointer shrink-0 ${
+                            isEnabled ? 'text-emerald-400' : 'text-zinc-600'
+                          }`}
+                        >
+                          {isEnabled ? <ToggleRight className="w-8 h-8" /> : <ToggleLeft className="w-8 h-8" />}
+                        </button>
+                      </div>
+                      <p className="text-[11px] text-zinc-400 leading-relaxed">{sw.desc}</p>
+                    </div>
+                    <div className="pt-2 border-t border-zinc-900 flex items-center justify-between text-[10px] font-mono">
+                      <span className="text-zinc-500">Status:</span>
+                      <span className={isEnabled ? 'text-emerald-400 font-bold' : 'text-zinc-500 font-bold'}>
+                        {isEnabled ? 'ACTIVE / ON' : 'DISABLED / OFF'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 
@@ -7838,7 +7992,7 @@ export const AdminDashboard: React.FC = () => {
                     <Clock className="w-8 h-8 text-zinc-500 mx-auto" />
                     <p className="text-sm font-bold text-white">No Deposit Submissions Match Current Filter</p>
                     <p className="text-xs text-zinc-400 max-w-md mx-auto">
-                      Manual Wire, CashApp, Zelle, BTC, and USDT deposit receipts submitted by users will appear here for inspection and confirmation.
+                      USDT, BTC, XRP, DOGE, TRX, and enabled manual deposit receipts submitted by users will appear here for inspection and confirmation.
                     </p>
                     <button
                       type="button"
@@ -7917,7 +8071,9 @@ export const AdminDashboard: React.FC = () => {
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
                       <div className="p-3.5 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-2 font-mono">
                         <div className="flex justify-between gap-2">
-                          <span className="text-zinc-400">Transfer Reference / TX:</span>
+                          <span className="text-zinc-400">
+                            {req.methodCategory === 'crypto' ? 'Blockchain TXID / Hash:' : 'Payment Reference:'}
+                          </span>
                           <span className="text-white font-bold break-all text-right">{req.txReference}</span>
                         </div>
                         <div className="flex justify-between gap-2 tabular-nums">
@@ -7932,7 +8088,13 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                         {req.senderDetails && (
                           <div className="flex justify-between gap-2">
-                            <span className="text-zinc-400">Sender Account / Wallet:</span>
+                            <span className="text-zinc-400">
+                              {req.methodCategory === 'crypto'
+                                ? 'Sending Wallet Address:'
+                                : req.methodCategory === 'e_wallet'
+                                ? 'Sender Handle:'
+                                : 'Sending Bank Account:'}
+                            </span>
                             <span className="text-zinc-200 break-all text-right">{req.senderDetails}</span>
                           </div>
                         )}
@@ -7955,7 +8117,9 @@ export const AdminDashboard: React.FC = () => {
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <div>
                               <label className="text-[11px] font-semibold text-zinc-300 block mb-1">
-                                Verified Bank / Blockchain Reference
+                                {req.methodCategory === 'crypto'
+                                  ? 'Verified Blockchain TXID / Hash'
+                                  : 'Verified Payment Reference'}
                               </label>
                               <input
                                 type="text"
@@ -7967,7 +8131,7 @@ export const AdminDashboard: React.FC = () => {
                                   }))
                                 }
                                 className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-emerald-500 text-xs font-mono text-white outline-none"
-                                placeholder="Confirmed TX / Wire Ref"
+                                placeholder={req.methodCategory === 'crypto' ? 'Confirmed Blockchain TXID' : 'Confirmed Payment Ref'}
                               />
                             </div>
                             <div>
@@ -8155,11 +8319,19 @@ export const AdminDashboard: React.FC = () => {
               <div className="p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-2.5 text-xs">
                 <span className="text-[11px] font-semibold text-zinc-400 block">Attached Transfer &amp; Proof Details</span>
                 <div className="flex justify-between gap-3 font-mono">
-                  <span className="text-zinc-400 shrink-0">Reference / TX Hash:</span>
+                  <span className="text-zinc-400 shrink-0">
+                    {req.methodCategory === 'crypto' ? 'Blockchain TXID / Hash:' : 'Payment Reference:'}
+                  </span>
                   <span className="text-white font-bold break-all text-right">{req.txReference}</span>
                 </div>
                 <div className="flex justify-between gap-3 font-mono">
-                  <span className="text-zinc-400 shrink-0">Sender Account / Wallet:</span>
+                  <span className="text-zinc-400 shrink-0">
+                    {req.methodCategory === 'crypto'
+                      ? 'Sending Wallet Address:'
+                      : req.methodCategory === 'e_wallet'
+                      ? 'Sender Handle:'
+                      : 'Sending Bank Account:'}
+                  </span>
                   <span className="text-zinc-200 break-all text-right">{req.senderDetails || 'Not provided'}</span>
                 </div>
                 <div className="flex justify-between gap-3 font-mono">
@@ -8181,7 +8353,7 @@ export const AdminDashboard: React.FC = () => {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="text-xs font-semibold text-zinc-300 block mb-1">
-                        Verified Reference / TX
+                        {req.methodCategory === 'crypto' ? 'Verified Blockchain TXID' : 'Verified Payment Reference'}
                       </label>
                       <input
                         type="text"
@@ -11117,7 +11289,7 @@ export const AdminDashboard: React.FC = () => {
                     type="text"
                     value={depositForm.name}
                     onChange={(e) => setDepositForm({ ...depositForm, name: e.target.value, title: e.target.value })}
-                    placeholder="e.g. Bank Wire USA, USDT Vault"
+                    placeholder="e.g. USDT Vault, DOGE Mainnet"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   />
                 </div>
@@ -11133,9 +11305,9 @@ export const AdminDashboard: React.FC = () => {
                     }
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                   >
+                    <option value="crypto">Cold Vault Crypto</option>
                     <option value="fiat">Bank Wire (Fiat)</option>
                     <option value="e_wallet">E-Wallet (CashApp/Zelle)</option>
-                    <option value="crypto">Cold Vault Crypto</option>
                   </select>
                 </div>
                 <div>
@@ -11150,26 +11322,28 @@ export const AdminDashboard: React.FC = () => {
                         currencySymbol: e.target.value.toUpperCase() === 'USD' ? '$' : e.target.value.toUpperCase(),
                       })
                     }
-                    placeholder="USD / USDT / BTC"
+                    placeholder="USDT / BTC / XRP / DOGE / TRX"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-zinc-400 block mb-1">Recipient Account / Legal Name</label>
+                <label className="text-zinc-400 block mb-1">Recipient Account / Treasury Label</label>
                 <input
                   type="text"
                   value={depositForm.accountName}
                   onChange={(e) => setDepositForm({ ...depositForm, accountName: e.target.value })}
-                  placeholder="e.g. Apex Tesla Holdings Treasury LLC"
+                  placeholder="e.g. Apex Treasury Cold Vault"
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-zinc-400 block mb-1">Account / Vault Address / Tag</label>
+                  <label className="text-zinc-400 block mb-1">
+                    {depositForm.category === 'crypto' ? 'Cold Vault Wallet Address' : 'Account Number / Handle / Tag'}
+                  </label>
                   <input
                     type="text"
                     value={depositForm.accountNumber}
@@ -11180,17 +11354,27 @@ export const AdminDashboard: React.FC = () => {
                         accountDetails: e.target.value,
                       })
                     }
-                    placeholder="Account number, tag, or crypto address"
+                    placeholder={
+                      depositForm.category === 'crypto'
+                        ? 'Enter treasury cold vault wallet address'
+                        : 'Account number or payment handle'
+                    }
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-zinc-400 block mb-1">Bank / Routing / Network</label>
+                  <label className="text-zinc-400 block mb-1">
+                    {depositForm.category === 'crypto' ? 'Blockchain Network' : 'Bank / Routing'}
+                  </label>
                   <input
                     type="text"
                     value={depositForm.routingOrBank}
                     onChange={(e) => setDepositForm({ ...depositForm, routingOrBank: e.target.value })}
-                    placeholder="e.g. JPMorgan Chase / TRON TRC-20"
+                    placeholder={
+                      depositForm.category === 'crypto'
+                        ? 'e.g. TRON TRC-20 / Dogecoin Mainnet'
+                        : 'e.g. JPMorgan Chase ABA'
+                    }
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   />
                 </div>
@@ -11207,7 +11391,7 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="text-zinc-400 block mb-1">Min Deposit ($)</label>
                   <input
@@ -11329,6 +11513,14 @@ export const AdminDashboard: React.FC = () => {
           initialSubTab="posts"
           sectionMode="blog"
           onNavigateTab={(tab) => setActiveAdminTab(tab as any)}
+        />
+      )}
+
+      {/* TAB: AI SOCIAL AUTO-SHARE & ANTI-DUPLICATE FEED ENGINE */}
+      {activeAdminTab === 'social_auto_share' && hasAdminPrivilege('manage_marketing') && (
+        <AdminSocialAutoShareManager
+          onNavigateTab={(tab) => setActiveAdminTab(tab as AdminTab)}
+          onShowToast={(msg) => showToast(msg)}
         />
       )}
 

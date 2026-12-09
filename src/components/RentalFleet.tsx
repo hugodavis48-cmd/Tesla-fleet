@@ -11,7 +11,9 @@ interface RentalFleetProps {
 }
 
 export const RentalFleet: React.FC<RentalFleetProps> = ({ onOpenDeposit, onNavigateToDashboard }) => {
-  const { rentVehicle, balances, currentUser, showToast, formatCurrency } = useApp();
+  const { rentVehicle, balances, currentUser, showToast, formatCurrency, featureToggles } = useApp();
+  const serviceLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableServiceLightbox !== false;
   const [selectedRental, setSelectedRental] = useState<RentalVehicle | null>(null);
   const [rentalDays, setRentalDays] = useState<number>(3);
   const [startDate, setStartDate] = useState<string>('2026-11-09');
@@ -332,9 +334,11 @@ export const RentalFleet: React.FC<RentalFleetProps> = ({ onOpenDeposit, onNavig
       )}
       {/* Fleet Lightbox */}
       <ImageLightbox
-        isOpen={lightboxIndex !== null}
+        isOpen={serviceLightboxEnabled && lightboxIndex !== null}
         onClose={() => setLightboxIndex(null)}
         initialIndex={lightboxIndex ?? 0}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
         images={RENTAL_FLEET.map((v) => ({
           url: v.image,
           title: `${v.year} Tesla ${v.model} ${v.trim}`,

@@ -13,8 +13,10 @@ import {
   Bot,
   AlertCircle,
   Car,
+  Maximize2,
 } from 'lucide-react';
 import { downloadServiceInvoicePdf } from '../lib/invoicePdf';
+import { ImageLightbox, LightboxImageItem } from './ImageLightbox';
 
 interface ServiceSchedulerProps {
   onOpenDeposit: () => void;
@@ -27,7 +29,19 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
   onOpenAiDiagnostics,
   onNavigateToDashboard,
 }) => {
-  const { vehicles, bookService, balances, showToast, currentUser } = useApp();
+  const { vehicles, bookService, balances, showToast, currentUser, featureToggles } = useApp();
+  const serviceLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableServiceLightbox !== false;
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImages, setLightboxImages] = useState<LightboxImageItem[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  const openServiceLightbox = (items: LightboxImageItem[], startIdx = 0) => {
+    if (!serviceLightboxEnabled || items.length === 0) return;
+    setLightboxImages(items);
+    setLightboxIndex(startIdx);
+    setLightboxOpen(true);
+  };
 
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(vehicles[0]?.id || 'custom-model');
   const [customModel, setCustomModel] = useState<string>('Tesla Model S Plaid');
@@ -36,11 +50,13 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
     price: number;
     description: string;
     duration: string;
+    image: string;
   }>({
     name: 'High-Voltage Battery Diagnostics',
     price: 180,
     description: 'CAN bus deep packet analysis, individual cell impedance scan, degradation curve audit, and thermal pump cycling test.',
     duration: '1.5 Hours',
+    image: '/img-supercharger-node.jpg',
   });
 
   const [serviceMode, setServiceMode] = useState<'Apex Center Bay' | 'Mobile Ranger Dispatch'>('Apex Center Bay');
@@ -56,42 +72,49 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
       price: 180,
       description: 'CAN bus deep packet analysis, individual cell balance audit, degradation curve measurement, and thermal loop pressure testing.',
       duration: '1.5 Hours',
+      image: '/img-supercharger-node.jpg',
     },
     {
       name: 'Full Body Vinyl Wrap' as const,
       price: 2450,
       description: 'Aerospace-grade 3.2mil cast vinyl (3M 2080 / Avery) with edge tucking, trim disassembly, and ceramic topcoat protection.',
       duration: '2 Days',
+      image: '/promo-plaid.jpg',
     },
     {
       name: 'Ceramic Paint Protection Film' as const,
       price: 1850,
       description: '8mil self-healing TPU polyurethane shield applied to high-impact frontal or full body zones with hydrophobic ceramic sealing.',
       duration: '1 Day',
+      image: '/img-model3-pearl.jpg',
     },
     {
       name: 'Drive Unit / Inverter Fix' as const,
       price: 680,
       description: 'Silicon-carbide inverter telemetry diagnostics, pyrofuse status, oil filter replacement, and spline shaft lubrication.',
       duration: '3.5 Hours',
+      image: '/promo-robotaxi.jpg',
     },
     {
       name: 'Custom Accessories & Aero' as const,
       price: 650,
       description: 'Yoke steering wheel installation, dry carbon fiber track spoiler mount, forged rim balancing, and ambient lighting kit.',
       duration: '2 Hours',
+      image: '/img-ev-hardware.jpg',
     },
     {
       name: 'Tire & Brake Service' as const,
       price: 380,
       description: 'Acoustic foam tire balancing, regenerative braking caliper sliding pin lubrication, and DOT 5.1 high-temp brake fluid flush.',
       duration: '1 Hour',
+      image: '/promo-cyberbeast.jpg',
     },
     {
       name: 'Maintenance Inspection' as const,
       price: 195,
       description: 'Comprehensive 48-point bumper-to-bumper Tesla check: HEPA cabin filtration, coolant health, suspension links, and firmware test.',
       duration: '1 Hour',
+      image: '/img-cybertruck-awd.jpg',
     },
   ];
 
@@ -192,16 +215,40 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
                         : 'bg-zinc-900/60 border-zinc-800 text-zinc-300 hover:border-zinc-700'
                     }`}
                   >
-                    <img
-                      src={v.image}
-                      alt={v.model}
-                      referrerPolicy="no-referrer"
-                      onError={(e) => {
-                        e.currentTarget.onerror = null;
-                        e.currentTarget.src = '/promo-plaid.jpg';
+                    <div
+                      className={`relative w-14 h-14 rounded-xl overflow-hidden shrink-0 group/vimg ${
+                        serviceLightboxEnabled ? 'cursor-zoom-in' : ''
+                      }`}
+                      onClick={(e) => {
+                        if (!serviceLightboxEnabled) return;
+                        e.stopPropagation();
+                        openServiceLightbox(
+                          vehicles.map((veh) => ({
+                            url: veh.image,
+                            title: `${veh.model} (${veh.trim})`,
+                            subtitle: `VIN: ${veh.vin}`,
+                            badge: 'Garage Vehicle',
+                          })),
+                          Math.max(0, vehicles.findIndex((veh) => veh.id === v.id))
+                        );
                       }}
-                      className="w-14 h-14 object-cover rounded-xl shrink-0"
-                    />
+                    >
+                      <img
+                        src={v.image}
+                        alt={v.model}
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          e.currentTarget.onerror = null;
+                          e.currentTarget.src = '/promo-plaid.jpg';
+                        }}
+                        className="w-full h-full object-cover"
+                      />
+                      {serviceLightboxEnabled && (
+                        <span className="absolute inset-0 bg-black/50 opacity-0 group-hover/vimg:opacity-100 flex items-center justify-center transition">
+                          <Maximize2 className="w-3.5 h-3.5 text-white" />
+                        </span>
+                      )}
+                    </div>
                     <div className="min-w-0">
                       <h4 className="font-heading font-bold text-sm text-white truncate">{v.model}</h4>
                       <p className="text-xs text-zinc-400 truncate">{v.trim}</p>
@@ -246,20 +293,50 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
             </div>
 
             <div className="space-y-2.5">
-              {serviceOptions.map((svc) => {
+              {serviceOptions.map((svc, svcIdx) => {
                 const isSelected = selectedService.name === svc.name;
                 return (
                   <div
                     key={svc.name}
                     onClick={() => setSelectedService(svc)}
-                    className={`cursor-pointer p-4 rounded-2xl border transition flex items-start justify-between gap-4 ${
+                    className={`cursor-pointer p-3.5 sm:p-4 rounded-2xl border transition flex items-start justify-between gap-3 sm:gap-4 ${
                       isSelected
                         ? 'bg-gradient-to-r from-red-950/40 to-zinc-900 border-red-500 shadow-md'
                         : 'bg-zinc-900/40 border-zinc-800 hover:border-zinc-700 hover:bg-zinc-900/80'
                     }`}
                   >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                    <div
+                      onClick={(e) => {
+                        if (!serviceLightboxEnabled) return;
+                        e.stopPropagation();
+                        openServiceLightbox(
+                          serviceOptions.map((s) => ({
+                            url: s.image,
+                            title: s.name,
+                            subtitle: `${s.duration} · $${s.price.toLocaleString()} USD · ${s.description}`,
+                            badge: 'Certified Service',
+                          })),
+                          svcIdx
+                        );
+                      }}
+                      className={`relative w-16 h-16 sm:w-20 sm:h-16 rounded-xl overflow-hidden border border-zinc-800 bg-zinc-950 shrink-0 group/simg ${
+                        serviceLightboxEnabled ? 'cursor-zoom-in' : ''
+                      }`}
+                    >
+                      <img
+                        src={svc.image}
+                        alt={svc.name}
+                        className="w-full h-full object-cover group-hover/simg:scale-105 transition-transform duration-300"
+                      />
+                      {serviceLightboxEnabled && (
+                        <span className="absolute bottom-1 right-1 w-5 h-5 rounded bg-black/75 text-white flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover/simg:opacity-100 transition">
+                          <Maximize2 className="w-2.5 h-2.5 text-red-400" />
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-1 flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
                         <h4 className="font-heading font-bold text-sm text-white">{svc.name}</h4>
                         <span className="text-[10px] px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-300 font-mono">
                           {svc.duration}
@@ -471,6 +548,16 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Certified Services & Garage Vehicle Lightbox */}
+      <ImageLightbox
+        isOpen={serviceLightboxEnabled && lightboxOpen}
+        onClose={() => setLightboxOpen(false)}
+        images={lightboxImages}
+        initialIndex={lightboxIndex}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
+      />
     </div>
   );
 };

@@ -31,8 +31,8 @@
 - **Rental Fleet & Accessories Shop**: Reserve fleet vehicles and purchase EV hardware with an interactive cart and checkout flow.
 - **Fleet Yield Investments & TSLA Stock Hub**: Stake into managed yield pools with automated maturity payouts, interactive Recharts ROI visualizations, live activity feed, and simulated TSLA stock holding controls.
 - **Promotions & Gamification**: Daily check-in streak rewards, probability-weighted Spin Wheel, multi-tier Scratch Cards, referral hub, loyalty tiers, engagement rewards, and won-vehicle fee activation/shipment tracking.
-- **Member Vault & Treasury**: Multi-currency balances (`USD`, `BTC`, `ETH`, `USDT`, `SOL`, `XRP`, etc.), manual deposit requests with receipt uploads and QR payment cards, verified deposit balance reconciliation, and withdrawal requests with automated email notifications.
-- **Content, Verification & Support**: Editorial EV blog/newsroom (with optional automated InsideEVs feed sync), secure watermarked compliance certificates viewer, searchable FAQs, multilingual translation support, dark/light theme switcher, newsletter subscription, and AI-powered concierge assistant.
+- **Member Vault & Treasury**: Multi-currency balances (`USD`, `USDT`, `BTC`, `XRP`, `DOGE`, `TRX`, `BNB`), manual cold-vault deposit requests (`USDT TRC-20`, `BTC SegWit`, `XRP Ledger`, `DOGE Mainnet`, `TRX Mainnet`, plus admin-toggleable `Bank Wire`, `CashApp`, and `Zelle`) with QR scan cards and channel-specific TXID/reference forms, verified deposit balance reconciliation, and withdrawal requests with automated email notifications.
+- **Content, Verification & Support**: Editorial EV blog/newsroom (with optional automated InsideEVs feed sync), fullscreen **Image Lightbox** galleries with zoom & mobile swipe across blog posts (covers + inline article visuals), products, vehicles, certified services, wraps, rentals, and investment pools, secure watermarked compliance certificates viewer, searchable FAQs, multilingual translation support, dark/light theme switcher, newsletter subscription, and AI-powered concierge assistant.
 
 ### Executive Operations Suite (`/admin`)
 - Role-based admin portal with 9 granular privilege scopes and role presets.
@@ -50,10 +50,11 @@
   - Site Editor CMS (Pages, Navigation Menus, Store Products, Manual Gateways, Global Rules, Database Backup)
   - SEO, Branding & FAQs CMS + Dedicated Webmaster Verification Module
   - Blog CMS & Editorial Newsroom + Dedicated Engagement Rewards Module
+  - **AI Social Auto-Share & Feed Engine** (Gemini AI copy/ranking, Telegram/Discord/HTTPS webhook & intent connectors, SHA-256 anti-duplicate locking)
   - Spins & Scratch Rewards CMS + Dedicated Auto Promo Pop-Up Module
   - AI Promotional Banners Studio & Third-Party Ad Slots Manager
   - Business & Operating License Certificates CMS
-  - Visitor Analytics & Platform Feature Toggles
+  - Visitor Analytics & Platform Feature Toggles (including canonical **Image Lightbox Controls**)
   - In-App Admin README & Operations Guide (`Docs / README`)
 
 ---
@@ -333,9 +334,12 @@ When `MONGODB_URI` is not configured, server state persists locally to `/.apex_a
 ## 9. Admin Management & Operations Guide
 
 ### Deposits & Vault Reconciliation
-1. Open **Deposits Management** to review pending manual deposit requests submitted with transaction hashes and payment screenshots.
-2. Verify funds externally on-chain or in your settlement processor before approving.
-3. Approving a request writes an **HMAC-signed deposit record** (`transactionValidator.ts`), reconciles the user's verified USD balance, emits an SSE live update to the user's dashboard, and sends a confirmation email via **Users Management SMTP**.
+1. **Default Active & Toggleable Deposit Channels**:
+   - **Active by default**: `USDT (TRC-20)`, `BTC (Bitcoin SegWit)`, `XRP (XRP Ledger + Destination Tag)`, `DOGE (Dogecoin Mainnet)`, and `TRX (TRON Mainnet)` cold vaults — each displaying channel-specific blockchain TXID and optional sending wallet inputs (with zero Wire/CashApp/Zelle wording on crypto forms).
+   - **Disabled by default (Admin-Toggleable)**: `Bank Wire`, `CashApp`, and `Zelle` start toggled **OFF** (`enabled: false`) and hidden from member views. Administrators can toggle any channel ON or OFF anytime inside **Site Editor -> Gateways**; changes persist immediately to `/api/admin/state` and propagate across open user sessions via real-time SSE + `BroadcastChannel`.
+2. Open **Deposits Management** to review pending manual deposit requests submitted with blockchain TXIDs or payment references and receipt notes.
+3. Verify settled funds externally on-chain or in your payment processor before approving.
+4. Approving a request writes an **HMAC-signed deposit record** (`transactionValidator.ts`), reconciles the user's verified USD balance, emits an SSE live update to the user's dashboard, and sends a confirmation email via **Users Management SMTP**.
 
 ### Withdrawals Workflow
 1. Members submit withdrawal requests via `POST /api/withdrawals/requests` (an immediate *Pending Review* email is dispatched via **Users Management SMTP** and admins receive an alert).
@@ -348,15 +352,40 @@ When `MONGODB_URI` is not configured, server state persists locally to `/.apex_a
 - View live cron status, toggle scheduled execution, adjust intervals, or trigger a manual settlement cycle (`Execute Cron ROI Cycle Now`).
 - Matured investments automatically credit principal + yield and dispatch certificate emails via **Users Management SMTP**.
 
+### AI-Managed Social Auto-Share Engine (`Social Auto-Share`)
+- Located in **Admin -> Social Auto-Share** (`src/server/socialAutoShare.ts` + `src/components/AdminSocialAutoShareManager.tsx`).
+- **Unified Shareable Catalog**: Automatically indexes all published **Blog Posts**, in-stock **Shop Products**, and **Certified Tesla Services** alongside your official added social handles (synced with `Site Editor -> Social URLs` or quick-added inline).
+- **Strict Multi-Layer Anti-Duplicate Protection**:
+  - Every successful (`dispatched`) or prepared (`ready_intent`) share is permanently locked using **both** a canonical key (`contentType::itemId::handleId`, or `global_once`) **and** a **SHA-256 content fingerprint** (`sha256(contentType | normalizedTitle | normalizedSlugOrUrl)`).
+  - Prevents reposting the same blog post, product, or service twice — even if cloned or re-imported under a different ID.
+  - Only `failed` records remain automatically retryable; active locks require an explicit admin unlock confirmation to clear.
+- **Gemini AI Management**: Uses server-side Gemini (`gemini-4-hydrogen` / `gemini-3.1-flash-lite` via `generateContentWithQuotaGuard`) to rank unshared candidates across types (`aiSmartSelect`) and write platform-tailored captions respecting character limits + CamelCase hashtags, with deterministic fallback copy when quota/API key is unavailable.
+- **Delivery Connectors & Safeguards**:
+  - `ai_ready_intent`: Generates unique AI copy + 1-click official share intent links (`target="_blank" rel="noopener noreferrer"`).
+  - `telegram_bot`: Publishes live via `https://api.telegram.org`.
+  - `discord_webhook`: Posts rich embed cards via `https://discord.com/api/webhooks/...`.
+  - `webhook`: Sends signed JSON payloads to Zapier, Make, n8n, Buffer, or custom HTTPS endpoints (rejects non-HTTPS, credentials-in-URL, localhost/private/link-local/metadata IPs, and validates resolved DNS addresses before outbound requests).
+  - All webhook URLs, auth headers, and bot tokens are **write-only** (masked in admin responses, never returned to browsers, and completely stripped from unauthenticated `/api/admin/state`).
+- **Automated Triggers**: Runs on schedule via `social_auto_share_cron` (default every 120 minutes, synced with engine rules) and optionally auto-shares newly published blog articles after InsideEVs RSS sync or draft approval.
+
+### Site-Wide Admin-Managed Image Lightbox
+- Fullscreen `ImageLightbox` (`src/components/ImageLightbox.tsx`) enabled across:
+  - **Blog Posts** (`BlogNewsHub.tsx`): Article cover hero, inline article figures (combined multi-image gallery), featured story, related briefings carousel, and blog archive cards.
+  - **Products & Vehicle Showroom** (`ProductShop.tsx`, `TeslaCarSales.tsx`): All product & vehicle gallery cards.
+  - **Services, Wraps, Rentals & Fleet Pools** (`ServiceScheduler.tsx`, `CustomStudio.tsx`, `RentalFleet.tsx`, `InvestmentHub.tsx`): All 7 certified service option photos, garage vehicles, wrap previews, rental fleet cards, and staking pool visuals.
+- Supports keyboard navigation (`Esc`, `←`, `→`, `+`, `-`), **mobile touch swipe left/right**, click-to-zoom (`100% / 150% / 200%`), scrollable thumbnail strip, body scroll locking, and URL sanitization.
+- **Canonical Admin Controls**: Toggle `enableImageLightbox`, `enableBlogLightbox`, `enableProductLightbox`, `enableServiceLightbox`, `enableLightboxZoom`, and `enableLightboxThumbnails` in real time from **Admin -> Feature Toggles -> Media & Image Lightbox Controls**.
+
 ### Single-Source-of-Truth Admin Pages
 Controls are consolidated so each setting lives in one canonical place:
 - **Branding, Logos, Meta Tags & FAQs** -> `SEO & FAQs CMS`
 - **Search Engine Meta Tags & Domain Verification Files** -> `Webmaster Verification`
 - **Editorial Posts & Auto-Newsroom** -> `Blog CMS`
+- **AI Social Auto-Share, Handles & Anti-Duplicate Ledger** -> `Social Auto-Share`
 - **Dwell Time & Social Share Reward Tiers** -> `Engagement Rewards`
 - **Spin Wheel Slices, Odds & Cost** -> `Spins & Rewards CMS`
 - **Welcome Spin Auto Pop-Up Timing & Copy** -> `Auto Promo Pop-Up`
-- **Module Visibility Switches** -> `Feature Toggles`
+- **Module Visibility & Image Lightbox Switches** -> `Feature Toggles`
 - **Two-Channel SMTP & Broadcast Engine** -> `Email Marketing Suite -> SMTP Config`
 
 ### Backups & Exports
@@ -395,6 +424,7 @@ All admin endpoints enforce `authenticateToken` + `requireAdmin`. User-scoped en
 | **Promotions** | `GET /api/promotions/spin-config`, `POST /api/promotions/spin`, `POST /api/promotions/scratch`, `POST /api/promotions/activate-coupon`, `POST /api/promotions/claim-welcome-spins` | User / Admin |
 | **Vehicles & Orders** | `GET/POST/PUT/DELETE /api/cars`, `GET/POST /api/orders`, `GET/POST/PUT/DELETE /api/won-prizes`, `POST /api/won-prizes/:id/approve-shipment`, `GET /api/tracking/:trackingNumber` | Public / User / Admin |
 | **Mailer & Broadcasts** | `GET /api/mailer/channels-status`, `GET /api/mailer/state`, `GET /api/mailer/logs`, `POST /api/mailer/test`, `POST /api/mailer/send-campaign`, `POST /api/mailer/asset-alert`, `POST /api/mailer/broadcast/{start,pause,resume,cancel,rotate-smtp}` | Admin |
+| **AI Social Auto-Share** | `GET/POST /api/social-auto-share/state`, `POST /api/social-auto-share/{config,ai-draft,run,share-one}`, `POST /api/social-auto-share/records/:id/mark-published`, `DELETE /api/social-auto-share/records/:id` | Admin |
 | **Media & SEO** | `POST /api/media/upload`, `GET /api/media/list`, `DELETE /api/media/delete`, `POST /api/seo/sync`, `GET/POST /api/verifications` | User / Admin |
 
 ---

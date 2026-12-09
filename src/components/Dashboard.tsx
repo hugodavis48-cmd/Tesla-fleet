@@ -1251,7 +1251,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <ArrowDownLeft className="w-5 h-5 text-emerald-400" />
                 <span>{formatCurrency(totalDepositsUsd)}</span>
               </div>
-              <span className="text-[10px] text-zinc-500 block">Admin-verified Bank Wire, CashApp, Zelle, BTC &amp; USDT</span>
+              <span className="text-[10px] text-zinc-500 block">Admin-verified USDT, BTC, XRP, DOGE &amp; TRX vaults</span>
             </div>
 
             <div className="p-5 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-1 shadow-lg">
@@ -1312,7 +1312,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="p-6 rounded-3xl bg-gradient-to-r from-red-950/40 via-zinc-900 to-zinc-950 border border-red-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h4 className="font-heading font-bold text-lg text-white">Vault Fundings & Payouts</h4>
-              <p className="text-xs text-zinc-400">Submit manual Bank Wire, CashApp, Zelle, BTC or USDT transfer references for administrator verification, or request a vault payout.</p>
+              <p className="text-xs text-zinc-400">Submit USDT, BTC, XRP, DOGE, TRX, or enabled treasury transfer references for manual administrator verification and instant vault credit, or request a payout.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <button

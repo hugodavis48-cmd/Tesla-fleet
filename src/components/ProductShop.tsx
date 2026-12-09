@@ -13,7 +13,9 @@ interface ProductShopProps {
 }
 
 export const ProductShop: React.FC<ProductShopProps> = ({ onOpenCart, onOpenAuth }) => {
-  const { addToCart, showToast, reviews, productsList, currentUser, formatCurrency, selectedCurrencyCode } = useApp();
+  const { addToCart, showToast, reviews, productsList, currentUser, formatCurrency, selectedCurrencyCode, featureToggles } = useApp();
+  const productLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableProductLightbox !== false;
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [reviewingProduct, setReviewingProduct] = useState<ProductItem | null>(null);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
@@ -331,9 +333,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({ onOpenCart, onOpenAuth
       )}
       {/* Product Gallery Lightbox */}
       <ImageLightbox
-        isOpen={lightboxIndex !== null}
+        isOpen={productLightboxEnabled && lightboxIndex !== null}
         onClose={() => setLightboxIndex(null)}
         initialIndex={lightboxIndex ?? 0}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
         images={filteredProducts.map((p) => ({
           url: p.image,
           title: p.name,

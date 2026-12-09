@@ -9,6 +9,7 @@ import {
 } from '../lib/socialShare';
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import { AdSlotBanner } from './AdSlotBanner';
+import { ImageLightbox, LightboxImageItem } from './ImageLightbox';
 import {
   BookOpen,
   Clock,
@@ -40,6 +41,7 @@ import {
   UserCheck,
   RefreshCw,
   Rss,
+  Maximize2,
 } from 'lucide-react';
 
 const BLOG_CATEGORIES: { id: 'all' | BlogCategory; label: string }[] = [
@@ -96,14 +98,24 @@ const renderInlineRichText = (text: string, isLight: boolean): React.ReactNode[]
   return nodes.length > 0 ? nodes : [text];
 };
 
-const renderContentFigure = (img: BlogContentImage, isLight: boolean, key: string) => (
+const renderContentFigure = (
+  img: BlogContentImage,
+  isLight: boolean,
+  key: string,
+  onOpenFigure?: () => void
+) => (
   <figure
     key={key}
     className={`my-6 rounded-2xl overflow-hidden border ${
       isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/60 border-zinc-800'
     }`}
   >
-    <div className="aspect-video w-full overflow-hidden bg-zinc-900">
+    <div
+      onClick={onOpenFigure}
+      className={`relative aspect-video w-full overflow-hidden bg-zinc-900 group ${
+        onOpenFigure ? 'cursor-zoom-in' : ''
+      }`}
+    >
       <img
         src={sanitizeDisplayUrl(img.url, '/img-supercharger-node.jpg')}
         alt={img.alt || img.caption || 'Tesla EV editorial briefing visual'}
@@ -111,8 +123,24 @@ const renderContentFigure = (img: BlogContentImage, isLight: boolean, key: strin
         onError={(e) => {
           (e.currentTarget as HTMLImageElement).src = '/img-supercharger-node.jpg';
         }}
-        className="w-full h-full object-cover"
+        className={`w-full h-full object-cover ${
+          onOpenFigure ? 'group-hover:scale-[1.03] transition-transform duration-300' : ''
+        }`}
       />
+      {onOpenFigure && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenFigure();
+          }}
+          aria-label={`Expand ${img.alt || img.caption || 'article figure'}`}
+          className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-black/75 hover:bg-black border border-zinc-700 text-white text-[10px] font-mono font-semibold opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+        >
+          <Maximize2 className="w-3 h-3 text-red-400" />
+          Expand
+        </button>
+      )}
     </div>
     {img.caption && (
       <figcaption
@@ -129,7 +157,8 @@ const renderContentFigure = (img: BlogContentImage, isLight: boolean, key: strin
 const renderArticleBody = (
   content: string,
   isLight: boolean,
-  contentImages: BlogContentImage[] = []
+  contentImages: BlogContentImage[] = [],
+  onOpenContentImage?: (contentImageIndex: number) => void
 ) => {
   const sanitizedContent = (content || '')
     .replace(/(?:^|\r?\n)[ \t]*(?:#{1,6}[ \t]+|[*-][ \t]+)?Original Source Attribution[ \t]*:?[ \t]*(?=\r?\n|$)/gi, '')
@@ -199,15 +228,36 @@ const renderArticleBody = (
     }
 
     if (idx === midIdx && contentImages[0]) {
-      elements.push(renderContentFigure(contentImages[0], isLight, 'fig-mid'));
+      elements.push(
+        renderContentFigure(
+          contentImages[0],
+          isLight,
+          'fig-mid',
+          onOpenContentImage ? () => onOpenContentImage(0) : undefined
+        )
+      );
     }
     if (idx === lateIdx && contentImages[1]) {
-      elements.push(renderContentFigure(contentImages[1], isLight, 'fig-late'));
+      elements.push(
+        renderContentFigure(
+          contentImages[1],
+          isLight,
+          'fig-late',
+          onOpenContentImage ? () => onOpenContentImage(1) : undefined
+        )
+      );
     }
   });
 
   if (blocks.length <= midIdx && contentImages[0]) {
-    elements.push(renderContentFigure(contentImages[0], isLight, 'fig-mid-tail'));
+    elements.push(
+      renderContentFigure(
+        contentImages[0],
+        isLight,
+        'fig-mid-tail',
+        onOpenContentImage ? () => onOpenContentImage(0) : undefined
+      )
+    );
   }
 
   return elements;
@@ -240,9 +290,45 @@ export const BlogNewsHub: React.FC = () => {
     isSyncingAutoBlog,
     runAutoBlogSyncNow,
     showToast,
+    featureToggles,
   } = useApp();
 
   const { isLight } = useTheme();
+  const blogLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableBlogLightbox !== false;
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImages, setLightboxImages] = useState<LightboxImageItem[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+
+  const openBlogLightbox = (items: LightboxImageItem[], startIdx = 0) => {
+    if (!blogLightboxEnabled || items.length === 0) return;
+    setLightboxImages(items);
+    setLightboxIndex(startIdx);
+    setLightboxOpen(true);
+  };
+
+  const buildPostGallery = (post: BlogPost): LightboxImageItem[] => {
+    const items: LightboxImageItem[] = [
+      {
+        url: sanitizeDisplayUrl(post.coverImageUrl, '/img-cybertruck-awd.jpg'),
+        title: post.title,
+        subtitle: `${post.category} · ${post.authorName} · ${post.publishedAt}`,
+        badge: post.category,
+      },
+    ];
+    for (const ci of post.contentImages || []) {
+      if (ci?.url) {
+        items.push({
+          url: sanitizeDisplayUrl(ci.url, '/img-supercharger-node.jpg'),
+          title: ci.caption || post.title,
+          subtitle: ci.alt || `${post.title} · Inline Visual`,
+          badge: 'Article Visual',
+        });
+      }
+    }
+    return items;
+  };
+
   const [selectedCategory, setSelectedCategory] = useState<'all' | BlogCategory>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortBy, setSortBy] = useState<'newest' | 'most_shared' | 'most_viewed' | 'highest_reward'>('newest');
@@ -675,7 +761,12 @@ export const BlogNewsHub: React.FC = () => {
           </div>
 
           <div className={`rounded-2xl border overflow-hidden ${cardSurface}`}>
-            <div className="relative h-64 sm:h-88 w-full bg-zinc-900">
+            <div
+              onClick={() => blogLightboxEnabled && openBlogLightbox(buildPostGallery(activePost), 0)}
+              className={`relative h-64 sm:h-88 w-full bg-zinc-900 group ${
+                blogLightboxEnabled ? 'cursor-zoom-in' : ''
+              }`}
+            >
               <img
                 src={sanitizeDisplayUrl(activePost.coverImageUrl, '/img-cybertruck-awd.jpg')}
                 alt={activePost.title}
@@ -683,10 +774,28 @@ export const BlogNewsHub: React.FC = () => {
                 onError={(e) => {
                   (e.currentTarget as HTMLImageElement).src = '/img-cybertruck-awd.jpg';
                 }}
-                className="w-full h-full object-cover"
+                className={`w-full h-full object-cover ${
+                  blogLightboxEnabled ? 'group-hover:scale-[1.02] transition-transform duration-500' : ''
+                }`}
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-              <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 text-white space-y-2">
+              <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent pointer-events-none" />
+              {blogLightboxEnabled && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openBlogLightbox(buildPostGallery(activePost), 0);
+                  }}
+                  aria-label="Open article image gallery"
+                  className="absolute top-4 right-4 z-10 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black border border-zinc-700 text-white text-[11px] font-mono font-semibold backdrop-blur-md transition cursor-pointer"
+                >
+                  <Maximize2 className="w-3.5 h-3.5 text-red-400" />
+                  <span>
+                    View{(activePost.contentImages?.length || 0) > 0 ? ` (${1 + (activePost.contentImages?.length || 0)})` : ''}
+                  </span>
+                </button>
+              )}
+              <div className="absolute bottom-0 inset-x-0 p-6 sm:p-8 text-white space-y-2 pointer-events-none">
                 <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-zinc-300">
                   <span className="text-red-400 font-bold uppercase">{activePost.category}</span>
                   <span>·</span>
@@ -786,7 +895,14 @@ export const BlogNewsHub: React.FC = () => {
                 </p>
 
                 <div className={`border-t pt-5 space-y-4 ${isLight ? 'border-slate-200' : 'border-zinc-800'}`}>
-                  {renderArticleBody(activePost.content, isLight, activePost.contentImages || [])}
+                  {renderArticleBody(
+                    activePost.content,
+                    isLight,
+                    activePost.contentImages || [],
+                    blogLightboxEnabled
+                      ? (imgIdx) => openBlogLightbox(buildPostGallery(activePost), imgIdx + 1)
+                      : undefined
+                  )}
                 </div>
 
                 {/* In-Article Ad Placement (Admin Controlled) */}
@@ -991,7 +1107,7 @@ export const BlogNewsHub: React.FC = () => {
                                 isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/70 border-zinc-800'
                               }`}
                             >
-                              <div className="h-32 w-full overflow-hidden bg-zinc-900">
+                              <div className="relative h-32 w-full overflow-hidden bg-zinc-900">
                                 <img
                                   src={sanitizeDisplayUrl(rel.coverImageUrl, '/img-cybertruck-awd.jpg')}
                                   alt={rel.title}
@@ -1001,6 +1117,27 @@ export const BlogNewsHub: React.FC = () => {
                                   }}
                                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                                 />
+                                {blogLightboxEnabled && (
+                                  <span
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openBlogLightbox(buildPostGallery(rel), 0);
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' || e.key === ' ') {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        openBlogLightbox(buildPostGallery(rel), 0);
+                                      }
+                                    }}
+                                    aria-label={`Expand ${rel.title} cover image`}
+                                    className="absolute top-2 right-2 w-7 h-7 rounded-lg bg-black/75 hover:bg-black border border-zinc-700 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-zoom-in"
+                                  >
+                                    <Maximize2 className="w-3 h-3" />
+                                  </span>
+                                )}
                               </div>
                               <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
                                 <div className="space-y-1">
@@ -1393,6 +1530,20 @@ export const BlogNewsHub: React.FC = () => {
                   }}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
+                {blogLightboxEnabled && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openBlogLightbox(buildPostGallery(featuredPost), 0);
+                    }}
+                    aria-label={`Expand ${featuredPost.title} image`}
+                    className="absolute top-3 right-3 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-black/75 hover:bg-black border border-zinc-700 text-white text-[10px] font-mono font-semibold backdrop-blur-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-zoom-in"
+                  >
+                    <Maximize2 className="w-3 h-3 text-red-400" />
+                    Preview
+                  </button>
+                )}
               </div>
               <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col justify-between space-y-5">
                 <div className="space-y-3">
@@ -1528,6 +1679,27 @@ export const BlogNewsHub: React.FC = () => {
                         }}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       />
+                      {blogLightboxEnabled && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openBlogLightbox(
+                              filteredPosts.map((fp) => ({
+                                url: sanitizeDisplayUrl(fp.coverImageUrl, '/img-cybertruck-awd.jpg'),
+                                title: fp.title,
+                                subtitle: `${fp.category} · ${fp.publishedAt} · ${fp.readTimeMinutes}m read`,
+                                badge: fp.category,
+                              })),
+                              Math.max(0, filteredPosts.findIndex((fp) => fp.id === post.id))
+                            );
+                          }}
+                          aria-label={`Expand ${post.title} cover image`}
+                          className="absolute top-2.5 right-2.5 w-8 h-8 rounded-xl bg-black/75 hover:bg-black border border-zinc-700 text-white flex items-center justify-center backdrop-blur-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-zoom-in"
+                        >
+                          <Maximize2 className="w-3.5 h-3.5 text-red-400" />
+                        </button>
+                      )}
                     </div>
 
                     <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
@@ -1574,6 +1746,16 @@ export const BlogNewsHub: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* Admin-Controlled Blog & Article Gallery Lightbox */}
+      <ImageLightbox
+        isOpen={blogLightboxEnabled && lightboxOpen}
+        onClose={() => setLightboxOpen(false)}
+        images={lightboxImages}
+        initialIndex={lightboxIndex}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
+      />
     </section>
   );
 };

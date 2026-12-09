@@ -280,12 +280,14 @@ const CANONICAL_PAGE_MAP = [
   { area: 'Branding, Logos, Meta Tags & FAQs', tab: 'seo_faq_cms', label: 'SEO & FAQs CMS' },
   { area: 'Search Engine & Domain Verification Files', tab: 'webmaster_verify', label: 'Webmaster Verification' },
   { area: 'Editorial Blog & InsideEVs Auto-Newsroom', tab: 'blog_rewards_cms', label: 'Blog CMS' },
+  { area: 'AI Social Auto-Share & Anti-Duplicate Ledger', tab: 'social_auto_share', label: 'Social Auto-Share' },
   { area: 'Dwell Time & Social Share Reward Tiers', tab: 'engagement_rewards', label: 'Engagement Rewards' },
   { area: 'Spin Wheel Slices, Odds & Cost / Spin', tab: 'spins_cms', label: 'Spins & Rewards' },
   { area: 'Welcome Spin Auto Pop-Up Copy & Timing', tab: 'promo_popup_cms', label: 'Auto Promo Pop-Up' },
-  { area: 'Master On/Off Module Visibility Switches', tab: 'feature_switches', label: 'Feature Toggles' },
+  { area: 'Master On/Off & Image Lightbox Switches', tab: 'feature_switches', label: 'Feature Toggles' },
   { area: 'Users Mgmt SMTP & Bulk Broadcast Pool', tab: 'email_marketing', subTab: 'smtp', label: 'SMTP Config' },
   { area: 'Manual Deposit Approvals & Ledger Audits', tab: 'deposits_mgmt', label: 'Deposits Mgmt' },
+  { area: 'Manual Deposit Gateways (USDT, BTC, XRP, DOGE, TRX, Wire/Zelle)', tab: 'site_editor', subTab: 'manual_deposits', label: 'Gateways CMS' },
   { area: 'Withdrawal Approvals & Atomic Refunds', tab: 'withdrawals_mgmt', label: 'Withdrawals Mgmt' },
   { area: 'Staking Pools & Automated ROI Cron', tab: 'investment_mgmt', label: 'Investments & Cron' },
   { area: 'Pages, Menus, Products & DB Backups', tab: 'site_editor', label: 'Site Editor CMS' },
@@ -351,6 +353,11 @@ const API_GROUPS = [
     group: 'Two-Channel Mailer',
     auth: 'Admin',
     routes: 'GET /api/mailer/{channels-status,state,logs}, POST /api/mailer/{test,send-campaign,asset-alert}, POST /api/mailer/broadcast/{start,pause,resume,cancel,rotate-smtp}',
+  },
+  {
+    group: 'AI Social Auto-Share',
+    auth: 'Admin',
+    routes: 'GET/POST /api/social-auto-share/state, POST /api/social-auto-share/{config,ai-draft,run,share-one}, POST /api/social-auto-share/records/:id/mark-published, DELETE /api/social-auto-share/records/:id',
   },
   {
     group: 'Media, SEO & Verifications',
@@ -590,7 +597,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   );
   const showOperations = matchesSection(
     'operations',
-    'operations runbook deposits withdrawals approve reject atomic refund cron roi maturity canonical page map seo webmaster blog engagement spins popup feature toggles'
+    'operations runbook deposits usdt btc xrp doge trx tron wire cashapp zelle gateways approve reject atomic refund cron roi maturity canonical page map seo webmaster blog engagement spins popup feature toggles'
   );
   const showApi =
     (activeSection === 'all' || activeSection === 'api') &&
@@ -1320,9 +1327,9 @@ npm run dev`}
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                    <span className="font-bold text-emerald-300 block">Deposits Workflow</span>
+                    <span className="font-bold text-emerald-300 block">Deposits &amp; Gateways Workflow</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Verify external TX hash &amp; receipt before approval. Approving writes an HMAC-signed deposit record, updates verified USD balance, pushes SSE live sync, and sends a confirmation email via Users Mgmt SMTP.
+                      <strong>USDT, BTC, XRP, DOGE &amp; TRX</strong> vaults are active by default; <strong>Bank Wire, CashApp &amp; Zelle</strong> start toggled OFF and can be enabled anytime in <strong>Site Editor → Gateways</strong> (syncs immediately via SSE). Verify settled receipt before approval to write an HMAC-signed record and credit balance.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">

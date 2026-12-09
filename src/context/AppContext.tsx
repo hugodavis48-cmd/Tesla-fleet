@@ -483,6 +483,7 @@ interface AppContextType {
   // Social Links Management
   socialLinks: SocialLinkConfig[];
   updateSocialLink: (id: string, updates: Partial<SocialLinkConfig>) => void;
+  addSocialLink: (link: Omit<SocialLinkConfig, 'id'> & { id?: string }) => void;
   // Catalog Management (Products & Rentals)
   productsList: ProductItem[];
   addProductItem: (product: Omit<ProductItem, 'id'>) => void;
@@ -2280,10 +2281,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return Array.isArray(parsed) ? mergeDefaultNavMenus(parsed) : INITIAL_NAVIGATION_MENUS;
   });
 
-  // Custom & Manual Deposit Gateways state
+  // Custom & Manual Deposit Gateways state (reconciled once for v2 DOGE/XRP/TRX active & Wire/CashApp/Zelle off by default)
   const [manualDepositMethods, setManualDepositMethods] = useState<ManualDepositMethod[]>(() => {
     const saved = localStorage.getItem('apex_manual_deposits');
-    return safeJsonParse<ManualDepositMethod[]>(saved, INITIAL_MANUAL_DEPOSIT_METHODS);
+    const parsed = safeJsonParse<ManualDepositMethod[]>(saved, INITIAL_MANUAL_DEPOSIT_METHODS);
+    const list = Array.isArray(parsed) && parsed.length > 0 ? parsed : INITIAL_MANUAL_DEPOSIT_METHODS;
+    if (localStorage.getItem('apex_manual_deposits_v2_migrated') === '1') {
+      return list;
+    }
+    const disabledDefaultIds = new Set(['dep-wire', 'dep-cashapp', 'dep-zelle']);
+    const updated = list.map((m) =>
+      disabledDefaultIds.has(m.id) ? { ...m, enabled: false, isActive: false } : m
+    );
+    const existingIds = new Set(updated.map((m) => m.id));
+    const missing = INITIAL_MANUAL_DEPOSIT_METHODS.filter((d) => !existingIds.has(d.id));
+    const next = [...updated, ...missing];
+    try {
+      localStorage.setItem('apex_manual_deposits', JSON.stringify(next));
+      localStorage.setItem('apex_manual_deposits_v2_migrated', '1');
+    } catch {
+      // ignore storage quota errors
+    }
+    return next;
   });
 
   // Social Connect Links Configuration
@@ -3578,7 +3597,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setScratchCardTiers(hasTryAgainRarity ? incoming : SCRATCH_CARD_TIERS);
       }
       if (Array.isArray(sections.manual_deposits) && sections.manual_deposits.length > 0) {
-        setManualDepositMethods(sections.manual_deposits);
+        const incoming = sections.manual_deposits as ManualDepositMethod[];
+        setManualDepositMethods(incoming);
+        try {
+          localStorage.setItem('apex_manual_deposits', JSON.stringify(incoming));
+          localStorage.setItem('apex_manual_deposits_v2_migrated', '1');
+        } catch {
+          // ignore storage error
+        }
       }
       if (Array.isArray(sections.social_links) && sections.social_links.length > 0) {
         setSocialLinks(sections.social_links);
@@ -7264,34 +7290,99 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Navigation menus restored to defaults.', 'info');
   };
 
+  const persistAdminSectionImmediately = (
+    section: string,
+    value: unknown,
+    localKey?: string,
+    extraScopes: string[] = []
+  ) => {
+    if (localKey) {
+      try {
+        localStorage.setItem(localKey, JSON.stringify(value));
+      } catch {
+        // ignore storage quota
+      }
+    }
+    notifyLocalLiveSyncChannel(['site_state', ...extraScopes]);
+    fetch('/api/admin/state', {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ section, value }),
+    })
+      .then((res) => {
+        if (res.ok) notifyLocalLiveSyncChannel(['site_state', ...extraScopes]);
+      })
+      .catch(() => {});
+    if (canAccessAdminFirestore()) {
+      void saveAdminSectionToFirestore(section, value);
+    }
+  };
+
   // Manual Deposit Methods Handlers
   const addManualDepositMethod = (methodData: Omit<ManualDepositMethod, 'id'>) => {
     const newMethod: ManualDepositMethod = {
       ...methodData,
       id: `dep-${Date.now()}`,
+      isActive: methodData.enabled ?? methodData.isActive ?? true,
+      enabled: methodData.enabled ?? methodData.isActive ?? true,
     };
-    setManualDepositMethods((prev) => [...prev, newMethod]);
-    showToast(`Deposit method "${methodData.title}" created!`, 'success');
+    setManualDepositMethods((prev) => {
+      const next = [...prev, newMethod];
+      persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits']);
+      return next;
+    });
+    showToast(`Deposit method "${methodData.title || methodData.name}" created and synced live!`, 'success');
   };
 
   const updateManualDepositMethod = (id: string, updates: Partial<ManualDepositMethod>) => {
-    setManualDepositMethods((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, ...updates } : m))
-    );
-    showToast('Deposit method updated successfully.', 'success');
+    setManualDepositMethods((prev) => {
+      const next = prev.map((m) => {
+        if (m.id !== id) return m;
+        const merged = { ...m, ...updates };
+        if (typeof updates.enabled === 'boolean' && updates.isActive === undefined) {
+          merged.isActive = updates.enabled;
+        } else if (typeof updates.isActive === 'boolean' && updates.enabled === undefined) {
+          merged.enabled = updates.isActive;
+        }
+        return merged;
+      });
+      persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits']);
+      return next;
+    });
+    showToast('Deposit channel updated & synced live across all pages.', 'success');
   };
 
   const deleteManualDepositMethod = (id: string) => {
-    setManualDepositMethods((prev) => prev.filter((m) => m.id !== id));
-    showToast('Deposit method deleted.', 'info');
+    setManualDepositMethods((prev) => {
+      const next = prev.filter((m) => m.id !== id);
+      persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits']);
+      return next;
+    });
+    showToast('Deposit method deleted & synced live.', 'info');
   };
 
   // Social Links Handlers
   const updateSocialLink = (id: string, updates: Partial<SocialLinkConfig>) => {
-    setSocialLinks((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...updates } : s))
-    );
+    setSocialLinks((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, ...updates } : s));
+      persistAdminSectionImmediately('social_links', next, 'apex_social_links');
+      return next;
+    });
     showToast('Social channel settings saved.', 'success');
+  };
+
+  const addSocialLink = (link: Omit<SocialLinkConfig, 'id'> & { id?: string }) => {
+    const nextItem: SocialLinkConfig = {
+      ...link,
+      id: link.id || `soc-${Date.now().toString(36)}`,
+    };
+    setSocialLinks((prev) => {
+      const next = [...prev, nextItem];
+      persistAdminSectionImmediately('social_links', next, 'apex_social_links');
+      return next;
+    });
+    showToast(`Added social handle "${nextItem.label}".`, 'success');
   };
 
   // Investment Pools & Plans CMS Handlers
@@ -7300,23 +7391,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...poolData,
       id: `pool-${Date.now()}`,
     };
-    setInvestmentPools((prev) => [...prev, newPool]);
+    setInvestmentPools((prev) => {
+      const next = [...prev, newPool];
+      persistAdminSectionImmediately('investment_pools', next, 'apex_investment_pools', ['investments']);
+      return next;
+    });
     showToast(`Investment pool "${poolData.title}" added to catalog!`, 'success');
   };
 
   const updateInvestmentPool = (id: string, updates: Partial<InvestmentPool>) => {
-    setInvestmentPools((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates } : p))
-    );
-    showToast('Investment pool parameters updated.', 'success');
+    setInvestmentPools((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, ...updates } : p));
+      persistAdminSectionImmediately('investment_pools', next, 'apex_investment_pools', ['investments']);
+      return next;
+    });
+    showToast('Investment pool parameters updated & synced live.', 'success');
   };
 
   const deleteInvestmentPool = (id: string) => {
-    setInvestmentPools((prev) => prev.filter((p) => p.id !== id));
+    setInvestmentPools((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistAdminSectionImmediately('investment_pools', next, 'apex_investment_pools', ['investments']);
+      return next;
+    });
     showToast('Investment pool removed.', 'info');
   };
 
-  // Catalog Products & Rentals Handlers (with direct Firestore CRUD persistence)
+  // Catalog Products & Rentals Handlers (with direct Firestore & Server CRUD persistence)
   const addProductItem = (productData: Omit<ProductItem, 'id'>) => {
     const newProduct: ProductItem = {
       ...productData,
@@ -7324,7 +7425,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       reviewsCount: productData.reviewsCount ?? 1,
       id: `prod-${Date.now()}`,
     };
-    setProductsList((prev) => [newProduct, ...prev]);
+    setProductsList((prev) => {
+      const next = [newProduct, ...prev];
+      persistAdminSectionImmediately('products', next, 'apex_products_list');
+      return next;
+    });
     if (canAccessAdminFirestore()) {
       void saveProductToFirestore(newProduct).then((res) => {
         if (res.synced) {
@@ -7338,6 +7443,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateProductItem = (id: string, updates: Partial<ProductItem>) => {
     setProductsList((prev) => {
       const next = prev.map((p) => (p.id === id ? { ...p, ...updates } : p));
+      persistAdminSectionImmediately('products', next, 'apex_products_list');
       const updated = next.find((p) => p.id === id);
       if (updated && canAccessAdminFirestore()) {
         void saveProductToFirestore(updated).then((res) => {
@@ -7348,11 +7454,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return next;
     });
-    showToast('Product item updated.', 'success');
+    showToast('Product item updated & synced live.', 'success');
   };
 
   const deleteProductItem = (id: string) => {
-    setProductsList((prev) => prev.filter((p) => p.id !== id));
+    setProductsList((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistAdminSectionImmediately('products', next, 'apex_products_list');
+      return next;
+    });
     if (canAccessAdminFirestore()) {
       void deleteProductFromFirestore(id).then((res) => {
         if (res.synced) {
@@ -11447,7 +11557,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (isHydratingRemoteRef.current || currentUser?.role !== 'admin') return;
     const timer = setTimeout(() => {
       void syncAllAdminSettingsToFirestore(true);
-    }, 900);
+    }, 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
@@ -13603,6 +13713,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteManualDepositMethod,
         socialLinks,
         updateSocialLink,
+        addSocialLink,
         productsList,
         addProductItem,
         updateProductItem,

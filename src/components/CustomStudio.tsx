@@ -10,7 +10,9 @@ interface CustomStudioProps {
 }
 
 export const CustomStudio: React.FC<CustomStudioProps> = ({ onNavigateToServices, onOpenDeposit }) => {
-  const { bookService, balances, showToast, currentUser } = useApp();
+  const { bookService, balances, showToast, currentUser, featureToggles } = useApp();
+  const serviceLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableServiceLightbox !== false;
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   const wrapColors = [
@@ -368,9 +370,11 @@ export const CustomStudio: React.FC<CustomStudioProps> = ({ onNavigateToServices
       </div>
       {/* Wrap Shades Lightbox */}
       <ImageLightbox
-        isOpen={lightboxOpen}
+        isOpen={serviceLightboxEnabled && lightboxOpen}
         onClose={() => setLightboxOpen(false)}
         initialIndex={Math.max(0, wrapColors.findIndex((c) => c.id === selectedWrap.id))}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
         images={wrapColors.map((w) => ({
           url: w.image,
           title: `${selectedModel} • ${w.name}`,

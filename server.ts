@@ -44,6 +44,14 @@ import {
 } from './src/server/mailer.ts';
 import { BroadcastEngine } from './src/server/broadcastEngine.ts';
 import {
+  SocialAutoShareEngine,
+  DEFAULT_CERTIFIED_SERVICES,
+  validateOutboundWebhookUrl,
+  type AutoShareContentType,
+  type ShareableCatalogItem,
+  type SocialHandleInput,
+} from './src/server/socialAutoShare.ts';
+import {
   seedInitialDepositRecords,
   getUserDepositRecords,
   getVerifiedDepositBalance,
@@ -57,6 +65,7 @@ import {
   hydrateValidatorState,
   signValidationPayload,
 } from './src/server/transactionValidator.ts';
+import { INITIAL_MANUAL_DEPOSIT_METHODS } from './src/data/mockData.ts';
 import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
   type ServerAutoBlogConfig,
@@ -2149,6 +2158,16 @@ const DEFAULT_SERVER_CRON_JOBS = [
     runsCount: 1,
     lastSummary: 'Verified active search console meta tags, sitemap.xml & robots.txt health.',
   },
+  {
+    id: 'social_auto_share_cron',
+    name: 'AI Social Auto-Share & Anti-Duplicate Feed Publisher',
+    description: 'Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.',
+    enabled: true,
+    intervalMinutes: 120,
+    lastRunAt: null,
+    runsCount: 0,
+    lastSummary: 'AI Social Auto-Share engine initialized with anti-duplicate ledger.',
+  },
 ];
 
 let serverStreakConfig: typeof DEFAULT_SERVER_STREAK_CONFIG = {
@@ -2390,10 +2409,147 @@ const serverWithdrawalRequests: Array<{
   netAmountUsd: number;
 }> = [];
 
+const socialAutoShareEngine = new SocialAutoShareEngine({
+  getAi: () => ai,
+  onPersist: () => {
+    writeServerAdminState(socialAutoShareEngine.getRawPersistedFields());
+  },
+});
+
+const DEFAULT_SERVER_SOCIAL_HANDLES: SocialHandleInput[] = [
+  { id: 'soc-1', platform: 'twitter', label: 'X (Twitter)', url: 'https://x.com/ApexTeslaHub', handle: '@ApexTeslaHub', enabled: true },
+  { id: 'soc-2', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/apexteslahub', handle: '@apexteslahub', enabled: true },
+  { id: 'soc-3', platform: 'youtube', label: 'YouTube', url: 'https://youtube.com/@ApexTeslaHub', handle: '@ApexTeslaHub', enabled: true },
+  { id: 'soc-4', platform: 'telegram', label: 'Telegram', url: 'https://t.me/apexteslahub', handle: 't.me/apexteslahub', enabled: true },
+  { id: 'soc-5', platform: 'discord', label: 'Discord', url: 'https://discord.gg/apextesla', handle: 'discord.gg/apextesla', enabled: true },
+  { id: 'soc-6', platform: 'linkedin', label: 'LinkedIn', url: 'https://linkedin.com/company/apex-tesla-hub', handle: 'Apex Tesla Hub', enabled: true },
+  { id: 'soc-7', platform: 'facebook', label: 'Facebook', url: 'https://facebook.com/ApexTeslaHub', handle: 'ApexTeslaHub', enabled: true },
+];
+
+function sanitizeIncomingSocialLinks(rawLinks: unknown): SocialHandleInput[] {
+  if (!Array.isArray(rawLinks)) return [];
+  const out: SocialHandleInput[] = [];
+  for (const item of rawLinks) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, any>;
+    const id = String(obj.id || '').trim();
+    if (!id) continue;
+    out.push({
+      id: id.slice(0, 80),
+      platform: String(obj.platform || 'twitter').toLowerCase().slice(0, 32),
+      label: stripControlChars(String(obj.label || obj.platform || 'Social Handle'), 80),
+      url: String(obj.url || '').trim().slice(0, 300),
+      handle: stripControlChars(String(obj.handle || ''), 120),
+      enabled: obj.enabled !== false,
+    });
+  }
+  return out;
+}
+
+function resolveServerSocialLinks(rawState: Record<string, any>, overrideLinks?: unknown): SocialHandleInput[] {
+  const fromOverride = sanitizeIncomingSocialLinks(overrideLinks);
+  if (fromOverride.length > 0) return fromOverride;
+  const fromState = sanitizeIncomingSocialLinks(rawState.social_links || rawState.socialLinks);
+  if (fromState.length > 0) return fromState;
+  return DEFAULT_SERVER_SOCIAL_HANDLES;
+}
+
+function sanitizeIncomingCatalogItems(rawItems: unknown): ShareableCatalogItem[] {
+  if (!Array.isArray(rawItems)) return [];
+  const allowed: AutoShareContentType[] = ['blog', 'product', 'service'];
+  const out: ShareableCatalogItem[] = [];
+  for (const row of rawItems) {
+    if (!row || typeof row !== 'object') continue;
+    const r = row as Record<string, any>;
+    const contentType = String(r.contentType || '') as AutoShareContentType;
+    const id = String(r.id || '').trim();
+    const title = stripControlChars(String(r.title || ''), 180);
+    if (!id || !title || !allowed.includes(contentType)) continue;
+    out.push({
+      id: id.slice(0, 120),
+      contentType,
+      title,
+      summary: stripControlChars(String(r.summary || ''), 480),
+      category: r.category ? stripControlChars(String(r.category), 80) : undefined,
+      priceUsd: typeof r.priceUsd === 'number' && Number.isFinite(r.priceUsd) ? r.priceUsd : undefined,
+      duration: r.duration ? stripControlChars(String(r.duration), 60) : undefined,
+      slug: r.slug ? String(r.slug).trim().slice(0, 160) : undefined,
+      url: String(r.url || '/').trim().slice(0, 300),
+      imageUrl: r.imageUrl ? String(r.imageUrl).trim().slice(0, 400) : undefined,
+      tags: Array.isArray(r.tags) ? r.tags.map((t: unknown) => stripControlChars(String(t || ''), 40)).filter(Boolean).slice(0, 10) : undefined,
+      publishedAt: r.publishedAt ? String(r.publishedAt).slice(0, 40) : undefined,
+    });
+  }
+  return out.slice(0, 500);
+}
+
+function buildServerShareCatalog(rawState: Record<string, any>, overrideCatalog?: unknown): ShareableCatalogItem[] {
+  const fromOverride = sanitizeIncomingCatalogItems(overrideCatalog);
+  if (fromOverride.length > 0) return fromOverride;
+
+  const catalog: ShareableCatalogItem[] = [];
+  const posts = Array.isArray(rawState.blog_posts)
+    ? rawState.blog_posts
+    : Array.isArray(rawState.blogPosts)
+    ? rawState.blogPosts
+    : [];
+  for (const p of posts) {
+    if (!p || !p.id || !p.title) continue;
+    if (p.status && p.status !== 'published') continue;
+    const slug = String(p.slug || p.id).trim();
+    catalog.push({
+      id: String(p.id),
+      contentType: 'blog',
+      title: stripControlChars(String(p.title), 180),
+      summary: stripControlChars(String(p.excerpt || p.metaDescription || ''), 420),
+      category: p.category ? String(p.category) : 'EV News',
+      slug,
+      url: `/?tab=blog&post=${encodeURIComponent(slug)}`,
+      imageUrl: p.coverImageUrl || '/img-cybertruck-awd.jpg',
+      tags: Array.isArray(p.tags) ? p.tags.map(String) : ['TeslaNews', 'EV'],
+      publishedAt: p.publishedAt || p.updatedAt || '',
+    });
+  }
+
+  const products = Array.isArray(rawState.products)
+    ? rawState.products
+    : Array.isArray(rawState.products_list)
+    ? rawState.products_list
+    : Array.isArray(rawState.productsList)
+    ? rawState.productsList
+    : [];
+  for (const prod of products) {
+    if (!prod || !prod.id || !prod.name) continue;
+    if (prod.inStock === false) continue;
+    catalog.push({
+      id: String(prod.id),
+      contentType: 'product',
+      title: stripControlChars(String(prod.name), 180),
+      summary: stripControlChars(String(prod.description || ''), 420),
+      category: prod.category ? String(prod.category) : 'Tesla Accessory',
+      priceUsd:
+        typeof prod.priceUsd === 'number'
+          ? prod.priceUsd
+          : typeof prod.price === 'number'
+          ? prod.price
+          : undefined,
+      url: `/?tab=shop&product=${encodeURIComponent(String(prod.id))}`,
+      imageUrl: prod.image || '/img-ev-hardware.jpg',
+      tags: ['TeslaAccessory', prod.category ? String(prod.category).replace(/\s+/g, '') : 'EVGear'],
+    });
+  }
+
+  for (const svc of DEFAULT_CERTIFIED_SERVICES) {
+    catalog.push(svc);
+  }
+  return catalog;
+}
+
 function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   if (!raw || typeof raw !== 'object') return;
   try {
     broadcastEngine.hydrateFromRaw(raw);
+    socialAutoShareEngine.hydrateFromRaw(raw);
     if (raw.depositRecords || raw.transactionAudits) {
       hydrateValidatorState({
         depositRecords: raw.depositRecords,
@@ -2602,6 +2758,7 @@ function buildFullServerSnapshot(): Record<string, any> {
   return {
     ...existing,
     ...broadcastEngine.getRawPersistedFields(),
+    ...socialAutoShareEngine.getRawPersistedFields(),
     streakConfig: serverStreakConfig,
     streakStates: serverStreakStates,
     spinSystemConfig: serverSpinSystemConfig,
@@ -3040,6 +3197,37 @@ async function runSingleCronJobById(
       } else {
         const res = await runInsideEvsAutoBlogSyncCycle(false);
         summary = res.log?.message || res.message || `Auto-blog sync checked (${res.newPosts?.length || 0} new).`;
+        if (
+          Array.isArray(res.newPosts) &&
+          res.newPosts.length > 0 &&
+          socialAutoShareEngine.shouldAutoShareOnNewBlog()
+        ) {
+          const freshRaw = readServerAdminState();
+          const newPublished: ShareableCatalogItem[] = res.newPosts
+            .filter((p: any) => p && p.id && p.title && (!p.status || p.status === 'published'))
+            .map((p: any) => ({
+              id: String(p.id),
+              contentType: 'blog' as const,
+              title: String(p.title),
+              summary: String(p.excerpt || p.metaDescription || ''),
+              category: String(p.category || 'EV News'),
+              slug: String(p.slug || p.id),
+              url: `/?tab=blog&post=${encodeURIComponent(String(p.slug || p.id))}`,
+              imageUrl: p.coverImageUrl || '/img-cybertruck-awd.jpg',
+              tags: Array.isArray(p.tags) ? p.tags.map(String) : ['TeslaNews', 'EV'],
+              publishedAt: p.publishedAt || '',
+            }));
+          if (newPublished.length > 0) {
+            void socialAutoShareEngine
+              .runAutoShareCycle({
+                catalog: newPublished,
+                socialLinks: resolveServerSocialLinks(freshRaw),
+                triggerSource: 'auto_blog_ingest',
+                onlyTypes: ['blog'],
+              })
+              .catch(() => {});
+          }
+        }
         extra = {
           importedCount: res.newPosts?.length || 0,
           autoBlogConfig: res.autoBlogConfig,
@@ -3047,6 +3235,23 @@ async function runSingleCronJobById(
           blogPosts: res.posts,
         };
       }
+    } else if (jobId === 'social_auto_share_cron') {
+      const rawState = readServerAdminState();
+      const catalog = buildServerShareCatalog(rawState);
+      const links = resolveServerSocialLinks(rawState);
+      const res = await socialAutoShareEngine.runAutoShareCycle({
+        catalog,
+        socialLinks: links,
+        triggerSource: 'cron:social_auto_share_cron',
+      });
+      summary = res.summary;
+      extra = {
+        sharedCount: res.sharedCount,
+        dispatchedLiveCount: res.dispatchedLiveCount,
+        readyIntentCount: res.readyIntentCount,
+        failedCount: res.failedCount,
+        skippedDuplicateCount: res.skippedDuplicateCount,
+      };
     } else if (jobId === 'promo_popup_ad_scheduler') {
       const res = runPromoPopupAdSchedulerJob();
       summary = res.summary;
@@ -5056,8 +5261,14 @@ app.post('/api/deposits/requests', authenticateToken, (req, res) => {
   if (!cleanMethodTitle || !methodId) {
     return res.status(400).json({ error: 'A valid manual deposit channel is required.' });
   }
+  const rawCatInput = methodCategory || category;
   if (cleanRef.length < 4) {
-    return res.status(400).json({ error: 'Please provide a valid Wire Confirmation ID, Payment Reference, or Transaction Hash (min 4 characters).' });
+    return res.status(400).json({
+      error:
+        rawCatInput === 'crypto'
+          ? 'Please provide a valid Blockchain TXID / Transaction Hash (min 4 characters).'
+          : 'Please provide a valid Payment Confirmation ID or Reference Number (min 4 characters).',
+    });
   }
 
   const normalizedRef = cleanRef.toLowerCase();
@@ -5071,14 +5282,17 @@ app.post('/api/deposits/requests', authenticateToken, (req, res) => {
   }
 
   const adminState = readServerAdminState();
-  const configuredMethods = Array.isArray(adminState.manual_deposits) ? adminState.manual_deposits : [];
+  const configuredMethods =
+    Array.isArray(adminState.manual_deposits) && adminState.manual_deposits.length > 0
+      ? adminState.manual_deposits
+      : INITIAL_MANUAL_DEPOSIT_METHODS;
   const matchedMethod = configuredMethods.find((m: any) => m && m.id === String(methodId));
-  if (matchedMethod && matchedMethod.enabled === false) {
+  if (matchedMethod && (matchedMethod.enabled === false || matchedMethod.isActive === false)) {
     return res.status(400).json({ error: 'This manual deposit channel is temporarily disabled.' });
   }
 
-  const minUsd = matchedMethod?.minUsd !== undefined ? Number(matchedMethod.minUsd) : 25;
-  const maxUsd = matchedMethod?.maxUsd !== undefined ? Number(matchedMethod.maxUsd) : 500000;
+  const minUsd = Number(matchedMethod?.minDepositUsd ?? matchedMethod?.minUsd ?? 25);
+  const maxUsd = Number(matchedMethod?.maxDepositUsd ?? matchedMethod?.maxUsd ?? 500000);
   if (numUsd < minUsd) {
     return res.status(400).json({ error: `Minimum deposit for this channel is $${minUsd.toLocaleString()}.` });
   }
@@ -7109,6 +7323,9 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
     } else if (k === 'blog_posts' || k === 'blog_comments' || k === 'auto_blog_config' || k === 'auto_blog_logs') {
       scopes.add('blog');
       scopes.add('site_state');
+    } else if (k === 'manual_deposits' || k === 'manualDeposits') {
+      scopes.add('site_state');
+      scopes.add('deposits');
     } else if (k !== 'updatedAt') {
       scopes.add('site_state');
     }
@@ -7191,6 +7408,35 @@ const writeServerAdminState = (patch: Record<string, unknown>) => {
   syncStatePatchToMongo(safePatch);
   broadcastLiveSyncEvent(inferScopesFromPatch(safePatch));
 };
+
+// Ensure v2 manual deposit defaults (USDT, BTC, XRP, DOGE, TRX ON; Bank Wire, CashApp, Zelle OFF) are seeded once
+(() => {
+  const initialState = readServerAdminState();
+  const ver = Number(initialState.manualDepositsVersion || 0);
+  if (ver < 2) {
+    const existingMethods = Array.isArray(initialState.manual_deposits)
+      ? (initialState.manual_deposits as Array<Record<string, any>>)
+      : [];
+    let nextMethods: Array<Record<string, any>>;
+    if (existingMethods.length === 0) {
+      nextMethods = INITIAL_MANUAL_DEPOSIT_METHODS as unknown as Array<Record<string, any>>;
+    } else {
+      const disabledDefaultIds = new Set(['dep-wire', 'dep-cashapp', 'dep-zelle']);
+      const updatedExisting = existingMethods.map((m) =>
+        m && disabledDefaultIds.has(String(m.id))
+          ? { ...m, enabled: false, isActive: false }
+          : m
+      );
+      const existingIds = new Set(updatedExisting.map((m) => String(m?.id || '')));
+      const missingDefaults = INITIAL_MANUAL_DEPOSIT_METHODS.filter((d) => !existingIds.has(d.id));
+      nextMethods = [...updatedExisting, ...missingDefaults];
+    }
+    writeServerAdminState({
+      manual_deposits: nextMethods,
+      manualDepositsVersion: 2,
+    });
+  }
+})();
 
 let serverSeoState: Record<string, any> = {
   siteTitle: 'Apex Tesla Hub - Service, Customization, Rentals & Fleet Yield',
@@ -7287,9 +7533,14 @@ app.get('/api/admin/state', (req, res) => {
   };
   const caller = getAuthenticatedUser(req);
   if (caller?.role === 'admin') {
+    const maskedSocialSnapshot = socialAutoShareEngine.getSnapshotForAdmin(
+      [],
+      resolveServerSocialLinks(state)
+    );
     const adminState: Record<string, any> = {
       ...state,
       ...broadcastEngine.getSnapshotForAdmin(),
+      socialAutoShareConfig: maskedSocialSnapshot.config,
     };
     if (adminState.smtp_config && typeof adminState.smtp_config === 'object') {
       adminState.smtp_config = {
@@ -7339,6 +7590,9 @@ app.get('/api/admin/state', (req, res) => {
     broadcastActionLogs: _bal,
     failedBroadcastReports: _fbr,
     scheduledCampaigns: _sched,
+    socialAutoShareConfig: _sasc,
+    socialAutoShareRecords: _sasr,
+    socialAutoShareLogs: _sasl,
     auto_gateways: _ag,
     newsletterSubscribers: _ns,
     spinSystemConfig: rawSpinCfg,
@@ -7367,9 +7621,17 @@ app.get('/api/admin/state', (req, res) => {
 
 app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
   const { section, value, sections } = req.body || {};
+  const protectedSecretKeys = new Set([
+    'socialAutoShareConfig',
+    'socialAutoShareRecords',
+    'socialAutoShareLogs',
+  ]);
   if (section && typeof section === 'string' && value !== undefined) {
     if (!isSafeRecordKey(section)) {
       return res.status(400).json({ error: 'Invalid section key.' });
+    }
+    if (protectedSecretKeys.has(section)) {
+      return res.status(400).json({ error: 'Use dedicated /api/social-auto-share endpoints to modify automation state.' });
     }
     writeServerAdminState({ [section]: value });
     return res.json({ success: true, mongoSynced: isMongoConnected() });
@@ -7377,7 +7639,7 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
   if (sections && typeof sections === 'object' && !Array.isArray(sections)) {
     const cleanSections: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(sections as Record<string, unknown>)) {
-      if (isSafeRecordKey(k) && v !== undefined) {
+      if (isSafeRecordKey(k) && !protectedSecretKeys.has(k) && v !== undefined) {
         cleanSections[k] = v;
       }
     }
@@ -9107,6 +9369,28 @@ app.post('/api/blog/drafts/approve', authenticateToken, requireAdmin, (req, res)
       }));
       serverRssItems = [...newRss, ...serverRssItems].slice(0, 100);
       writeServerAdminState({ blog_posts: nextPosts, rssFeedItems: serverRssItems });
+      if (socialAutoShareEngine.shouldAutoShareOnNewBlog()) {
+        const mappedApproved: ShareableCatalogItem[] = newlyPublished.map((p) => ({
+          id: String(p.id),
+          contentType: 'blog',
+          title: String(p.title),
+          summary: String(p.metaDescription || p.excerpt || ''),
+          category: String(p.category || 'EV News'),
+          slug: String(p.slug || p.id),
+          url: `/?tab=blog&post=${encodeURIComponent(String(p.slug || p.id))}`,
+          imageUrl: p.coverImageUrl || '/img-cybertruck-awd.jpg',
+          tags: Array.isArray(p.tags) ? p.tags.map(String) : ['TeslaNews', 'EV'],
+          publishedAt: p.publishedAt || today,
+        }));
+        void socialAutoShareEngine
+          .runAutoShareCycle({
+            catalog: mappedApproved,
+            socialLinks: resolveServerSocialLinks(state),
+            triggerSource: 'blog_draft_approve',
+            onlyTypes: ['blog'],
+          })
+          .catch(() => {});
+      }
     }
 
     return res.json({
@@ -9130,6 +9414,298 @@ app.post('/api/blog/auto-sync', authenticateToken, requireAdmin, async (req, res
     ...result,
   });
 });
+
+// ═══════════════════════════════════════════════════════════════════════════
+// AI-MANAGED SOCIAL AUTO-SHARE ENGINE (ANTI-DUPLICATE LEDGER + ADMIN ROUTES)
+// ═══════════════════════════════════════════════════════════════════════════
+app.get('/api/social-auto-share/state', authenticateToken, requireAdmin, (_req, res) => {
+  const rawState = readServerAdminState();
+  const catalog = buildServerShareCatalog(rawState);
+  const socialLinks = resolveServerSocialLinks(rawState);
+  return res.json({
+    success: true,
+    snapshot: socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks),
+  });
+});
+
+app.post('/api/social-auto-share/state', authenticateToken, requireAdmin, (req, res) => {
+  const rawState = readServerAdminState();
+  const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+  const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+  return res.json({
+    success: true,
+    snapshot: socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks),
+  });
+});
+
+app.post('/api/social-auto-share/config', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const actor = getAuthenticatedUser(req)?.email || 'admin';
+    const patch = (req.body?.config || req.body || {}) as Record<string, any>;
+    const rulesPatch = (patch.handleRulesPatch || patch.handleRules || {}) as Record<string, any>;
+
+    // Validate any newly submitted webhook URLs before persisting
+    if (rulesPatch && typeof rulesPatch === 'object') {
+      for (const [handleId, rule] of Object.entries(rulesPatch)) {
+        if (!rule || typeof rule !== 'object') continue;
+        const incomingUrl = typeof rule.webhookUrl === 'string' ? rule.webhookUrl.trim() : '';
+        if (incomingUrl && !incomingUrl.includes('•••')) {
+          const mode =
+            rule.deliveryMode === 'discord_webhook' ? 'discord_webhook' : 'webhook';
+          const check = await validateOutboundWebhookUrl(incomingUrl, mode);
+          if (!check.ok) {
+            return res.status(400).json({
+              error: `Invalid webhook URL for handle "${rule.label || handleId}": ${check.error}`,
+            });
+          }
+        }
+      }
+    }
+
+    socialAutoShareEngine.updateConfig(patch, actor);
+
+    // Sync social_auto_share_cron interval/enabled flag with engine settings
+    const cronJob = serverCronJobs.find((j) => j.id === 'social_auto_share_cron');
+    if (cronJob) {
+      const currentCfg = socialAutoShareEngine.getConfig();
+      cronJob.enabled = currentCfg.enabled;
+      cronJob.intervalMinutes = currentCfg.intervalMinutes;
+      persistServerGameAndCronState();
+    }
+
+    const rawState = readServerAdminState();
+    const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+    const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+    return res.json({
+      success: true,
+      snapshot: socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to update social auto-share settings.' });
+  }
+});
+
+app.post(
+  '/api/social-auto-share/ai-draft',
+  authenticateToken,
+  requireAdmin,
+  aiEndpointLimiter,
+  async (req, res) => {
+    try {
+      const rawState = readServerAdminState();
+      const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+      const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+      const rules = socialAutoShareEngine.syncHandles(socialLinks);
+
+      const itemId = String(req.body?.itemId || '').trim();
+      const handleId = String(req.body?.handleId || '').trim();
+      const item =
+        catalog.find((c) => c.id === itemId) ||
+        sanitizeIncomingCatalogItems(req.body?.item ? [req.body.item] : [])[0];
+      const rule = rules.find((r) => r.handleId === handleId) || rules[0];
+
+      if (!item) return res.status(404).json({ error: 'Catalog item not found for AI draft.' });
+      if (!rule) return res.status(404).json({ error: 'Target social handle not found.' });
+
+      const draft = await socialAutoShareEngine.generateAiCaption(item, rule);
+      const dup = socialAutoShareEngine.isDuplicate(item, rule.handleId);
+      return res.json({
+        success: true,
+        draft,
+        duplicate: dup.duplicate,
+        duplicateReason: dup.reason || null,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'AI draft generation failed.' });
+    }
+  }
+);
+
+app.post(
+  '/api/social-auto-share/run',
+  authenticateToken,
+  requireAdmin,
+  aiEndpointLimiter,
+  async (req, res) => {
+    try {
+      const actor = getAuthenticatedUser(req)?.email || 'admin';
+      const rawState = readServerAdminState();
+      const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+      const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+      const onlyTypesRaw = Array.isArray(req.body?.onlyTypes) ? req.body.onlyTypes : undefined;
+      const allowedTypes: AutoShareContentType[] = ['blog', 'product', 'service'];
+      const onlyTypes = onlyTypesRaw
+        ?.map((t: unknown) => String(t) as AutoShareContentType)
+        .filter((t: AutoShareContentType) => allowedTypes.includes(t));
+
+      const result = await socialAutoShareEngine.runAutoShareCycle({
+        catalog,
+        socialLinks,
+        triggerSource: `manual:${actor}`,
+        forceWhenDisabled: req.body?.forceWhenDisabled !== false,
+        onlyTypes: onlyTypes && onlyTypes.length > 0 ? onlyTypes : undefined,
+        maxItemsOverride: req.body?.maxItems ? Number(req.body.maxItems) : undefined,
+      });
+
+      const cronJob = serverCronJobs.find((j) => j.id === 'social_auto_share_cron');
+      if (cronJob && result.ran) {
+        cronJob.lastRunAt = new Date().toISOString();
+        cronJob.runsCount = (cronJob.runsCount || 0) + 1;
+        cronJob.lastSummary = result.summary;
+        persistServerGameAndCronState();
+      }
+
+      return res.json({
+        success: true,
+        result,
+        snapshot: socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks),
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Social auto-share cycle failed.' });
+    }
+  }
+);
+
+app.post(
+  '/api/social-auto-share/share-one',
+  authenticateToken,
+  requireAdmin,
+  aiEndpointLimiter,
+  async (req, res) => {
+    try {
+      const actor = getAuthenticatedUser(req)?.email || 'admin';
+      const rawState = readServerAdminState();
+      const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+      const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+      const rules = socialAutoShareEngine.syncHandles(socialLinks);
+
+      const itemId = String(req.body?.itemId || '').trim();
+      const item =
+        catalog.find((c) => c.id === itemId) ||
+        sanitizeIncomingCatalogItems(req.body?.item ? [req.body.item] : [])[0];
+      if (!item) return res.status(404).json({ error: 'Selected content item was not found.' });
+
+      const requestedIds: string[] = Array.isArray(req.body?.handleIds)
+        ? req.body.handleIds.map(String).filter(Boolean)
+        : req.body?.handleId
+        ? [String(req.body.handleId)]
+        : [];
+      if (requestedIds.length === 0) {
+        return res.status(400).json({ error: 'Select at least one social handle to share to.' });
+      }
+
+      const customCaption =
+        typeof req.body?.customCaption === 'string'
+          ? stripControlChars(req.body.customCaption, 1800)
+          : undefined;
+      const customHashtags = Array.isArray(req.body?.customHashtags)
+        ? req.body.customHashtags
+            .map((t: unknown) => String(t || '').trim())
+            .filter(Boolean)
+            .slice(0, 10)
+        : undefined;
+
+      const created: any[] = [];
+      const skippedDuplicates: Array<{ handleId: string; label: string; reason: string }> = [];
+
+      for (const hid of requestedIds) {
+        const rule = rules.find((r) => r.handleId === hid);
+        if (!rule) continue;
+        const outcome = await socialAutoShareEngine.shareSingleItemToHandle({
+          item,
+          rule,
+          customCaption,
+          customHashtags,
+          triggerSource: `manual-single:${actor}`,
+        });
+        if (outcome.ok) {
+          created.push(outcome.record);
+        } else if (outcome.duplicate) {
+          skippedDuplicates.push({
+            handleId: rule.handleId,
+            label: rule.label,
+            reason: outcome.error,
+          });
+        }
+      }
+
+      const snapshot = socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks);
+      if (created.length === 0 && skippedDuplicates.length > 0) {
+        return res.status(409).json({
+          success: false,
+          duplicateBlocked: true,
+          error: skippedDuplicates[0].reason || 'Duplicate share blocked — item was already published.',
+          skippedDuplicates,
+          snapshot,
+        });
+      }
+
+      return res.json({
+        success: true,
+        created,
+        skippedDuplicates,
+        snapshot,
+      });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || 'Failed to share item.' });
+    }
+  }
+);
+
+app.post(
+  '/api/social-auto-share/records/:id/mark-published',
+  authenticateToken,
+  requireAdmin,
+  (req, res) => {
+    const actor = getAuthenticatedUser(req)?.email || 'admin';
+    const recordId = String(req.params.id || '').trim();
+    const updated = socialAutoShareEngine.markRecordDispatchedManual(recordId, actor);
+    if (!updated) {
+      return res.status(404).json({ error: 'Share ledger record not found.' });
+    }
+    const rawState = readServerAdminState();
+    const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+    const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+    return res.json({
+      success: true,
+      record: updated,
+      snapshot: socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks),
+    });
+  }
+);
+
+app.delete(
+  '/api/social-auto-share/records/:id',
+  authenticateToken,
+  requireAdmin,
+  (req, res) => {
+    const actor = getAuthenticatedUser(req)?.email || 'admin';
+    const recordId = String(req.params.id || '').trim();
+    const confirmUnlockDuplicate = req.body?.confirmUnlockDuplicate === true || req.query?.confirmUnlock === 'true';
+    const rawRecords = (socialAutoShareEngine.getRawPersistedFields().socialAutoShareRecords || []) as Array<{
+      id: string;
+      status: string;
+    }>;
+    const existing = rawRecords.find((r) => r.id === recordId);
+    if (!existing) {
+      return res.status(404).json({ error: 'Share ledger record not found.' });
+    }
+    if (existing.status !== 'failed' && !confirmUnlockDuplicate) {
+      return res.status(409).json({
+        error:
+          'Active anti-duplicate lock cannot be deleted without explicit confirmation. Only failed records can be cleared directly.',
+      });
+    }
+    socialAutoShareEngine.deleteFailedRecord(recordId, actor);
+    const rawState = readServerAdminState();
+    const catalog = buildServerShareCatalog(rawState, req.body?.catalog);
+    const socialLinks = resolveServerSocialLinks(rawState, req.body?.socialLinks);
+    return res.json({
+      success: true,
+      snapshot: socialAutoShareEngine.getSnapshotForAdmin(catalog, socialLinks),
+    });
+  }
+);
 
 // Background InsideEVs Auto-Blog Scheduler (ticks every 60s; hydrates initial Tesla wire on empty state)
 setTimeout(() => {

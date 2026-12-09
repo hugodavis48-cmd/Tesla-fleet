@@ -6,6 +6,7 @@ import { InvestmentPool, AssetNotificationSettings, AssetAlertHistoryItem, Inves
 import { AssetAlertsModal, PRESET_TARGETS } from './AssetAlertsModal';
 import { InvestmentActivityTable } from './InvestmentActivityTable';
 import { UserInvestmentBoard } from './UserInvestmentBoard';
+import { ImageLightbox } from './ImageLightbox';
 import {
   TrendingUp,
   Zap,
@@ -33,6 +34,7 @@ import {
   Plus,
   Trash2,
   RotateCcw,
+  Maximize2,
 } from 'lucide-react';
 
 interface InvestmentHubProps {
@@ -58,8 +60,12 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
     resetStockPriceAlert,
     investmentActivities,
     appendInvestmentActivity,
+    featureToggles,
   } = useApp();
 
+  const poolLightboxEnabled =
+    featureToggles.enableImageLightbox !== false && featureToggles.enableServiceLightbox !== false;
+  const [poolLightboxIndex, setPoolLightboxIndex] = useState<number | null>(null);
   const [activePoolToStake, setActivePoolToStake] = useState<InvestmentPool | null>(null);
   const [stakeAmount, setStakeAmount] = useState<string>('500');
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
@@ -751,7 +757,16 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
               >
                 <div>
                   {/* Pool Header Image */}
-                  <div className="relative aspect-[16/9] overflow-hidden bg-black">
+                  <div
+                    onClick={() => {
+                      if (poolLightboxEnabled) {
+                        setPoolLightboxIndex(INVESTMENT_POOLS.findIndex((p) => p.id === pool.id));
+                      }
+                    }}
+                    className={`relative aspect-[16/9] overflow-hidden bg-black ${
+                      poolLightboxEnabled ? 'cursor-zoom-in' : ''
+                    }`}
+                  >
                     <img
                       src={pool.image}
                       alt={pool.title}
@@ -763,7 +778,20 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                       }}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/40 to-transparent pointer-events-none" />
+                    {poolLightboxEnabled && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPoolLightboxIndex(INVESTMENT_POOLS.findIndex((p) => p.id === pool.id));
+                        }}
+                        aria-label={`Expand ${pool.title} image`}
+                        className="absolute top-4 left-4 z-10 w-8 h-8 rounded-xl bg-black/75 hover:bg-black border border-zinc-700 text-white flex items-center justify-center backdrop-blur-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-zoom-in"
+                      >
+                        <Maximize2 className="w-3.5 h-3.5 text-emerald-400" />
+                      </button>
+                    )}
 
                     {/* Top right badges: APY and Quick Alert Toggle */}
                     <div className="absolute top-4 right-4 flex items-center gap-2">
@@ -1090,6 +1118,21 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
         pools={INVESTMENT_POOLS}
         onTriggerTestAlert={handleTriggerAlert}
         isSendingTest={isSendingTestAlert}
+      />
+
+      {/* Fleet Investment Pool Lightbox */}
+      <ImageLightbox
+        isOpen={poolLightboxEnabled && poolLightboxIndex !== null}
+        onClose={() => setPoolLightboxIndex(null)}
+        initialIndex={poolLightboxIndex ?? 0}
+        allowZoom={featureToggles.enableLightboxZoom !== false}
+        showThumbnails={featureToggles.enableLightboxThumbnails !== false}
+        images={INVESTMENT_POOLS.map((p) => ({
+          url: p.image,
+          title: p.title,
+          subtitle: `${p.apyPercent}% APY${typeof p.minStakeUsd === 'number' ? ` • Min Stake $${p.minStakeUsd.toLocaleString()} USD` : ''} • ${p.lockPeriodDays}d cycle`,
+          badge: `${p.apyPercent}% APY`,
+        }))}
       />
     </div>
   );
