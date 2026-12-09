@@ -234,7 +234,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     featured: false,
     authorName: 'Apex Editorial Desk',
     authorRole: 'Lead EV Engineering Analyst',
-    coverImageUrl: '/cert-hv-safety.jpg',
+    coverImageUrl: '',
     contentImages: [],
     readTimeMinutes: 5,
     publishedAt: new Date().toISOString().split('T')[0],
@@ -322,6 +322,18 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     [draft]
   );
 
+  const usedBlogImageUrls = useMemo(() => {
+    const used = new Set<string>();
+    blogPosts.forEach((p) => {
+      if (editingPostId && p.id === editingPostId) return;
+      if (p.coverImageUrl?.trim()) used.add(p.coverImageUrl.trim());
+      (p.contentImages || []).forEach((ci) => {
+        if (ci.url?.trim()) used.add(ci.url.trim());
+      });
+    });
+    return used;
+  }, [blogPosts, editingPostId]);
+
   const openCreateComposer = () => {
     setEditingPostId(null);
     setDraft({
@@ -333,7 +345,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
       featured: false,
       authorName: 'Apex Editorial Desk',
       authorRole: 'Lead EV Engineering Analyst',
-      coverImageUrl: '/cert-hv-safety.jpg',
+      coverImageUrl: '',
       contentImages: [],
       readTimeMinutes: 5,
       publishedAt: new Date().toISOString().split('T')[0],
@@ -463,10 +475,19 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     }
   };
 
-  const handleSavePost = (e: React.FormEvent) => {
+  const handleSavePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.title.trim() || !draft.content.trim()) {
       showToast('Article title and body content are required.', 'error');
+      return;
+    }
+
+    const cleanCover = draft.coverImageUrl.trim();
+    if (cleanCover && usedBlogImageUrls.has(cleanCover)) {
+      showToast(
+        'Selected cover image is already assigned to another briefing. Generate a fresh unique artwork or leave blank to auto-generate one.',
+        'error'
+      );
       return;
     }
 
@@ -480,7 +501,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
       featured: draft.featured,
       authorName: draft.authorName.trim() || 'Apex Editorial Desk',
       authorRole: draft.authorRole.trim() || 'EV Analyst',
-      coverImageUrl: draft.coverImageUrl.trim() || '/cert-hv-safety.jpg',
+      coverImageUrl: cleanCover,
       contentImages: draft.contentImages.filter((ci) => ci.url.trim()),
       readTimeMinutes: Math.max(1, Number(draft.readTimeMinutes) || 4),
       publishedAt: draft.publishedAt || new Date().toISOString().split('T')[0],
@@ -505,11 +526,22 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     };
 
     if (editingPostId) {
+      const cleanTitle = payload.title.toLowerCase();
+      const dupOther = blogPosts.some(
+        (p) => p.id !== editingPostId && (p.title.trim().toLowerCase() === cleanTitle || p.slug === payload.slug)
+      );
+      if (dupOther) {
+        showToast('Another briefing already uses this headline or URL slug.', 'error');
+        return;
+      }
       updateBlogPost(editingPostId, payload);
+      setIsComposerOpen(false);
     } else {
-      createBlogPost(payload);
+      const res = await createBlogPost(payload);
+      if (!res?.error) {
+        setIsComposerOpen(false);
+      }
     }
-    setIsComposerOpen(false);
   };
 
   const filteredAdminPosts = useMemo(() => {
@@ -898,12 +930,18 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
 
                   {/* Cover Image + Gemini Generator + Upload + Presets */}
                   <div className="space-y-2">
-                    <label className="text-zinc-400 block">Cover Image URL, Gemini AI Artwork or Upload</label>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <label className="text-zinc-400">Cover Image URL, Gemini AI Artwork or Upload (Unique Per Post)</label>
+                      <span className="text-[11px] font-mono text-emerald-400">
+                        {draft.coverImageUrl.trim() ? 'Unique URL Set' : 'Auto-generates unique cover on publish'}
+                      </span>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <input
                         type="text"
                         value={draft.coverImageUrl ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, coverImageUrl: e.target.value }))}
+                        placeholder="Leave blank to auto-generate unique artwork, or click Generate..."
                         className="flex-1 min-w-[200px] rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2 text-cyan-300 font-mono"
                       />
                       <button
@@ -925,7 +963,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         className="px-3.5 py-2 rounded-xl bg-violet-600/20 hover:bg-violet-600/35 border border-violet-500/40 text-violet-200 font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Sparkles className={`w-3.5 h-3.5 ${isGeneratingBlogImage ? 'animate-spin' : ''}`} />
-                        <span>{isGeneratingBlogImage ? 'Generating...' : 'Gemini Generate Artwork'}</span>
+                        <span>{isGeneratingBlogImage ? 'Generating...' : 'Generate Unique Artwork'}</span>
                       </button>
                       <label className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold flex items-center gap-1.5 cursor-pointer">
                         <Upload className="w-3.5 h-3.5 text-sky-400" />
@@ -939,20 +977,27 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       </label>
                     </div>
                     <div className="flex flex-wrap gap-1.5 pt-1">
-                      {COVER_PRESETS.map((preset) => (
-                        <button
-                          key={preset.url}
-                          type="button"
-                          onClick={() => setDraft((prev) => ({ ...prev, coverImageUrl: preset.url }))}
-                          className={`px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer ${
-                            draft.coverImageUrl === preset.url
-                              ? 'border-red-500 bg-red-500/15 text-red-300 font-semibold'
-                              : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white'
-                          }`}
-                        >
-                          {preset.label}
-                        </button>
-                      ))}
+                      {COVER_PRESETS.map((preset) => {
+                        const alreadyUsed = usedBlogImageUrls.has(preset.url);
+                        return (
+                          <button
+                            key={preset.url}
+                            type="button"
+                            disabled={alreadyUsed}
+                            title={alreadyUsed ? 'Already used by another post (duplicate covers blocked)' : `Use ${preset.label}`}
+                            onClick={() => setDraft((prev) => ({ ...prev, coverImageUrl: preset.url }))}
+                            className={`px-2.5 py-1 rounded-lg border text-[11px] ${
+                              alreadyUsed
+                                ? 'border-zinc-800/60 bg-zinc-950 text-zinc-600 line-through cursor-not-allowed'
+                                : draft.coverImageUrl === preset.url
+                                ? 'border-red-500 bg-red-500/15 text-red-300 font-semibold cursor-pointer'
+                                : 'border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-white cursor-pointer'
+                            }`}
+                          >
+                            {preset.label} {alreadyUsed ? '(Used)' : ''}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
 

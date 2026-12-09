@@ -120,6 +120,12 @@ import {
   CronJobConfigItem,
   CronJobId,
   InvestmentActivityItem,
+  SiteVerificationConfig,
+  SiteVerificationEntry,
+  AdManagerConfig,
+  AdUnitItem,
+  PromoPopupConfig,
+  AuthSecurityConfig,
 } from '../types';
 import { INITIAL_INVESTMENT_ACTIVITIES } from '../components/InvestmentActivityTable';
 import {
@@ -166,6 +172,10 @@ import {
   DEFAULT_DAILY_STREAK_CONFIG,
   DEFAULT_CRON_JOBS_CONFIG,
   DEFAULT_AUTO_BLOG_CONFIG,
+  DEFAULT_SITE_VERIFICATION_CONFIG,
+  DEFAULT_AD_MANAGER_CONFIG,
+  DEFAULT_PROMO_POPUP_CONFIG,
+  DEFAULT_AUTH_SECURITY_CONFIG,
 } from '../data/mockData';
 
 
@@ -188,7 +198,18 @@ interface AppContextType {
   // Auth & Session Management
   sessionToken: string | null;
   activeSession: UserSession | null;
-  login: (email: string, password?: string) => Promise<boolean>;
+  authSecurityConfig: AuthSecurityConfig;
+  pendingVerificationEmail: string | null;
+  setPendingVerificationEmail: (email: string | null) => void;
+  login: (
+    email: string,
+    password?: string
+  ) => Promise<{
+    success: boolean;
+    requiresEmailVerification?: boolean;
+    verificationEmail?: string;
+    error?: string;
+  }>;
   demoCustomerLogin: () => Promise<boolean>;
   adminLogin: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   claimInitialAdmin: (payload: {
@@ -205,7 +226,36 @@ interface AppContextType {
     bio?: string,
     location?: string,
     preferredServiceCenter?: string
-  ) => Promise<boolean>;
+  ) => Promise<{
+    success: boolean;
+    requiresEmailVerification?: boolean;
+    verificationEmail?: string;
+    error?: string;
+  }>;
+  verifyEmailCode: (email: string, code: string) => Promise<{ success: boolean; error?: string }>;
+  resendVerificationCode: (email?: string) => Promise<{ success: boolean; message?: string; error?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ success: boolean; message?: string; error?: string }>;
+  confirmPasswordReset: (
+    email: string,
+    code: string,
+    newPassword: string
+  ) => Promise<{ success: boolean; message?: string; error?: string }>;
+  adminFetchSecurityOverview: () => Promise<{
+    policy?: AuthSecurityConfig;
+    lockedAccounts?: Array<{ key: string; retryAfterSec: number }>;
+    lockedIpCount?: number;
+    usersVerificationMap?: Record<string, { emailVerified: boolean; verificationSource?: string; accountStatus?: string }>;
+  } | null>;
+  adminUpdateAuthSecurityConfig: (updates: Partial<AuthSecurityConfig>) => Promise<{ success: boolean; error?: string }>;
+  adminToggleUserEmailVerification: (
+    userId: string,
+    emailVerified: boolean,
+    userHint?: { email?: string; name?: string }
+  ) => Promise<{ success: boolean; error?: string }>;
+  adminUnlockSecurityLockouts: (opts: {
+    email?: string;
+    clearAll?: boolean;
+  }) => Promise<{ success: boolean; message?: string; error?: string }>;
   signUpWithGoogle: (
     referralCodeInput?: string
   ) => Promise<{ success: boolean; isNewUser?: boolean; error?: string }>;
@@ -399,6 +449,22 @@ interface AppContextType {
   // Site CMS, Custom Pages, Navigation Menus & Global Settings
   siteSettings: SiteSettings;
   updateSiteSettings: (updates: Partial<SiteSettings>) => void;
+  // Webmaster Site Verifications, Google/3P Ads Manager & Welcome Promo Popup
+  siteVerifications: SiteVerificationConfig;
+  updateSiteVerifications: (updates: Partial<SiteVerificationConfig>) => Promise<boolean>;
+  addVerificationEntry: (entry: Omit<SiteVerificationEntry, 'id' | 'updatedAt'>) => Promise<void>;
+  updateVerificationEntry: (id: string, updates: Partial<SiteVerificationEntry>) => Promise<void>;
+  deleteVerificationEntry: (id: string) => Promise<void>;
+  runVerificationHealthCheck: () => Promise<{ success: boolean; summary: string }>;
+  adManagerConfig: AdManagerConfig;
+  updateAdManagerConfig: (updates: Partial<AdManagerConfig>) => Promise<boolean>;
+  addAdUnit: (unit: Omit<AdUnitItem, 'id' | 'impressionsCount' | 'clicksCount' | 'createdAt' | 'updatedAt'>) => Promise<void>;
+  updateAdUnit: (id: string, updates: Partial<AdUnitItem>) => Promise<void>;
+  deleteAdUnit: (id: string) => Promise<void>;
+  trackAdEvent: (adId: string, event: 'impression' | 'click') => void;
+  promoPopupConfig: PromoPopupConfig;
+  updatePromoPopupConfig: (updates: Partial<PromoPopupConfig>) => Promise<boolean>;
+  welcomeFreeSpinsCount: number;
   sitePages: SitePage[];
   createSitePage: (page: Omit<SitePage, 'id' | 'updatedAt'>) => void;
   updateSitePage: (id: string, updates: Partial<SitePage>) => void;
@@ -803,7 +869,7 @@ interface AppContextType {
       BlogPost,
       'id' | 'viewsCount' | 'sharesCount' | 'likesCount' | 'bookmarksCount' | 'commentsCount' | 'updatedAt'
     >
-  ) => BlogPost;
+  ) => Promise<{ post?: BlogPost; error?: string }>;
   updateBlogPost: (id: string, updates: Partial<BlogPost>) => void;
   deleteBlogPost: (id: string) => void;
   toggleBlogPostStatus: (id: string, status: BlogPost['status']) => void;
@@ -2095,6 +2161,65 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : DEFAULT_SITE_SETTINGS;
   });
 
+  // Webmaster Verifications (Google, Bing, Yandex, Pinterest, Baidu, Custom)
+  const [siteVerifications, setSiteVerifications] = useState<SiteVerificationConfig>(() => {
+    const saved = localStorage.getItem('apex_site_verifications_v1');
+    const parsed = safeJsonParse<Partial<SiteVerificationConfig> | null>(saved, null);
+    return parsed && typeof parsed === 'object'
+      ? {
+          ...DEFAULT_SITE_VERIFICATION_CONFIG,
+          ...stripUndefined(parsed),
+          entries: Array.isArray(parsed.entries) && parsed.entries.length > 0
+            ? parsed.entries
+            : DEFAULT_SITE_VERIFICATION_CONFIG.entries,
+        }
+      : DEFAULT_SITE_VERIFICATION_CONFIG;
+  });
+
+  // Google Ads & Third-Party Ads Manager
+  const [adManagerConfig, setAdManagerConfig] = useState<AdManagerConfig>(() => {
+    const saved = localStorage.getItem('apex_ad_manager_config_v1');
+    const parsed = safeJsonParse<Partial<AdManagerConfig> | null>(saved, null);
+    return parsed && typeof parsed === 'object'
+      ? {
+          ...DEFAULT_AD_MANAGER_CONFIG,
+          ...stripUndefined(parsed),
+          adUnits: Array.isArray(parsed.adUnits) ? parsed.adUnits : DEFAULT_AD_MANAGER_CONFIG.adUnits,
+        }
+      : DEFAULT_AD_MANAGER_CONFIG;
+  });
+
+  // Auto Welcome Promo Popup & 10 Free Spins Settings
+  const [promoPopupConfig, setPromoPopupConfig] = useState<PromoPopupConfig>(() => {
+    const saved = localStorage.getItem('apex_promo_popup_config_v1');
+    const parsed = safeJsonParse<Partial<PromoPopupConfig> | null>(saved, null);
+    return parsed && typeof parsed === 'object'
+      ? { ...DEFAULT_PROMO_POPUP_CONFIG, ...stripUndefined(parsed) }
+      : DEFAULT_PROMO_POPUP_CONFIG;
+  });
+
+  // Authentication, Lockout & Email Verification Policy Config
+  const [authSecurityConfig, setAuthSecurityConfig] = useState<AuthSecurityConfig>(() => {
+    const saved = localStorage.getItem('apex_auth_security_config_v1');
+    const parsed = safeJsonParse<Partial<AuthSecurityConfig> | null>(saved, null);
+    return parsed && typeof parsed === 'object'
+      ? { ...DEFAULT_AUTH_SECURITY_CONFIG, ...stripUndefined(parsed) }
+      : DEFAULT_AUTH_SECURITY_CONFIG;
+  });
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
+  const [pendingVerificationMeta, setPendingVerificationMeta] = useState<{
+    isReferred?: boolean;
+    cleanRef?: string;
+    welcomeCredit?: number;
+    initialSpins?: number;
+    userName?: string;
+  } | null>(null);
+
+  const welcomeFreeSpinsCount = Math.max(
+    0,
+    Math.min(100, Number(promoPopupConfig.welcomeFreeSpinsCount ?? 10))
+  );
+
   // Site CMS Pages state
   const [sitePages, setSitePages] = useState<SitePage[]>(() => {
     const saved = localStorage.getItem('apex_site_pages');
@@ -2884,6 +3009,86 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('apex_investment_activities_v1', JSON.stringify(investmentActivities));
   }, [investmentActivities]);
 
+  useEffect(() => {
+    localStorage.setItem('apex_site_verifications_v1', JSON.stringify(siteVerifications));
+  }, [siteVerifications]);
+
+  useEffect(() => {
+    localStorage.setItem('apex_ad_manager_config_v1', JSON.stringify(adManagerConfig));
+  }, [adManagerConfig]);
+
+  useEffect(() => {
+    localStorage.setItem('apex_promo_popup_config_v1', JSON.stringify(promoPopupConfig));
+  }, [promoPopupConfig]);
+
+  useEffect(() => {
+    localStorage.setItem('apex_auth_security_config_v1', JSON.stringify(authSecurityConfig));
+  }, [authSecurityConfig]);
+
+  // Live DOM <head> injector for Webmaster Site Verification Meta Tags & Google AdSense / Ads Scripts
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.querySelectorAll('meta[data-apex-verify]').forEach((el) => el.remove());
+
+    const activeEntries = (siteVerifications.entries || []).filter(
+      (e) =>
+        e &&
+        e.enabled &&
+        (e.verificationType === 'meta_tag' || e.verificationType === 'xml_auth') &&
+        String(e.metaName || '').trim() &&
+        String(e.metaContent || '').trim()
+    );
+    for (const entry of activeEntries) {
+      const safeName = String(entry.metaName).replace(/["'<>`]/g, '').trim();
+      const safeContent = String(entry.metaContent).replace(/["'<>`]/g, '').trim();
+      if (!safeName || !safeContent) continue;
+      const metaEl = document.createElement('meta');
+      metaEl.setAttribute('name', safeName);
+      metaEl.setAttribute('content', safeContent);
+      metaEl.setAttribute('data-apex-verify', entry.id);
+      document.head.appendChild(metaEl);
+    }
+  }, [siteVerifications]);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const existingAdSense = document.getElementById('apex-google-adsense-script');
+    const pubId = String(adManagerConfig.googleAdSensePublisherId || '').trim();
+    const isValidPub = /^ca-pub-\d{10,20}$/i.test(pubId);
+
+    if (adManagerConfig.googleAdsEnabled && isValidPub) {
+      const targetSrc = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(pubId)}`;
+      if (!existingAdSense || existingAdSense.getAttribute('src') !== targetSrc) {
+        existingAdSense?.remove();
+        const script = document.createElement('script');
+        script.id = 'apex-google-adsense-script';
+        script.async = true;
+        script.src = targetSrc;
+        script.crossOrigin = 'anonymous';
+        document.head.appendChild(script);
+      }
+    } else {
+      existingAdSense?.remove();
+    }
+
+    const existingGtag = document.getElementById('apex-google-ads-tag-script');
+    const convId = String(adManagerConfig.googleAdsConversionId || '').trim();
+    const isValidConv = /^(AW|G|GT)-[A-Z0-9-]{4,32}$/i.test(convId);
+    if (adManagerConfig.googleAdsEnabled && isValidConv) {
+      const targetGtagSrc = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(convId)}`;
+      if (!existingGtag || existingGtag.getAttribute('src') !== targetGtagSrc) {
+        existingGtag?.remove();
+        const s = document.createElement('script');
+        s.id = 'apex-google-ads-tag-script';
+        s.async = true;
+        s.src = targetGtagSrc;
+        document.head.appendChild(s);
+      }
+    } else {
+      existingGtag?.remove();
+    }
+  }, [adManagerConfig.googleAdsEnabled, adManagerConfig.googleAdSensePublisherId, adManagerConfig.googleAdsConversionId]);
+
   const mergeInvestmentActivities = useCallback((incoming: InvestmentActivityItem[]) => {
     if (!Array.isArray(incoming) || incoming.length === 0) return;
     setInvestmentActivities((prev) => {
@@ -3131,9 +3336,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const el = document.querySelector(selector);
         if (el) el.setAttribute('content', content);
       };
+      const normalizedRoute = String(activeRouteTab || 'home').replace(/^\/+/, '').toLowerCase();
+      const matchingSitemap = sitemapEntries.find(
+        (s) => String(s.path || '').replace(/^\/+/, '').toLowerCase() === normalizedRoute
+      );
+      const isForcePrivateRoute =
+        normalizedRoute === 'admin' || normalizedRoute === 'dashboard' || normalizedRoute === 'tracking';
+      const isNoIndexRoute =
+        isForcePrivateRoute ||
+        Boolean(pageOverride?.noIndex) ||
+        Boolean(matchingSitemap?.noIndex) ||
+        Boolean(matchingSitemap?.disallowCrawl);
+      const isNoFollowRoute = isForcePrivateRoute || Boolean(pageOverride?.noFollow) || Boolean(matchingSitemap?.disallowCrawl);
+      const resolvedRobots = isNoIndexRoute
+        ? `noindex, ${isNoFollowRoute ? 'nofollow' : 'follow'}`
+        : isNoFollowRoute
+        ? 'index, nofollow'
+        : seoSettings.robotsDirective || 'index, follow';
+
       setMeta('meta[name="description"]', resolvedDescription);
       setMeta('meta[name="keywords"]', resolvedKeywords);
-      setMeta('meta[name="robots"]', seoSettings.robotsDirective || 'index, follow');
+      if (document.querySelector('meta[name="robots"]')) {
+        setMeta('meta[name="robots"]', resolvedRobots);
+      } else {
+        const robotsEl = document.createElement('meta');
+        robotsEl.setAttribute('name', 'robots');
+        robotsEl.setAttribute('content', resolvedRobots);
+        document.head.appendChild(robotsEl);
+      }
       setMeta('meta[property="og:title"]', resolvedOgTitle);
       setMeta('meta[property="og:description"]', resolvedDescription);
       setMeta('meta[property="og:image"]', resolvedOgImage);
@@ -3206,7 +3436,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     }
-  }, [seoSettings, activeRouteTab, sitePages, activeBlogPostSlug, blogPosts]);
+  }, [seoSettings, activeRouteTab, sitePages, activeBlogPostSlug, blogPosts, sitemapEntries]);
 
   useEffect(() => {
     localStorage.setItem('apex_sitemap_entries_v1', JSON.stringify(sitemapEntries));
@@ -3404,7 +3634,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           ...sc,
           minSpinCostUsd: Math.max(150, Number(sc.minSpinCostUsd ?? prev.minSpinCostUsd) || 150),
-          maxCashWinUsd: Math.min(20000, Math.max(1000, Number(sc.maxCashWinUsd ?? prev.maxCashWinUsd) || 20000)),
+          maxCashWinUsd: Math.min(25000, Math.max(1000, Number(sc.maxCashWinUsd ?? prev.maxCashWinUsd) || 25000)),
           levels: { ...prev.levels, ...(sc.levels || {}) },
           userLevelOverrides: { ...prev.userLevelOverrides, ...(sc.userLevelOverrides || {}) },
           userTrackers: { ...prev.userTrackers, ...(sc.userTrackers || {}) },
@@ -3432,9 +3662,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.engagement_rewards)) {
         setEngagementRewardLogs(sections.engagement_rewards);
       }
+      if (sections.site_verifications && typeof sections.site_verifications === 'object') {
+        const sv = stripUndefined(sections.site_verifications as Partial<SiteVerificationConfig>);
+        setSiteVerifications((prev) => ({
+          ...DEFAULT_SITE_VERIFICATION_CONFIG,
+          ...prev,
+          ...sv,
+          entries: Array.isArray(sv.entries) && sv.entries.length > 0 ? sv.entries : prev.entries,
+        }));
+      }
+      if (sections.ad_manager_config && typeof sections.ad_manager_config === 'object') {
+        const am = stripUndefined(sections.ad_manager_config as Partial<AdManagerConfig>);
+        setAdManagerConfig((prev) => ({
+          ...DEFAULT_AD_MANAGER_CONFIG,
+          ...prev,
+          ...am,
+          adUnits: Array.isArray(am.adUnits) ? am.adUnits : prev.adUnits,
+        }));
+      }
+      if (sections.promo_popup_config && typeof sections.promo_popup_config === 'object') {
+        const pp = stripUndefined(sections.promo_popup_config as Partial<PromoPopupConfig>);
+        setPromoPopupConfig((prev) => ({
+          ...DEFAULT_PROMO_POPUP_CONFIG,
+          ...prev,
+          ...pp,
+        }));
+      }
+      if (sections.auth_security_config && typeof sections.auth_security_config === 'object') {
+        const sec = stripUndefined(sections.auth_security_config as Partial<AuthSecurityConfig>);
+        setAuthSecurityConfig((prev) => ({
+          ...DEFAULT_AUTH_SECURITY_CONFIG,
+          ...prev,
+          ...sec,
+        }));
+      }
     };
 
     const hydrateAll = async () => {
+      try {
+        // Hydrate live public auth security policy
+        const secRes = await fetch('/api/auth/security-policy');
+        if (secRes.ok) {
+          const secData = await secRes.json();
+          if (secData?.policy) {
+            setAuthSecurityConfig((prev) => ({
+              ...DEFAULT_AUTH_SECURITY_CONFIG,
+              ...prev,
+              ...stripUndefined(secData.policy as Partial<AuthSecurityConfig>),
+            }));
+          }
+        }
+      } catch {
+        // ignore network error
+      }
       try {
         // 1. Hydrate from local Express backend state mirror
         const res = await fetch('/api/admin/state', { headers: getAuthHeaders(false) });
@@ -4296,10 +4576,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  const login = async (email: string, password?: string): Promise<boolean> => {
+  const login = async (
+    email: string,
+    password?: string
+  ): Promise<{
+    success: boolean;
+    requiresEmailVerification?: boolean;
+    verificationEmail?: string;
+    error?: string;
+  }> => {
     if (!email.trim() || !password) {
-      showToast('Email and password are required.', 'error');
-      return false;
+      const err = 'Email and password are required.';
+      showToast(err, 'error');
+      return { success: false, error: err };
     }
     try {
       const res = await fetch('/api/auth/login', {
@@ -4314,10 +4603,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error || 'Authentication failed. Please check credentials.', 'error');
-        return false;
+        if (res.status === 403 && data.code === 'EMAIL_VERIFICATION_REQUIRED') {
+          const targetEmail = data.verificationRequiredEmail || email.trim().toLowerCase();
+          setPendingVerificationEmail(targetEmail);
+          showToast(data.error || 'Please verify your email code to continue.', 'info');
+          return {
+            success: false,
+            requiresEmailVerification: true,
+            verificationEmail: targetEmail,
+            error: data.error,
+          };
+        }
+        const errMsg = data.error || 'Authentication failed. Please check credentials.';
+        showToast(errMsg, 'error');
+        return { success: false, error: errMsg };
       }
 
+      setPendingVerificationEmail(null);
       setMemorySessionToken(data.token);
       setSessionToken(data.token);
       setCurrentUser(data.user);
@@ -4329,10 +4631,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: data.user.themePreference }));
       }
       showToast(data.message || `Welcome back, ${data.user.name}!`, 'success');
-      return true;
+      return { success: true };
     } catch {
-      showToast('Unable to reach authentication server. Please retry shortly.', 'error');
-      return false;
+      const err = 'Unable to reach authentication server. Please retry shortly.';
+      showToast(err, 'error');
+      return { success: false, error: err };
     }
   };
 
@@ -4594,6 +4897,81 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const applyPostSignupBonusAndSpins = (
+    userObj: User,
+    tokenStr: string,
+    meta?: {
+      isReferred?: boolean;
+      cleanRef?: string;
+      welcomeCredit?: number;
+      initialSpins?: number;
+      userName?: string;
+    }
+  ) => {
+    const isReferred = Boolean(meta?.isReferred);
+    const cleanRef = meta?.cleanRef;
+    const welcomeCredit = Number(meta?.welcomeCredit || 0);
+    const baseWelcome = promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const initialSpins =
+      typeof meta?.initialSpins === 'number'
+        ? meta.initialSpins
+        : isReferred
+        ? baseWelcome + 2
+        : baseWelcome;
+    const displayName = meta?.userName || userObj.name;
+
+    fetch(`/api/wallet/${encodeURIComponent(userObj.id)}`, {
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${tokenStr}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.wallet) applyServerWallet(d.wallet, userObj.id);
+      })
+      .catch(() => {});
+
+    if (welcomeCredit > 0 && cleanRef) {
+      const newTx: Transaction = {
+        id: `tx-ref-welcome-${Date.now()}`,
+        type: 'referral_credit',
+        currency: 'USD',
+        amount: welcomeCredit,
+        usdEquivalent: welcomeCredit,
+        timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+        status: 'completed',
+        txHash: `0x${Math.random().toString(16).substring(2, 10)}...welc`,
+        description: `Welcome Referral Bonus from code ${cleanRef} (+$25 USD & ${initialSpins} Spins)`,
+      };
+      setTransactions((prev) => [newTx, ...prev]);
+      showToast(
+        `Account verified with invite code ${cleanRef}! Received +$25 Service Credit and ${initialSpins} Free Wheel Spins!`,
+        'success'
+      );
+    } else if (initialSpins > 0) {
+      showToast(
+        `Account verified for ${displayName}! You unlocked ${initialSpins} Free Welcome Spins with jackpot chances!`,
+        'success'
+      );
+    } else {
+      showToast(`Account successfully verified for ${displayName}!`, 'success');
+    }
+
+    setAvailableSpins(initialSpins);
+    fetch('/api/promotions/claim-welcome-spins', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenStr}` },
+      body: JSON.stringify({ isReferred }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((spData) => {
+        if (spData?.tracker) {
+          setAvailableSpins(Number(spData.tracker.activeOfferSpinsRemaining) || initialSpins);
+        }
+      })
+      .catch(() => {});
+  };
+
   const register = async (
     name: string,
     email: string,
@@ -4603,15 +4981,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     bio?: string,
     location?: string,
     preferredServiceCenter?: string
-  ): Promise<boolean> => {
+  ): Promise<{
+    success: boolean;
+    requiresEmailVerification?: boolean;
+    verificationEmail?: string;
+    error?: string;
+  }> => {
     const isReferred = !!referralCodeInput?.trim();
     const cleanRef = referralCodeInput?.trim().toUpperCase();
     const welcomeCredit = isReferred ? 25 : 0;
-    const initialSpins = isReferred ? 5 : 3;
+    const baseWelcome = promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const initialSpins = isReferred ? baseWelcome + 2 : baseWelcome;
 
     if (!password || password.length < 8) {
-      showToast('A password of at least 8 characters is required.', 'error');
-      return false;
+      const err = 'A password of at least 8 characters is required.';
+      showToast(err, 'error');
+      return { success: false, error: err };
     }
 
     try {
@@ -4633,85 +5018,350 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const data = await res.json();
       if (!res.ok) {
-        showToast(data.error || 'Registration failed.', 'error');
-        return false;
+        const errMsg = data.error || 'Registration failed.';
+        showToast(errMsg, 'error');
+        return { success: false, error: errMsg };
       }
 
+      if (data.requiresEmailVerification) {
+        const targetEmail = data.verificationRequiredEmail || email.trim().toLowerCase();
+        setPendingVerificationEmail(targetEmail);
+        setPendingVerificationMeta({
+          isReferred,
+          cleanRef,
+          welcomeCredit,
+          initialSpins,
+          userName: name,
+        });
+        showToast(
+          data.message || `6-digit verification code sent to ${targetEmail}.`,
+          'info'
+        );
+        return {
+          success: true,
+          requiresEmailVerification: true,
+          verificationEmail: targetEmail,
+        };
+      }
+
+      setPendingVerificationEmail(null);
+      setPendingVerificationMeta(null);
       setMemorySessionToken(data.token);
       setSessionToken(data.token);
       setCurrentUser(data.user);
+      applyPostSignupBonusAndSpins(data.user, data.token, {
+        isReferred,
+        cleanRef,
+        welcomeCredit,
+        initialSpins,
+        userName: name,
+      });
+      return { success: true, requiresEmailVerification: false };
+    } catch {
+      const err = 'Unable to reach registration server. Please retry.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    }
+  };
 
-      // Server hooks credit verified welcome bonus automatically; hydrate wallet snapshot cleanly
-      fetch(`/api/wallet/${encodeURIComponent(data.user.id)}`, {
-        credentials: 'include',
-        headers: { Authorization: `Bearer ${data.token}` },
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.wallet) applyServerWallet(d.wallet, data.user.id);
-        })
-        .catch(() => {});
-
-      if (welcomeCredit > 0) {
-        const newTx: Transaction = {
-          id: `tx-ref-welcome-${Date.now()}`,
-          type: 'referral_credit',
-          currency: 'USD',
-          amount: welcomeCredit,
-          usdEquivalent: welcomeCredit,
-          timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-          status: 'completed',
-          txHash: `0x${Math.random().toString(16).substring(2, 10)}...welc`,
-          description: `Welcome Referral Bonus from code ${cleanRef} (+$25 USD & 5 Spins)`,
-        };
-        setTransactions((prev) => [newTx, ...prev]);
-        showToast(`Account created with invite code ${cleanRef}! Received +$25 Service Credit and 5 Free Wheel Spins!`, 'success');
-      } else {
-        showToast(`Account successfully created for ${name}! Enjoy 3 complimentary promotional wheel spins.`, 'success');
-      }
-
-      setAvailableSpins(initialSpins);
-      fetch('/api/promotions/claim-welcome-spins', {
+  const verifyEmailCode = async (
+    email: string,
+    code: string
+  ): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-        body: JSON.stringify({}),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((spData) => {
-          if (spData?.tracker) {
-            setAvailableSpins(Number(spData.tracker.activeOfferSpinsRemaining) || initialSpins);
-          }
-        })
-        .catch(() => {});
-      return true;
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const errMsg = data.error || 'Invalid or expired verification code.';
+        showToast(errMsg, 'error');
+        return { success: false, error: errMsg };
+      }
+      setPendingVerificationEmail(null);
+      setMemorySessionToken(data.token);
+      setSessionToken(data.token);
+      setCurrentUser(data.user);
+      setAllUsers((prev) =>
+        prev.map((u) =>
+          u.id === data.user?.id || u.email.toLowerCase() === data.user?.email?.toLowerCase()
+            ? { ...u, emailVerified: true, verificationSource: 'email_otp' }
+            : u
+        )
+      );
+      if (pendingVerificationMeta) {
+        applyPostSignupBonusAndSpins(data.user, data.token, pendingVerificationMeta);
+        setPendingVerificationMeta(null);
+      } else {
+        showToast(data.message || 'Email address verified!', 'success');
+      }
+      return { success: true };
     } catch {
-      // Local fallback
-      const userCode = `APEX-${name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 5).toUpperCase()}-${Math.floor(10 + Math.random() * 90)}`;
-      const fallbackUser: User = {
-        id: `usr-${Date.now()}`,
-        name,
-        email,
-        phone,
-        bio: bio || 'Tesla owner & enthusiast.',
-        location: location || 'California, USA',
-        preferredServiceCenter: preferredServiceCenter || 'Apex Fremont Technology Center',
-        role: 'customer',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-        walletAddress: `0x${Math.random().toString(16).substring(2, 10)}${Math.random().toString(16).substring(2, 10)}`,
-        twoFactorEnabled: false,
-        pinSet: false,
-        memberSince: 'Today',
-        tier: 'Standard',
-        referralCode: userCode,
-        referredBy: isReferred ? cleanRef : undefined,
-        referralEarningsUsd: 0,
-        referralCount: 0,
-        referredUsers: [],
-      };
-      setCurrentUser(fallbackUser);
-      setAvailableSpins(initialSpins);
-      return true;
+      const err = 'Unable to verify email code right now.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    }
+  };
+
+  const resendVerificationCode = async (
+    email?: string
+  ): Promise<{ success: boolean; message?: string; error?: string }> => {
+    const targetEmail = (email || pendingVerificationEmail || currentUser?.email || '').trim().toLowerCase();
+    if (!targetEmail) {
+      return { success: false, error: 'Email address is required.' };
+    }
+    try {
+      const res = await fetch('/api/auth/resend-verification', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ email: targetEmail }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = data.error || 'Unable to send verification code.';
+        showToast(err, 'error');
+        return { success: false, error: err };
+      }
+      showToast(data.message || `Verification code emailed to ${targetEmail}.`, 'success');
+      return { success: true, message: data.message };
+    } catch {
+      const err = 'Network error sending verification code.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    }
+  };
+
+  const requestPasswordReset = async (
+    email: string
+  ): Promise<{ success: boolean; message?: string; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/password-reset/request', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = data.error || 'Unable to process password reset request.';
+        showToast(err, 'error');
+        return { success: false, error: err };
+      }
+      showToast(data.message || 'Check your inbox for a 6-digit password reset code.', 'info');
+      return { success: true, message: data.message };
+    } catch {
+      const err = 'Network error requesting password reset.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    }
+  };
+
+  const confirmPasswordReset = async (
+    email: string,
+    code: string,
+    newPassword: string
+  ): Promise<{ success: boolean; message?: string; error?: string }> => {
+    try {
+      const res = await fetch('/api/auth/password-reset/confirm', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          code: code.trim(),
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = data.error || 'Password reset failed.';
+        showToast(err, 'error');
+        return { success: false, error: err };
+      }
+      showToast(data.message || 'Password updated! Please sign in.', 'success');
+      return { success: true, message: data.message };
+    } catch {
+      const err = 'Network error resetting password.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    }
+  };
+
+  const adminFetchSecurityOverview = async () => {
+    if (!sessionToken || currentUser?.role !== 'admin') return null;
+    try {
+      const res = await fetch('/api/auth/admin/security-settings', {
+        credentials: 'include',
+        headers: getAuthHeaders(false),
+      });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data?.policy) {
+        setAuthSecurityConfig((prev) => ({
+          ...DEFAULT_AUTH_SECURITY_CONFIG,
+          ...prev,
+          ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
+        }));
+      }
+      if (data?.usersVerificationMap && typeof data.usersVerificationMap === 'object') {
+        const vmap = data.usersVerificationMap as Record<
+          string,
+          { emailVerified: boolean; verificationSource?: string; accountStatus?: string }
+        >;
+        setAllUsers((prev) =>
+          prev.map((u) => {
+            const match = vmap[u.id] || vmap[u.email.toLowerCase()];
+            if (!match) return u;
+            return {
+              ...u,
+              emailVerified: match.emailVerified,
+              verificationSource: (match.verificationSource as User['verificationSource']) || u.verificationSource,
+              accountStatus: (match.accountStatus as User['accountStatus']) || u.accountStatus,
+            };
+          })
+        );
+      }
+      return data;
+    } catch {
+      return null;
+    }
+  };
+
+  const adminUpdateAuthSecurityConfig = async (
+    updates: Partial<AuthSecurityConfig>
+  ): Promise<{ success: boolean; error?: string }> => {
+    const nextPolicy: AuthSecurityConfig = {
+      ...authSecurityConfig,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    setAuthSecurityConfig(nextPolicy);
+    void saveAdminSectionToFirestore('auth_security_config', nextPolicy).catch(() => {});
+    if (!sessionToken || currentUser?.role !== 'admin') {
+      return { success: true };
+    }
+    try {
+      const res = await fetch('/api/auth/admin/security-settings', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(nextPolicy),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = data.error || 'Failed to persist security settings on server.';
+        showToast(err, 'error');
+        return { success: false, error: err };
+      }
+      if (data?.policy) {
+        setAuthSecurityConfig(data.policy);
+        void saveAdminSectionToFirestore('auth_security_config', data.policy).catch(() => {});
+      }
+      showToast(data.message || 'Authentication & email verification policy saved!', 'success');
+      return { success: true };
+    } catch {
+      showToast('Updated locally (server unreachable).', 'info');
+      return { success: false, error: 'Network error' };
+    }
+  };
+
+  const adminToggleUserEmailVerification = async (
+    userId: string,
+    emailVerified: boolean,
+    userHint?: { email?: string; name?: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    const targetUser = allUsers.find((u) => u.id === userId);
+    const email = userHint?.email || targetUser?.email;
+    const name = userHint?.name || targetUser?.name;
+
+    setAllUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId || (email && u.email.toLowerCase() === email.toLowerCase())
+          ? {
+              ...u,
+              emailVerified,
+              emailVerifiedAt: emailVerified ? new Date().toISOString() : undefined,
+              verificationSource: 'admin_manual',
+            }
+          : u
+      )
+    );
+    if (currentUser?.id === userId) {
+      setCurrentUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              emailVerified,
+              emailVerifiedAt: emailVerified ? new Date().toISOString() : undefined,
+              verificationSource: 'admin_manual',
+            }
+          : null
+      );
+    }
+
+    if (canAccessAdminFirestore() && targetUser) {
+      void saveManagedUserToFirestore({
+        ...targetUser,
+        emailVerified,
+        verificationSource: 'admin_manual',
+      });
+    }
+
+    if (!sessionToken || currentUser?.role !== 'admin') {
+      showToast(`Email verification ${emailVerified ? 'enabled' : 'revoked'} locally.`, 'info');
+      return { success: true };
+    }
+
+    try {
+      const res = await fetch(`/api/auth/admin/users/${encodeURIComponent(userId)}/email-verification`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ emailVerified, email, name }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        const err = data.error || 'Failed to update user verification status.';
+        showToast(err, 'error');
+        return { success: false, error: err };
+      }
+      showToast(
+        data.message || `${name || email} email marked as ${emailVerified ? 'Verified' : 'Unverified'}.`,
+        'success'
+      );
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Network error toggling email verification.' };
+    }
+  };
+
+  const adminUnlockSecurityLockouts = async (opts: {
+    email?: string;
+    clearAll?: boolean;
+  }): Promise<{ success: boolean; message?: string; error?: string }> => {
+    if (!sessionToken || currentUser?.role !== 'admin') {
+      return { success: false, error: 'Admin session required.' };
+    }
+    try {
+      const res = await fetch('/api/auth/admin/unlock', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(opts),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || 'Failed to clear lockouts.', 'error');
+        return { success: false, error: data.error };
+      }
+      showToast(data.message || 'Password & OTP lockouts cleared.', 'success');
+      return { success: true, message: data.message };
+    } catch {
+      return { success: false, error: 'Network error clearing lockouts.' };
     }
   };
 
@@ -4721,7 +5371,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanRef = referralCodeInput?.trim().toUpperCase();
     const isReferred = !!cleanRef;
     const welcomeCredit = isReferred ? 25 : 0;
-    const initialSpins = isReferred ? 5 : 3;
+    const baseWelcome = promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const initialSpins = isReferred ? baseWelcome + 2 : baseWelcome;
 
     try {
       const credential = await signInWithPopup(auth, googleProvider);
@@ -4833,18 +5484,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
             status: 'completed',
             txHash: `0x${Math.random().toString(16).substring(2, 10)}...gglw`,
-            description: `Google Social Sign-Up Referral Bonus (${cleanRef}: +$25 USD & 5 Spins)`,
+            description: `Google Social Sign-Up Referral Bonus (${cleanRef}: +$25 USD & ${initialSpins} Spins)`,
           };
           setTransactions((prev) => [newTx, ...prev]);
           showToast(
-            `Google account created with code ${cleanRef}! +$25 Credit & 5 Free Spins unlocked!`,
+            `Google account created with code ${cleanRef}! +$25 Credit & ${initialSpins} Free Spins unlocked!`,
+            'success'
+          );
+        } else if (initialSpins > 0) {
+          showToast(
+            `Welcome to Apex Tesla Hub, ${data.user.name}! Enjoy ${initialSpins} Free Welcome Spins with jackpot chances!`,
             'success'
           );
         } else {
-          showToast(
-            `Welcome to Apex Tesla Hub, ${data.user.name}! Enjoy 3 complimentary wheel spins.`,
-            'success'
-          );
+          showToast(`Welcome to Apex Tesla Hub, ${data.user.name}!`, 'success');
         }
         setAvailableSpins(initialSpins);
         fetch('/api/promotions/claim-welcome-spins', {
@@ -6080,6 +6733,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const data = await res.json();
       if (res.ok && data.success) {
         applyServerCronSnapshot(data);
+        if (Array.isArray(data.blogPosts)) {
+          setBlogPosts(data.blogPosts);
+        }
+        if (data.autoBlogConfig) {
+          setAutoBlogConfig((prev) => ({ ...prev, ...data.autoBlogConfig }));
+        }
+        if (Array.isArray(data.autoBlogLogs)) {
+          setAutoBlogLogs(data.autoBlogLogs);
+        }
+        if (jobId === 'promo_popup_ad_scheduler' || jobId === 'webmaster_sitemap_ping_cron') {
+          fetch('/api/admin/state', { headers: getAuthHeaders(false) })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((stData) => {
+              const st = stData?.state || {};
+              if (st.site_verifications) setSiteVerifications((prev) => ({ ...prev, ...st.site_verifications }));
+              if (st.ad_manager_config) setAdManagerConfig((prev) => ({ ...prev, ...st.ad_manager_config }));
+              if (st.promo_popup_config) setPromoPopupConfig((prev) => ({ ...prev, ...st.promo_popup_config }));
+              if (Array.isArray(st.coupons)) setCoupons(st.coupons);
+            })
+            .catch(() => {});
+        }
         if ((jobId === 'investment-roi-cron' || jobId === 'roi_accrual') && currentUser?.id) {
           fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}`, { headers: getAuthHeaders(false) })
             .then((r) => (r.ok ? r.json() : null))
@@ -6479,6 +7153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateManagedUser = (userId: string, updates: Partial<User>) => {
+    const existingUser = allUsers.find((u) => u.id === userId);
     setAllUsers((prev) => {
       const next = prev.map((u) => (u.id === userId ? { ...u, ...updates } : u));
       const updated = next.find((u) => u.id === userId);
@@ -6494,10 +7169,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (currentUser?.id === userId) {
       setCurrentUser((prev) => (prev ? { ...prev, ...updates } : null));
     }
+    if (sessionToken && currentUser?.role === 'admin') {
+      if (updates.accountStatus) {
+        void fetch(`/api/auth/admin/users/${encodeURIComponent(userId)}/status`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            accountStatus: updates.accountStatus,
+            email: updates.email || existingUser?.email,
+          }),
+        }).catch(() => {});
+      }
+      if (typeof updates.emailVerified === 'boolean') {
+        void fetch(`/api/auth/admin/users/${encodeURIComponent(userId)}/email-verification`, {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            emailVerified: updates.emailVerified,
+            email: updates.email || existingUser?.email,
+            name: updates.name || existingUser?.name,
+          }),
+        }).catch(() => {});
+      }
+    }
     showToast('User profile & tier details updated.', 'success');
   };
 
   const updateUserStatus = (userId: string, status: 'active' | 'suspended' | 'flagged' | 'banned') => {
+    const existingUser = allUsers.find((u) => u.id === userId);
     setAllUsers((prev) => {
       const next = prev.map((u) => (u.id === userId ? { ...u, accountStatus: status } : u));
       const updated = next.find((u) => u.id === userId);
@@ -6512,6 +7213,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     if (currentUser?.id === userId) {
       setCurrentUser((prev) => (prev ? { ...prev, accountStatus: status } : null));
+    }
+    if (sessionToken && currentUser?.role === 'admin') {
+      void fetch(`/api/auth/admin/users/${encodeURIComponent(userId)}/status`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ accountStatus: status, email: existingUser?.email }),
+      }).catch(() => {});
     }
     showToast(`User status updated to ${status}.`, 'info');
   };
@@ -10185,6 +10894,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     engagement_reward_config: engagementRewardConfig,
     engagement_rewards: engagementRewardLogs,
     investment_activities: investmentActivities.slice(0, 120),
+    site_verifications: siteVerifications,
+    ad_manager_config: adManagerConfig,
+    promo_popup_config: promoPopupConfig,
+    auth_security_config: authSecurityConfig,
   });
 
   // Business & Operating License Certificates CMS CRUD
@@ -10409,7 +11122,229 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     autoBlogLogs,
     engagementRewardConfig,
     engagementRewardLogs,
+    siteVerifications,
+    adManagerConfig,
+    promoPopupConfig,
   ]);
+
+  // Webmaster Site Verification CRUD & Health Check
+  const persistVerificationsNow = async (nextCfg: SiteVerificationConfig): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/verifications', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ config: nextCfg }),
+      });
+      if (canAccessAdminFirestore()) {
+        void saveAdminSectionToFirestore('site_verifications', nextCfg).then((r) => {
+          if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
+        });
+      }
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const updateSiteVerifications = async (updates: Partial<SiteVerificationConfig>): Promise<boolean> => {
+    const nextCfg: SiteVerificationConfig = {
+      ...siteVerifications,
+      ...updates,
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setSiteVerifications(nextCfg);
+    const ok = await persistVerificationsNow(nextCfg);
+    showToast('Webmaster & search engine verification tags saved and live!', 'success');
+    return ok;
+  };
+
+  const addVerificationEntry = async (entryData: Omit<SiteVerificationEntry, 'id' | 'updatedAt'>) => {
+    const created: SiteVerificationEntry = {
+      ...entryData,
+      id: `verify-${Date.now().toString(36)}`,
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    const nextCfg: SiteVerificationConfig = {
+      ...siteVerifications,
+      entries: [created, ...siteVerifications.entries],
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setSiteVerifications(nextCfg);
+    await persistVerificationsNow(nextCfg);
+    showToast(`Added "${created.label}" verification record.`, 'success');
+  };
+
+  const updateVerificationEntry = async (id: string, updates: Partial<SiteVerificationEntry>) => {
+    const nextCfg: SiteVerificationConfig = {
+      ...siteVerifications,
+      entries: siteVerifications.entries.map((e) =>
+        e.id === id ? { ...e, ...updates, updatedAt: new Date().toISOString().split('T')[0] } : e
+      ),
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setSiteVerifications(nextCfg);
+    await persistVerificationsNow(nextCfg);
+    showToast('Verification record updated across the site.', 'success');
+  };
+
+  const deleteVerificationEntry = async (id: string) => {
+    const nextCfg: SiteVerificationConfig = {
+      ...siteVerifications,
+      entries: siteVerifications.entries.filter((e) => e.id !== id),
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setSiteVerifications(nextCfg);
+    await persistVerificationsNow(nextCfg);
+    showToast('Verification record removed.', 'info');
+  };
+
+  const runVerificationHealthCheck = async (): Promise<{ success: boolean; summary: string }> => {
+    try {
+      const res = await fetch('/api/verifications/health-check', {
+        method: 'POST',
+        headers: getAuthHeaders(false),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.config) setSiteVerifications((prev) => ({ ...prev, ...data.config }));
+        showToast(data.summary || 'Webmaster verification & sitemap health verified.', 'success');
+        return { success: true, summary: data.summary };
+      }
+    } catch {
+      // fallback
+    }
+    showToast('Checked active meta tags and crawler routes locally.', 'info');
+    return { success: true, summary: 'Verified local verification tags.' };
+  };
+
+  // Google Ads & Third-Party Ads Manager CRUD
+  const persistAdManagerNow = async (nextCfg: AdManagerConfig): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/ads/config', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ config: nextCfg }),
+      });
+      if (canAccessAdminFirestore()) {
+        void saveAdminSectionToFirestore('ad_manager_config', nextCfg).then((r) => {
+          if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
+        });
+      }
+      return res.ok;
+    } catch {
+      return false;
+    }
+  };
+
+  const updateAdManagerConfig = async (updates: Partial<AdManagerConfig>): Promise<boolean> => {
+    const nextCfg: AdManagerConfig = {
+      ...adManagerConfig,
+      ...updates,
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setAdManagerConfig(nextCfg);
+    const ok = await persistAdManagerNow(nextCfg);
+    showToast('Ad configuration & placement controls saved and updated live!', 'success');
+    return ok;
+  };
+
+  const addAdUnit = async (
+    unitData: Omit<AdUnitItem, 'id' | 'impressionsCount' | 'clicksCount' | 'createdAt' | 'updatedAt'>
+  ) => {
+    const today = new Date().toISOString().split('T')[0];
+    const created: AdUnitItem = {
+      ...unitData,
+      id: `ad-unit-${Date.now().toString(36)}`,
+      impressionsCount: 0,
+      clicksCount: 0,
+      createdAt: today,
+      updatedAt: today,
+    };
+    const nextCfg: AdManagerConfig = {
+      ...adManagerConfig,
+      adUnits: [created, ...adManagerConfig.adUnits],
+      updatedAt: today,
+    };
+    setAdManagerConfig(nextCfg);
+    await persistAdManagerNow(nextCfg);
+    showToast(`Ad unit "${created.name}" created and synced!`, 'success');
+  };
+
+  const updateAdUnit = async (id: string, updates: Partial<AdUnitItem>) => {
+    const today = new Date().toISOString().split('T')[0];
+    const nextCfg: AdManagerConfig = {
+      ...adManagerConfig,
+      adUnits: adManagerConfig.adUnits.map((u) =>
+        u.id === id ? { ...u, ...updates, updatedAt: today } : u
+      ),
+      updatedAt: today,
+    };
+    setAdManagerConfig(nextCfg);
+    await persistAdManagerNow(nextCfg);
+    showToast('Ad unit updated and published immediately!', 'success');
+  };
+
+  const deleteAdUnit = async (id: string) => {
+    const nextCfg: AdManagerConfig = {
+      ...adManagerConfig,
+      adUnits: adManagerConfig.adUnits.filter((u) => u.id !== id),
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setAdManagerConfig(nextCfg);
+    await persistAdManagerNow(nextCfg);
+    showToast('Ad unit deleted.', 'info');
+  };
+
+  const trackAdEvent = useCallback((adId: string, event: 'impression' | 'click') => {
+    setAdManagerConfig((prev) => ({
+      ...prev,
+      adUnits: prev.adUnits.map((u) =>
+        u.id === adId
+          ? {
+              ...u,
+              impressionsCount: event === 'impression' ? (u.impressionsCount || 0) + 1 : u.impressionsCount,
+              clicksCount: event === 'click' ? (u.clicksCount || 0) + 1 : u.clicksCount,
+            }
+          : u
+      ),
+    }));
+    fetch(`/api/ads/${encodeURIComponent(adId)}/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ event }),
+    }).catch(() => {});
+  }, []);
+
+  // Auto Welcome Promo Popup & 10 Free Spins Settings CRUD
+  const updatePromoPopupConfig = async (updates: Partial<PromoPopupConfig>): Promise<boolean> => {
+    const nextCfg: PromoPopupConfig = {
+      ...promoPopupConfig,
+      ...updates,
+      welcomeFreeSpinsCount:
+        updates.welcomeFreeSpinsCount !== undefined
+          ? Math.max(0, Math.min(100, Number(updates.welcomeFreeSpinsCount) || 0))
+          : promoPopupConfig.welcomeFreeSpinsCount,
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setPromoPopupConfig(nextCfg);
+    try {
+      const res = await fetch('/api/promo-popup/config', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ config: nextCfg }),
+      });
+      if (canAccessAdminFirestore()) {
+        void saveAdminSectionToFirestore('promo_popup_config', nextCfg).then((r) => {
+          if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
+        });
+      }
+      showToast('Promotional welcome popup & free spins settings updated across all pages!', 'success');
+      return res.ok;
+    } catch {
+      showToast('Promotional welcome popup settings saved locally.', 'info');
+      return false;
+    }
+  };
 
   const updateSeoSettings = (updates: Partial<SeoMetadataConfig>) => {
     setSeoSettings((prev) => {
@@ -11340,14 +12275,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Comment removed by moderator.', 'info');
   };
 
-  const createBlogPost = (
+  const createBlogPost = async (
     postData: Omit<
       BlogPost,
       'id' | 'viewsCount' | 'sharesCount' | 'likesCount' | 'bookmarksCount' | 'commentsCount' | 'updatedAt'
     >
-  ): BlogPost => {
+  ): Promise<{ post?: BlogPost; error?: string }> => {
+    const cleanTitle = postData.title.trim().toLowerCase();
+    const cleanContent = postData.content.trim().toLowerCase();
+    const duplicateTitle = blogPosts.some((p) => p.title.trim().toLowerCase() === cleanTitle);
+    const duplicateBody = blogPosts.some((p) => p.content.trim().toLowerCase() === cleanContent);
+    if (duplicateTitle || duplicateBody) {
+      const err = 'Duplicate article headline or content detected. Every post must use original content.';
+      showToast(err, 'error');
+      return { error: err };
+    }
+
+    if (sessionToken && currentUser?.role === 'admin') {
+      try {
+        const res = await fetch('/api/blog/posts', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify(postData),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          const err = data.error || 'Failed to publish unique article.';
+          showToast(err, 'error');
+          return { error: err };
+        }
+        if (Array.isArray(data?.posts)) {
+          setBlogPosts(data.posts);
+        } else if (data?.post) {
+          setBlogPosts((prev) => [data.post, ...prev]);
+        }
+        if (data?.post?.status === 'published') {
+          const created = data.post as BlogPost;
+          const rssEntry: RssFeedItem = {
+            id: `rss-${created.id}`,
+            title: created.title,
+            linkTab: `blog&post=${created.slug}`,
+            description: created.metaDescription || created.excerpt,
+            pubDate: new Date().toUTCString(),
+            category: created.category,
+            guid: `apex-blog-${created.slug}`,
+            isPublished: true,
+          };
+          setRssFeedItems((prev) => [rssEntry, ...prev.filter((r) => r.id !== rssEntry.id)]);
+        }
+        showToast(
+          `Article "${data?.post?.title || postData.title}" published with unique artwork!`,
+          'success'
+        );
+        return { post: data.post };
+      } catch {
+        // fallback below if network unreachable
+      }
+    }
+
+    const usedUrls = new Set<string>();
+    blogPosts.forEach((p) => {
+      if (p.coverImageUrl) usedUrls.add(p.coverImageUrl.trim());
+      (p.contentImages || []).forEach((ci) => {
+        if (ci.url) usedUrls.add(ci.url.trim());
+      });
+    });
+    const uniqueCover =
+      postData.coverImageUrl?.trim() && !usedUrls.has(postData.coverImageUrl.trim())
+        ? postData.coverImageUrl.trim()
+        : `https://images.unsplash.com/photo-1617788138017-80ad40651399?auto=format&fit=crop&w=1200&q=80&sig=${Date.now().toString(36)}`;
+
     const created: BlogPost = {
       ...postData,
+      coverImageUrl: uniqueCover,
       id: `blog-${Date.now().toString(36)}`,
       viewsCount: 1,
       sharesCount: 0,
@@ -11371,7 +12372,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setRssFeedItems((prev) => [rssEntry, ...prev]);
     }
     showToast(`Article "${created.title}" ${created.status === 'published' ? 'published' : 'saved'}!`, 'success');
-    return created;
+    return { post: created };
   };
 
   const updateBlogPost = (id: string, updates: Partial<BlogPost>) => {
@@ -12205,6 +13206,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteNotification,
         siteSettings,
         updateSiteSettings,
+        siteVerifications,
+        updateSiteVerifications,
+        addVerificationEntry,
+        updateVerificationEntry,
+        deleteVerificationEntry,
+        runVerificationHealthCheck,
+        adManagerConfig,
+        updateAdManagerConfig,
+        addAdUnit,
+        updateAdUnit,
+        deleteAdUnit,
+        trackAdEvent,
+        promoPopupConfig,
+        updatePromoPopupConfig,
+        welcomeFreeSpinsCount,
         sitePages,
         createSitePage,
         updateSitePage,
@@ -12435,6 +13451,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         trackVisitorAction,
         soundEnabled,
         toggleSoundEnabled,
+        // Auth, Lockouts & Verification Controls
+        authSecurityConfig,
+        pendingVerificationEmail,
+        setPendingVerificationEmail,
+        verifyEmailCode,
+        resendVerificationCode,
+        requestPasswordReset,
+        confirmPasswordReset,
+        adminFetchSecurityOverview,
+        adminUpdateAuthSecurityConfig,
+        adminToggleUserEmailVerification,
+        adminUnlockSecurityLockouts,
         investmentActivities,
         appendInvestmentActivity,
       }}

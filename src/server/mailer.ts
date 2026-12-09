@@ -24,7 +24,9 @@ export interface EmailDispatchLog {
     | 'test_dispatch'
     | 'newsletter_bulk'
     | 'won_vehicle_shipment_update'
-    | 'admin_failure_alert';
+    | 'admin_failure_alert'
+    | 'email_verification_code'
+    | 'password_reset_code';
   recipient: string;
   subject: string;
   amountUsd: number;
@@ -775,6 +777,109 @@ export async function sendAdminFailureNotificationEmail(params: {
     text: lines.join('\n'),
     html,
     certificateId: `FAIL-${Date.now().toString().slice(-6)}`,
+  });
+}
+
+export async function sendEmailVerificationCodeEmail(params: {
+  email: string;
+  name?: string;
+  code: string;
+  ttlMinutes: number;
+}) {
+  const safeName = stripControlChars(params.name || 'Tesla Member', 80);
+  const safeCode = stripControlChars(params.code, 12);
+  const ttl = Math.max(5, Math.min(60, Math.round(params.ttlMinutes || 15)));
+  const subject = `Your Apex Tesla Hub Verification Code: ${safeCode}`;
+
+  const text = [
+    `Hello ${safeName},`,
+    '',
+    `Use this 6-digit verification code to verify your email address on Apex Tesla Hub:`,
+    '',
+    `Verification Code: ${safeCode}`,
+    '',
+    `This code expires in ${ttl} minutes. Do not share this code with anyone.`,
+    '',
+    'If you did not create or access an account on Apex Tesla Hub, you can safely ignore this message.',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #27272a;">
+      <div style="border-bottom: 1px solid #27272a; padding-bottom: 12px; margin-bottom: 16px;">
+        <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Identity Security</span>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Verify Your Email Address</h2>
+      </div>
+      <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
+        Hello ${escapeHtml(safeName)}, enter the 6-digit verification code below to activate and verify your account:
+      </p>
+      <div style="margin: 20px 0; padding: 18px; border-radius: 12px; background: #18181b; border: 1px solid #ef4444; text-align: center;">
+        <span style="font-family: monospace; font-size: 30px; font-weight: 900; letter-spacing: 8px; color: #ffffff;">${escapeHtml(safeCode)}</span>
+      </div>
+      <p style="font-size: 12px; color: #a1a1aa;">
+        Code expires in <strong>${ttl} minutes</strong>. Never share this code with support agents or third parties.
+      </p>
+    </div>
+  `;
+
+  return sendSmtpNotification({
+    type: 'email_verification_code',
+    to: params.email,
+    subject,
+    text,
+    html,
+    certificateId: `VER-${Date.now().toString().slice(-6)}`,
+  });
+}
+
+export async function sendPasswordResetCodeEmail(params: {
+  email: string;
+  name?: string;
+  code: string;
+  ttlMinutes: number;
+  ipAddress?: string;
+}) {
+  const safeName = stripControlChars(params.name || 'Tesla Member', 80);
+  const safeCode = stripControlChars(params.code, 12);
+  const ttl = Math.max(5, Math.min(60, Math.round(params.ttlMinutes || 15)));
+  const safeIp = stripControlChars(params.ipAddress || 'Unknown IP', 64);
+  const subject = `Password Reset Security Code: ${safeCode} — Apex Tesla Hub`;
+
+  const text = [
+    `Hello ${safeName},`,
+    '',
+    `A password reset request was received for your Apex Tesla Hub account (Origin IP: ${safeIp}).`,
+    '',
+    `Password Reset Code: ${safeCode}`,
+    '',
+    `This code expires in ${ttl} minutes. All existing sessions will be terminated once your password is reset.`,
+    'If you did not request a password reset, ignore this email — your password has not changed.',
+  ].join('\n');
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #f59e0b;">
+      <div style="border-bottom: 1px solid #27272a; padding-bottom: 12px; margin-bottom: 16px;">
+        <span style="color: #f59e0b; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Password Recovery</span>
+        <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Password Reset Verification Code</h2>
+      </div>
+      <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
+        Hello ${escapeHtml(safeName)}, use this one-time code to authorize a password reset from IP <code style="color:#38bdf8;">${escapeHtml(safeIp)}</code>:
+      </p>
+      <div style="margin: 20px 0; padding: 18px; border-radius: 12px; background: #18181b; border: 1px solid #f59e0b; text-align: center;">
+        <span style="font-family: monospace; font-size: 30px; font-weight: 900; letter-spacing: 8px; color: #fbbf24;">${escapeHtml(safeCode)}</span>
+      </div>
+      <p style="font-size: 12px; color: #a1a1aa;">
+        Valid for <strong>${ttl} minutes</strong>. Completing a password reset revokes all active browser sessions across devices.
+      </p>
+    </div>
+  `;
+
+  return sendSmtpNotification({
+    type: 'password_reset_code',
+    to: params.email,
+    subject,
+    text,
+    html,
+    certificateId: `RST-${Date.now().toString().slice(-6)}`,
   });
 }
 

@@ -57,6 +57,21 @@ export interface User {
   ipAddress?: string;
   deviceInfo?: string;
   themePreference?: 'dark' | 'light' | 'blue';
+  emailVerified?: boolean;
+  emailVerifiedAt?: string;
+  verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy';
+}
+
+export interface AuthSecurityConfig {
+  requireEmailVerificationForNewUsers: boolean;
+  requireEmailVerificationForExistingUsers: boolean;
+  maxPasswordAttempts: number;
+  lockoutMinutes: number;
+  verificationCodeTtlMinutes: number;
+  passwordResetEnabled: boolean;
+  passwordResetMaxAttempts: number;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export interface UserKycData {
@@ -1197,6 +1212,8 @@ export interface PageSeoMeta {
   keywords: string;
   ogTitle?: string;
   ogImageUrl?: string;
+  noIndex?: boolean;
+  noFollow?: boolean;
   updatedAt?: string;
 }
 
@@ -1242,6 +1259,8 @@ export interface SitemapEntry {
   priority: number;
   changeFreq: 'daily' | 'weekly' | 'monthly';
   isActive: boolean;
+  noIndex?: boolean;
+  disallowCrawl?: boolean;
   lastMod: string;
 }
 
@@ -1597,7 +1616,10 @@ export type CronJobId =
   | 'won_prize_logistics'
   | 'tsla_market_sync'
   | 'email_broadcast_cron'
-  | 'email_failure_digest_cron';
+  | 'email_failure_digest_cron'
+  | 'auto_blog_sync_cron'
+  | 'promo_popup_ad_scheduler'
+  | 'webmaster_sitemap_ping_cron';
 
 export interface CronJobConfigItem {
   id: CronJobId;
@@ -1608,6 +1630,123 @@ export interface CronJobConfigItem {
   lastRunAt: string | null;
   runsCount: number;
   lastSummary: string;
+}
+
+export type VerificationProviderId =
+  | 'google'
+  | 'bing'
+  | 'yandex'
+  | 'pinterest'
+  | 'baidu'
+  | 'custom_meta'
+  | 'html_file';
+
+export type VerificationMethodType = 'meta_tag' | 'html_file' | 'xml_auth' | 'dns_txt';
+
+export interface SiteVerificationEntry {
+  id: string;
+  provider: VerificationProviderId;
+  label: string;
+  verificationType: VerificationMethodType;
+  metaName: string;
+  metaContent: string;
+  htmlFilename?: string;
+  htmlFileContent?: string;
+  enabled: boolean;
+  verifiedStatus: 'pending' | 'active' | 'error';
+  notes?: string;
+  updatedAt: string;
+}
+
+export interface SiteVerificationConfig {
+  entries: SiteVerificationEntry[];
+  robotsTxtCustom: string;
+  autoPingSearchEngines: boolean;
+  lastVerifiedAt?: string | null;
+  updatedAt: string;
+}
+
+export type AdUnitPlacement =
+  | 'header'
+  | 'footer'
+  | 'blogs'
+  | 'home'
+  | 'promotions'
+  | 'vehicles'
+  | 'investments'
+  | 'sidebar'
+  | 'global';
+
+export type AdNetworkType =
+  | 'google_adsense'
+  | 'google_ads_tag'
+  | 'third_party_script'
+  | 'custom_banner_code';
+
+export type AdUnitFormat =
+  | 'responsive'
+  | 'leaderboard_728x90'
+  | 'rectangle_300x250'
+  | 'skyscraper_160x600'
+  | 'in_article'
+  | 'native'
+  | 'mobile_320x100';
+
+export interface AdUnitItem {
+  id: string;
+  name: string;
+  network: AdNetworkType;
+  format: AdUnitFormat;
+  locations: AdUnitPlacement[];
+  adClientId?: string;
+  adSlotId?: string;
+  htmlOrScriptCode?: string;
+  ctaUrl?: string;
+  fallbackImageUrl?: string;
+  fallbackHeadline?: string;
+  isEnabled: boolean;
+  priority: number;
+  scheduleEnabled?: boolean;
+  startAt?: string;
+  endAt?: string;
+  impressionsCount: number;
+  clicksCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdManagerConfig {
+  googleAdsEnabled: boolean;
+  googleAdSensePublisherId: string;
+  googleAdsConversionId: string;
+  googleAutoAdsEnabled: boolean;
+  thirdPartyAdsEnabled: boolean;
+  showAdLabel: boolean;
+  excludedTabs: string[];
+  adUnits: AdUnitItem[];
+  updatedAt: string;
+}
+
+export interface PromoPopupConfig {
+  enabled: boolean;
+  autoShowForNewUsers: boolean;
+  autoShowForGuests: boolean;
+  delaySeconds: number;
+  cooldownHours: number;
+  welcomeFreeSpinsCount: number;
+  jackpotHeadline: string;
+  title: string;
+  subtitle: string;
+  badgeText: string;
+  ctaButtonText: string;
+  secondaryButtonText: string;
+  highlightPrizeLabel: string;
+  highlightJackpotAmountUsd: number;
+  requireSignupToSpin: boolean;
+  showOnTabs: string[];
+  autoClaimOnSignup: boolean;
+  campaignExpiresAt?: string;
+  updatedAt: string;
 }
 
 export interface EngagementRewardConfig {

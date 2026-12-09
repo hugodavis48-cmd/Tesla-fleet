@@ -75,6 +75,7 @@ import {
   Star,
   Newspaper,
   Download,
+  LayoutGrid,
 } from 'lucide-react';
 import {
   SmtpConfig,
@@ -125,6 +126,8 @@ import { AdminCertificatesManager } from './AdminCertificatesManager';
 import { AdminPerformanceChart } from './AdminPerformanceChart';
 import { AdminEmailMarketingSuite } from './AdminEmailMarketingSuite';
 import { AdminBlogRewardsManager } from './AdminBlogRewardsManager';
+import { AdminAdsManager } from './AdminAdsManager';
+import { AdminPromoPopupManager } from './AdminPromoPopupManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -248,6 +251,9 @@ type AdminTab =
   | 'car_sales'
   | 'site_editor'
   | 'seo_faq_cms'
+  | 'webmaster_verify'
+  | 'ads_manager'
+  | 'promo_popup_cms'
   | 'blog_rewards_cms'
   | 'engagement_rewards'
   | 'certificates_cms'
@@ -468,6 +474,9 @@ export const AdminDashboard: React.FC = () => {
     createMarketingBanner,
     updateMarketingBanner,
     deleteMarketingBanner,
+    siteVerifications,
+    adManagerConfig,
+    promoPopupConfig,
     promoVideos,
     // Currencies, Won Prizes, SEO, Sitemap, RSS, FAQs
     getUserWalletBalances,
@@ -495,6 +504,11 @@ export const AdminDashboard: React.FC = () => {
     isSyncingFirestore,
     syncAllAdminSettingsToFirestore,
     connectAdminCloudSync,
+    authSecurityConfig,
+    adminFetchSecurityOverview,
+    adminUpdateAuthSecurityConfig,
+    adminToggleUserEmailVerification,
+    adminUnlockSecurityLockouts,
   } = useApp();
   const { isLight } = useTheme();
 
@@ -733,6 +747,8 @@ export const AdminDashboard: React.FC = () => {
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [pendingDeleteUserId, setPendingDeleteUserId] = useState<string | null>(null);
+  const [lockedAccountsList, setLockedAccountsList] = useState<Array<{ key: string; retryAfterSec: number }>>([]);
+  const [lockedIpCount, setLockedIpCount] = useState(0);
   const [userForm, setUserForm] = useState<{
     name: string;
     email: string;
@@ -740,6 +756,7 @@ export const AdminDashboard: React.FC = () => {
     tier: 'Standard' | 'Silver Ambassador' | 'Plaid Member' | 'Founders Club';
     accountStatus: 'active' | 'suspended' | 'flagged' | 'banned';
     kycStatus: 'unverified' | 'in_review' | 'verified' | 'rejected';
+    emailVerified: boolean;
     totalDepositedUsd: number;
     referralCount: number;
     referralEarningsUsd: number;
@@ -755,6 +772,7 @@ export const AdminDashboard: React.FC = () => {
     tier: 'Standard',
     accountStatus: 'active',
     kycStatus: 'unverified',
+    emailVerified: true,
     totalDepositedUsd: 0,
     referralCount: 0,
     referralEarningsUsd: 0,
@@ -764,6 +782,17 @@ export const AdminDashboard: React.FC = () => {
     bio: '',
     avatar: '',
   });
+
+  useEffect(() => {
+    if (activeAdminTab === 'users_kyc' && sessionToken) {
+      void adminFetchSecurityOverview().then((ov) => {
+        if (ov) {
+          setLockedAccountsList(Array.isArray(ov.lockedAccounts) ? ov.lockedAccounts : []);
+          setLockedIpCount(Number(ov.lockedIpCount) || 0);
+        }
+      });
+    }
+  }, [activeAdminTab, sessionToken]);
 
   // Investment Management state
   const [investmentFilterStatus, setInvestmentFilterStatus] = useState<'all' | 'running' | 'completed' | 'paused'>('all');
@@ -1094,6 +1123,33 @@ export const AdminDashboard: React.FC = () => {
       description: 'Upload JPG/PNG logo & favicon, manage meta/schema tags, RSS articles, XML sitemap & 24+ FAQ slider cards',
       icon: Globe,
       badge: `${faqsList.length} FAQs • ${rssFeedItems.length} RSS • ${sitemapEntries.length} URLs`,
+    },
+    {
+      id: 'webmaster_verify',
+      requiredPrivilege: 'manage_site_cms',
+      label: 'Webmaster & Search Verification Tools',
+      shortLabel: 'Webmaster Verify',
+      description: 'Google Search Console, Bing Webmaster, Yandex, Pinterest, verification files & robots.txt rules',
+      icon: ShieldCheck,
+      badge: `${(siteVerifications?.entries || []).filter((e) => e.enabled).length} Active`,
+    },
+    {
+      id: 'ads_manager',
+      requiredPrivilege: 'manage_marketing',
+      label: 'Google Ads & Third-Party Ad Manager',
+      shortLabel: 'Ads & Networks',
+      description: 'Configure Google AdSense publisher ID, 3rd-party scripts, header/footer/blog placements & master on/off switches',
+      icon: LayoutGrid,
+      badge: adManagerConfig?.googleAdsEnabled ? 'Google Ads ON' : `${(adManagerConfig?.adUnits || []).filter((u) => u.isEnabled).length} Slots`,
+    },
+    {
+      id: 'promo_popup_cms',
+      requiredPrivilege: 'manage_marketing',
+      label: 'Promo Pop-Up (10 Free Spins) & Win Options',
+      shortLabel: 'Promo Popup CMS',
+      description: 'Edit 10 free signup spin popup, jackpot messaging, page targeting & live spin wheel slice rewards',
+      icon: Sparkles,
+      badge: `${promoPopupConfig?.welcomeFreeSpinsCount ?? 10} Free Spins`,
     },
     {
       id: 'blog_rewards_cms',
@@ -1677,6 +1733,7 @@ export const AdminDashboard: React.FC = () => {
             tier: 'Standard',
             accountStatus: 'active',
             kycStatus: 'unverified',
+            emailVerified: true,
             totalDepositedUsd: 0,
             referralCount: 0,
             referralEarningsUsd: 0,
@@ -1698,6 +1755,7 @@ export const AdminDashboard: React.FC = () => {
             tier: u.tier || 'Standard',
             accountStatus: u.accountStatus || 'active',
             kycStatus: u.kycStatus || 'unverified',
+            emailVerified: u.emailVerified !== false,
             totalDepositedUsd: Number(u.totalDepositedUsd ?? 0),
             referralCount: Number(u.referralCount ?? 0),
             referralEarningsUsd: Number(u.referralEarningsUsd ?? 0),
@@ -1752,6 +1810,155 @@ export const AdminDashboard: React.FC = () => {
                 <UserPlus className="w-3.5 h-3.5" />
                 <span>Create User</span>
               </button>
+            </div>
+          </div>
+
+          {/* Global Auth, Brute-Force Lockout & Email Verification Policy Controls */}
+          <div className="p-4 sm:p-5 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800/80 pb-3">
+              <div>
+                <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Authentication, Brute-Force Lockout &amp; Email Verification Policy</span>
+                </h4>
+                <p className="text-[11px] text-zinc-400">
+                  Toggle 6-digit email verification gates for new signups &amp; existing members, configure password attempt limits, or clear active lockouts.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-[10px] font-mono text-zinc-400">
+                  Active Lockouts: {lockedAccountsList.length} acct • {lockedIpCount} IP
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await adminUnlockSecurityLockouts({ clearAll: true });
+                    if (res.success) {
+                      setLockedAccountsList([]);
+                      setLockedIpCount(0);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-bold cursor-pointer"
+                >
+                  Clear All Password Lockouts
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() =>
+                  void adminUpdateAuthSecurityConfig({
+                    requireEmailVerificationForNewUsers: !authSecurityConfig.requireEmailVerificationForNewUsers,
+                  })
+                }
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                  authSecurityConfig.requireEmailVerificationForNewUsers
+                    ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                }`}
+              >
+                <div>
+                  <span className="font-bold block text-white">New Signup Email OTP</span>
+                  <span className="text-[10px]">
+                    {authSecurityConfig.requireEmailVerificationForNewUsers ? 'Required on signup' : 'Auto-active'}
+                  </span>
+                </div>
+                {authSecurityConfig.requireEmailVerificationForNewUsers ? (
+                  <ToggleRight className="w-6 h-6 text-emerald-400 shrink-0" />
+                ) : (
+                  <ToggleLeft className="w-6 h-6 text-zinc-500 shrink-0" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void adminUpdateAuthSecurityConfig({
+                    requireEmailVerificationForExistingUsers: !authSecurityConfig.requireEmailVerificationForExistingUsers,
+                  })
+                }
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                  authSecurityConfig.requireEmailVerificationForExistingUsers
+                    ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                }`}
+              >
+                <div>
+                  <span className="font-bold block text-white">Existing Users OTP</span>
+                  <span className="text-[10px]">
+                    {authSecurityConfig.requireEmailVerificationForExistingUsers ? 'Enforced on login' : 'Optional'}
+                  </span>
+                </div>
+                {authSecurityConfig.requireEmailVerificationForExistingUsers ? (
+                  <ToggleRight className="w-6 h-6 text-emerald-400 shrink-0" />
+                ) : (
+                  <ToggleLeft className="w-6 h-6 text-zinc-500 shrink-0" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  void adminUpdateAuthSecurityConfig({
+                    passwordResetEnabled: !(authSecurityConfig.passwordResetEnabled !== false),
+                  })
+                }
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                  authSecurityConfig.passwordResetEnabled !== false
+                    ? 'bg-sky-950/30 border-sky-500/40 text-sky-300'
+                    : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                }`}
+              >
+                <div>
+                  <span className="font-bold block text-white">Email OTP Reset</span>
+                  <span className="text-[10px]">
+                    {authSecurityConfig.passwordResetEnabled !== false ? 'Self-service enabled' : 'Disabled'}
+                  </span>
+                </div>
+                {authSecurityConfig.passwordResetEnabled !== false ? (
+                  <ToggleRight className="w-6 h-6 text-sky-400 shrink-0" />
+                ) : (
+                  <ToggleLeft className="w-6 h-6 text-zinc-500 shrink-0" />
+                )}
+              </button>
+
+              <div className="p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+                <label className="text-[10px] font-mono text-zinc-400 block mb-1">
+                  MAX PASSWORD ATTEMPTS
+                </label>
+                <input
+                  type="number"
+                  min={3}
+                  max={15}
+                  value={authSecurityConfig.maxPasswordAttempts ?? 5}
+                  onChange={(e) =>
+                    void adminUpdateAuthSecurityConfig({
+                      maxPasswordAttempts: Math.max(3, Math.min(15, Number(e.target.value) || 5)),
+                    })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
+                />
+              </div>
+
+              <div className="p-2.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+                <label className="text-[10px] font-mono text-zinc-400 block mb-1">
+                  LOCKOUT WINDOW (MINS)
+                </label>
+                <input
+                  type="number"
+                  min={5}
+                  max={180}
+                  value={authSecurityConfig.lockoutMinutes ?? 15}
+                  onChange={(e) =>
+                    void adminUpdateAuthSecurityConfig({
+                      lockoutMinutes: Math.max(5, Math.min(180, Number(e.target.value) || 15)),
+                    })
+                  }
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
+                />
+              </div>
             </div>
           </div>
 
@@ -1888,25 +2095,48 @@ export const AdminDashboard: React.FC = () => {
                         </td>
 
                         <td className="p-4">
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 ${
-                              u.kycStatus === 'verified'
-                                ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
-                                : u.kycStatus === 'in_review'
-                                ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse'
-                                : u.kycStatus === 'rejected'
-                                ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
-                                : 'bg-zinc-800 text-zinc-400'
-                            }`}
-                          >
-                            <BadgeCheck className="w-3 h-3" />
-                            <span>{u.kycStatus?.toUpperCase() || 'UNVERIFIED'}</span>
-                          </span>
-                          {u.kycData && (
-                            <span className="text-[9px] text-zinc-500 font-mono block mt-1">
-                              ID: {u.kycData.idType} ({u.kycData.idNumber})
+                          <div className="space-y-1.5">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 ${
+                                u.kycStatus === 'verified'
+                                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                                  : u.kycStatus === 'in_review'
+                                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30 animate-pulse'
+                                  : u.kycStatus === 'rejected'
+                                  ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30'
+                                  : 'bg-zinc-800 text-zinc-400'
+                              }`}
+                            >
+                              <BadgeCheck className="w-3 h-3" />
+                              <span>KYC: {u.kycStatus?.toUpperCase() || 'UNVERIFIED'}</span>
                             </span>
-                          )}
+                            <div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void adminToggleUserEmailVerification(
+                                    u.id,
+                                    u.emailVerified === false,
+                                    { email: u.email, name: u.name }
+                                  )
+                                }
+                                title="Click to toggle user's email verification status"
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border cursor-pointer transition ${
+                                  u.emailVerified !== false
+                                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/30 hover:bg-sky-500/25'
+                                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40 hover:bg-amber-500/25'
+                                }`}
+                              >
+                                <Mail className="w-2.5 h-2.5" />
+                                <span>{u.emailVerified !== false ? 'EMAIL VERIFIED' : 'EMAIL UNVERIFIED'}</span>
+                              </button>
+                            </div>
+                            {u.kycData && (
+                              <span className="text-[9px] text-zinc-500 font-mono block">
+                                ID: {u.kycData.idType} ({u.kycData.idNumber})
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="p-4 font-mono text-xs">
@@ -2125,8 +2355,21 @@ export const AdminDashboard: React.FC = () => {
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-zinc-500 block">ACTIVITIES</span>
-                      <span className="text-white font-bold">{userTotalActivity} Logged</span>
+                      <span className="text-[10px] text-zinc-500 block">EMAIL VERIFICATION</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void adminToggleUserEmailVerification(u.id, u.emailVerified === false, {
+                            email: u.email,
+                            name: u.name,
+                          })
+                        }
+                        className={`font-bold uppercase cursor-pointer underline ${
+                          u.emailVerified !== false ? 'text-sky-400' : 'text-amber-400'
+                        }`}
+                      >
+                        {u.emailVerified !== false ? 'VERIFIED (TOGGLE)' : 'UNVERIFIED (TOGGLE)'}
+                      </button>
                     </div>
                   </div>
 
@@ -10965,7 +11208,22 @@ export const AdminDashboard: React.FC = () => {
 
       {/* TAB: SEO, LOGO/FAVICON, SITEMAP, RSS & FAQS CMS */}
       {activeAdminTab === 'seo_faq_cms' && hasAdminPrivilege('manage_site_cms') && (
-        <AdminSeoFaqManager />
+        <AdminSeoFaqManager initialSubTab="seo_branding" />
+      )}
+
+      {/* TAB: WEBMASTER & SEARCH VERIFICATION TOOLS */}
+      {activeAdminTab === 'webmaster_verify' && hasAdminPrivilege('manage_site_cms') && (
+        <AdminSeoFaqManager initialSubTab="webmaster_verify" />
+      )}
+
+      {/* TAB: GOOGLE ADS & THIRD-PARTY AD SLOTS */}
+      {activeAdminTab === 'ads_manager' && hasAdminPrivilege('manage_marketing') && (
+        <AdminAdsManager />
+      )}
+
+      {/* TAB: AUTO PROMOTIONAL POP-UP & WIN OPTIONS */}
+      {activeAdminTab === 'promo_popup_cms' && hasAdminPrivilege('manage_marketing') && (
+        <AdminPromoPopupManager />
       )}
 
       {/* TAB: BLOG CMS & EDITORIAL SEO */}
@@ -11177,11 +11435,26 @@ export const AdminDashboard: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">Admin Notes / Member Bio</label>
                 <textarea
                   rows={2}
-                  value={userForm.bio}
+                  value={userForm.bio ?? ''}
                   onChange={(e) => setUserForm({ ...userForm, bio: e.target.value })}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl p-3 text-white"
                 />
               </div>
+
+              <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-900 border border-zinc-800 cursor-pointer">
+                <div>
+                  <span className="font-bold text-white block">Email Verification Status</span>
+                  <span className="text-[10px] text-zinc-400">
+                    Toggle whether this user&apos;s email has passed verification or requires a 6-digit OTP on next login
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(userForm.emailVerified)}
+                  onChange={(e) => setUserForm({ ...userForm, emailVerified: e.target.checked })}
+                  className="w-4 h-4 accent-emerald-500 cursor-pointer"
+                />
+              </label>
 
               <div className="flex gap-2 pt-3">
                 <button

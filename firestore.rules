@@ -224,7 +224,11 @@ service cloud.firestore {
         'streak_config',
         'spin_system_config',
         'cron_jobs_config',
-        'investment_activities'
+        'investment_activities',
+        'site_verifications',
+        'ad_manager_config',
+        'promo_popup_config',
+        'auth_security_config'
       ];
     }
 
@@ -544,6 +548,8 @@ service cloud.firestore {
           'memberSince',
           'walletAddress',
           'twoFactorEnabled',
+          'emailVerified',
+          'verificationSource',
           'updatedByUid',
           'updatedAt'
         ]) &&
@@ -566,6 +572,8 @@ service cloud.firestore {
         data.memberSince is string && data.memberSince.size() >= 1 && data.memberSince.size() <= 64 &&
         data.walletAddress is string && data.walletAddress.size() <= 128 &&
         data.twoFactorEnabled is bool &&
+        (!('emailVerified' in data) || data.emailVerified is bool) &&
+        (!('verificationSource' in data) || data.verificationSource in ['email_otp', 'google_oauth', 'admin_manual', 'legacy']) &&
         isValidId(data.updatedByUid) &&
         data.updatedByUid == request.auth.uid &&
         data.updatedAt is timestamp;

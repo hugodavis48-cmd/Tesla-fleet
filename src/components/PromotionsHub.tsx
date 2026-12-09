@@ -50,6 +50,8 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
     applyCoupon,
     scratchCardTiers,
     siteSettings,
+    welcomeFreeSpinsCount,
+    promoPopupConfig,
   } = useApp();
 
   const [isSpinning, setIsSpinning] = useState(false);
@@ -424,14 +426,15 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                 </span>
               </div>
               <h3 className="font-heading font-black text-2xl sm:text-3xl text-white">
-                SPIN TO WIN UP TO $25,000 OR A TESLA
+                SPIN TO WIN UP TO ${spinSystemConfig.maxCashWinUsd.toLocaleString()} OR A TESLA
               </h3>
               <p className="text-xs text-zinc-400 leading-relaxed">
                 Choose your spin stake from <strong className="text-zinc-200">${minPaidSpinCost.toLocaleString()}</strong> up to{' '}
-                <strong className="text-amber-400">${maxPaidSpinCost.toLocaleString()} USD</strong>, or redeem welcome &amp; coupon free spins.{' '}
+                <strong className="text-amber-400">${maxPaidSpinCost.toLocaleString()} USD</strong>, or redeem your{' '}
+                <strong className="text-emerald-300">{welcomeFreeSpinsCount} Free Welcome Spins</strong> on sign up.{' '}
                 <strong className="text-emerald-400">${maxPaidSpinCost.toLocaleString()} Max Spins</strong> and{' '}
                 <strong className="text-emerald-300">First-Time Free Spins</strong> unlock live Tesla vehicles and the{' '}
-                <strong className="text-emerald-400">$25,000 Grand Jackpot</strong>.
+                <strong className="text-emerald-400">${Number(promoPopupConfig.highlightJackpotAmountUsd || spinSystemConfig.maxCashWinUsd).toLocaleString()} Grand Jackpot</strong>.
               </p>
 
               {/* Active Level & Eligibility Specs */}

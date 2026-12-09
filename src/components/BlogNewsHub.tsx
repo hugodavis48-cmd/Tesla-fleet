@@ -8,6 +8,7 @@ import {
   buildPlatformShareIntentHref,
 } from '../lib/socialShare';
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
+import { AdSlotBanner } from './AdSlotBanner';
 import {
   BookOpen,
   Clock,
@@ -30,6 +31,10 @@ import {
   Send,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
   Globe,
   ShieldCheck,
   UserCheck,
@@ -69,10 +74,10 @@ const renderInlineRichText = (text: string, isLight: boolean): React.ReactNode[]
           href={sanitizeDisplayUrl(match[3], '#')}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 font-semibold text-red-500 hover:text-red-400 underline underline-offset-4 decoration-red-500/40 transition"
+          className="inline-flex items-center gap-0.5 text-[11px] font-medium text-red-500 hover:text-red-400 underline underline-offset-2 decoration-red-500/40 transition"
         >
           <span>{match[2]}</span>
-          <ExternalLink className="w-3 h-3 inline shrink-0" />
+          <ExternalLink className="w-2.5 h-2.5 inline shrink-0" />
         </a>
       );
     } else if (match[4]) {
@@ -126,7 +131,11 @@ const renderArticleBody = (
   isLight: boolean,
   contentImages: BlogContentImage[] = []
 ) => {
-  const blocks = content.split(/\n\n+/);
+  const sanitizedContent = (content || '')
+    .replace(/(?:^|\r?\n)[ \t]*(?:#{1,6}[ \t]+|[*-][ \t]+)?Original Source Attribution[ \t]*:?[ \t]*(?=\r?\n|$)/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const blocks = sanitizedContent.split(/\n\n+/);
   const midIdx = Math.max(1, Math.floor(blocks.length * 0.4));
   const lateIdx = Math.max(midIdx + 1, Math.floor(blocks.length * 0.78));
 
@@ -135,6 +144,7 @@ const renderArticleBody = (
   blocks.forEach((block, idx) => {
     const trimmed = block.trim();
     if (!trimmed) return;
+    if (/^(?:#{1,6}\s+|[*-]\s+)?Original Source Attribution\s*:?\s*$/i.test(trimmed)) return;
 
     if (trimmed.startsWith('## ')) {
       elements.push(
@@ -240,6 +250,11 @@ export const BlogNewsHub: React.FC = () => {
   const [commentInput, setCommentInput] = useState('');
   const [copiedShareId, setCopiedShareId] = useState<string | null>(null);
   const [showSeoDrawer, setShowSeoDrawer] = useState(false);
+  const [relatedSlideIndex, setRelatedSlideIndex] = useState(0);
+  const [isRelatedSliderPaused, setIsRelatedSliderPaused] = useState(false);
+  const [relatedCardsPerView, setRelatedCardsPerView] = useState<number>(() =>
+    typeof window !== 'undefined' && window.innerWidth >= 640 ? 2 : 1
+  );
 
   const publishedPosts = useMemo(
     () => blogPosts.filter((p) => p.status === 'published'),
@@ -337,6 +352,78 @@ export const BlogNewsHub: React.FC = () => {
     () => publishedPosts.find((p) => p.featured) || publishedPosts[0],
     [publishedPosts]
   );
+
+  const popularPosts = useMemo(() => {
+    return [...publishedPosts]
+      .sort((a, b) => {
+        const scoreA =
+          (a.viewsCount || 0) +
+          (a.sharesCount || 0) * 4 +
+          (a.likesCount || 0) * 2 +
+          (a.commentsCount || 0) * 3;
+        const scoreB =
+          (b.viewsCount || 0) +
+          (b.sharesCount || 0) * 4 +
+          (b.likesCount || 0) * 2 +
+          (b.commentsCount || 0) * 3;
+        return scoreB - scoreA;
+      })
+      .slice(0, 5);
+  }, [publishedPosts]);
+
+  const relatedPosts = useMemo(() => {
+    if (!activePost) return [];
+    const activeTokens = new Set(
+      `${activePost.title} ${activePost.focusKeywords || ''} ${(activePost.tags || []).join(' ')}`
+        .toLowerCase()
+        .split(/[^a-z0-9]+/)
+        .filter((w) => w.length > 3)
+    );
+    return [...publishedPosts]
+      .filter((p) => p.id !== activePost.id)
+      .map((p) => {
+        let relevance = p.category === activePost.category ? 6 : 0;
+        const candidateTokens = `${p.title} ${p.focusKeywords || ''} ${(p.tags || []).join(' ')}`
+          .toLowerCase()
+          .split(/[^a-z0-9]+/)
+          .filter((w) => w.length > 3);
+        candidateTokens.forEach((tok) => {
+          if (activeTokens.has(tok)) relevance += 2;
+        });
+        relevance += Math.min(3, Math.floor((p.viewsCount || 0) / 150));
+        return { post: p, relevance };
+      })
+      .sort((a, b) => b.relevance - a.relevance)
+      .slice(0, 6)
+      .map((item) => item.post);
+  }, [activePost, publishedPosts]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(min-width: 640px)');
+    const syncCards = () => setRelatedCardsPerView(mq.matches ? 2 : 1);
+    syncCards();
+    mq.addEventListener('change', syncCards);
+    return () => mq.removeEventListener('change', syncCards);
+  }, []);
+
+  const maxRelatedSlide = Math.max(0, relatedPosts.length - relatedCardsPerView);
+
+  useEffect(() => {
+    setRelatedSlideIndex(0);
+  }, [activePost?.id]);
+
+  useEffect(() => {
+    setRelatedSlideIndex((prev) => (prev > maxRelatedSlide ? maxRelatedSlide : prev));
+  }, [maxRelatedSlide]);
+
+  useEffect(() => {
+    if (!activePost || maxRelatedSlide <= 0 || isRelatedSliderPaused) return;
+    const timer = window.setInterval(() => {
+      setRelatedSlideIndex((prev) => (prev >= maxRelatedSlide ? 0 : prev + 1));
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [activePost?.id, maxRelatedSlide, isRelatedSliderPaused]);
 
   const requireAuthPrompt = () => {
     if (typeof window !== 'undefined') {
@@ -444,7 +531,7 @@ export const BlogNewsHub: React.FC = () => {
                 href="https://insideevs.com/tesla/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-red-500 hover:underline font-medium"
+                className="text-red-500 hover:underline text-xs font-medium"
               >
                 InsideEVs.com/tesla
               </a>
@@ -698,53 +785,12 @@ export const BlogNewsHub: React.FC = () => {
                   {activePost.excerpt}
                 </p>
 
-                {/* Verified Source Attribution & Original Reporting Hyperlink Card */}
-                {activePost.sourceUrl && (
-                  <div
-                    className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                      isLight
-                        ? 'bg-slate-50 border-slate-200 text-slate-800'
-                        : 'bg-zinc-900/80 border-zinc-800 text-zinc-200'
-                    }`}
-                  >
-                    <div className="space-y-0.5 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider">
-                        <span className="text-red-500 font-bold">
-                          Source Attribution · {activePost.sourceName || 'InsideEVs'}
-                        </span>
-                        {activePost.isAiRewritten && (
-                          <>
-                            <span className={mutedText}>·</span>
-                            <span className="text-emerald-500 font-semibold">AI Editorial Adaptation</span>
-                          </>
-                        )}
-                        {activePost.sourcePublishedAt && (
-                          <>
-                            <span className={mutedText}>·</span>
-                            <span className={mutedText}>{activePost.sourcePublishedAt}</span>
-                          </>
-                        )}
-                      </div>
-                      <p className={`text-xs ${mutedText}`}>
-                        {activePost.sourceAuthor ? `Original reporting by ${activePost.sourceAuthor} on ` : 'Adapted & analyzed from '}
-                        {activePost.sourceName || 'InsideEVs'}. Full factual attribution maintained.
-                      </p>
-                    </div>
-                    <a
-                      href={sanitizeDisplayUrl(activePost.sourceUrl, '#')}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-semibold transition whitespace-nowrap shrink-0"
-                    >
-                      <span>Original {activePost.sourceName || 'InsideEVs'} Article</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-                  </div>
-                )}
-
                 <div className={`border-t pt-5 space-y-4 ${isLight ? 'border-slate-200' : 'border-zinc-800'}`}>
                   {renderArticleBody(activePost.content, isLight, activePost.contentImages || [])}
                 </div>
+
+                {/* In-Article Ad Placement (Admin Controlled) */}
+                <AdSlotBanner placement="blogs" currentTab="blog" className="!px-0 pt-2" />
 
                 {/* Engagement Actions Bar */}
                 <div className={`border-t pt-6 flex flex-wrap items-center justify-between gap-4 ${isLight ? 'border-slate-200' : 'border-zinc-800'}`}>
@@ -850,7 +896,7 @@ export const BlogNewsHub: React.FC = () => {
                             href={sanitizeDisplayUrl(activePost.sourceUrl, '#')}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-red-500 hover:underline font-mono break-all"
+                            className="text-red-500 hover:underline font-mono text-[10px] break-all"
                           >
                             {activePost.sourceUrl}
                           </a>
@@ -859,6 +905,147 @@ export const BlogNewsHub: React.FC = () => {
                     </div>
                   )}
                 </div>
+
+                {/* Related Briefings / Recommended Reads Auto-Advance Slider */}
+                {relatedPosts.length > 0 && (
+                  <div
+                    onMouseEnter={() => setIsRelatedSliderPaused(true)}
+                    onMouseLeave={() => setIsRelatedSliderPaused(false)}
+                    className={`border-t pt-6 space-y-4 ${isLight ? 'border-slate-200' : 'border-zinc-800'}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <h3 className={`font-heading font-bold text-lg flex items-center gap-2 ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                          <BookOpen className="w-4 h-4 text-red-500" />
+                          <span>Related Briefings & Recommended Reads</span>
+                        </h3>
+                        <span className={`text-[11px] font-mono ${mutedText}`}>
+                          Auto-advancing EV feed · Slide {Math.min(relatedSlideIndex, maxRelatedSlide) + 1} of {maxRelatedSlide + 1}
+                        </span>
+                      </div>
+
+                      {maxRelatedSlide > 0 && (
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setIsRelatedSliderPaused((prev) => !prev)}
+                            title={isRelatedSliderPaused ? 'Resume auto-advance' : 'Pause auto-advance'}
+                            className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
+                              isLight
+                                ? 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+                                : 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 text-zinc-300'
+                            }`}
+                          >
+                            {isRelatedSliderPaused ? <Play className="w-3.5 h-3.5 text-emerald-500" /> : <Pause className="w-3.5 h-3.5 text-amber-400" />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRelatedSlideIndex((prev) => (prev <= 0 ? maxRelatedSlide : prev - 1))
+                            }
+                            aria-label="Previous related briefings"
+                            className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
+                              isLight
+                                ? 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+                                : 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 text-zinc-300'
+                            }`}
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRelatedSlideIndex((prev) => (prev >= maxRelatedSlide ? 0 : prev + 1))
+                            }
+                            aria-label="Next related briefings"
+                            className={`p-1.5 rounded-lg border text-xs transition cursor-pointer ${
+                              isLight
+                                ? 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700'
+                                : 'bg-zinc-900 border-zinc-800 hover:bg-zinc-800 text-zinc-300'
+                            }`}
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="overflow-hidden -mx-2">
+                      <div
+                        className="flex transition-transform duration-500 ease-out"
+                        style={{
+                          transform: `translateX(-${(Math.min(relatedSlideIndex, maxRelatedSlide) * 100) / relatedPosts.length}%)`,
+                          width: `${(relatedPosts.length * 100) / relatedCardsPerView}%`,
+                        }}
+                      >
+                        {relatedPosts.map((rel) => (
+                          <div
+                            key={rel.id}
+                            className="px-2 shrink-0"
+                            style={{ width: `${100 / relatedPosts.length}%` }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => openArticle(rel.slug)}
+                              className={`w-full h-full text-left rounded-xl border overflow-hidden group transition hover:border-red-500/50 cursor-pointer flex flex-col ${
+                                isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/70 border-zinc-800'
+                              }`}
+                            >
+                              <div className="h-32 w-full overflow-hidden bg-zinc-900">
+                                <img
+                                  src={sanitizeDisplayUrl(rel.coverImageUrl, '/img-cybertruck-awd.jpg')}
+                                  alt={rel.title}
+                                  referrerPolicy="no-referrer"
+                                  onError={(e) => {
+                                    (e.currentTarget as HTMLImageElement).src = '/img-cybertruck-awd.jpg';
+                                  }}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                              </div>
+                              <div className="p-3.5 space-y-2 flex-1 flex flex-col justify-between">
+                                <div className="space-y-1">
+                                  <span className="text-[10px] font-mono uppercase font-bold text-red-500 block">
+                                    {rel.category}
+                                  </span>
+                                  <h4 className={`font-heading font-bold text-sm leading-snug line-clamp-2 group-hover:text-red-500 transition ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                                    {rel.title}
+                                  </h4>
+                                  <p className={`text-xs line-clamp-2 ${mutedText}`}>
+                                    {rel.excerpt}
+                                  </p>
+                                </div>
+                                <div className={`flex items-center justify-between text-[11px] font-mono pt-1.5 border-t ${isLight ? 'border-slate-200' : 'border-zinc-800'} ${mutedText}`}>
+                                  <span>{rel.readTimeMinutes}m read</span>
+                                  <span>{(rel.viewsCount || 0).toLocaleString()} views</span>
+                                </div>
+                              </div>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {maxRelatedSlide > 0 && (
+                      <div className="flex items-center justify-center gap-1.5 pt-1">
+                        {Array.from({ length: maxRelatedSlide + 1 }).map((_, dotIdx) => (
+                          <button
+                            key={`rel-dot-${dotIdx}`}
+                            type="button"
+                            onClick={() => setRelatedSlideIndex(dotIdx)}
+                            aria-label={`Go to related slide ${dotIdx + 1}`}
+                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                              dotIdx === Math.min(relatedSlideIndex, maxRelatedSlide)
+                                ? 'w-6 bg-red-500'
+                                : isLight
+                                ? 'w-2 bg-slate-300 hover:bg-slate-400'
+                                : 'w-2 bg-zinc-700 hover:bg-zinc-500'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* Comments Section */}
                 <div className={`border-t pt-6 space-y-4 ${isLight ? 'border-slate-200' : 'border-zinc-800'}`}>
@@ -1084,6 +1271,51 @@ export const BlogNewsHub: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Popular Content Sidebar Widget */}
+                {popularPosts.length > 0 && (
+                  <div className={`rounded-2xl border p-5 space-y-3 ${isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/70 border-zinc-800'}`}>
+                    <div className="flex items-center justify-between">
+                      <span className="flex items-center gap-1.5 text-xs font-mono uppercase font-bold text-amber-400">
+                        <TrendingUp className="w-3.5 h-3.5" />
+                        <span>Popular Briefings</span>
+                      </span>
+                      <span className={`text-[10px] font-mono ${mutedText}`}>Most Read & Shared</span>
+                    </div>
+                    <div className="space-y-2.5">
+                      {popularPosts.map((pop, rank) => (
+                        <button
+                          key={pop.id}
+                          type="button"
+                          onClick={() => openArticle(pop.slug)}
+                          className={`w-full text-left flex items-start gap-3 p-2 rounded-xl border transition cursor-pointer group ${
+                            pop.id === activePost.id
+                              ? 'border-red-500/40 bg-red-500/5'
+                              : isLight
+                              ? 'bg-white border-slate-200 hover:border-red-400'
+                              : 'bg-zinc-950 border-zinc-800/80 hover:border-red-500/40'
+                          }`}
+                        >
+                          <span className="font-mono text-xs font-black text-red-500 w-5 shrink-0 pt-0.5">
+                            0{rank + 1}
+                          </span>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className={`text-xs font-semibold leading-snug line-clamp-2 group-hover:text-red-500 transition ${isLight ? 'text-slate-900' : 'text-zinc-100'}`}>
+                              {pop.title}
+                            </p>
+                            <div className={`flex items-center gap-2 text-[10px] font-mono ${mutedText}`}>
+                              <span>{(pop.viewsCount || 0).toLocaleString()} views</span>
+                              <span>·</span>
+                              <span>{(pop.sharesCount || 0).toLocaleString()} shares</span>
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <AdSlotBanner placement="sidebar" currentTab="blog" className="!px-0" />
               </aside>
             </div>
           </div>
@@ -1205,6 +1437,47 @@ export const BlogNewsHub: React.FC = () => {
             </div>
           )}
 
+          {/* Trending & Popular Content Shelf */}
+          {popularPosts.length > 0 && (
+            <div className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${cardSurface}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-amber-400" />
+                  <h3 className={`font-heading font-bold text-sm uppercase tracking-wider ${isLight ? 'text-slate-900' : 'text-white'}`}>
+                    Popular Content & Top Shared Briefings
+                  </h3>
+                </div>
+                <span className={`text-[11px] font-mono ${mutedText}`}>Ranked by views, shares & member applause</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {popularPosts.map((pop, idx) => (
+                  <button
+                    key={pop.id}
+                    type="button"
+                    onClick={() => openArticle(pop.slug)}
+                    className={`text-left rounded-xl border p-3 space-y-2 transition group hover:border-red-500/50 cursor-pointer flex flex-col justify-between ${
+                      isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/70 border-zinc-800/90'
+                    }`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-mono">
+                        <span className="text-red-500 font-bold">#{idx + 1} TRENDING</span>
+                        <span className={mutedText}>{pop.readTimeMinutes}m</span>
+                      </div>
+                      <h4 className={`font-heading font-bold text-xs leading-snug line-clamp-2 group-hover:text-red-500 transition ${isLight ? 'text-slate-900' : 'text-zinc-100'}`}>
+                        {pop.title}
+                      </h4>
+                    </div>
+                    <div className={`flex items-center justify-between text-[10px] font-mono pt-1 border-t ${isLight ? 'border-slate-200' : 'border-zinc-800'} ${mutedText}`}>
+                      <span>{(pop.viewsCount || 0).toLocaleString()} views</span>
+                      <span>{(pop.sharesCount || 0).toLocaleString()} shares</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Editorial Archive Counter */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
             <span className={mutedText}>
@@ -1215,6 +1488,9 @@ export const BlogNewsHub: React.FC = () => {
               {publishedPosts.filter((p) => p.sourceName === 'InsideEVs' || p.isAutoIngested).length} InsideEVs Wire Reposts Indexed
             </span>
           </div>
+
+          {/* Blog Feed Ad Placement (Admin Controlled) */}
+          <AdSlotBanner placement="blogs" currentTab="blog" className="!px-0" />
 
           {/* Articles Grid */}
           {filteredPosts.length === 0 ? (

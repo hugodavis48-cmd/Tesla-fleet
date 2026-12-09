@@ -1,4 +1,5 @@
 import { GoogleGenAI, Type } from '@google/genai';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -203,6 +204,64 @@ export function slugifyText(text: string): string {
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
     .slice(0, 72);
+}
+
+export function stripOriginalSourceAttributionLabel(content: string): string {
+  return (content || '')
+    .replace(/(?:^|\r?\n)[ \t]*(?:#{1,6}[ \t]+|[*-][ \t]+)?Original Source Attribution[ \t]*:?[ \t]*(?=\r?\n|$)/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+export function computeArticleContentHash(text: string): string {
+  const normalized = (text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return crypto.createHash('sha256').update(normalized).digest('hex');
+}
+
+export function collectUsedBlogImageUrls(
+  posts: Array<{ id?: string; coverImageUrl?: string; contentImages?: ServerBlogContentImage[] }>,
+  excludePostId?: string
+): Set<string> {
+  const used = new Set<string>();
+  for (const p of posts) {
+    if (excludePostId && p.id === excludePostId) continue;
+    const cover = (p.coverImageUrl || '').trim();
+    if (cover) used.add(cover);
+    if (Array.isArray(p.contentImages)) {
+      for (const ci of p.contentImages) {
+        const u = (ci?.url || '').trim();
+        if (u) used.add(u);
+      }
+    }
+  }
+  return used;
+}
+
+export function findDuplicateArticleReason(
+  candidate: { title: string; content: string; slug?: string },
+  existingPosts: Array<{ id?: string; title?: string; slug?: string; content?: string }>,
+  excludePostId?: string
+): string | null {
+  const cleanTitle = (candidate.title || '').trim().toLowerCase();
+  const cleanSlug = slugifyText(candidate.slug || candidate.title || '');
+  const candidateHash = computeArticleContentHash(candidate.content || '');
+  for (const post of existingPosts) {
+    if (excludePostId && post.id === excludePostId) continue;
+    if (cleanTitle && (post.title || '').trim().toLowerCase() === cleanTitle) {
+      return `An article titled "${post.title}" already exists. Use a distinct headline.`;
+    }
+    if (cleanSlug && post.slug && post.slug === cleanSlug) {
+      return `URL slug "${cleanSlug}" is already assigned to another briefing.`;
+    }
+    if ((candidate.content || '').trim().length >= 80 && computeArticleContentHash(post.content || '') === candidateHash) {
+      return `Duplicate article body detected matching "${post.title || 'existing article'}". Every post must contain original content.`;
+    }
+  }
+  return null;
 }
 
 function pickLocalFallbackImageByTopic(text: string): string {
@@ -577,45 +636,53 @@ export async function fetchInsideEvsTeslaFeed(
 function buildContentImages(
   title: string,
   category: ServerBlogCategory,
+  slug: string,
   galleryImages: string[],
   coverImageUrl: string,
+  usedImages: Set<string>,
   includeContentImages: boolean,
   captions: string[] = []
 ): ServerBlogContentImage[] {
   if (!includeContentImages) return [];
 
-  const distinctSource = galleryImages.filter((u) => u && u !== coverImageUrl);
-  const topicVisual = pickLocalFallbackImageByTopic(`${title} ${category}`);
-  const secondaryVisual =
-    category === 'Fleet & Staking Yield'
-      ? '/img-supercharger-node.jpg'
-      : category === 'EV Engineering & Diagnostics'
-      ? '/cert-hv-safety.jpg'
-      : category === 'Wraps & Protection'
-      ? '/cert-wrap-cleanroom.jpg'
-      : '/promo-plaid.jpg';
-
+  const distinctSource = galleryImages.filter(
+    (u) => u && u !== coverImageUrl && !usedImages.has(u)
+  );
   const result: ServerBlogContentImage[] = [];
 
-  const firstInlineUrl = distinctSource[0] || (topicVisual !== coverImageUrl ? topicVisual : secondaryVisual);
-  if (firstInlineUrl) {
-    result.push({
-      url: firstInlineUrl,
-      alt: `${title} — technical showcase visual`,
-      caption: captions[0] || `Visual telemetry & specification brief: ${title.slice(0, 70)}`,
-      placement: 'middle',
+  const firstInlineUrl =
+    distinctSource[0] ||
+    createUniqueProceduralSvgFile({
+      title: `${title} — Technical Telemetry`,
+      category,
+      excerpt: captions[0] || `${category} architectural telemetry & diagnostics view`,
+      slug: `${slug}-fig1`,
+      variantSeed: `inline-1-${Date.now().toString(36)}`,
     });
-  }
+  usedImages.add(firstInlineUrl);
+  result.push({
+    url: firstInlineUrl,
+    alt: `${title} — technical showcase visual`,
+    caption: captions[0] || `Visual telemetry & specification brief: ${title.slice(0, 70)}`,
+    placement: 'middle',
+  });
 
-  const secondInlineUrl = distinctSource[1] || (secondaryVisual !== firstInlineUrl && secondaryVisual !== coverImageUrl ? secondaryVisual : '');
-  if (secondInlineUrl) {
-    result.push({
-      url: secondInlineUrl,
-      alt: `${title} — fleet & ownership analysis`,
-      caption: captions[1] || `Apex Tesla Hub operational insight for ${category} members`,
-      placement: 'bottom',
+  const secondInlineUrl =
+    distinctSource[1] ||
+    createUniqueProceduralSvgFile({
+      title: `${title} — Fleet & Range Analysis`,
+      category,
+      excerpt: captions[1] || `Apex Tesla Hub operational insight for ${category} members`,
+      slug: `${slug}-fig2`,
+      variantSeed: `inline-2-${Math.random().toString(36).slice(2, 7)}`,
     });
-  }
+  usedImages.add(secondInlineUrl);
+  result.push({
+    url: secondInlineUrl,
+    alt: `${title} — fleet & ownership analysis`,
+    caption: captions[1] || `Apex Tesla Hub operational insight for ${category} members`,
+    placement: 'bottom',
+  });
 
   return result;
 }
@@ -683,25 +750,76 @@ function buildFallbackEditorialSvg(params: {
   title: string;
   category: string;
   excerpt: string;
+  variantSeed?: string;
 }): string {
   const cleanTitle = escapeSvgText(params.title.slice(0, 56));
   const cleanCat = escapeSvgText(params.category.toUpperCase().slice(0, 32));
-  const cleanSub = escapeSvgText((params.excerpt || 'Apex Tesla Hub EV Telemetry & Engineering Brief').slice(0, 88));
+  const cleanSub = escapeSvgText(
+    (params.excerpt || 'Apex Tesla Hub EV Telemetry & Engineering Brief').slice(0, 88)
+  );
+  const seedInput = `${params.title}|${params.category}|${params.variantSeed || Math.random()}`;
+  const hashHex = crypto.createHash('sha256').update(seedInput).digest('hex');
+  const hashNum = parseInt(hashHex.slice(0, 8), 16);
+
+  const palettes = [
+    { bg1: '#09090b', bg2: '#0f172a', p1: '#e82127', p2: '#38bdf8', p3: '#10b981', badge: '#f87171' },
+    { bg1: '#050816', bg2: '#172554', p1: '#38bdf8', p2: '#818cf8', p3: '#22d3ee', badge: '#7dd3fc' },
+    { bg1: '#090d0b', bg2: '#064e3b', p1: '#10b981', p2: '#34d399', p3: '#38bdf8', badge: '#6ee7b7' },
+    { bg1: '#11070a', bg2: '#3f0d12', p1: '#f43f5e', p2: '#fb923c', p3: '#facc15', badge: '#fda4af' },
+    { bg1: '#0a0a12', bg2: '#2e1065', p1: '#a855f7', p2: '#ec4899', p3: '#38bdf8', badge: '#d8b4fe' },
+    { bg1: '#0b0f14', bg2: '#1e293b', p1: '#f59e0b', p2: '#ef4444', p3: '#10b981', badge: '#fcd34d' },
+    { bg1: '#071117', bg2: '#083344', p1: '#06b6d4', p2: '#10b981', p3: '#f43f5e', badge: '#67e8f9' },
+    { bg1: '#12100b', bg2: '#27272a', p1: '#fb7185', p2: '#60a5fa', p3: '#34d399', badge: '#fca5a5' },
+  ];
+  const pal = palettes[hashNum % palettes.length];
+  const layoutIdx = (hashNum >> 4) % 4;
+  const cx1 = 220 + (hashNum % 160);
+  const cx2 = 820 + ((hashNum >> 8) % 160);
+  const waveShift = (hashNum >> 12) % 90;
+
+  let artworkLayer = '';
+  if (layoutIdx === 0) {
+    artworkLayer = `
+      <path d="M140 ${450 - waveShift / 3} Q400 ${295 + waveShift / 4} 645 310 Q860 320 1055 ${440 - waveShift / 4} L985 462 Q615 410 205 462 Z" fill="none" stroke="url(#beam)" stroke-width="4" />
+      <circle cx="${cx1}" cy="462" r="46" fill="${pal.bg1}" stroke="${pal.p2}" stroke-width="4" />
+      <circle cx="${cx2}" cy="462" r="46" fill="${pal.bg1}" stroke="${pal.p1}" stroke-width="4" />
+      <path d="M180 390 C380 345, 760 340, 1020 395" fill="none" stroke="${pal.p3}" stroke-width="2" stroke-dasharray="10 8" opacity="0.65" />`;
+  } else if (layoutIdx === 1) {
+    artworkLayer = `
+      <rect x="140" y="295" width="440" height="190" rx="22" fill="${pal.bg2}" fill-opacity="0.45" stroke="${pal.p2}" stroke-width="2" />
+      <rect x="640" y="295" width="420" height="190" rx="22" fill="${pal.bg1}" fill-opacity="0.7" stroke="${pal.p1}" stroke-width="2" />
+      <path d="M190 425 L290 365 L370 405 L480 330 L550 355" fill="none" stroke="${pal.p3}" stroke-width="4" stroke-linecap="round" />
+      <circle cx="${780 + (hashNum % 80)}" cy="390" r="64" fill="none" stroke="${pal.p2}" stroke-width="3" stroke-dasharray="14 6" />
+      <circle cx="${780 + (hashNum % 80)}" cy="390" r="36" fill="${pal.p1}" fill-opacity="0.22" stroke="${pal.p1}" stroke-width="3" />`;
+  } else if (layoutIdx === 2) {
+    artworkLayer = `
+      <polygon points="600,265 980,380 600,495 220,380" fill="${pal.bg2}" fill-opacity="0.38" stroke="url(#beam)" stroke-width="3" />
+      <polygon points="600,305 870,380 600,455 330,380" fill="none" stroke="${pal.p3}" stroke-width="2" opacity="0.8" />
+      <circle cx="${410 + (hashNum % 90)}" cy="380" r="26" fill="${pal.p1}" fill-opacity="0.35" stroke="${pal.p1}" stroke-width="3" />
+      <circle cx="${720 + (hashNum % 90)}" cy="380" r="32" fill="${pal.p2}" fill-opacity="0.25" stroke="${pal.p2}" stroke-width="3" />`;
+  } else {
+    artworkLayer = `
+      <path d="M120 440 C300 ${280 + waveShift}, 520 ${490 - waveShift}, 700 340 C860 ${250 + waveShift / 2}, 980 430, 1080 350" fill="none" stroke="url(#beam)" stroke-width="5" stroke-linecap="round" />
+      <path d="M120 475 C320 350, 540 510, 740 385 C900 295, 1000 455, 1080 390" fill="none" stroke="${pal.p3}" stroke-width="2.5" stroke-dasharray="6 8" opacity="0.7" />
+      <circle cx="${cx1 + 80}" cy="365" r="22" fill="${pal.p2}" fill-opacity="0.35" stroke="${pal.p2}" stroke-width="3" />
+      <circle cx="${cx2 - 60}" cy="385" r="28" fill="${pal.p1}" fill-opacity="0.3" stroke="${pal.p1}" stroke-width="3" />`;
+  }
+
   return `<svg viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#09090b" />
-      <stop offset="55%" stop-color="#0f172a" />
-      <stop offset="100%" stop-color="#18181b" />
+      <stop offset="0%" stop-color="${pal.bg1}" />
+      <stop offset="55%" stop-color="${pal.bg2}" />
+      <stop offset="100%" stop-color="#09090b" />
     </linearGradient>
-    <linearGradient id="crimsonBeam" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#e82127" stop-opacity="0.95" />
-      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.85" />
-      <stop offset="100%" stop-color="#10b981" stop-opacity="0.9" />
+    <linearGradient id="beam" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="${pal.p1}" stop-opacity="0.95" />
+      <stop offset="50%" stop-color="${pal.p2}" stop-opacity="0.9" />
+      <stop offset="100%" stop-color="${pal.p3}" stop-opacity="0.9" />
     </linearGradient>
   </defs>
   <rect width="1200" height="675" fill="url(#bgGrad)" />
-  <g stroke="#1e293b" stroke-width="1" opacity="0.55">
+  <g stroke="#334155" stroke-width="1" opacity="0.35">
     <line x1="0" y1="135" x2="1200" y2="135" />
     <line x1="0" y1="270" x2="1200" y2="270" />
     <line x1="0" y1="405" x2="1200" y2="405" />
@@ -711,16 +829,37 @@ function buildFallbackEditorialSvg(params: {
     <line x1="720" y1="0" x2="720" y2="675" />
     <line x1="960" y1="0" x2="960" y2="675" />
   </g>
-  <path d="M160 445 Q410 305 645 310 Q860 315 1045 435 L985 452 Q615 410 215 455 Z" fill="none" stroke="url(#crimsonBeam)" stroke-width="4" />
-  <circle cx="345" cy="462" r="46" fill="#09090b" stroke="#38bdf8" stroke-width="4" />
-  <circle cx="870" cy="462" r="46" fill="#09090b" stroke="#e82127" stroke-width="4" />
-  <rect x="72" y="70" width="320" height="36" rx="8" fill="#18181b" stroke="#e82127" stroke-width="1.5" />
-  <text x="92" y="94" fill="#f87171" font-family="monospace" font-size="16" font-weight="bold">${cleanCat}</text>
-  <text x="72" y="175" fill="#ffffff" font-family="sans-serif" font-size="36" font-weight="bold">${cleanTitle}</text>
-  <text x="72" y="218" fill="#94a3b8" font-family="sans-serif" font-size="18">${cleanSub}</text>
-  <rect x="72" y="562" width="1056" height="4" rx="2" fill="url(#crimsonBeam)" />
-  <text x="72" y="605" fill="#38bdf8" font-family="monospace" font-size="15">APEX TESLA HUB // EDITORIAL TELEMETRY &amp; EV INTELLIGENCE</text>
+  ${artworkLayer}
+  <rect x="72" y="70" width="350" height="36" rx="8" fill="${pal.bg1}" fill-opacity="0.88" stroke="${pal.p1}" stroke-width="1.5" />
+  <text x="92" y="94" fill="${pal.badge}" font-family="monospace" font-size="16" font-weight="bold">${cleanCat}</text>
+  <rect x="980" y="70" width="148" height="32" rx="8" fill="${pal.bg1}" fill-opacity="0.88" stroke="${pal.p2}" stroke-width="1" />
+  <text x="1000" y="91" fill="${pal.p2}" font-family="monospace" font-size="13" font-weight="bold">ID #${hashHex.slice(0, 6).toUpperCase()}</text>
+  <text x="72" y="175" fill="#ffffff" font-family="sans-serif" font-size="35" font-weight="bold">${cleanTitle}</text>
+  <text x="72" y="218" fill="#cbd5e1" font-family="sans-serif" font-size="18">${cleanSub}</text>
+  <rect x="72" y="562" width="1056" height="4" rx="2" fill="url(#beam)" />
+  <text x="72" y="605" fill="${pal.p2}" font-family="monospace" font-size="15">APEX TESLA HUB // UNIQUE BRIEFING TELEMETRY · ${hashHex.slice(0, 8).toUpperCase()}</text>
 </svg>`;
+}
+
+export function createUniqueProceduralSvgFile(params: {
+  title: string;
+  category: string;
+  excerpt: string;
+  slug: string;
+  variantSeed?: string;
+}): string {
+  ensureGeneratedBlogDir();
+  const safeSlug = (slugifyText(params.slug || params.title) || `brief-${Date.now().toString(36)}`).slice(0, 54);
+  const randSuffix = `${Date.now().toString(36).slice(-4)}-${crypto.randomBytes(2).toString('hex')}`;
+  const fileName = `${safeSlug}-${randSuffix}.svg`;
+  const svg = buildFallbackEditorialSvg({
+    title: params.title,
+    category: params.category,
+    excerpt: params.excerpt,
+    variantSeed: params.variantSeed || randSuffix,
+  });
+  fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), svg, 'utf8');
+  return `/generated-blog/${fileName}`;
 }
 
 export async function generateBlogArticleImage(params: {
@@ -731,6 +870,7 @@ export async function generateBlogArticleImage(params: {
   slug: string;
   imageMode?: 'gemini_editorial_svg' | 'gemini_imagen' | 'source_media';
   skipAiImageCall?: boolean;
+  variantSeed?: string;
 }): Promise<{
   imageUrl?: string;
   imagePrompt?: string;
@@ -745,9 +885,11 @@ export async function generateBlogArticleImage(params: {
     slug,
     imageMode = 'gemini_editorial_svg',
     skipAiImageCall = false,
+    variantSeed,
   } = params;
-  const safeSlug = (slugifyText(slug || title) || `brief-${Date.now().toString(36)}`).slice(0, 60);
-  const visualPrompt = `Editorial 16:9 futuristic Tesla EV cover visual for "${title}". Category: ${category}. Summary: ${excerpt.slice(0, 140)}. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.`;
+  const safeSlug = (slugifyText(slug || title) || `brief-${Date.now().toString(36)}`).slice(0, 54);
+  const uniq = `${Date.now().toString(36).slice(-4)}-${crypto.randomBytes(2).toString('hex')}`;
+  const visualPrompt = `Editorial 16:9 futuristic Tesla EV cover visual for "${title}". Category: ${category}. Summary: ${excerpt.slice(0, 140)}. Unique edition ${uniq}. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.`;
 
   if (imageMode === 'source_media') {
     return { aiPowered: false, imagePrompt: visualPrompt };
@@ -821,13 +963,17 @@ export async function generateBlogArticleImage(params: {
     }
   }
 
-  // Editorial 16:9 SVG artwork: conserve Gemini quota during batch sync or cooldown via local SVG synthesis
+  // Editorial 16:9 SVG artwork: conserve Gemini quota during batch sync or cooldown via unique procedural SVG synthesis
   if (!ai || skipAiImageCall || !isGeminiTextQuotaHealthy()) {
-    const svg = buildFallbackEditorialSvg({ title, category, excerpt });
-    const fileName = `${safeSlug}-${Date.now().toString(36).slice(-4)}.svg`;
-    fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), svg, 'utf8');
+    const uniqueUrl = createUniqueProceduralSvgFile({
+      title,
+      category,
+      excerpt,
+      slug: safeSlug,
+      variantSeed: variantSeed || uniq,
+    });
     return {
-      imageUrl: `/generated-blog/${fileName}`,
+      imageUrl: uniqueUrl,
       imagePrompt: visualPrompt,
       aiPowered: false,
     };
@@ -838,6 +984,7 @@ export async function generateBlogArticleImage(params: {
 Article Title: ${title}
 Category: ${category}
 Context: ${excerpt.slice(0, 220)}
+Variant Token: ${variantSeed || uniq}
 
 Requirements:
 - Return ONLY raw valid <svg viewBox="0 0 1200 675" xmlns="http://www.w3.org/2000/svg">...</svg> code (no markdown fences).
@@ -854,18 +1001,22 @@ Requirements:
 
   const sanitized = svgRes.ok && svgRes.text ? sanitizeGeneratedSvg(svgRes.text) : null;
   if (!sanitized) {
-    const fallbackSvg = buildFallbackEditorialSvg({ title, category, excerpt });
-    const fileName = `${safeSlug}-${Date.now().toString(36).slice(-4)}.svg`;
-    fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), fallbackSvg, 'utf8');
+    const uniqueUrl = createUniqueProceduralSvgFile({
+      title,
+      category,
+      excerpt,
+      slug: safeSlug,
+      variantSeed: variantSeed || uniq,
+    });
     return {
-      imageUrl: `/generated-blog/${fileName}`,
+      imageUrl: uniqueUrl,
       imagePrompt: visualPrompt,
       aiPowered: false,
       error: svgRes.errorMessage,
     };
   }
 
-  const fileName = `${safeSlug}-${Date.now().toString(36).slice(-4)}.svg`;
+  const fileName = `${safeSlug}-${uniq}.svg`;
   fs.writeFileSync(path.join(GENERATED_BLOG_DIR, fileName), sanitized, 'utf8');
   return {
     imageUrl: `/generated-blog/${fileName}`,
@@ -894,6 +1045,7 @@ export async function rewriteArticleWithGeminiAndSeo(params: {
     includeSourceAttribution?: boolean;
     attributionPrefix?: string;
     existingSlugs?: string[];
+    existingImageUrls?: string[];
     generateArticleImages?: boolean;
     imageGenerationMode?: 'gemini_editorial_svg' | 'gemini_imagen' | 'source_media';
     isBatchSync?: boolean;
@@ -1142,7 +1294,6 @@ Editorial & SEO Requirements:
       ...(categoryAngleBullets[resolvedCategory] || categoryAngleBullets['Vehicle Deliveries']),
       ...(sourceUrl && includeSourceAttribution
         ? [
-            `## Original Source Attribution`,
             `${attributionPrefix}${source.author ? ` by ${source.author}` : ''}${
               source.publishedAt ? ` (${source.publishedAt})` : ''
             }. [Read original coverage on InsideEVs](${sourceUrl}).`,
@@ -1191,10 +1342,10 @@ Editorial & SEO Requirements:
     };
   }
 
-  // Ensure source backlink exists inside Markdown body if attribution is enabled
-  let finalContent = parsed.content;
+  // Ensure source backlink exists inside Markdown body if attribution is enabled, without the label heading
+  let finalContent = stripOriginalSourceAttributionLabel(parsed.content);
   if (includeSourceAttribution && sourceUrl && !finalContent.includes(sourceUrl)) {
-    finalContent = `${finalContent.trim()}\n\n## Verified Reporting Attribution\n\n${attributionPrefix}${
+    finalContent = `${finalContent.trim()}\n\n${attributionPrefix}${
       source.author ? ` by ${source.author}` : ''
     }${source.publishedAt ? ` on ${source.publishedAt}` : ''}. [Read original reporting on InsideEVs](${sourceUrl}).`;
   }
@@ -1206,13 +1357,22 @@ Editorial & SEO Requirements:
     finalSlug = `${finalSlug.slice(0, 62)}-${Date.now().toString(36).slice(-4)}`;
   }
 
-  // Optionally generate bespoke Gemini cover artwork for this article
+  // Track all existing images so zero covers or inline visuals are ever reused
+  const usedImages = new Set<string>((options.existingImageUrls || []).map((u) => u.trim()).filter(Boolean));
   let finalCoverImageUrl = sourceCoverImageUrl;
   let imageGeneratedWithAi = false;
   let imageGenerationPrompt: string | undefined;
   let imageError: string | undefined;
 
-  if (options.generateArticleImages && options.imageGenerationMode !== 'source_media') {
+  const shouldGenerateCover =
+    options.generateArticleImages !== false ||
+    !finalCoverImageUrl ||
+    usedImages.has(finalCoverImageUrl) ||
+    finalCoverImageUrl.startsWith('/cert-') ||
+    finalCoverImageUrl.startsWith('/promo-') ||
+    finalCoverImageUrl.startsWith('/img-');
+
+  if (shouldGenerateCover && options.imageGenerationMode !== 'source_media') {
     const imgRes = await generateBlogArticleImage({
       ai,
       title: parsed.title,
@@ -1221,20 +1381,29 @@ Editorial & SEO Requirements:
       slug: finalSlug,
       imageMode: options.imageGenerationMode || 'gemini_editorial_svg',
       skipAiImageCall: options.isBatchSync === true,
+      variantSeed: finalSlug,
     });
     imageGenerationPrompt = imgRes.imagePrompt;
     if (imgRes.aiPowered && imgRes.imageUrl) {
       finalCoverImageUrl = imgRes.imageUrl;
       imageGeneratedWithAi = true;
-    } else {
-      if (imgRes.imageUrl) {
-        finalCoverImageUrl = imgRes.imageUrl;
-      }
-      if (imgRes.error) {
-        imageError = imgRes.error;
-      }
+    } else if (imgRes.imageUrl) {
+      finalCoverImageUrl = imgRes.imageUrl;
+      if (imgRes.error) imageError = imgRes.error;
     }
   }
+
+  // Final safety guarantee: never allow cover collision even if source_media was selected
+  if (!finalCoverImageUrl || usedImages.has(finalCoverImageUrl)) {
+    finalCoverImageUrl = createUniqueProceduralSvgFile({
+      title: parsed.title,
+      category: parsed.category,
+      excerpt: parsed.excerpt,
+      slug: finalSlug,
+      variantSeed: `uniq-${Date.now().toString(36)}`,
+    });
+  }
+  usedImages.add(finalCoverImageUrl);
 
   const galleryWithSourceCover = Array.from(
     new Set([sourceCoverImageUrl, ...(source.galleryImages || [])].filter(Boolean))
@@ -1243,8 +1412,10 @@ Editorial & SEO Requirements:
   const contentImages = buildContentImages(
     parsed.title,
     parsed.category,
+    finalSlug,
     galleryWithSourceCover,
     finalCoverImageUrl,
+    usedImages,
     includeContentImages,
     parsed.imageCaptions
   );

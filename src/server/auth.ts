@@ -3,7 +3,11 @@ import type { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { sendRegistrationNotificationEmail } from './mailer.ts';
+import {
+  sendRegistrationNotificationEmail,
+  sendEmailVerificationCodeEmail,
+  sendPasswordResetCodeEmail,
+} from './mailer.ts';
 import {
   upsertUserInMongo,
   deleteUserInMongo,
@@ -82,7 +86,88 @@ export interface StoredUser {
   referralEarningsUsd: number;
   referralCount: number;
   referredUsers: any[];
+  accountStatus?: 'active' | 'suspended' | 'flagged' | 'banned';
   themePreference?: 'dark' | 'light' | 'blue';
+  emailVerified?: boolean;
+  emailVerifiedAt?: string;
+  verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy';
+  verificationCodeHash?: string;
+  verificationCodeExpiresAt?: number;
+  verificationCodeAttempts?: number;
+  verificationLastSentAt?: number;
+  passwordResetCodeHash?: string;
+  passwordResetExpiresAt?: number;
+  passwordResetAttempts?: number;
+  passwordResetLastSentAt?: number;
+  referralCredited?: boolean;
+}
+
+export interface AuthSecurityConfig {
+  requireEmailVerificationForNewUsers: boolean;
+  requireEmailVerificationForExistingUsers: boolean;
+  maxPasswordAttempts: number;
+  lockoutMinutes: number;
+  verificationCodeTtlMinutes: number;
+  passwordResetEnabled: boolean;
+  passwordResetMaxAttempts: number;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+let authSecurityConfig: AuthSecurityConfig = {
+  requireEmailVerificationForNewUsers: true,
+  requireEmailVerificationForExistingUsers: false,
+  maxPasswordAttempts: 5,
+  lockoutMinutes: 15,
+  verificationCodeTtlMinutes: 15,
+  passwordResetEnabled: true,
+  passwordResetMaxAttempts: 5,
+  updatedAt: new Date().toISOString(),
+  updatedBy: 'system',
+};
+
+export function getAuthSecurityConfig(): AuthSecurityConfig {
+  return { ...authSecurityConfig };
+}
+
+export function updateAuthSecurityConfig(
+  patch: Partial<AuthSecurityConfig>,
+  actorEmail = 'admin'
+): AuthSecurityConfig {
+  authSecurityConfig = {
+    requireEmailVerificationForNewUsers:
+      typeof patch.requireEmailVerificationForNewUsers === 'boolean'
+        ? patch.requireEmailVerificationForNewUsers
+        : authSecurityConfig.requireEmailVerificationForNewUsers,
+    requireEmailVerificationForExistingUsers:
+      typeof patch.requireEmailVerificationForExistingUsers === 'boolean'
+        ? patch.requireEmailVerificationForExistingUsers
+        : authSecurityConfig.requireEmailVerificationForExistingUsers,
+    maxPasswordAttempts: Math.max(
+      3,
+      Math.min(15, Math.round(Number(patch.maxPasswordAttempts ?? authSecurityConfig.maxPasswordAttempts) || 5))
+    ),
+    lockoutMinutes: Math.max(
+      5,
+      Math.min(120, Math.round(Number(patch.lockoutMinutes ?? authSecurityConfig.lockoutMinutes) || 15))
+    ),
+    verificationCodeTtlMinutes: Math.max(
+      5,
+      Math.min(60, Math.round(Number(patch.verificationCodeTtlMinutes ?? authSecurityConfig.verificationCodeTtlMinutes) || 15))
+    ),
+    passwordResetEnabled:
+      typeof patch.passwordResetEnabled === 'boolean'
+        ? patch.passwordResetEnabled
+        : authSecurityConfig.passwordResetEnabled,
+    passwordResetMaxAttempts: Math.max(
+      3,
+      Math.min(10, Math.round(Number(patch.passwordResetMaxAttempts ?? authSecurityConfig.passwordResetMaxAttempts) || 5))
+    ),
+    updatedAt: new Date().toISOString(),
+    updatedBy: actorEmail,
+  };
+  persistAuthStore();
+  return getAuthSecurityConfig();
 }
 
 // In-memory persistent database for users and sessions
@@ -101,11 +186,7 @@ export function registerWelcomeReferralHook(hook: WelcomeReferralHook) {
 // ============================================================================
 // BRUTE-FORCE & MULTIPLE PASSWORD ATTEMPT PROTECTION
 // ============================================================================
-const LOGIN_ATTEMPT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes lockout
-const MAX_EMAIL_FAILED_ATTEMPTS = 5;
-const MAX_IP_FAILED_ATTEMPTS = 15;
-const MAX_PASSWORD_CHANGE_ATTEMPTS = 5;
+const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
 
 interface AttemptRecord {
   count: number;
@@ -116,6 +197,27 @@ interface AttemptRecord {
 const failedAttemptsByEmail = new Map<string, AttemptRecord>();
 const failedAttemptsByIp = new Map<string, AttemptRecord>();
 const failedPasswordChangeByUser = new Map<string, AttemptRecord>();
+const failedOtpByEmail = new Map<string, AttemptRecord>();
+
+function getLockoutWindowMs(): number {
+  return Math.max(5, Math.min(120, authSecurityConfig.lockoutMinutes || 15)) * 60 * 1000;
+}
+
+function getMaxEmailAttempts(): number {
+  return Math.max(3, Math.min(15, authSecurityConfig.maxPasswordAttempts || 5));
+}
+
+function getMaxIpAttempts(): number {
+  return Math.max(10, getMaxEmailAttempts() * 3);
+}
+
+function generateSixDigitOtp(): string {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function hashOneTimeCode(code: string, userId: string): string {
+  return crypto.createHash('sha256').update(`${code.trim()}:${userId}`).digest('hex');
+}
 
 function checkAttemptRecord(store: Map<string, AttemptRecord>, key: string): { locked: boolean; retryAfterSec: number } {
   const rec = store.get(key);
@@ -124,7 +226,7 @@ function checkAttemptRecord(store: Map<string, AttemptRecord>, key: string): { l
   if (rec.lockedUntil && rec.lockedUntil > now) {
     return { locked: true, retryAfterSec: Math.max(1, Math.ceil((rec.lockedUntil - now) / 1000)) };
   }
-  if (now - rec.firstAttemptAt > LOGIN_ATTEMPT_WINDOW_MS) {
+  if (now - rec.firstAttemptAt > getLockoutWindowMs()) {
     store.delete(key);
   }
   return { locked: false, retryAfterSec: 0 };
@@ -136,18 +238,19 @@ function recordAttemptFailure(store: Map<string, AttemptRecord>, key: string, ma
   retryAfterSec: number;
 } {
   const now = Date.now();
+  const windowMs = getLockoutWindowMs();
   let rec = store.get(key);
-  if (!rec || now - rec.firstAttemptAt > LOGIN_ATTEMPT_WINDOW_MS) {
+  if (!rec || now - rec.firstAttemptAt > windowMs) {
     rec = { count: 0, firstAttemptAt: now };
   }
   rec.count += 1;
   if (rec.count >= maxAttempts) {
-    rec.lockedUntil = now + LOGIN_LOCKOUT_MS;
+    rec.lockedUntil = now + windowMs;
     store.set(key, rec);
     return {
       lockedNow: true,
       attemptsRemaining: 0,
-      retryAfterSec: Math.ceil(LOGIN_LOCKOUT_MS / 1000),
+      retryAfterSec: Math.ceil(windowMs / 1000),
     };
   }
   store.set(key, rec);
@@ -195,6 +298,7 @@ function persistAuthStore() {
     }
     const payload = {
       adminPasscodeClaimed,
+      authSecurityConfig,
       users: Array.from(usersDatabase.values()),
       sessions: activeSessions.slice(-200),
       updatedAt: new Date().toISOString(),
@@ -211,6 +315,12 @@ function hydrateAuthStore() {
     const raw = JSON.parse(fs.readFileSync(AUTH_STORE_FILE, 'utf-8'));
     if (typeof raw.adminPasscodeClaimed === 'boolean') {
       adminPasscodeClaimed = raw.adminPasscodeClaimed;
+    }
+    if (raw.authSecurityConfig && typeof raw.authSecurityConfig === 'object') {
+      authSecurityConfig = {
+        ...authSecurityConfig,
+        ...raw.authSecurityConfig,
+      };
     }
     if (Array.isArray(raw.users)) {
       for (const u of raw.users) {
@@ -257,7 +367,7 @@ export function generateToken(): string {
   return crypto.randomBytes(32).toString('hex');
 }
 
-// Helper to sanitize user (strip sensitive password hash and salt)
+// Helper to sanitize user (strip sensitive password hash, salt, and OTP verification/reset secrets)
 export function sanitizeUser(user: StoredUser, activeSessionToken?: string) {
   const userSessions = Array.from(sessionsDatabase.values())
     .filter((s) => s.userId === user.id)
@@ -267,10 +377,26 @@ export function sanitizeUser(user: StoredUser, activeSessionToken?: string) {
     ? sessionsDatabase.get(activeSessionToken)
     : userSessions.find((s) => s.status === 'active');
 
-  const { passwordHash, passwordSalt, pin, ...safeUser } = user;
+  const {
+    passwordHash,
+    passwordSalt,
+    pin,
+    verificationCodeHash,
+    verificationCodeExpiresAt,
+    verificationCodeAttempts,
+    verificationLastSentAt,
+    passwordResetCodeHash,
+    passwordResetExpiresAt,
+    passwordResetAttempts,
+    passwordResetLastSentAt,
+    ...safeUser
+  } = user;
   return {
     ...safeUser,
     pinSet: Boolean(user.pinSet || pin),
+    accountStatus: user.accountStatus || 'active',
+    emailVerified: user.emailVerified !== undefined ? Boolean(user.emailVerified) : true,
+    verificationSource: user.verificationSource || 'legacy',
     activeSession: activeSession
       ? {
           id: activeSession.id,
@@ -600,6 +726,10 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   if (!user) {
     return res.status(401).json({ error: 'User associated with session not found.' });
   }
+  if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
+    session.status = 'revoked';
+    return res.status(403).json({ error: `Account is currently ${user.accountStatus}. Contact Apex Support.` });
+  }
 
   // Update session last active time
   session.lastActive = new Date().toISOString();
@@ -703,8 +833,12 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
     ];
     const userAvatar = verifiedSignupAvatars[Math.floor(Math.random() * verifiedSignupAvatars.length)];
 
+    const verificationOtp = generateSixDigitOtp();
+    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+    const newUserId = `usr-${Date.now()}`;
+
     const newUser: StoredUser = {
-      id: `usr-${Date.now()}`,
+      id: newUserId,
       name: userName,
       email: normalizedEmail,
       passwordHash: hash,
@@ -725,11 +859,48 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
       referralEarningsUsd: 0,
       referralCount: 0,
       referredUsers: [],
+      accountStatus: 'active',
+      emailVerified: false,
+      verificationSource: 'email_otp',
+      verificationCodeHash: hashOneTimeCode(verificationOtp, newUserId),
+      verificationCodeExpiresAt: Date.now() + ttlMinutes * 60 * 1000,
+      verificationCodeAttempts: 0,
+      verificationLastSentAt: Date.now(),
+      referralCredited: false,
     };
 
     usersDatabase.set(normalizedEmail, newUser);
+    persistAuthStore();
+    void upsertUserInMongo(newUser);
 
-    // Create active session
+    // Send 6-digit verification email
+    let verificationMailStatus: string = 'queued';
+    try {
+      const otpMailRes = await sendEmailVerificationCodeEmail({
+        email: newUser.email,
+        name: newUser.name,
+        code: verificationOtp,
+        ttlMinutes,
+      });
+      verificationMailStatus = otpMailRes.status;
+    } catch (otpMailErr) {
+      console.warn('[Signup OTP Mailer] Failed to dispatch verification code:', otpMailErr);
+    }
+
+    // If Admin requires email verification for new users, pause session issuance until OTP code confirmed
+    if (authSecurityConfig.requireEmailVerificationForNewUsers) {
+      return res.status(201).json({
+        success: true,
+        requiresEmailVerification: true,
+        code: 'EMAIL_VERIFICATION_REQUIRED',
+        verificationRequiredEmail: newUser.email,
+        verificationCodeTtlMinutes: ttlMinutes,
+        emailNotificationStatus: verificationMailStatus,
+        message: `Account created! Enter the 6-digit verification code sent to ${newUser.email} to activate your dashboard.`,
+      });
+    }
+
+    // Verification for new signups is currently turned OFF by Admin — establish session immediately
     const token = generateToken();
     const userAgent = req.headers['user-agent'] || 'Web Browser';
     const clientIp = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
@@ -747,17 +918,15 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
     };
 
     sessionsDatabase.set(token, session);
+    if (newUser.referredBy && welcomeReferralHook && !newUser.referralCredited) {
+      newUser.referralCredited = true;
+      welcomeReferralHook({ userId: newUser.id, email: newUser.email, referralCode: newUser.referredBy });
+    }
     persistAuthStore();
-    void upsertUserInMongo(newUser);
     void upsertSessionInMongo(session);
     setSessionCookie(req, res, token);
 
-    if (newUser.referredBy && welcomeReferralHook) {
-      welcomeReferralHook({ userId: newUser.id, email: newUser.email, referralCode: newUser.referredBy });
-    }
-
-    // Dispatch SMTP registration welcome alert via .env SMTP mailer utility
-    let emailNotificationStatus: string = 'queued';
+    let emailNotificationStatus: string = verificationMailStatus;
     try {
       const mailRes = await sendRegistrationNotificationEmail({
         email: newUser.email,
@@ -774,6 +943,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
 
     return res.status(201).json({
       success: true,
+      requiresEmailVerification: false,
       message: 'Account successfully registered and secured session established.',
       emailNotificationStatus,
       token,
@@ -789,6 +959,196 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
   } catch (error: any) {
     console.error('Error during signup:', error);
     return res.status(500).json({ error: 'Registration failed due to an internal error.' });
+  }
+});
+
+// 1A-VERIFY: VERIFY SIGNUP / EXISTING ACCOUNT EMAIL WITH 6-DIGIT CODE
+authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Response) => {
+  try {
+    const emailRaw = String(req.body?.email || '').trim().toLowerCase();
+    const codeRaw = String(req.body?.code || '').replace(/\s+/g, '').trim();
+    const clientIp = getRequestClientIp(req);
+
+    if (!emailRaw || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+      return res.status(400).json({ error: 'A valid email address is required.' });
+    }
+    if (!/^\d{6}$/.test(codeRaw)) {
+      return res.status(400).json({ error: 'Enter the valid 6-digit verification code sent to your email.' });
+    }
+
+    const ipLock = checkAttemptRecord(failedAttemptsByIp, clientIp);
+    if (ipLock.locked) {
+      res.setHeader('Retry-After', String(ipLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Too many failed verification attempts. Try again in ${Math.ceil(ipLock.retryAfterSec / 60)} minute(s).`,
+        code: 'BRUTE_FORCE_LOCKOUT',
+        retryAfterSeconds: ipLock.retryAfterSec,
+      });
+    }
+
+    const otpLock = checkAttemptRecord(failedOtpByEmail, `verify:${emailRaw}`);
+    if (otpLock.locked) {
+      res.setHeader('Retry-After', String(otpLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Verification temporarily locked after too many wrong codes. Try again in ${Math.ceil(otpLock.retryAfterSec / 60)} minute(s).`,
+        code: 'OTP_LOCKED',
+        retryAfterSeconds: otpLock.retryAfterSec,
+      });
+    }
+
+    const user = usersDatabase.get(emailRaw);
+    if (!user || !user.verificationCodeHash || !user.verificationCodeExpiresAt) {
+      recordAttemptFailure(failedOtpByEmail, `verify:${emailRaw}`, getMaxEmailAttempts());
+      return res.status(400).json({
+        error: 'Verification code is invalid or expired. Please request a fresh code.',
+      });
+    }
+
+    if (Date.now() > user.verificationCodeExpiresAt) {
+      return res.status(400).json({
+        error: 'This verification code has expired. Click Resend Code to generate a new 6-digit code.',
+        code: 'OTP_EXPIRED',
+      });
+    }
+
+    const providedHash = hashOneTimeCode(codeRaw, user.id);
+    if (!timingSafeCompareStrings(providedHash, user.verificationCodeHash)) {
+      user.verificationCodeAttempts = (user.verificationCodeAttempts || 0) + 1;
+      recordAttemptFailure(failedAttemptsByIp, clientIp, getMaxIpAttempts());
+      const fail = recordAttemptFailure(failedOtpByEmail, `verify:${emailRaw}`, getMaxEmailAttempts());
+      if (user.verificationCodeAttempts >= getMaxEmailAttempts() || fail.lockedNow) {
+        user.verificationCodeHash = undefined;
+        user.verificationCodeExpiresAt = undefined;
+      }
+      persistAuthStore();
+      return res.status(400).json({
+        error: fail.lockedNow
+          ? 'Too many incorrect verification codes. Request a new code after cooldown.'
+          : `Incorrect verification code. ${fail.attemptsRemaining} attempt(s) remaining.`,
+        attemptsRemaining: fail.attemptsRemaining,
+      });
+    }
+
+    if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
+      return res.status(403).json({
+        error: `This account is currently ${user.accountStatus} and cannot be activated.`,
+      });
+    }
+
+    failedOtpByEmail.delete(`verify:${emailRaw}`);
+    user.emailVerified = true;
+    user.emailVerifiedAt = new Date().toISOString();
+    user.verificationSource = 'email_otp';
+    user.verificationCodeHash = undefined;
+    user.verificationCodeExpiresAt = undefined;
+    user.verificationCodeAttempts = 0;
+
+    if (user.referredBy && welcomeReferralHook && !user.referralCredited) {
+      user.referralCredited = true;
+      welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
+    }
+
+    const token = generateToken();
+    const userAgent = String(req.headers['user-agent'] || 'Web Browser');
+    const session: ServerSession = {
+      id: `sess-${Date.now()}`,
+      token,
+      userId: user.id,
+      device: userAgent.includes('Mobile') ? 'Mobile Browser' : 'Desktop Device',
+      ip: clientIp,
+      loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+      lastActive: new Date().toISOString(),
+      status: 'active',
+    };
+
+    sessionsDatabase.set(token, session);
+    persistAuthStore();
+    void upsertUserInMongo(user);
+    void upsertSessionInMongo(session);
+    setSessionCookie(req, res, token);
+
+    try {
+      await sendRegistrationNotificationEmail({
+        email: user.email,
+        name: user.name,
+        tier: user.tier,
+        location: user.location,
+        referralCode: user.referralCode,
+        provider: 'email',
+      });
+    } catch {
+      // non-fatal welcome notification
+    }
+
+    return res.json({
+      success: true,
+      message: `Email verified! Welcome to Apex Tesla Hub, ${user.name}.`,
+      token,
+      user: sanitizeUser(user, token),
+      session: {
+        id: session.id,
+        device: session.device,
+        ip: session.ip,
+        loginAt: session.loginAt,
+        expiresAt: session.expiresAt,
+      },
+    });
+  } catch (err) {
+    console.error('Error verifying email code:', err);
+    return res.status(500).json({ error: 'Unable to verify email code right now.' });
+  }
+});
+
+// 1A-RESEND: RESEND EMAIL VERIFICATION CODE (with 45s cooldown)
+authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, res: Response) => {
+  try {
+    const authedUser = getAuthenticatedUser(req);
+    const emailRaw = String(req.body?.email || authedUser?.email || '').trim().toLowerCase();
+    if (!emailRaw || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+      return res.status(400).json({ error: 'A valid email address is required.' });
+    }
+
+    const user = usersDatabase.get(emailRaw);
+    if (!user) {
+      return res.json({
+        success: true,
+        message: 'If an unverified account exists for that email, a fresh 6-digit verification code has been sent.',
+      });
+    }
+
+    if (user.verificationLastSentAt && Date.now() - user.verificationLastSentAt < OTP_RESEND_COOLDOWN_MS) {
+      const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - (Date.now() - user.verificationLastSentAt)) / 1000);
+      return res.status(429).json({
+        error: `Please wait ${waitSec}s before requesting another verification code.`,
+        retryAfterSeconds: waitSec,
+      });
+    }
+
+    const otp = generateSixDigitOtp();
+    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+    user.verificationCodeHash = hashOneTimeCode(otp, user.id);
+    user.verificationCodeExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
+    user.verificationCodeAttempts = 0;
+    user.verificationLastSentAt = Date.now();
+    persistAuthStore();
+    void upsertUserInMongo(user);
+
+    const mailRes = await sendEmailVerificationCodeEmail({
+      email: user.email,
+      name: user.name,
+      code: otp,
+      ttlMinutes,
+    });
+
+    return res.json({
+      success: true,
+      emailNotificationStatus: mailRes.status,
+      message: `A new 6-digit verification code has been emailed to ${user.email}.`,
+    });
+  } catch (err) {
+    console.error('Error resending verification code:', err);
+    return res.status(500).json({ error: 'Failed to dispatch verification email.' });
   }
 });
 
@@ -850,6 +1210,11 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
         error: 'Admin accounts cannot sign in via the public customer Google portal. Please use /admin.',
       });
     }
+    if (user && (user.accountStatus === 'banned' || user.accountStatus === 'suspended')) {
+      return res.status(403).json({
+        error: `Account is currently ${user.accountStatus}. Contact Apex Support.`,
+      });
+    }
 
     if (!user) {
       isNewUser = true;
@@ -885,10 +1250,21 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
         referralEarningsUsd: 0,
         referralCount: 0,
         referredUsers: [],
+        accountStatus: 'active',
+        emailVerified: true,
+        emailVerifiedAt: new Date().toISOString(),
+        verificationSource: 'google_oauth',
       };
       usersDatabase.set(normalizedEmail, user);
-    } else if (googleAccount.photoUrl && !user.avatar) {
-      user.avatar = googleAccount.photoUrl;
+    } else {
+      if (googleAccount.photoUrl && !user.avatar) {
+        user.avatar = googleAccount.photoUrl;
+      }
+      if (googleAccount.emailVerified && !user.emailVerified && user.verificationSource !== 'admin_manual') {
+        user.emailVerified = true;
+        user.emailVerifiedAt = new Date().toISOString();
+        user.verificationSource = 'google_oauth';
+      }
     }
 
     const token = generateToken();
@@ -908,14 +1284,14 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
     };
 
     sessionsDatabase.set(token, session);
+    if (isNewUser && user.referredBy && welcomeReferralHook && !user.referralCredited) {
+      user.referralCredited = true;
+      welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
+    }
     persistAuthStore();
     void upsertUserInMongo(user);
     void upsertSessionInMongo(session);
     setSessionCookie(req, res, token);
-
-    if (isNewUser && user.referredBy && welcomeReferralHook) {
-      welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
-    }
 
     let emailNotificationStatus: string | undefined;
     if (isNewUser) {
@@ -1000,7 +1376,7 @@ authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response
   });
 });
 
-// 2. CUSTOMER LOGIN ENDPOINT (Strictly rejects admin accounts & enforces 5-attempt brute-force lockout)
+// 2. CUSTOMER LOGIN ENDPOINT (Strictly rejects admin accounts & enforces configurable brute-force lockout + email verification)
 authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) => {
   try {
     const { email, password } = req.body;
@@ -1014,6 +1390,8 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
 
     const normalizedEmail = email.trim().toLowerCase();
     const clientIp = getRequestClientIp(req);
+    const maxEmailAttempts = getMaxEmailAttempts();
+    const maxIpAttempts = getMaxIpAttempts();
 
     const ipLock = checkAttemptRecord(failedAttemptsByIp, clientIp);
     if (ipLock.locked) {
@@ -1040,12 +1418,12 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
     // Constant-time check or fail
     if (!user) {
       crypto.scryptSync(password, 'dummy_salt_for_timing', 64);
-      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
-      const emailFail = recordAttemptFailure(failedAttemptsByEmail, `cust:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      recordAttemptFailure(failedAttemptsByIp, clientIp, maxIpAttempts);
+      const emailFail = recordAttemptFailure(failedAttemptsByEmail, `cust:${normalizedEmail}`, maxEmailAttempts);
       if (emailFail.lockedNow) {
         res.setHeader('Retry-After', String(emailFail.retryAfterSec));
         return res.status(429).json({
-          error: 'Maximum login attempts reached (5). Account locked for 15 minutes.',
+          error: `Maximum login attempts reached (${maxEmailAttempts}). Account locked for ${authSecurityConfig.lockoutMinutes} minutes.`,
           code: 'ACCOUNT_LOCKED',
           retryAfterSeconds: emailFail.retryAfterSec,
         });
@@ -1066,12 +1444,12 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
     // Verify password strictly via scrypt hash
     const isMatch = verifyPassword(password, user.passwordSalt, user.passwordHash);
     if (!isMatch) {
-      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
-      const emailFail = recordAttemptFailure(failedAttemptsByEmail, `cust:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      recordAttemptFailure(failedAttemptsByIp, clientIp, maxIpAttempts);
+      const emailFail = recordAttemptFailure(failedAttemptsByEmail, `cust:${normalizedEmail}`, maxEmailAttempts);
       if (emailFail.lockedNow) {
         res.setHeader('Retry-After', String(emailFail.retryAfterSec));
         return res.status(429).json({
-          error: 'Maximum password attempts reached (5). Account locked for 15 minutes.',
+          error: `Maximum password attempts reached (${maxEmailAttempts}). Account locked for ${authSecurityConfig.lockoutMinutes} minutes.`,
           code: 'ACCOUNT_LOCKED',
           retryAfterSeconds: emailFail.retryAfterSec,
         });
@@ -1082,8 +1460,55 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
       });
     }
 
-    // Successful auth clears failure counters
+    if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
+      return res.status(403).json({
+        error: `This account is currently ${user.accountStatus}. Contact Apex support Concierge for review.`,
+        code: 'ACCOUNT_RESTRICTED',
+      });
+    }
+
+    // Successful password check clears brute-force counters
     failedAttemptsByEmail.delete(`cust:${normalizedEmail}`);
+
+    // Email Verification Policy Gate (New signups vs Existing users)
+    const isVerified = user.emailVerified !== undefined ? Boolean(user.emailVerified) : false;
+    const isNewSignupAccount = user.verificationSource === 'email_otp';
+    const requiresVerification =
+      !isVerified &&
+      ((isNewSignupAccount && authSecurityConfig.requireEmailVerificationForNewUsers) ||
+        (!isNewSignupAccount && authSecurityConfig.requireEmailVerificationForExistingUsers));
+
+    if (requiresVerification) {
+      const hasValidCode =
+        Boolean(user.verificationCodeHash) &&
+        Boolean(user.verificationCodeExpiresAt && user.verificationCodeExpiresAt > Date.now());
+      if (!hasValidCode) {
+        const otp = generateSixDigitOtp();
+        const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+        user.verificationCodeHash = hashOneTimeCode(otp, user.id);
+        user.verificationCodeExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
+        user.verificationCodeAttempts = 0;
+        user.verificationLastSentAt = Date.now();
+        persistAuthStore();
+        void upsertUserInMongo(user);
+        try {
+          await sendEmailVerificationCodeEmail({
+            email: user.email,
+            name: user.name,
+            code: otp,
+            ttlMinutes,
+          });
+        } catch {
+          // queued
+        }
+      }
+      return res.status(403).json({
+        error: 'Email verification is required before signing in. Enter the 6-digit verification code sent to your email.',
+        code: 'EMAIL_VERIFICATION_REQUIRED',
+        requiresEmailVerification: true,
+        verificationRequiredEmail: user.email,
+      });
+    }
 
     // Generate new active session
     const token = generateToken();
@@ -1237,12 +1662,12 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
 
     if (!user) {
       crypto.scryptSync(password, 'dummy_salt_for_timing', 64);
-      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
-      const fail = recordAttemptFailure(failedAttemptsByEmail, `adm:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      recordAttemptFailure(failedAttemptsByIp, clientIp, getMaxIpAttempts());
+      const fail = recordAttemptFailure(failedAttemptsByEmail, `adm:${normalizedEmail}`, getMaxEmailAttempts());
       if (fail.lockedNow) {
         res.setHeader('Retry-After', String(fail.retryAfterSec));
         return res.status(429).json({
-          error: 'Maximum administrator attempts reached (5). Locked for 15 minutes.',
+          error: `Maximum administrator attempts reached (${getMaxEmailAttempts()}). Locked for ${authSecurityConfig.lockoutMinutes} minutes.`,
           code: 'ACCOUNT_LOCKED',
           retryAfterSeconds: fail.retryAfterSec,
         });
@@ -1269,12 +1694,12 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
     }
 
     if (!isMatch) {
-      recordAttemptFailure(failedAttemptsByIp, clientIp, MAX_IP_FAILED_ATTEMPTS);
-      const fail = recordAttemptFailure(failedAttemptsByEmail, `adm:${normalizedEmail}`, MAX_EMAIL_FAILED_ATTEMPTS);
+      recordAttemptFailure(failedAttemptsByIp, clientIp, getMaxIpAttempts());
+      const fail = recordAttemptFailure(failedAttemptsByEmail, `adm:${normalizedEmail}`, getMaxEmailAttempts());
       if (fail.lockedNow) {
         res.setHeader('Retry-After', String(fail.retryAfterSec));
         return res.status(429).json({
-          error: 'Maximum administrator password attempts reached (5). Account locked for 15 minutes.',
+          error: `Maximum administrator password attempts reached (${getMaxEmailAttempts()}). Account locked for ${authSecurityConfig.lockoutMinutes} minutes.`,
           code: 'ACCOUNT_LOCKED',
           retryAfterSeconds: fail.retryAfterSec,
         });
@@ -1440,7 +1865,7 @@ authRouter.put('/change-password', authenticateToken, authBurstLimiter, (req: Re
 
   const isCurrentValid = verifyPassword(currentPassword, user.passwordSalt, user.passwordHash);
   if (!isCurrentValid) {
-    const fail = recordAttemptFailure(failedPasswordChangeByUser, user.id, MAX_PASSWORD_CHANGE_ATTEMPTS);
+    const fail = recordAttemptFailure(failedPasswordChangeByUser, user.id, getMaxEmailAttempts());
     return res.status(401).json({
       error: `Current password provided is incorrect. ${fail.attemptsRemaining} attempt(s) remaining.`,
     });
@@ -1458,6 +1883,391 @@ authRouter.put('/change-password', authenticateToken, authBurstLimiter, (req: Re
     message: 'Password successfully changed and encrypted.',
   });
 });
+
+// 7B. REQUEST PASSWORD RESET CODE (Anti-enumeration, brute-force & cooldown protected)
+authRouter.post('/password-reset/request', authBurstLimiter, async (req: Request, res: Response) => {
+  try {
+    if (!authSecurityConfig.passwordResetEnabled) {
+      return res.status(403).json({
+        error: 'Self-service password reset is currently disabled by administrator security policy.',
+      });
+    }
+
+    const emailRaw = String(req.body?.email || '').trim().toLowerCase();
+    const clientIp = getRequestClientIp(req);
+    if (!emailRaw || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+      return res.status(400).json({ error: 'Please enter a valid registered email address.' });
+    }
+
+    const ipLock = checkAttemptRecord(failedAttemptsByIp, clientIp);
+    if (ipLock.locked) {
+      res.setHeader('Retry-After', String(ipLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Too many requests from your IP. Wait ${Math.ceil(ipLock.retryAfterSec / 60)} minute(s).`,
+        retryAfterSeconds: ipLock.retryAfterSec,
+      });
+    }
+
+    const resetLock = checkAttemptRecord(failedOtpByEmail, `reset:${emailRaw}`);
+    if (resetLock.locked) {
+      res.setHeader('Retry-After', String(resetLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Password reset temporarily locked due to repeated invalid attempts. Try again in ${Math.ceil(resetLock.retryAfterSec / 60)} minute(s).`,
+        retryAfterSeconds: resetLock.retryAfterSec,
+      });
+    }
+
+    const genericSuccess = {
+      success: true,
+      message: 'If an eligible account matches that email, a 6-digit password reset security code has been dispatched.',
+    };
+
+    const user = usersDatabase.get(emailRaw);
+    // Restrict self-service recovery away from root admin accounts for defense in depth
+    if (!user || user.role === 'admin') {
+      return res.json(genericSuccess);
+    }
+
+    if (user.passwordResetLastSentAt && Date.now() - user.passwordResetLastSentAt < OTP_RESEND_COOLDOWN_MS) {
+      const waitSec = Math.ceil((OTP_RESEND_COOLDOWN_MS - (Date.now() - user.passwordResetLastSentAt)) / 1000);
+      return res.status(429).json({
+        error: `Please wait ${waitSec}s before requesting another password reset code.`,
+        retryAfterSeconds: waitSec,
+      });
+    }
+
+    const resetCode = generateSixDigitOtp();
+    const ttlMinutes = authSecurityConfig.verificationCodeTtlMinutes || 15;
+    user.passwordResetCodeHash = hashOneTimeCode(resetCode, user.id);
+    user.passwordResetExpiresAt = Date.now() + ttlMinutes * 60 * 1000;
+    user.passwordResetAttempts = 0;
+    user.passwordResetLastSentAt = Date.now();
+    persistAuthStore();
+    void upsertUserInMongo(user);
+
+    try {
+      await sendPasswordResetCodeEmail({
+        email: user.email,
+        name: user.name,
+        code: resetCode,
+        ttlMinutes,
+        ipAddress: clientIp,
+      });
+    } catch (mailErr) {
+      console.warn('[Password Reset Mailer] Dispatch deferred:', mailErr);
+    }
+
+    return res.json(genericSuccess);
+  } catch (err) {
+    console.error('Error requesting password reset:', err);
+    return res.status(500).json({ error: 'Unable to process password reset request.' });
+  }
+});
+
+// 7C. CONFIRM PASSWORD RESET WITH 6-DIGIT CODE + REVOKE ALL SESSIONS
+authRouter.post('/password-reset/confirm', authBurstLimiter, async (req: Request, res: Response) => {
+  try {
+    if (!authSecurityConfig.passwordResetEnabled) {
+      return res.status(403).json({
+        error: 'Self-service password reset is currently disabled by administrator security policy.',
+      });
+    }
+
+    const emailRaw = String(req.body?.email || '').trim().toLowerCase();
+    const codeRaw = String(req.body?.code || '').replace(/\s+/g, '').trim();
+    const newPassword = String(req.body?.newPassword || '');
+    const clientIp = getRequestClientIp(req);
+
+    if (!emailRaw || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw)) {
+      return res.status(400).json({ error: 'Valid email address is required.' });
+    }
+    if (!/^\d{6}$/.test(codeRaw)) {
+      return res.status(400).json({ error: 'Enter the 6-digit password reset security code sent to your email.' });
+    }
+    const pwErr = validatePasswordStrength(newPassword, 8);
+    if (pwErr) {
+      return res.status(400).json({ error: pwErr });
+    }
+
+    const ipLock = checkAttemptRecord(failedAttemptsByIp, clientIp);
+    if (ipLock.locked) {
+      res.setHeader('Retry-After', String(ipLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Too many failed reset attempts from your IP. Locked for ${Math.ceil(ipLock.retryAfterSec / 60)} minute(s).`,
+        retryAfterSeconds: ipLock.retryAfterSec,
+      });
+    }
+
+    const resetLock = checkAttemptRecord(failedOtpByEmail, `reset:${emailRaw}`);
+    if (resetLock.locked) {
+      res.setHeader('Retry-After', String(resetLock.retryAfterSec));
+      return res.status(429).json({
+        error: `Password reset locked after repeated invalid codes. Retry in ${Math.ceil(resetLock.retryAfterSec / 60)} minute(s).`,
+        retryAfterSeconds: resetLock.retryAfterSec,
+      });
+    }
+
+    const maxResetAttempts = authSecurityConfig.passwordResetMaxAttempts || 5;
+    const user = usersDatabase.get(emailRaw);
+    if (!user || user.role === 'admin' || !user.passwordResetCodeHash || !user.passwordResetExpiresAt) {
+      recordAttemptFailure(failedAttemptsByIp, clientIp, getMaxIpAttempts());
+      const fail = recordAttemptFailure(failedOtpByEmail, `reset:${emailRaw}`, maxResetAttempts);
+      return res.status(400).json({
+        error: fail.lockedNow
+          ? 'Too many failed reset attempts. Account recovery locked temporarily.'
+          : 'Invalid or expired password reset code. Please request a fresh code.',
+      });
+    }
+
+    if (Date.now() > user.passwordResetExpiresAt) {
+      user.passwordResetCodeHash = undefined;
+      user.passwordResetExpiresAt = undefined;
+      persistAuthStore();
+      return res.status(400).json({
+        error: 'This password reset code has expired. Request a new code.',
+      });
+    }
+
+    const providedHash = hashOneTimeCode(codeRaw, user.id);
+    if (!timingSafeCompareStrings(providedHash, user.passwordResetCodeHash)) {
+      user.passwordResetAttempts = (user.passwordResetAttempts || 0) + 1;
+      recordAttemptFailure(failedAttemptsByIp, clientIp, getMaxIpAttempts());
+      const fail = recordAttemptFailure(failedOtpByEmail, `reset:${emailRaw}`, maxResetAttempts);
+      if (user.passwordResetAttempts >= maxResetAttempts || fail.lockedNow) {
+        user.passwordResetCodeHash = undefined;
+        user.passwordResetExpiresAt = undefined;
+      }
+      persistAuthStore();
+      return res.status(400).json({
+        error: fail.lockedNow
+          ? `Maximum reset attempts reached (${maxResetAttempts}). Recovery locked for ${authSecurityConfig.lockoutMinutes} minutes.`
+          : `Incorrect reset code. ${fail.attemptsRemaining} attempt(s) remaining before recovery token invalidation.`,
+        attemptsRemaining: fail.attemptsRemaining,
+      });
+    }
+
+    if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
+      return res.status(403).json({
+        error: `Account is currently ${user.accountStatus}. Contact Apex Support.`,
+      });
+    }
+
+    // Verified OTP — update password with fresh scrypt salt, invalidate code, clear lockouts, and revoke ALL active sessions!
+    const { salt, hash } = hashPassword(newPassword);
+    user.passwordHash = hash;
+    user.passwordSalt = salt;
+    user.passwordResetCodeHash = undefined;
+    user.passwordResetExpiresAt = undefined;
+    user.passwordResetAttempts = 0;
+    if (!user.emailVerified && user.verificationSource !== 'admin_manual') {
+      user.emailVerified = true;
+      user.emailVerifiedAt = new Date().toISOString();
+      user.verificationSource = 'email_otp';
+    }
+    failedOtpByEmail.delete(`reset:${emailRaw}`);
+    failedAttemptsByEmail.delete(`cust:${emailRaw}`);
+
+    for (const sess of sessionsDatabase.values()) {
+      if (sess.userId === user.id) {
+        sess.status = 'revoked';
+      }
+    }
+    persistAuthStore();
+    void upsertUserInMongo(user);
+    void revokeUserSessionsInMongo(user.id);
+
+    return res.json({
+      success: true,
+      message: 'Password has been securely reset and all previous device sessions were revoked. You can now sign in with your new password.',
+    });
+  } catch (err) {
+    console.error('Error confirming password reset:', err);
+    return res.status(500).json({ error: 'Unable to reset password right now.' });
+  }
+});
+
+// 7D. PUBLIC SAFE SECURITY POLICY & ADMIN SECURITY / VERIFICATION CONTROLS
+authRouter.get('/security-policy', (_req: Request, res: Response) => {
+  return res.json({
+    success: true,
+    policy: getAuthSecurityConfig(),
+  });
+});
+
+authRouter.get(
+  '/admin/security-settings',
+  authenticateToken,
+  requireAdmin,
+  requirePrivilege('manage_users'),
+  (_req: Request, res: Response) => {
+    const lockedAccounts: Array<{ key: string; retryAfterSec: number }> = [];
+    const now = Date.now();
+    failedAttemptsByEmail.forEach((rec, key) => {
+      if (rec.lockedUntil && rec.lockedUntil > now) {
+        lockedAccounts.push({ key, retryAfterSec: Math.ceil((rec.lockedUntil - now) / 1000) });
+      }
+    });
+    const usersVerificationMap: Record<string, { emailVerified: boolean; verificationSource?: string; accountStatus?: string }> = {};
+    usersDatabase.forEach((u) => {
+      const entry = {
+        emailVerified: u.emailVerified !== undefined ? Boolean(u.emailVerified) : true,
+        verificationSource: u.verificationSource || 'legacy',
+        accountStatus: u.accountStatus || 'active',
+      };
+      usersVerificationMap[u.id] = entry;
+      usersVerificationMap[u.email.toLowerCase()] = entry;
+    });
+    return res.json({
+      success: true,
+      policy: getAuthSecurityConfig(),
+      lockedAccounts,
+      lockedIpCount: Array.from(failedAttemptsByIp.values()).filter((r) => r.lockedUntil && r.lockedUntil > now).length,
+      usersVerificationMap,
+    });
+  }
+);
+
+authRouter.put(
+  '/admin/security-settings',
+  authenticateToken,
+  requireAdmin,
+  requirePrivilege('manage_users'),
+  (req: Request, res: Response) => {
+    const actor = (req as any).user as StoredUser;
+    const updated = updateAuthSecurityConfig(req.body || {}, actor.email);
+    return res.json({
+      success: true,
+      policy: updated,
+      message: 'Authentication, lockout & email verification security policies updated across site.',
+    });
+  }
+);
+
+authRouter.patch(
+  '/admin/users/:userId/email-verification',
+  authenticateToken,
+  requireAdmin,
+  requirePrivilege('manage_users'),
+  (req: Request, res: Response) => {
+    const targetIdOrEmail = String(req.params.userId || '').trim();
+    const { emailVerified, email, name } = req.body || {};
+    const desired = Boolean(emailVerified);
+
+    let target =
+      Array.from(usersDatabase.values()).find((u) => u.id === targetIdOrEmail) ||
+      (email ? usersDatabase.get(String(email).trim().toLowerCase()) : undefined) ||
+      usersDatabase.get(targetIdOrEmail.toLowerCase());
+
+    if (!target) {
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return res.status(404).json({ error: 'User account record not found.' });
+      }
+      const { salt, hash } = hashPassword(crypto.randomBytes(24).toString('hex'));
+      target = {
+        id: isValidIdentifierParam(targetIdOrEmail) ? targetIdOrEmail : `usr-${Date.now()}`,
+        name: stripControlChars(String(name || cleanEmail.split('@')[0]), 120),
+        email: cleanEmail,
+        passwordHash: hash,
+        passwordSalt: salt,
+        role: 'customer',
+        avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
+        bio: '',
+        location: 'United States',
+        preferredServiceCenter: 'Apex Fremont Technology Center',
+        phone: '',
+        walletAddress: `0x${crypto.createHash('sha256').update(cleanEmail).digest('hex').slice(0, 40)}`,
+        twoFactorEnabled: false,
+        pinSet: false,
+        memberSince: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        tier: 'Standard',
+        referralCode: `APEX-${Math.floor(1000 + Math.random() * 8999)}`,
+        referralEarningsUsd: 0,
+        referralCount: 0,
+        referredUsers: [],
+        accountStatus: 'active',
+        emailVerified: desired,
+        emailVerifiedAt: desired ? new Date().toISOString() : undefined,
+        verificationSource: 'admin_manual',
+      };
+      usersDatabase.set(cleanEmail, target);
+    } else {
+      target.emailVerified = desired;
+      target.emailVerifiedAt = desired ? new Date().toISOString() : undefined;
+      target.verificationSource = 'admin_manual';
+      if (desired) {
+        target.verificationCodeHash = undefined;
+        target.verificationCodeExpiresAt = undefined;
+        target.verificationCodeAttempts = 0;
+      }
+    }
+
+    persistAuthStore();
+    void upsertUserInMongo(target);
+
+    return res.json({
+      success: true,
+      user: sanitizeUser(target),
+      message: `${target.name} (${target.email}) marked as ${desired ? 'Email Verified' : 'Unverified'}.`,
+    });
+  }
+);
+
+authRouter.patch(
+  '/admin/users/:userId/status',
+  authenticateToken,
+  requireAdmin,
+  requirePrivilege('manage_users'),
+  (req: Request, res: Response) => {
+    const targetIdOrEmail = String(req.params.userId || '').trim();
+    const { accountStatus, email } = req.body || {};
+    if (!['active', 'suspended', 'flagged', 'banned'].includes(accountStatus)) {
+      return res.status(400).json({ error: 'Invalid accountStatus.' });
+    }
+    const target =
+      Array.from(usersDatabase.values()).find((u) => u.id === targetIdOrEmail) ||
+      (email ? usersDatabase.get(String(email).trim().toLowerCase()) : undefined);
+    if (!target) {
+      return res.json({ success: true, skipped: true });
+    }
+    target.accountStatus = accountStatus;
+    if (accountStatus === 'banned' || accountStatus === 'suspended') {
+      for (const sess of sessionsDatabase.values()) {
+        if (sess.userId === target.id) sess.status = 'revoked';
+      }
+      void revokeUserSessionsInMongo(target.id);
+    }
+    persistAuthStore();
+    void upsertUserInMongo(target);
+    return res.json({ success: true, user: sanitizeUser(target) });
+  }
+);
+
+authRouter.post(
+  '/admin/unlock',
+  authenticateToken,
+  requireAdmin,
+  requirePrivilege('manage_users'),
+  (req: Request, res: Response) => {
+    const { email, clearAll } = req.body || {};
+    if (clearAll) {
+      failedAttemptsByEmail.clear();
+      failedAttemptsByIp.clear();
+      failedOtpByEmail.clear();
+      failedPasswordChangeByUser.clear();
+      return res.json({ success: true, message: 'All IP and account password lockouts cleared.' });
+    }
+    if (email && typeof email === 'string') {
+      const clean = email.trim().toLowerCase();
+      failedAttemptsByEmail.delete(`cust:${clean}`);
+      failedAttemptsByEmail.delete(`adm:${clean}`);
+      failedOtpByEmail.delete(`verify:${clean}`);
+      failedOtpByEmail.delete(`reset:${clean}`);
+      return res.json({ success: true, message: `Cleared password & OTP lockouts for ${clean}.` });
+    }
+    return res.status(400).json({ error: 'Provide an email or set clearAll: true.' });
+  }
+);
 
 // 8. LIST ALL ADMIN ACCOUNTS & PRIVILEGES (Protected: requireAdmin + manage_admins)
 authRouter.get(

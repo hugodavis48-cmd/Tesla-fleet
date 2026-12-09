@@ -183,6 +183,10 @@ export const PUBLIC_ADMIN_SETTING_SECTIONS = [
   'spin_system_config',
   'cron_jobs_config',
   'investment_activities',
+  'site_verifications',
+  'ad_manager_config',
+  'promo_popup_config',
+  'auth_security_config',
 ] as const;
 
 export const PROTECTED_ADMIN_SETTING_SECTIONS = [
@@ -909,6 +913,14 @@ export async function loadManagedUsersFromFirestore(): Promise<User[]> {
           memberSince: String(d.memberSince || 'Today'),
           walletAddress: String(d.walletAddress || ''),
           twoFactorEnabled: Boolean(d.twoFactorEnabled),
+          emailVerified: d.emailVerified !== undefined ? Boolean(d.emailVerified) : true,
+          verificationSource:
+            d.verificationSource === 'email_otp' ||
+            d.verificationSource === 'google_oauth' ||
+            d.verificationSource === 'admin_manual' ||
+            d.verificationSource === 'legacy'
+              ? d.verificationSource
+              : 'legacy',
           pinSet: false,
           referredUsers: [],
         });
@@ -961,6 +973,8 @@ export async function saveManagedUserToFirestore(
       memberSince: (user.memberSince || 'Today').slice(0, 64),
       walletAddress: (user.walletAddress || '').slice(0, 128),
       twoFactorEnabled: Boolean(user.twoFactorEnabled),
+      ...(user.emailVerified !== undefined ? { emailVerified: Boolean(user.emailVerified) } : {}),
+      ...(user.verificationSource ? { verificationSource: user.verificationSource } : {}),
       updatedByUid: auth.currentUser.uid,
       updatedAt: serverTimestamp(),
     });

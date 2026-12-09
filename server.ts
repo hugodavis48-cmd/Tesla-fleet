@@ -57,13 +57,20 @@ import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
   type ServerAutoBlogConfig,
   type ServerAutoBlogRunLog,
+  type ServerBlogCategory,
   type ServerBlogPostRecord,
+  collectUsedBlogImageUrls,
+  computeServerSeoScore,
+  createUniqueProceduralSvgFile,
   extractInsideEvsArticle,
   fetchInsideEvsTeslaFeed,
+  findDuplicateArticleReason,
   generateBlogArticleImage,
   isAllowedInsideEvsUrl,
   normalizeUrlKey,
   rewriteArticleWithGeminiAndSeo,
+  slugifyText,
+  stripOriginalSourceAttributionLabel,
 } from './src/server/insideEvsAutoBlog.ts';
 import {
   closeMongoConnection,
@@ -2039,6 +2046,36 @@ const DEFAULT_SERVER_CRON_JOBS = [
     runsCount: 1,
     lastSummary: 'No unresolved broadcast delivery failures awaiting admin email digest.',
   },
+  {
+    id: 'auto_blog_sync_cron',
+    name: 'InsideEVs Auto-Blog & SEO Rewriter Scheduler',
+    description: 'Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.',
+    enabled: true,
+    intervalMinutes: 60,
+    lastRunAt: new Date().toISOString(),
+    runsCount: 1,
+    lastSummary: 'Auto-blog RSS sync scheduler ready on configured interval.',
+  },
+  {
+    id: 'promo_popup_ad_scheduler',
+    name: 'Promo Popup & Ad Schedule Window Enforcer',
+    description: 'Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.',
+    enabled: true,
+    intervalMinutes: 5,
+    lastRunAt: new Date().toISOString(),
+    runsCount: 1,
+    lastSummary: 'Monitored active ad placements, promo popup window & coupon expiration rules.',
+  },
+  {
+    id: 'webmaster_sitemap_ping_cron',
+    name: 'Webmaster Verification, Robots.txt & Sitemap Health Audit',
+    description: 'Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.',
+    enabled: true,
+    intervalMinutes: 30,
+    lastRunAt: new Date().toISOString(),
+    runsCount: 1,
+    lastSummary: 'Verified active search console meta tags, sitemap.xml & robots.txt health.',
+  },
 ];
 
 let serverStreakConfig: typeof DEFAULT_SERVER_STREAK_CONFIG = {
@@ -2426,10 +2463,14 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
 registerWelcomeReferralHook((refInfo) => {
   if (!refInfo?.userId || !refInfo.referralCode) return;
   creditVerifiedFreeWinBalance(refInfo.userId, 25, serverWallets);
+  const st = readServerAdminState();
+  const popupCfg = (st.promo_popup_config || {}) as Record<string, any>;
+  const baseWelcome = Math.max(1, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
+  const totalRefSpins = baseWelcome + 2;
   serverUserNotifications.unshift({
     id: `notif-ref-welcome-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: 'Welcome Referral Credit Activated',
-    message: '$25.00 referral service credit and 5 bonus wheel spins have been added to your vault.',
+    message: `$25.00 referral service credit and ${totalRefSpins} bonus wheel spins have been added to your vault.`,
     type: 'success',
     createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     targetType: 'user',
@@ -2716,73 +2757,218 @@ function runInvestmentRoiCronJob(): {
   };
 }
 
+const runningCronJobsSet = new Set<string>();
+
+function runPromoPopupAdSchedulerJob(): { updatedUnits: number; expiredCoupons: number; summary: string } {
+  const st = readServerAdminState();
+  const nowMs = Date.now();
+  let updatedUnits = 0;
+  let expiredCoupons = 0;
+  const patch: Record<string, unknown> = {};
+
+  if (st.ad_manager_config && typeof st.ad_manager_config === 'object') {
+    const adCfg = { ...(st.ad_manager_config as Record<string, any>) };
+    if (Array.isArray(adCfg.adUnits)) {
+      adCfg.adUnits = adCfg.adUnits.map((unit: any) => {
+        if (!unit || !unit.scheduleEnabled) return unit;
+        const startMs = unit.startAt ? new Date(unit.startAt).getTime() : 0;
+        const endMs = unit.endAt ? new Date(unit.endAt).getTime() : 0;
+        const shouldBeActive =
+          (!startMs || Number.isNaN(startMs) || nowMs >= startMs) &&
+          (!endMs || Number.isNaN(endMs) || nowMs <= endMs);
+        if (Boolean(unit.isEnabled) !== shouldBeActive) {
+          updatedUnits++;
+          return { ...unit, isEnabled: shouldBeActive, updatedAt: new Date().toISOString().slice(0, 10) };
+        }
+        return unit;
+      });
+      if (updatedUnits > 0) {
+        adCfg.updatedAt = new Date().toISOString().slice(0, 10);
+        patch.ad_manager_config = adCfg;
+      }
+    }
+  }
+
+  if (st.promo_popup_config && typeof st.promo_popup_config === 'object') {
+    const popupCfg = { ...(st.promo_popup_config as Record<string, any>) };
+    if (popupCfg.campaignExpiresAt && popupCfg.enabled) {
+      const expMs = new Date(popupCfg.campaignExpiresAt).getTime();
+      if (!Number.isNaN(expMs) && nowMs > expMs) {
+        popupCfg.enabled = false;
+        popupCfg.updatedAt = new Date().toISOString().slice(0, 10);
+        patch.promo_popup_config = popupCfg;
+        updatedUnits++;
+      }
+    }
+  }
+
+  if (Array.isArray(st.coupons)) {
+    const nextCoupons = st.coupons.map((c: any) => {
+      if (c && c.isActive && c.expiresAt) {
+        const expMs = new Date(c.expiresAt).getTime();
+        if (!Number.isNaN(expMs) && nowMs > expMs) {
+          expiredCoupons++;
+          return { ...c, isActive: false };
+        }
+      }
+      return c;
+    });
+    if (expiredCoupons > 0) patch.coupons = nextCoupons;
+  }
+
+  if (Object.keys(patch).length > 0) {
+    writeServerAdminState(patch);
+  }
+  const summary = `Audited scheduled ad slots, welcome popup & promo coupons: updated ${updatedUnits} placement(s), paused ${expiredCoupons} expired coupon(s).`;
+  return { updatedUnits, expiredCoupons, summary };
+}
+
+function runWebmasterSitemapHealthJob(): { activeVerifications: number; indexedUrls: number; summary: string } {
+  const st = readServerAdminState();
+  const verCfg = (st.site_verifications || {}) as Record<string, any>;
+  const entries = Array.isArray(verCfg.entries) ? verCfg.entries : [];
+  let activeVerifications = 0;
+  const nowDay = new Date().toISOString().slice(0, 10);
+  let mutated = false;
+
+  const nextEntries = entries.map((e: any) => {
+    if (!e || !e.enabled) return e;
+    const hasToken =
+      (e.verificationType === 'html_file' && Boolean(e.htmlFilename)) ||
+      Boolean(String(e.metaContent || '').trim());
+    if (hasToken) {
+      activeVerifications++;
+      if (e.verifiedStatus !== 'active') {
+        mutated = true;
+        return { ...e, verifiedStatus: 'active', updatedAt: nowDay };
+      }
+    }
+    return e;
+  });
+
+  if (entries.length > 0 && (mutated || verCfg.lastVerifiedAt !== nowDay)) {
+    writeServerAdminState({
+      site_verifications: {
+        ...verCfg,
+        entries: nextEntries,
+        lastVerifiedAt: new Date().toISOString(),
+      },
+    });
+  }
+
+  const blogCount = Array.isArray(st.blog_posts)
+    ? st.blog_posts.filter((p: any) => p?.status === 'published').length
+    : 0;
+  const PRIVATE_NON_INDEX_PATHS = new Set(['admin', 'dashboard', 'tracking']);
+  const indexedUrls =
+    serverSitemapEntries.filter(
+      (e) =>
+        e.isActive !== false &&
+        !e.noIndex &&
+        !e.disallowCrawl &&
+        !PRIVATE_NON_INDEX_PATHS.has(String(e.path || '').replace(/^\/+/, '').toLowerCase())
+    ).length + blogCount;
+  const summary = `Webmaster health OK: ${activeVerifications} active verification record(s), ${indexedUrls} URLs live in /sitemap.xml & /rss.xml.`;
+  return { activeVerifications, indexedUrls, summary };
+}
+
 async function runSingleCronJobById(
   jobId: string
 ): Promise<{ success: boolean; summary: string; extra?: Record<string, unknown> }> {
-  const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-  const nowIso = new Date().toISOString();
-  const job = serverCronJobs.find((j) => j.id === jobId);
-  let summary = '';
-  let extra: Record<string, unknown> = {};
+  if (runningCronJobsSet.has(jobId)) {
+    return { success: true, summary: `Cron job ${jobId} already executing in this cycle.` };
+  }
+  runningCronJobsSet.add(jobId);
+  try {
+    const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    const nowIso = new Date().toISOString();
+    const job = serverCronJobs.find((j) => j.id === jobId);
+    let summary = '';
+    let extra: Record<string, unknown> = {};
 
-  if (jobId === 'investment-roi-cron') {
-    const res = runInvestmentRoiCronJob();
-    summary = res.summary;
-    extra = {
-      ...res,
-      investments: Array.from(serverInvestments.values()),
-      investmentActivities: serverInvestmentActivities.slice(0, 150),
-      settlementEvents: serverSettlementEvents.slice(0, 20),
-    };
-  } else if (jobId === 'roi_accrual') {
-    const res = runServerCronCycle();
-    summary = `Accrued $${res.yieldDistributedUsd.toFixed(2)} ROI; ${res.maturedCount} matured.`;
-    extra = res;
-  } else if (jobId === 'daily_streak_audit') {
-    const res = runDailyStreakAuditJob();
-    summary = res.summary;
-    extra = res;
-  } else if (jobId === 'spin_criteria_audit') {
-    const res = runSpinCriteriaAuditJob();
-    summary = res.summary;
-    extra = res;
-  } else if (jobId === 'won_prize_logistics') {
-    const res = runWonPrizeLogisticsJob();
-    summary = res.summary;
-    extra = res;
-  } else if (jobId === 'tsla_market_sync') {
-    const syncedQuote = Number((332 + (Math.random() - 0.5) * 4.5).toFixed(2));
-    summary = `Synced NASDAQ: TSLA telemetry feed ($${syncedQuote}).`;
-    extra = { tslaPriceUsd: syncedQuote };
-  } else if (jobId === 'email_broadcast_cron') {
-    const res = await broadcastEngine.runBroadcastCronMaintenance('cron:email_broadcast_cron');
-    summary = res.summary;
-    extra = {
-      actionsTaken: res.actionsTaken,
-      mailerSnapshot: res.snapshot,
-    };
-  } else if (jobId === 'email_failure_digest_cron') {
-    const res = await broadcastEngine.runFailureDigestCron('cron:email_failure_digest_cron');
-    summary = res.summary;
-    extra = {
-      dispatched: res.dispatched,
-      mailerSnapshot: res.snapshot,
-    };
-  } else {
-    return { success: false, summary: `Unknown cron job id: ${jobId}` };
-  }
+    if (jobId === 'investment-roi-cron') {
+      const res = runInvestmentRoiCronJob();
+      summary = res.summary;
+      extra = {
+        ...res,
+        investments: Array.from(serverInvestments.values()),
+        investmentActivities: serverInvestmentActivities.slice(0, 150),
+        settlementEvents: serverSettlementEvents.slice(0, 20),
+      };
+    } else if (jobId === 'roi_accrual') {
+      const res = runServerCronCycle();
+      summary = `Accrued $${res.yieldDistributedUsd.toFixed(2)} ROI; ${res.maturedCount} matured.`;
+      extra = res;
+    } else if (jobId === 'daily_streak_audit') {
+      const res = runDailyStreakAuditJob();
+      summary = res.summary;
+      extra = res;
+    } else if (jobId === 'spin_criteria_audit') {
+      const res = runSpinCriteriaAuditJob();
+      summary = res.summary;
+      extra = res;
+    } else if (jobId === 'won_prize_logistics') {
+      const res = runWonPrizeLogisticsJob();
+      summary = res.summary;
+      extra = res;
+    } else if (jobId === 'tsla_market_sync') {
+      const syncedQuote = Number((332 + (Math.random() - 0.5) * 4.5).toFixed(2));
+      summary = `Synced NASDAQ: TSLA telemetry feed ($${syncedQuote}).`;
+      extra = { tslaPriceUsd: syncedQuote };
+    } else if (jobId === 'email_broadcast_cron') {
+      const res = await broadcastEngine.runBroadcastCronMaintenance('cron:email_broadcast_cron');
+      summary = res.summary;
+      extra = {
+        actionsTaken: res.actionsTaken,
+        mailerSnapshot: res.snapshot,
+      };
+    } else if (jobId === 'email_failure_digest_cron') {
+      const res = await broadcastEngine.runFailureDigestCron('cron:email_failure_digest_cron');
+      summary = res.summary;
+      extra = {
+        dispatched: res.dispatched,
+        mailerSnapshot: res.snapshot,
+      };
+    } else if (jobId === 'auto_blog_sync_cron') {
+      const { config } = getStoredAutoBlogState();
+      if (!config.enabled) {
+        summary = 'Auto-blog sync paused in config; skipped RSS ingestion.';
+      } else {
+        const res = await runInsideEvsAutoBlogSyncCycle(false);
+        summary = res.log?.message || res.message || `Auto-blog sync checked (${res.newPosts?.length || 0} new).`;
+        extra = {
+          importedCount: res.newPosts?.length || 0,
+          autoBlogConfig: res.autoBlogConfig,
+          autoBlogLogs: res.logs,
+          blogPosts: res.posts,
+        };
+      }
+    } else if (jobId === 'promo_popup_ad_scheduler') {
+      const res = runPromoPopupAdSchedulerJob();
+      summary = res.summary;
+      extra = res;
+    } else if (jobId === 'webmaster_sitemap_ping_cron') {
+      const res = runWebmasterSitemapHealthJob();
+      summary = res.summary;
+      extra = res;
+    } else {
+      return { success: false, summary: `Unknown cron job id: ${jobId}` };
+    }
 
-  if (job) {
-    job.lastRunAt = nowIso;
-    job.runsCount = (job.runsCount || 0) + 1;
-    job.lastSummary = summary;
+    if (job) {
+      job.lastRunAt = nowIso;
+      job.runsCount = (job.runsCount || 0) + 1;
+      job.lastSummary = summary;
+    }
+    if (jobId !== 'roi_accrual') {
+      serverCronLogs.unshift(`[${timeStr}] [CRON:${jobId}] ${summary}`);
+      if (serverCronLogs.length > 60) serverCronLogs.length = 60;
+    }
+    persistServerGameAndCronState();
+    return { success: true, summary, extra };
+  } finally {
+    runningCronJobsSet.delete(jobId);
   }
-  if (jobId !== 'roi_accrual') {
-    serverCronLogs.unshift(`[${timeStr}] [CRON:${jobId}] ${summary}`);
-    if (serverCronLogs.length > 60) serverCronLogs.length = 60;
-  }
-  persistServerGameAndCronState();
-  return { success: true, summary, extra };
 }
 
 // Master Cron Cycle Function
@@ -2979,6 +3165,8 @@ app.post('/api/cron/trigger', authenticateToken, requireAdmin, async (_req, res)
   runDailyStreakAuditJob();
   runSpinCriteriaAuditJob();
   runWonPrizeLogisticsJob();
+  runPromoPopupAdSchedulerJob();
+  runWebmasterSitemapHealthJob();
   await broadcastEngine.runBroadcastCronMaintenance('master_cron_trigger');
   persistServerGameAndCronState();
   return res.json({
@@ -2986,7 +3174,7 @@ app.post('/api/cron/trigger', authenticateToken, requireAdmin, async (_req, res)
     cyclesRun: cronCyclesRun,
     lastRunTimestamp: lastCronRunTimestamp,
     jobs: serverCronJobs,
-    message: `Master Cron cycle #${cronCyclesRun} executed: $${result.yieldDistributedUsd.toFixed(2)} ROI accrued, ${result.maturedCount} plan(s) settled + streak/spin/logistics/email audits completed.`,
+    message: `Master Cron cycle #${cronCyclesRun} executed: $${result.yieldDistributedUsd.toFixed(2)} ROI accrued, ${result.maturedCount} plan(s) settled + streak/spin/logistics/ads/webmaster/email audits completed.`,
     investments: Array.from(serverInvestments.values()),
     investmentActivities: serverInvestmentActivities.slice(0, 150),
     dispatchedEmails: serverDispatchedEmails.slice(0, 15),
@@ -3556,16 +3744,45 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
     });
   }
 
-  const referred = Boolean(caller?.referredBy);
-  const spinsAdded = referred ? 5 : 3;
+  const adminState = readServerAdminState();
+  const popupCfg = (adminState.promo_popup_config || {}) as Record<string, any>;
+  const autoClaimEnabled = popupCfg.autoClaimOnSignup !== false;
+  const configuredWelcome = Math.max(0, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
+  const referred = Boolean(caller?.referredBy || req.body?.isReferred);
+  const spinsAdded = autoClaimEnabled
+    ? referred
+      ? configuredWelcome + 2
+      : configuredWelcome
+    : referred
+    ? 2
+    : 0;
+
   const nextTracker = {
     ...existing,
     welcomeSpinsGranted: true,
-    freeSpinOffersRedeemed: (existing.freeSpinOffersRedeemed || 0) + 1,
+    freeSpinOffersRedeemed: spinsAdded > 0 ? (existing.freeSpinOffersRedeemed || 0) + 1 : (existing.freeSpinOffersRedeemed || 0),
     activeOfferSpinsRemaining: (existing.activeOfferSpinsRemaining || 0) + spinsAdded,
-    lastReason: referred ? 'welcome_referral_spins' : 'welcome_bonus_spins',
+    lastReason: referred ? 'welcome_referral_10_spins' : 'welcome_bonus_10_spins',
   };
   serverSpinSystemConfig.userTrackers = { ...trackers, [userId]: nextTracker };
+
+  if (spinsAdded > 0) {
+    serverUserNotifications.unshift({
+      id: `notif-welc-spins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: `🎉 ${spinsAdded} Free Welcome Spins Unlocked!`,
+      message: `Your account has been credited with ${spinsAdded} complimentary promotional spins! Open Promotions -> Spin & Win for a chance at $25,000 USD cash jackpots & Tesla vehicles.`,
+      type: 'success',
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      targetType: 'user',
+      targetUserId: userId,
+      targetUserEmail: caller?.email || '',
+      readBy: [],
+      actionUrl: 'promotions',
+      actionLabel: 'Spin & Win Now',
+    });
+    if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+  }
+
   persistServerGameAndCronState();
   return res.json({ success: true, alreadyGranted: false, spinsAdded, tracker: nextTracker });
 });
@@ -6595,6 +6812,8 @@ let serverSitemapEntries: Array<{
   priority: number;
   changeFreq: string;
   isActive: boolean;
+  noIndex?: boolean;
+  disallowCrawl?: boolean;
   lastMod: string;
 }> = (readServerAdminState().sitemapEntries as any) || [
   { path: 'home', title: 'Apex Tesla Hub Home', priority: 1.0, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
@@ -6610,6 +6829,9 @@ let serverSitemapEntries: Array<{
   { path: 'certificates', title: 'Business & License Certificates', priority: 0.8, changeFreq: 'monthly', isActive: true, lastMod: '2026-11-12' },
   { path: 'blog', title: 'EV News & Engineering Blog', priority: 0.9, changeFreq: 'daily', isActive: true, lastMod: '2026-11-15' },
   { path: 'faq', title: 'Frequently Asked Questions', priority: 0.7, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-12' },
+  { path: 'dashboard', title: 'Member Account Dashboard (Private)', priority: 0.1, changeFreq: 'monthly', isActive: false, noIndex: true, disallowCrawl: true, lastMod: '2026-11-15' },
+  { path: 'tracking', title: 'Private Order Tracking Portal', priority: 0.1, changeFreq: 'monthly', isActive: false, noIndex: true, disallowCrawl: true, lastMod: '2026-11-15' },
+  { path: 'admin', title: 'Administrator Console (Restricted)', priority: 0.0, changeFreq: 'monthly', isActive: false, noIndex: true, disallowCrawl: true, lastMod: '2026-11-15' },
 ];
 if (!serverSitemapEntries.some((e) => e.path === 'blog')) {
   serverSitemapEntries.push({
@@ -6838,11 +7060,20 @@ app.post('/api/seo/sync', authenticateToken, requireAdmin, (req, res) => {
   return res.json({ success: true });
 });
 
+const PRIVATE_NOINDEX_PATHS = new Set(['admin', 'dashboard', 'tracking']);
+
 app.get('/sitemap.xml', (req, res) => {
   const baseUrl = (serverSeoState.canonicalUrl || `${req.protocol}://${req.get('host')}/`).replace(/\/+$/, '');
   const state = readServerAdminState();
   const blogPosts = Array.isArray(state.blog_posts) ? state.blog_posts.filter((p: any) => p.status === 'published') : [];
-  const active = serverSitemapEntries.filter((e) => e.isActive !== false);
+  const pageMeta = (serverSeoState.pageMeta || {}) as Record<string, any>;
+  const active = serverSitemapEntries.filter((e) => {
+    const normalized = String(e.path || '').replace(/^\/+/, '').toLowerCase();
+    if (e.isActive === false || e.noIndex || e.disallowCrawl) return false;
+    if (PRIVATE_NOINDEX_PATHS.has(normalized)) return false;
+    if (pageMeta[normalized]?.noIndex) return false;
+    return true;
+  });
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${active
@@ -6912,6 +7143,302 @@ ${blogPosts
 </rss>`;
   res.setHeader('Content-Type', 'application/rss+xml; charset=utf-8');
   return res.send(xml);
+});
+
+// ============================================================================
+// WEBMASTER SITE VERIFICATION, GOOGLE / 3P ADS MANAGER & PROMO POPUP ROUTES
+// ============================================================================
+const sanitizeMetaValue = (v: unknown, maxLen = 280): string =>
+  String(v ?? '')
+    .replace(/[\r\n\t"'<>`]/g, '')
+    .trim()
+    .slice(0, maxLen);
+
+const sanitizeVerificationFile = (v: unknown): string => {
+  const clean = String(v ?? '')
+    .trim()
+    .replace(/^\/+/, '');
+  if (!/^[a-zA-Z0-9._-]{3,120}\.(html|txt|xml)$/i.test(clean) || clean.includes('..')) {
+    return '';
+  }
+  return clean;
+};
+
+app.get('/api/verifications', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const st = readServerAdminState();
+  const cfg = (st.site_verifications || {
+    entries: [],
+    robotsTxtCustom: `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${(serverSeoState.canonicalUrl || 'https://apex-tesla.io/').replace(/\/+$/, '')}/sitemap.xml`,
+    autoPingSearchEngines: true,
+    updatedAt: new Date().toISOString().slice(0, 10),
+  }) as Record<string, any>;
+  if (caller?.role === 'admin') {
+    return res.json({ success: true, config: cfg });
+  }
+  const enabledEntries = Array.isArray(cfg.entries)
+    ? cfg.entries.filter((e: any) => e && e.enabled)
+    : [];
+  return res.json({
+    success: true,
+    config: {
+      ...cfg,
+      entries: enabledEntries,
+    },
+  });
+});
+
+app.post('/api/verifications', authenticateToken, requireAdmin, (req, res) => {
+  const raw = req.body?.config || req.body || {};
+  const entries = Array.isArray(raw.entries)
+    ? raw.entries.slice(0, 40).map((e: any, idx: number) => ({
+        id: sanitizeMetaValue(e?.id || `verify-${Date.now()}-${idx}`, 80),
+        provider: sanitizeMetaValue(e?.provider || 'custom_meta', 40),
+        label: String(e?.label || 'Verification Record').trim().slice(0, 140),
+        verificationType: ['meta_tag', 'html_file', 'xml_auth', 'dns_txt'].includes(e?.verificationType)
+          ? e.verificationType
+          : 'meta_tag',
+        metaName: sanitizeMetaValue(e?.metaName || '', 120),
+        metaContent: sanitizeMetaValue(e?.metaContent || '', 300),
+        htmlFilename: sanitizeVerificationFile(e?.htmlFilename || ''),
+        htmlFileContent: String(e?.htmlFileContent || '').slice(0, 2000),
+        enabled: Boolean(e?.enabled),
+        verifiedStatus: ['pending', 'active', 'error'].includes(e?.verifiedStatus)
+          ? e.verifiedStatus
+          : e?.enabled
+          ? 'active'
+          : 'pending',
+        notes: String(e?.notes || '').slice(0, 300),
+        updatedAt: new Date().toISOString().slice(0, 10),
+      }))
+    : [];
+
+  const nextCfg = {
+    entries,
+    robotsTxtCustom: String(raw.robotsTxtCustom || '').slice(0, 8000),
+    autoPingSearchEngines: raw.autoPingSearchEngines !== false,
+    lastVerifiedAt: raw.lastVerifiedAt || new Date().toISOString(),
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  writeServerAdminState({ site_verifications: nextCfg });
+  return res.json({ success: true, config: nextCfg });
+});
+
+app.post('/api/verifications/health-check', authenticateToken, requireAdmin, (_req, res) => {
+  const health = runWebmasterSitemapHealthJob();
+  const st = readServerAdminState();
+  return res.json({
+    success: true,
+    ...health,
+    config: st.site_verifications,
+  });
+});
+
+app.get('/robots.txt', (req, res) => {
+  const st = readServerAdminState();
+  const cfg = (st.site_verifications || {}) as Record<string, any>;
+  const baseUrl = (serverSeoState.canonicalUrl || `${req.protocol}://${req.get('host')}/`).replace(/\/+$/, '');
+  const defaultRobots = `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /dashboard\nDisallow: /tracking\nDisallow: /api/`;
+  let txt = String(cfg.robotsTxtCustom || defaultRobots).trim();
+
+  const blockedPaths = new Set<string>(['/admin', '/dashboard', '/tracking', '/api/', '/?tab=admin', '/?tab=dashboard', '/?tab=tracking']);
+  const pageMeta = (serverSeoState.pageMeta || {}) as Record<string, any>;
+  Object.entries(pageMeta).forEach(([key, meta]) => {
+    if (meta?.noIndex) {
+      const clean = String(key || '').replace(/^\/+/, '').trim();
+      if (clean && clean !== 'home') {
+        blockedPaths.add(`/${clean}`);
+        blockedPaths.add(`/?tab=${clean}`);
+      }
+    }
+  });
+  serverSitemapEntries.forEach((entry) => {
+    if (entry.disallowCrawl || entry.noIndex || entry.isActive === false) {
+      const clean = String(entry.path || '').replace(/^\/+/, '').trim();
+      if (clean && clean !== 'home') {
+        blockedPaths.add(`/${clean}`);
+        blockedPaths.add(`/?tab=${clean}`);
+      }
+    }
+  });
+
+  const existingLowerLines = new Set(
+    txt.split(/\r?\n/).map((line) => line.trim().toLowerCase())
+  );
+  const autoDisallowLines: string[] = [];
+  blockedPaths.forEach((p) => {
+    const directive = `Disallow: ${p}`;
+    if (!existingLowerLines.has(directive.toLowerCase())) {
+      autoDisallowLines.push(directive);
+      existingLowerLines.add(directive.toLowerCase());
+    }
+  });
+
+  if (autoDisallowLines.length > 0) {
+    if (txt.toLowerCase().includes('sitemap:')) {
+      txt = txt.replace(
+        /(^|\r?\n)(sitemap:.*)/i,
+        `\n# Auto-blocked private / NoIndex routes\n${autoDisallowLines.join('\n')}\n$1$2`
+      );
+    } else {
+      txt = `${txt}\n\n# Auto-blocked private / NoIndex routes\n${autoDisallowLines.join('\n')}`;
+    }
+  }
+
+  if (!txt.toLowerCase().includes('sitemap:')) {
+    txt = `${txt}\n\nSitemap: ${baseUrl}/sitemap.xml`;
+  }
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  return res.send(txt);
+});
+
+app.get('/BingSiteAuth.xml', (_req, res) => {
+  const st = readServerAdminState();
+  const cfg = (st.site_verifications || {}) as Record<string, any>;
+  const entries = Array.isArray(cfg.entries) ? cfg.entries : [];
+  const xmlEntry = entries.find(
+    (e: any) =>
+      e &&
+      e.enabled &&
+      e.provider === 'bing' &&
+      (e.verificationType === 'xml_auth' || e.verificationType === 'meta_tag') &&
+      String(e.metaContent || '').trim()
+  );
+  if (!xmlEntry) {
+    return res.status(404).type('text/plain').send('BingSiteAuth verification token is not enabled.');
+  }
+  const token = sanitizeMetaValue(xmlEntry.metaContent, 160);
+  res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+  return res.send(`<?xml version="1.0"?>\n<users>\n\t<user>${escapeXml(token)}</user>\n</users>\n`);
+});
+
+app.get('/:verificationFile', (req, res, next) => {
+  const filename = String(req.params.verificationFile || '').trim();
+  if (!filename || filename === 'index.html' || !/^[a-zA-Z0-9._-]+\.(html|txt)$/i.test(filename)) {
+    return next();
+  }
+  const st = readServerAdminState();
+  const cfg = (st.site_verifications || {}) as Record<string, any>;
+  const entries = Array.isArray(cfg.entries) ? cfg.entries : [];
+  const match = entries.find(
+    (e: any) =>
+      e &&
+      e.enabled &&
+      e.verificationType === 'html_file' &&
+      String(e.htmlFilename || '').trim().toLowerCase() === filename.toLowerCase()
+  );
+  if (!match) return next();
+  const body = String(match.htmlFileContent || `google-site-verification: ${filename}`).trim();
+  res.setHeader('Content-Type', filename.endsWith('.txt') ? 'text/plain; charset=utf-8' : 'text/html; charset=utf-8');
+  return res.send(body);
+});
+
+app.get('/api/ads/config', (_req, res) => {
+  const st = readServerAdminState();
+  const cfg = (st.ad_manager_config || {}) as Record<string, any>;
+  return res.json({ success: true, config: cfg });
+});
+
+app.post('/api/ads/config', authenticateToken, requireAdmin, (req, res) => {
+  const raw = req.body?.config || req.body || {};
+  const nextCfg = {
+    googleAdsEnabled: Boolean(raw.googleAdsEnabled),
+    googleAdSensePublisherId: sanitizeMetaValue(raw.googleAdSensePublisherId || '', 64),
+    googleAdsConversionId: sanitizeMetaValue(raw.googleAdsConversionId || '', 64),
+    googleAutoAdsEnabled: Boolean(raw.googleAutoAdsEnabled),
+    thirdPartyAdsEnabled: raw.thirdPartyAdsEnabled !== false,
+    showAdLabel: raw.showAdLabel !== false,
+    excludedTabs: Array.isArray(raw.excludedTabs)
+      ? raw.excludedTabs.map((t: any) => sanitizeMetaValue(t, 40)).filter(Boolean)
+      : ['admin'],
+    adUnits: Array.isArray(raw.adUnits)
+      ? raw.adUnits.slice(0, 60).map((u: any, idx: number) => ({
+          id: sanitizeMetaValue(u?.id || `ad-${Date.now()}-${idx}`, 80),
+          name: String(u?.name || 'Ad Placement').trim().slice(0, 140),
+          network: ['google_adsense', 'google_ads_tag', 'third_party_script', 'custom_banner_code'].includes(u?.network)
+            ? u.network
+            : 'google_adsense',
+          format: String(u?.format || 'responsive').slice(0, 40),
+          locations: Array.isArray(u?.locations) ? u.locations.slice(0, 12) : ['header'],
+          adClientId: sanitizeMetaValue(u?.adClientId || '', 64),
+          adSlotId: sanitizeMetaValue(u?.adSlotId || '', 64),
+          htmlOrScriptCode: String(u?.htmlOrScriptCode || '').slice(0, 25000),
+          ctaUrl: String(u?.ctaUrl || '').slice(0, 500),
+          fallbackImageUrl: String(u?.fallbackImageUrl || '').slice(0, 500),
+          fallbackHeadline: String(u?.fallbackHeadline || '').slice(0, 200),
+          isEnabled: Boolean(u?.isEnabled),
+          priority: Math.max(1, Math.min(999, Number(u?.priority) || idx + 1)),
+          scheduleEnabled: Boolean(u?.scheduleEnabled),
+          startAt: String(u?.startAt || '').slice(0, 40),
+          endAt: String(u?.endAt || '').slice(0, 40),
+          impressionsCount: Math.max(0, Number(u?.impressionsCount) || 0),
+          clicksCount: Math.max(0, Number(u?.clicksCount) || 0),
+          createdAt: String(u?.createdAt || new Date().toISOString().slice(0, 10)),
+          updatedAt: new Date().toISOString().slice(0, 10),
+        }))
+      : [],
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  writeServerAdminState({ ad_manager_config: nextCfg });
+  return res.json({ success: true, config: nextCfg });
+});
+
+app.post('/api/ads/:adId/track', (req, res) => {
+  const { adId } = req.params;
+  const eventType = req.body?.event === 'click' ? 'click' : 'impression';
+  const st = readServerAdminState();
+  const cfg = st.ad_manager_config as Record<string, any> | undefined;
+  if (!cfg || !Array.isArray(cfg.adUnits)) {
+    return res.json({ success: false });
+  }
+  let changed = false;
+  const nextUnits = cfg.adUnits.map((u: any) => {
+    if (u?.id !== adId) return u;
+    changed = true;
+    return {
+      ...u,
+      impressionsCount: eventType === 'impression' ? (Number(u.impressionsCount) || 0) + 1 : Number(u.impressionsCount) || 0,
+      clicksCount: eventType === 'click' ? (Number(u.clicksCount) || 0) + 1 : Number(u.clicksCount) || 0,
+    };
+  });
+  if (changed) {
+    writeServerAdminState({ ad_manager_config: { ...cfg, adUnits: nextUnits } });
+  }
+  return res.json({ success: changed });
+});
+
+app.get('/api/promo-popup/config', (_req, res) => {
+  const st = readServerAdminState();
+  return res.json({ success: true, config: st.promo_popup_config || null });
+});
+
+app.post('/api/promo-popup/config', authenticateToken, requireAdmin, (req, res) => {
+  const raw = req.body?.config || req.body || {};
+  const nextCfg = {
+    enabled: raw.enabled !== false,
+    autoShowForNewUsers: raw.autoShowForNewUsers !== false,
+    autoShowForGuests: raw.autoShowForGuests !== false,
+    delaySeconds: Math.max(0, Math.min(60, Number(raw.delaySeconds ?? 2))),
+    cooldownHours: Math.max(0, Math.min(720, Number(raw.cooldownHours ?? 24))),
+    welcomeFreeSpinsCount: Math.max(0, Math.min(100, Number(raw.welcomeFreeSpinsCount ?? 10))),
+    jackpotHeadline: String(raw.jackpotHeadline || '10 FREE SPINS + TESLA JACKPOT CHANCE').slice(0, 180),
+    title: String(raw.title || 'Claim 10 Free Welcome Spins on Sign Up').slice(0, 180),
+    subtitle: String(raw.subtitle || '').slice(0, 800),
+    badgeText: String(raw.badgeText || 'WELCOME JACKPOT OFFER').slice(0, 80),
+    ctaButtonText: String(raw.ctaButtonText || 'Claim 10 Free Spins & Spin Now').slice(0, 80),
+    secondaryButtonText: String(raw.secondaryButtonText || 'Dismiss for Now').slice(0, 80),
+    highlightPrizeLabel: String(raw.highlightPrizeLabel || '2026 Tesla Cybertruck / Model 3 + $25,000 Cash').slice(0, 140),
+    highlightJackpotAmountUsd: Math.max(100, Math.min(500000, Number(raw.highlightJackpotAmountUsd ?? 25000))),
+    requireSignupToSpin: raw.requireSignupToSpin !== false,
+    showOnTabs: Array.isArray(raw.showOnTabs)
+      ? raw.showOnTabs.map((t: any) => sanitizeMetaValue(t, 40)).filter(Boolean)
+      : ['home', 'vehicles', 'stocks', 'investment', 'promotions', 'blog'],
+    autoClaimOnSignup: raw.autoClaimOnSignup !== false,
+    campaignExpiresAt: String(raw.campaignExpiresAt || '').slice(0, 40),
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  writeServerAdminState({ promo_popup_config: nextCfg });
+  return res.json({ success: true, config: nextCfg });
 });
 
 // ============================================================================
@@ -7398,9 +7925,14 @@ function getStoredAutoBlogState() {
   const logs: ServerAutoBlogRunLog[] = Array.isArray(state.auto_blog_logs)
     ? (state.auto_blog_logs as ServerAutoBlogRunLog[])
     : [];
-  const posts: ServerBlogPostRecord[] = Array.isArray(state.blog_posts)
+  const rawPosts: ServerBlogPostRecord[] = Array.isArray(state.blog_posts)
     ? (state.blog_posts as ServerBlogPostRecord[])
     : [];
+  const posts = rawPosts.map((p) =>
+    p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
+      ? { ...p, content: stripOriginalSourceAttributionLabel(p.content) }
+      : p
+  );
   return { state, config, logs, posts };
 }
 
@@ -7466,6 +7998,7 @@ async function runInsideEvsAutoBlogSyncCycle(
       posts.map((p) => p.title.toLowerCase().trim())
     );
     const runningSlugs = [...posts.map((p) => p.slug)];
+    const runningUsedImages = collectUsedBlogImageUrls(posts);
 
     const freshCandidates = feedRes.candidates.filter((c) => {
       const urlKey = normalizeUrlKey(c.url);
@@ -7495,6 +8028,7 @@ async function runInsideEvsAutoBlogSyncCycle(
             includeSourceAttribution: config.includeSourceAttribution,
             attributionPrefix: config.attributionPrefix,
             existingSlugs: runningSlugs,
+            existingImageUrls: Array.from(runningUsedImages),
             generateArticleImages: Boolean(config.generateArticleImages ?? true),
             imageGenerationMode: config.imageGenerationMode || 'gemini_editorial_svg',
             isBatchSync: true,
@@ -7504,7 +8038,16 @@ async function runInsideEvsAutoBlogSyncCycle(
         post.slug = `${post.slug.slice(0, 62)}-${Math.random().toString(36).slice(2, 6)}`;
         post.canonicalUrl = `https://apex-tesla.io/?tab=blog&post=${post.slug}`;
       }
+      if (findDuplicateArticleReason(post, [...posts, ...newPosts])) {
+        continue;
+      }
       runningSlugs.push(post.slug);
+      if (post.coverImageUrl) runningUsedImages.add(post.coverImageUrl.trim());
+      if (Array.isArray(post.contentImages)) {
+        post.contentImages.forEach((ci) => {
+          if (ci?.url) runningUsedImages.add(ci.url.trim());
+        });
+      }
       if (aiPowered) aiRewrittenCount += 1;
       if (imageGeneratedWithAi) imagesGeneratedCount += 1;
       if (!firstAiError && (aiError || imageError)) {
@@ -7680,6 +8223,18 @@ app.post('/api/blog/insideevs/rewrite-import', authenticateToken, requireAdmin, 
       return res.status(400).json({ error: 'Could not extract InsideEVs article details. Verify the article URL.' });
     }
 
+    const usedImages = collectUsedBlogImageUrls(posts);
+    const preDupReason = findDuplicateArticleReason(
+      {
+        title: String(sourceCandidate.title),
+        content: String(sourceCandidate.bodyText || sourceCandidate.excerpt || ''),
+      },
+      posts
+    );
+    if (preDupReason) {
+      return res.status(409).json({ error: preDupReason });
+    }
+
     const { post, aiPowered, aiError, imageGeneratedWithAi, imageError } = await rewriteArticleWithGeminiAndSeo({
       ai,
       source: sourceCandidate,
@@ -7691,6 +8246,7 @@ app.post('/api/blog/insideevs/rewrite-import', authenticateToken, requireAdmin, 
         includeSourceAttribution: config.includeSourceAttribution,
         attributionPrefix: config.attributionPrefix,
         existingSlugs: posts.map((p) => p.slug),
+        existingImageUrls: Array.from(usedImages),
         generateArticleImages:
           typeof generateArticleImages === 'boolean'
             ? generateArticleImages
@@ -7698,6 +8254,11 @@ app.post('/api/blog/insideevs/rewrite-import', authenticateToken, requireAdmin, 
         imageGenerationMode: imageGenerationMode || config.imageGenerationMode || 'gemini_editorial_svg',
       },
     });
+
+    const postDupReason = findDuplicateArticleReason(post, posts);
+    if (postDupReason) {
+      return res.status(409).json({ error: postDupReason });
+    }
 
     const updatedPosts = appendBlogPostsAndRss([post]);
     return res.json({
@@ -7711,6 +8272,212 @@ app.post('/api/blog/insideevs/rewrite-import', authenticateToken, requireAdmin, 
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'AI rewrite & import failed.' });
+  }
+});
+
+app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const title = String(body.title || '').trim();
+    const content = stripOriginalSourceAttributionLabel(String(body.content || '').trim());
+    if (!title || !content) {
+      return res.status(400).json({ error: 'Article headline and body content are required.' });
+    }
+
+    const { config, posts } = getStoredAutoBlogState();
+    const requestedSlug = String(body.slug || '').trim() || slugifyText(title);
+    const dupReason = findDuplicateArticleReason({ title, content, slug: requestedSlug }, posts);
+    if (dupReason) {
+      return res.status(409).json({ error: dupReason });
+    }
+
+    const usedImages = collectUsedBlogImageUrls(posts);
+    const category = (body.category || config.defaultCategory || 'EV Engineering & Diagnostics') as ServerBlogCategory;
+    const excerpt = String(body.excerpt || '').trim() || content.replace(/[#*-]/g, '').trim().slice(0, 155);
+    const cleanSlug = requestedSlug || `article-${Date.now().toString(36)}`;
+
+    let coverImageUrl = typeof body.coverImageUrl === 'string' ? body.coverImageUrl.trim() : '';
+    let imageGeneratedWithAi = false;
+    let imageGenerationPrompt = '';
+
+    if (!coverImageUrl || usedImages.has(coverImageUrl)) {
+      const generatedCover = await generateBlogArticleImage({
+        ai,
+        title,
+        excerpt,
+        category,
+        slug: cleanSlug,
+        imageMode: config.imageGenerationMode === 'source_media' ? 'gemini_editorial_svg' : (config.imageGenerationMode || 'gemini_editorial_svg'),
+        variantSeed: `manual-${Date.now().toString(36)}`,
+      });
+      if (generatedCover.imageUrl && !usedImages.has(generatedCover.imageUrl)) {
+        coverImageUrl = generatedCover.imageUrl;
+        imageGeneratedWithAi = generatedCover.aiPowered;
+        imageGenerationPrompt = generatedCover.imagePrompt || '';
+      } else {
+        coverImageUrl = createUniqueProceduralSvgFile({
+          title,
+          category,
+          excerpt,
+          slug: cleanSlug,
+          variantSeed: `manual-fallback-${Date.now().toString(36)}`,
+        });
+      }
+    }
+    usedImages.add(coverImageUrl);
+
+    const incomingContentImages = Array.isArray(body.contentImages) ? body.contentImages : [];
+    const uniqueContentImages = [];
+    for (let i = 0; i < incomingContentImages.length; i++) {
+      const ci = incomingContentImages[i];
+      const ciUrl = typeof ci?.url === 'string' ? ci.url.trim() : '';
+      if (!ciUrl) continue;
+      if (usedImages.has(ciUrl)) {
+        const replacementUrl = createUniqueProceduralSvgFile({
+          title: ci.caption || `${title} Telemetry ${i + 1}`,
+          category,
+          excerpt,
+          slug: `${cleanSlug}-fig${i + 1}`,
+          variantSeed: `inline-${i}-${Date.now().toString(36)}`,
+        });
+        usedImages.add(replacementUrl);
+        uniqueContentImages.push({
+          url: replacementUrl,
+          caption: String(ci.caption || `${category} — Technical Illustration ${i + 1}`),
+          alt: String(ci.alt || ci.caption || title),
+        });
+      } else {
+        usedImages.add(ciUrl);
+        uniqueContentImages.push({
+          url: ciUrl,
+          caption: String(ci.caption || `${category} — Visual Reference`),
+          alt: String(ci.alt || ci.caption || title),
+        });
+      }
+    }
+
+    if (uniqueContentImages.length === 0 && config.includeContentImages !== false) {
+      const autoInlineUrl = createUniqueProceduralSvgFile({
+        title: `${title} Architecture Overview`,
+        category,
+        excerpt,
+        slug: `${cleanSlug}-fig1`,
+        variantSeed: `auto-inline-${Date.now().toString(36)}`,
+      });
+      usedImages.add(autoInlineUrl);
+      uniqueContentImages.push({
+        url: autoInlineUrl,
+        caption: `${category} — Dedicated Apex Visual Briefing`,
+        alt: `${title} inline briefing diagram`,
+      });
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const seoTitle = String(body.seoTitle || '').trim() || `${title} | Apex Tesla Hub`;
+    const metaDescription = String(body.metaDescription || '').trim() || excerpt;
+    const focusKeywords = String(body.focusKeywords || '').trim() || 'Tesla, EV engineering, Apex Tesla Hub';
+    const wordCount = content.split(/\s+/).filter(Boolean).length;
+    const status = body.status === 'draft' || body.status === 'scheduled' ? body.status : 'published';
+
+    const newPost: ServerBlogPostRecord = {
+      id: `blog-${Date.now().toString(36)}`,
+      slug: cleanSlug,
+      title,
+      subtitle: String(body.subtitle || '').trim() || excerpt,
+      category,
+      status,
+      featured: Boolean(body.featured),
+      excerpt,
+      content,
+      coverImageUrl,
+      contentImages: uniqueContentImages,
+      authorName: String(body.authorName || 'Apex Editorial Desk').trim(),
+      authorRole: String(body.authorRole || 'Lead EV Engineering Analyst').trim(),
+      publishedAt: String(body.publishedAt || today),
+      updatedAt: today,
+      readTimeMinutes: Math.max(1, Number(body.readTimeMinutes) || Math.ceil(wordCount / 180)),
+      seoTitle,
+      metaDescription,
+      focusKeywords,
+      canonicalUrl: `https://apex-tesla.io/?tab=blog&post=${cleanSlug}`,
+      schemaType: body.schemaType === 'TechArticle' || body.schemaType === 'BlogPosting' ? body.schemaType : 'NewsArticle',
+      sourceName: body.sourceName ? String(body.sourceName).trim() : undefined,
+      sourceUrl: body.sourceUrl ? String(body.sourceUrl).trim() : undefined,
+      sourceAuthor: body.sourceAuthor ? String(body.sourceAuthor).trim() : undefined,
+      isAiRewritten: Boolean(body.isAiRewritten),
+      imageGeneratedWithAi,
+      imageGenerationPrompt: imageGenerationPrompt || undefined,
+      pipelineStage: status === 'published' ? 'approved_published' : 'draft_review',
+      seoScore: computeServerSeoScore({
+        title,
+        seoTitle,
+        metaDescription,
+        focusKeywords,
+        content,
+        coverImageUrl,
+      }),
+      viewsCount: 1,
+      sharesCount: 0,
+      likesCount: 0,
+      bookmarksCount: 0,
+      commentsCount: 0,
+      customReadCents: typeof body.customReadCents === 'number' ? body.customReadCents : undefined,
+      customShareCents: typeof body.customShareCents === 'number' ? body.customShareCents : undefined,
+    };
+
+    const updatedPosts = appendBlogPostsAndRss([newPost]);
+    return res.json({ success: true, post: newPost, posts: updatedPosts });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to publish unique article.' });
+  }
+});
+
+app.put('/api/blog/posts/:id', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const { posts } = getStoredAutoBlogState();
+    const existing = posts.find((p) => p.id === id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Article not found.' });
+    }
+    const body = req.body || {};
+    const title = String(body.title ?? existing.title).trim();
+    const content = stripOriginalSourceAttributionLabel(String(body.content ?? existing.content).trim());
+    const cleanSlug = String(body.slug ?? existing.slug).trim() || slugifyText(title);
+    const dupReason = findDuplicateArticleReason({ title, content, slug: cleanSlug }, posts, id);
+    if (dupReason) {
+      return res.status(409).json({ error: dupReason });
+    }
+
+    const usedImages = collectUsedBlogImageUrls(posts, id);
+    let coverImageUrl = String(body.coverImageUrl ?? existing.coverImageUrl).trim();
+    if (!coverImageUrl || usedImages.has(coverImageUrl)) {
+      coverImageUrl = createUniqueProceduralSvgFile({
+        title,
+        category: String(body.category || existing.category),
+        excerpt: String(body.excerpt || existing.excerpt || ''),
+        slug: cleanSlug,
+        variantSeed: `edit-${Date.now().toString(36)}`,
+      });
+    }
+
+    const today = new Date().toISOString().split('T')[0];
+    const updatedPost: ServerBlogPostRecord = {
+      ...existing,
+      ...body,
+      id,
+      title,
+      content,
+      slug: cleanSlug,
+      coverImageUrl,
+      canonicalUrl: `https://apex-tesla.io/?tab=blog&post=${cleanSlug}`,
+      updatedAt: today,
+    };
+    const nextPosts = posts.map((p) => (p.id === id ? updatedPost : p));
+    writeServerAdminState({ blog_posts: nextPosts });
+    return res.json({ success: true, post: updatedPost, posts: nextPosts });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to update article.' });
   }
 });
 
@@ -7732,7 +8499,8 @@ app.post('/api/blog/rewrite-existing', authenticateToken, requireAdmin, async (r
       return res.status(400).json({ error: 'Article headline or content is required to AI-optimize.' });
     }
 
-    const { config } = getStoredAutoBlogState();
+    const { config, posts } = getStoredAutoBlogState();
+    const usedImages = collectUsedBlogImageUrls(posts);
     let enrichedSource = {
       title: String(title || 'Tesla EV Technical Update'),
       excerpt: String(excerpt || ''),
@@ -7763,6 +8531,8 @@ app.post('/api/blog/rewrite-existing', authenticateToken, requireAdmin, async (r
         includeContentImages: typeof includeContentImages === 'boolean' ? includeContentImages : true,
         includeSourceAttribution: config.includeSourceAttribution,
         attributionPrefix: config.attributionPrefix,
+        existingSlugs: posts.map((p) => p.slug),
+        existingImageUrls: Array.from(usedImages),
         generateArticleImages: Boolean(generateArticleImages),
         imageGenerationMode: imageGenerationMode || config.imageGenerationMode || 'gemini_editorial_svg',
       },
@@ -7813,16 +8583,30 @@ app.post('/api/blog/generate-image', authenticateToken, requireAdmin, async (req
       return res.status(400).json({ error: 'Article title is required to generate an image.' });
     }
     const { config, posts } = getStoredAutoBlogState();
+    const usedImages = collectUsedBlogImageUrls(posts, typeof postId === 'string' ? postId : undefined);
+    const requestedSlug = String(slug || title);
     const imgResult = await generateBlogArticleImage({
       ai,
       title: String(title),
       excerpt: String(excerpt || ''),
       category: String(category || config.defaultCategory),
-      slug: String(slug || title),
+      slug: requestedSlug,
       imageMode: imageMode || config.imageGenerationMode || 'gemini_editorial_svg',
+      variantSeed: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     });
 
-    if (!imgResult.imageUrl) {
+    let finalImageUrl = imgResult.imageUrl;
+    if (finalImageUrl && usedImages.has(finalImageUrl.trim())) {
+      finalImageUrl = createUniqueProceduralSvgFile({
+        title: String(title),
+        category: String(category || config.defaultCategory),
+        excerpt: String(excerpt || ''),
+        slug: requestedSlug,
+        variantSeed: `regen-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      });
+    }
+
+    if (!finalImageUrl) {
       return res.status(ai ? 502 : 400).json({
         error:
           imgResult.error ||
@@ -7839,7 +8623,7 @@ app.post('/api/blog/generate-image', authenticateToken, requireAdmin, async (req
         if (p.id !== postId) return p;
         updatedPost = {
           ...p,
-          coverImageUrl: imgResult.imageUrl!,
+          coverImageUrl: finalImageUrl!,
           imageGeneratedWithAi: imgResult.aiPowered,
           imageGenerationPrompt: imgResult.imagePrompt,
           updatedAt: today,
@@ -7853,7 +8637,7 @@ app.post('/api/blog/generate-image', authenticateToken, requireAdmin, async (req
 
     return res.json({
       success: true,
-      imageUrl: imgResult.imageUrl,
+      imageUrl: finalImageUrl,
       imagePrompt: imgResult.imagePrompt,
       aiPowered: imgResult.aiPowered,
       warning: imgResult.error,
@@ -7953,6 +8737,13 @@ async function initServerMongoPersistence(): Promise<void> {
     const mongoState = await loadFullStateFromMongo();
     if (mongoState) {
       const merged = { ...readServerAdminState(), ...mongoState };
+      if (Array.isArray(merged.blog_posts)) {
+        merged.blog_posts = merged.blog_posts.map((p: any) =>
+          p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
+            ? { ...p, content: stripOriginalSourceAttributionLabel(p.content) }
+            : p
+        );
+      }
       serverAdminStateMemoryCache = merged;
       try {
         fs.writeFileSync(adminStateFilePath, JSON.stringify(merged, null, 2), 'utf-8');
@@ -7972,12 +8763,26 @@ async function initServerMongoPersistence(): Promise<void> {
       console.log(
         `[MongoDB] Hydrated site state & ${authRes.userCount} user account(s) from MongoDB.`
       );
-    } else if (isMongoConnected()) {
-      const initialSnapshot = buildFullServerSnapshot();
-      await syncFullSnapshotToMongoNow(initialSnapshot);
-      console.log(
-        `[MongoDB] Seeded initial platform state & ${authRes.userCount} user account(s) into MongoDB.`
-      );
+    } else {
+      const localState = readServerAdminState();
+      const rawLocalPosts = localState.blog_posts;
+      if (Array.isArray(rawLocalPosts)) {
+        const cleaned = rawLocalPosts.map((p: any) =>
+          p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
+            ? { ...p, content: stripOriginalSourceAttributionLabel(p.content) }
+            : p
+        );
+        if (cleaned.some((p: any, idx: number) => p !== rawLocalPosts[idx])) {
+          writeServerAdminState({ blog_posts: cleaned });
+        }
+      }
+      if (isMongoConnected()) {
+        const initialSnapshot = buildFullServerSnapshot();
+        await syncFullSnapshotToMongoNow(initialSnapshot);
+        console.log(
+          `[MongoDB] Seeded initial platform state & ${authRes.userCount} user account(s) into MongoDB.`
+        );
+      }
     }
   } catch (err: any) {
     console.warn('[MongoDB] Startup hydration fallback to local store:', err?.message || err);

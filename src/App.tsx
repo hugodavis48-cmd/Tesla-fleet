@@ -43,6 +43,8 @@ import { SitemapRssPage } from './components/SitemapRssPage';
 import { CertificatesPage } from './components/CertificatesPage';
 import { WinActivationPolicyModal } from './components/WinActivationPolicyModal';
 import { BlogNewsHub } from './components/BlogNewsHub';
+import { AdSlotBanner } from './components/AdSlotBanner';
+import { WelcomeSpinPromoPopup } from './components/WelcomeSpinPromoPopup';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { isTabEnabled, TAB_DISPLAY_LABELS } from './lib/featureVisibility';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, Lock, Home } from 'lucide-react';
@@ -98,6 +100,7 @@ const MainAppContent: React.FC = () => {
   const [isDepositModalOpen, setIsDepositModalOpen] = useState(false);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [authModalInitialMode, setAuthModalInitialMode] = useState<'login' | 'register'>('login');
   const [isCartModalOpen, setIsCartModalOpen] = useState(false);
   const [isOrderTrackingOpen, setIsOrderTrackingOpen] = useState(false);
   const [trackingInitialQuery, setTrackingInitialQuery] = useState('');
@@ -281,7 +284,10 @@ const MainAppContent: React.FC = () => {
         setActiveTab={setActiveTab}
         onOpenDeposit={openDepositModalGated}
         onOpenWithdraw={openWithdrawModalGated}
-        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onOpenAuth={() => {
+          setAuthModalInitialMode('login');
+          setIsAuthModalOpen(true);
+        }}
         onOpenCart={() => {
           if (!currentUser) {
             setIsAuthModalOpen(true);
@@ -307,6 +313,11 @@ const MainAppContent: React.FC = () => {
             <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
             <span>Scheduled system upgrade window active — existing investments & telemetry remain protected.</span>
           </div>
+        )}
+
+        {/* Global Header Ad Slot (Admin Controlled) */}
+        {activeTab !== 'admin' && (
+          <AdSlotBanner placement="header" currentTab={activeTab} className="pt-4 pb-1" />
         )}
 
         <AnimatePresence mode="wait" initial={false}>
@@ -368,6 +379,8 @@ const MainAppContent: React.FC = () => {
               />
             )}
 
+            <AdSlotBanner placement="home" currentTab="home" />
+
             {/* Promotions Hub: Provably Fair Spin Wheel & Scratch Cards */}
             {featureToggles.enableHomePromotionsSection !== false &&
               featureToggles.enablePromotionsPage !== false && (
@@ -392,14 +405,20 @@ const MainAppContent: React.FC = () => {
 
 
         {activeTab === 'vehicles' && (
-          <TeslaCarSales
-            onOpenDeposit={openDepositModalGated}
-            onOpenAuth={() => setIsAuthModalOpen(true)}
-            onNavigateToDashboard={() => {
-              setActiveTab('dashboard');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-          />
+          <>
+            <AdSlotBanner placement="vehicles" currentTab="vehicles" className="pt-4" />
+            <TeslaCarSales
+              onOpenDeposit={openDepositModalGated}
+              onOpenAuth={() => {
+                setAuthModalInitialMode('login');
+                setIsAuthModalOpen(true);
+              }}
+              onNavigateToDashboard={() => {
+                setActiveTab('dashboard');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+            />
+          </>
         )}
 
         {activeTab === 'services' && (
@@ -428,14 +447,20 @@ const MainAppContent: React.FC = () => {
         )}
 
         {activeTab === 'investment' && (
-          <InvestmentHub
-            onOpenDeposit={openDepositModalGated}
-            onNavigateToDashboard={() => setActiveTab('dashboard')}
-          />
+          <>
+            <AdSlotBanner placement="investments" currentTab="investment" className="pt-4" />
+            <InvestmentHub
+              onOpenDeposit={openDepositModalGated}
+              onNavigateToDashboard={() => setActiveTab('dashboard')}
+            />
+          </>
         )}
 
         {activeTab === 'promotions' && (
-          <PromotionsHub onOpenDeposit={openDepositModalGated} />
+          <>
+            <AdSlotBanner placement="promotions" currentTab="promotions" className="pt-4" />
+            <PromotionsHub onOpenDeposit={openDepositModalGated} />
+          </>
         )}
 
         {activeTab === 'coupons' && (
@@ -571,6 +596,11 @@ const MainAppContent: React.FC = () => {
         </AnimatePresence>
       </main>
 
+      {/* Global Footer Ad Slot (Admin Controlled) */}
+      {activeTab !== 'admin' && (
+        <AdSlotBanner placement="footer" currentTab={activeTab} className="pt-2 pb-6" />
+      )}
+
       {/* Footer */}
       <Footer
         onNavigate={(tab) => {
@@ -587,6 +617,19 @@ const MainAppContent: React.FC = () => {
           onClearInitialPrompt={() => setChatbotPrompt(null)}
         />
       )}
+
+      {/* Automated Promotional Welcome Spins Pop-Up */}
+      <WelcomeSpinPromoPopup
+        activeTab={activeTab}
+        onNavigate={(tab) => {
+          setActiveTab(tab);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+        onOpenRegister={() => {
+          setAuthModalInitialMode('register');
+          setIsAuthModalOpen(true);
+        }}
+      />
 
       {/* Modals */}
       <DepositModal
@@ -605,6 +648,7 @@ const MainAppContent: React.FC = () => {
 
       <AuthModal
         isOpen={isAuthModalOpen}
+        initialMode={authModalInitialMode}
         onClose={() => setIsAuthModalOpen(false)}
         onNavigateToAdmin={() => {
           setIsAuthModalOpen(false);

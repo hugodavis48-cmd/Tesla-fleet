@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
 import { getMemorySessionToken } from '../lib/sessionMemory';
-import { MediaAssetRecord, PageSeoMeta } from '../types';
+import { MediaAssetRecord, PageSeoMeta, SiteVerificationEntry, VerificationMethodType, VerificationProviderId } from '../types';
 import {
   uploadBrandingMediaFile,
   listFirebaseBrandingAssets,
@@ -30,6 +30,9 @@ import {
   Replace,
   Sparkles,
   Lock,
+  ShieldCheck,
+  Copy,
+  Activity,
 } from 'lucide-react';
 
 const BUILTIN_SEO_PAGE_LIST: Array<{ key: string; label: string }> = [
@@ -51,6 +54,9 @@ const BUILTIN_SEO_PAGE_LIST: Array<{ key: string; label: string }> = [
   { key: 'contact', label: 'Contact & Concierge' },
   { key: 'sitemap', label: 'HTML & XML Sitemap' },
   { key: 'rss', label: 'RSS News & XML Feed' },
+  { key: 'dashboard', label: 'User Dashboard (Private)' },
+  { key: 'tracking', label: 'Order Tracking (Private)' },
+  { key: 'admin', label: 'Admin Console (Private)' },
 ];
 
 const formatBytes = (bytes: number): string => {
@@ -60,7 +66,11 @@ const formatBytes = (bytes: number): string => {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 };
 
-export const AdminSeoFaqManager: React.FC = () => {
+export type SeoFaqSubTab = 'seo_branding' | 'webmaster_verify' | 'file_manager' | 'sitemap_rss' | 'faqs';
+
+export const AdminSeoFaqManager: React.FC<{ initialSubTab?: SeoFaqSubTab }> = ({
+  initialSubTab = 'seo_branding',
+}) => {
   const {
     seoSettings,
     updateSeoSettings,
@@ -72,6 +82,12 @@ export const AdminSeoFaqManager: React.FC = () => {
     isSyncingFirestore,
     connectAdminCloudSync,
     syncAllAdminSettingsToFirestore,
+    siteVerifications,
+    updateSiteVerifications,
+    addVerificationEntry,
+    updateVerificationEntry,
+    deleteVerificationEntry,
+    runVerificationHealthCheck,
     sitemapEntries,
     createSitemapEntry,
     updateSitemapEntry,
@@ -87,12 +103,55 @@ export const AdminSeoFaqManager: React.FC = () => {
     showToast,
   } = useApp();
 
-  const [subTab, setSubTab] = useState<'seo_branding' | 'file_manager' | 'sitemap_rss' | 'faqs'>('seo_branding');
+  const [subTab, setSubTab] = useState<SeoFaqSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
+
   const [seoForm, setSeoForm] = useState(seoSettings);
 
   useEffect(() => {
     setSeoForm(seoSettings);
   }, [seoSettings]);
+
+  // Webmaster & Site Verification Form State
+  const [robotsTxtDraft, setRobotsTxtDraft] = useState(siteVerifications.robotsTxtCustom ?? '');
+  const [autoPingDraft, setAutoPingDraft] = useState(Boolean(siteVerifications.autoPingSearchEngines));
+  const [entryEdits, setEntryEdits] = useState<Record<string, SiteVerificationEntry>>({});
+  const [isRunningHealthCheck, setIsRunningHealthCheck] = useState(false);
+  const [lastHealthSummary, setLastHealthSummary] = useState<string | null>(null);
+  const [newVerifyForm, setNewVerifyForm] = useState<{
+    provider: VerificationProviderId;
+    verificationType: VerificationMethodType;
+    label: string;
+    metaName: string;
+    metaContent: string;
+    htmlFilename: string;
+    htmlFileContent: string;
+    notes: string;
+    enabled: boolean;
+  }>({
+    provider: 'google',
+    verificationType: 'meta_tag',
+    label: '',
+    metaName: 'google-site-verification',
+    metaContent: '',
+    htmlFilename: '',
+    htmlFileContent: '',
+    notes: '',
+    enabled: true,
+  });
+
+  useEffect(() => {
+    setRobotsTxtDraft(siteVerifications.robotsTxtCustom ?? '');
+    setAutoPingDraft(Boolean(siteVerifications.autoPingSearchEngines));
+    const mapped: Record<string, SiteVerificationEntry> = {};
+    (siteVerifications.entries || []).forEach((e) => {
+      mapped[e.id] = { ...e };
+    });
+    setEntryEdits(mapped);
+  }, [siteVerifications]);
 
   // All editable pages (built-in + custom CMS pages)
   const selectablePages = useMemo(() => {
@@ -108,15 +167,20 @@ export const AdminSeoFaqManager: React.FC = () => {
 
   const [selectedPageKey, setSelectedPageKey] = useState<string>('home');
   const buildPageSeoDefaults = useCallback(
-    (key: string, label: string): PageSeoMeta => ({
-      pageKey: key,
-      pageLabel: label,
-      metaTitle: key === 'home' ? seoSettings.siteTitle || '' : `${label} | ${seoSettings.siteTitle || ''}`,
-      metaDescription: seoSettings.metaDescription || '',
-      keywords: seoSettings.keywords || '',
-      ogTitle: key === 'home' ? seoSettings.ogTitle || '' : `${label} — ${seoSettings.siteTitle || ''}`,
-      ogImageUrl: seoSettings.ogImageUrl || '',
-    }),
+    (key: string, label: string): PageSeoMeta => {
+      const isPrivateDefault = key === 'admin' || key === 'dashboard' || key === 'tracking';
+      return {
+        pageKey: key,
+        pageLabel: label,
+        metaTitle: key === 'home' ? seoSettings.siteTitle || '' : `${label} | ${seoSettings.siteTitle || ''}`,
+        metaDescription: seoSettings.metaDescription || '',
+        keywords: seoSettings.keywords || '',
+        ogTitle: key === 'home' ? seoSettings.ogTitle || '' : `${label} — ${seoSettings.siteTitle || ''}`,
+        ogImageUrl: seoSettings.ogImageUrl || '',
+        noIndex: isPrivateDefault,
+        noFollow: isPrivateDefault,
+      };
+    },
     [seoSettings]
   );
 
@@ -214,6 +278,8 @@ export const AdminSeoFaqManager: React.FC = () => {
     category: 'Platform',
     priority: 0.8,
     changeFreq: 'weekly' as 'daily' | 'weekly' | 'monthly',
+    noIndex: false,
+    disallowCrawl: false,
   });
 
   // RSS form
@@ -344,10 +410,19 @@ export const AdminSeoFaqManager: React.FC = () => {
     if (!newSitemap.title.trim() || !newSitemap.path.trim()) return;
     createSitemapEntry({
       ...newSitemap,
-      isActive: true,
+      isActive: !newSitemap.noIndex && !newSitemap.disallowCrawl,
       lastMod: new Date().toISOString().split('T')[0],
     });
-    setNewSitemap({ path: '/new-page', title: '', description: '', category: 'Platform', priority: 0.8, changeFreq: 'weekly' });
+    setNewSitemap({
+      path: '/new-section',
+      title: '',
+      description: '',
+      category: 'Platform',
+      priority: 0.8,
+      changeFreq: 'weekly',
+      noIndex: false,
+      disallowCrawl: false,
+    });
   };
 
   const handleAddRss = (e: React.FormEvent) => {
@@ -443,6 +518,11 @@ export const AdminSeoFaqManager: React.FC = () => {
       <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-3">
         {[
           { id: 'seo_branding', label: 'SEO Meta & Per-Page Manager', icon: Globe },
+          {
+            id: 'webmaster_verify',
+            label: `Webmaster Verification (${(siteVerifications.entries || []).filter((e) => e.enabled).length} Active)`,
+            icon: ShieldCheck,
+          },
           { id: 'file_manager', label: `Logo & Favicon File Manager (${mediaAssets.length})`, icon: FolderOpen },
           { id: 'sitemap_rss', label: `Sitemap (${sitemapEntries.length}) & RSS (${rssFeedItems.length})`, icon: Rss },
           { id: 'faqs', label: `FAQs Slider (${faqsList.length})`, icon: HelpCircle },
@@ -453,7 +533,7 @@ export const AdminSeoFaqManager: React.FC = () => {
             <button
               key={tab.id}
               type="button"
-              onClick={() => setSubTab(tab.id as typeof subTab)}
+              onClick={() => setSubTab(tab.id as SeoFaqSubTab)}
               className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
                 active ? 'bg-red-600 text-white shadow-lg shadow-red-950/30' : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
               }`}
@@ -543,6 +623,33 @@ export const AdminSeoFaqManager: React.FC = () => {
                     onChange={(e) => setPageSeoForm({ ...pageSeoForm, keywords: e.target.value })}
                     className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 cursor-pointer">
+                    <div>
+                      <span className="text-white font-bold block">NoIndex Tag</span>
+                      <span className="text-[10px] text-zinc-400">Emit meta noindex &amp; exclude sitemap</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(pageSeoForm.noIndex)}
+                      onChange={(e) => setPageSeoForm({ ...pageSeoForm, noIndex: e.target.checked })}
+                      className="w-4 h-4 accent-amber-500 cursor-pointer"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 cursor-pointer">
+                    <div>
+                      <span className="text-white font-bold block">NoFollow Links</span>
+                      <span className="text-[10px] text-zinc-400">Prevent search link crawling</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(pageSeoForm.noFollow)}
+                      onChange={(e) => setPageSeoForm({ ...pageSeoForm, noFollow: e.target.checked })}
+                      className="w-4 h-4 accent-amber-500 cursor-pointer"
+                    />
+                  </label>
                 </div>
               </div>
 
@@ -701,6 +808,462 @@ export const AdminSeoFaqManager: React.FC = () => {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* TAB 1B: WEBMASTER & SEARCH ENGINE SITE VERIFICATION */}
+      {subTab === 'webmaster_verify' && (
+        <div className="space-y-6 text-xs">
+          {/* Header & Health Check Strip */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+              <div>
+                <h4 className="font-heading font-bold text-base text-white flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  <span>Google Search Console, Bing Webmaster &amp; Site Ownership Verification</span>
+                </h4>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Configure HTML verification meta tags (injected live into document head), Google HTML files, BingSiteAuth.xml, Yandex, Pinterest, Baidu, and crawler robots.txt rules. Saves propagate immediately.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isRunningHealthCheck}
+                  onClick={async () => {
+                    setIsRunningHealthCheck(true);
+                    const res = await runVerificationHealthCheck();
+                    setLastHealthSummary(res.summary);
+                    setIsRunningHealthCheck(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-cyan-300 font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Activity className={`w-3.5 h-3.5 ${isRunningHealthCheck ? 'animate-spin' : ''}`} />
+                  <span>{isRunningHealthCheck ? 'Auditing...' : 'Run Webmaster Health Check'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updatedList = (siteVerifications.entries || []).map((orig) => entryEdits[orig.id] || orig);
+                    await updateSiteVerifications({
+                      entries: updatedList,
+                      robotsTxtCustom: robotsTxtDraft,
+                      autoPingSearchEngines: autoPingDraft,
+                    });
+                  }}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>Save All Verifications Live</span>
+                </button>
+              </div>
+            </div>
+
+            {lastHealthSummary && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono text-[11px]">
+                {lastHealthSummary}
+              </div>
+            )}
+
+            {/* Live Crawler Endpoints */}
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {[
+                { label: 'Robots Policy', path: '/robots.txt' },
+                { label: 'XML Sitemap Index', path: '/sitemap.xml' },
+                { label: 'Bing SiteAuth XML', path: '/BingSiteAuth.xml' },
+                { label: 'RSS News Feed', path: '/rss.xml' },
+              ].map((ep) => (
+                <a
+                  key={ep.path}
+                  href={ep.path}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800 hover:border-cyan-500/40 flex items-center justify-between gap-2 transition"
+                >
+                  <div>
+                    <span className="text-[10px] font-mono text-zinc-400 block">{ep.label}</span>
+                    <span className="text-cyan-400 font-mono font-bold">{ep.path}</span>
+                  </div>
+                  <ExternalLink className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                </a>
+              ))}
+            </div>
+          </div>
+
+          {/* Add New Verification Tool */}
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!newVerifyForm.label.trim()) {
+                showToast('Please enter a label for this verification entry.', 'error');
+                return;
+              }
+              await addVerificationEntry({
+                provider: newVerifyForm.provider,
+                verificationType: newVerifyForm.verificationType,
+                label: newVerifyForm.label.trim(),
+                metaName: newVerifyForm.metaName.trim(),
+                metaContent: newVerifyForm.metaContent.trim(),
+                htmlFilename: newVerifyForm.htmlFilename.trim(),
+                htmlFileContent: newVerifyForm.htmlFileContent.trim(),
+                enabled: newVerifyForm.enabled,
+                verifiedStatus: newVerifyForm.enabled && (newVerifyForm.metaContent.trim() || newVerifyForm.htmlFileContent.trim()) ? 'active' : 'pending',
+                notes: newVerifyForm.notes.trim(),
+              });
+              setNewVerifyForm({
+                provider: 'google',
+                verificationType: 'meta_tag',
+                label: '',
+                metaName: 'google-site-verification',
+                metaContent: '',
+                htmlFilename: '',
+                htmlFileContent: '',
+                notes: '',
+                enabled: true,
+              });
+            }}
+            className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4"
+          >
+            <h5 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+              <Plus className="w-4 h-4 text-red-400" />
+              <span>Add Search Engine / Webmaster Verification Record</span>
+            </h5>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-zinc-400 block mb-1">Webmaster Provider</label>
+                <select
+                  value={newVerifyForm.provider}
+                  onChange={(e) => {
+                    const p = e.target.value as VerificationProviderId;
+                    const defaultMetaName =
+                      p === 'google'
+                        ? 'google-site-verification'
+                        : p === 'bing'
+                        ? 'msvalidate.01'
+                        : p === 'yandex'
+                        ? 'yandex-verification'
+                        : p === 'pinterest'
+                        ? 'p:domain_verify'
+                        : p === 'baidu'
+                        ? 'baidu-site-verification'
+                        : '';
+                    setNewVerifyForm({
+                      ...newVerifyForm,
+                      provider: p,
+                      verificationType: p === 'html_file' ? 'html_file' : 'meta_tag',
+                      metaName: defaultMetaName,
+                    });
+                  }}
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                >
+                  <option value="google">Google Search Console</option>
+                  <option value="bing">Microsoft Bing Webmaster</option>
+                  <option value="yandex">Yandex Webmaster</option>
+                  <option value="pinterest">Pinterest Business</option>
+                  <option value="baidu">Baidu Webmaster</option>
+                  <option value="custom_meta">Custom Meta Tag</option>
+                  <option value="html_file">Custom Verification HTML File</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-zinc-400 block mb-1">Verification Method</label>
+                <select
+                  value={newVerifyForm.verificationType}
+                  onChange={(e) =>
+                    setNewVerifyForm({ ...newVerifyForm, verificationType: e.target.value as VerificationMethodType })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                >
+                  <option value="meta_tag">HTML Meta Tag (&lt;meta&gt;)</option>
+                  <option value="html_file">Root Verification File (.html)</option>
+                  <option value="xml_auth">Bing XML Auth (/BingSiteAuth.xml)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-zinc-400 block mb-1">Display Label*</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Baidu Domain Verification"
+                  value={newVerifyForm.label ?? ''}
+                  onChange={(e) => setNewVerifyForm({ ...newVerifyForm, label: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
+                />
+              </div>
+            </div>
+
+            {newVerifyForm.verificationType === 'html_file' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-zinc-400 block mb-1">Root Filename (e.g. google4f8a92.html)</label>
+                  <input
+                    type="text"
+                    placeholder="google4f8a92abcdef.html"
+                    value={newVerifyForm.htmlFilename ?? ''}
+                    onChange={(e) => setNewVerifyForm({ ...newVerifyForm, htmlFilename: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-cyan-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-400 block mb-1">Exact Verification File Content</label>
+                  <input
+                    type="text"
+                    placeholder="google-site-verification: google4f8a92abcdef.html"
+                    value={newVerifyForm.htmlFileContent ?? ''}
+                    onChange={(e) => setNewVerifyForm({ ...newVerifyForm, htmlFileContent: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-zinc-400 block mb-1">Meta Name Attribute</label>
+                  <input
+                    type="text"
+                    placeholder="google-site-verification"
+                    value={newVerifyForm.metaName ?? ''}
+                    onChange={(e) => setNewVerifyForm({ ...newVerifyForm, metaName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-cyan-300 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-zinc-400 block mb-1">Verification Content Token*</label>
+                  <input
+                    type="text"
+                    placeholder="Paste verification code / hex token..."
+                    value={newVerifyForm.metaContent ?? ''}
+                    onChange={(e) => setNewVerifyForm({ ...newVerifyForm, metaContent: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white font-mono"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={Boolean(newVerifyForm.enabled)}
+                  onChange={(e) => setNewVerifyForm({ ...newVerifyForm, enabled: e.target.checked })}
+                  className="accent-emerald-500"
+                />
+                <span>Activate Verification Tag Immediately Across Site</span>
+              </label>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Verification Entry
+              </button>
+            </div>
+          </form>
+
+          {/* Existing Configured Verification Entries */}
+          <div className="space-y-3">
+            {(siteVerifications.entries || []).map((entry) => {
+              const draft = entryEdits[entry.id] || entry;
+              const isFile = draft.verificationType === 'html_file';
+              const metaTagPreview =
+                !isFile && draft.metaName && draft.metaContent
+                  ? `<meta name="${draft.metaName}" content="${draft.metaContent}" />`
+                  : '';
+
+              return (
+                <div
+                  key={entry.id}
+                  className="p-4 sm:p-5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-heading font-bold text-sm text-white">{draft.label}</span>
+                      <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] font-mono uppercase text-cyan-300">
+                        {draft.provider} · {draft.verificationType}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                          draft.enabled && (draft.metaContent || draft.htmlFileContent)
+                            ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/35'
+                            : 'bg-zinc-800 text-zinc-400'
+                        }`}
+                      >
+                        {draft.enabled && (draft.metaContent || draft.htmlFileContent) ? 'LIVE IN HEAD / SERVER' : draft.enabled ? 'NEEDS TOKEN' : 'PAUSED'}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextEnabled = !draft.enabled;
+                          setEntryEdits((prev) => ({
+                            ...prev,
+                            [entry.id]: { ...draft, enabled: nextEnabled },
+                          }));
+                          void updateVerificationEntry(entry.id, { enabled: nextEnabled });
+                        }}
+                        className={`px-3 py-1.5 rounded-xl border font-bold cursor-pointer ${
+                          draft.enabled
+                            ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                            : 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                        }`}
+                      >
+                        {draft.enabled ? 'Enabled' : 'Disabled'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void updateVerificationEntry(entry.id, {
+                            ...draft,
+                            verifiedStatus:
+                              draft.enabled && (draft.metaContent?.trim() || draft.htmlFileContent?.trim())
+                                ? 'active'
+                                : 'pending',
+                          });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold cursor-pointer"
+                      >
+                        Save
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteVerificationEntry(entry.id)}
+                        className="p-1.5 rounded-xl bg-red-950/50 hover:bg-red-900/60 border border-red-500/30 text-red-400 cursor-pointer"
+                        title="Remove entry"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {isFile ? (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[10px] font-mono text-zinc-400 block mb-1">Filename</label>
+                        <input
+                          type="text"
+                          value={draft.htmlFilename ?? ''}
+                          onChange={(e) =>
+                            setEntryEdits((prev) => ({
+                              ...prev,
+                              [entry.id]: { ...draft, htmlFilename: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-cyan-300 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-mono text-zinc-400 block mb-1">File Content</label>
+                        <input
+                          type="text"
+                          value={draft.htmlFileContent ?? ''}
+                          onChange={(e) =>
+                            setEntryEdits((prev) => ({
+                              ...prev,
+                              [entry.id]: { ...draft, htmlFileContent: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div>
+                        <label className="text-[10px] font-mono text-zinc-400 block mb-1">Meta Name</label>
+                        <input
+                          type="text"
+                          value={draft.metaName ?? ''}
+                          onChange={(e) =>
+                            setEntryEdits((prev) => ({
+                              ...prev,
+                              [entry.id]: { ...draft, metaName: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-cyan-300 font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] font-mono text-zinc-400 block mb-1">Verification Code / Token</label>
+                        <input
+                          type="text"
+                          placeholder="Paste ownership token from webmaster dashboard..."
+                          value={draft.metaContent ?? ''}
+                          onChange={(e) =>
+                            setEntryEdits((prev) => ({
+                              ...prev,
+                              [entry.id]: { ...draft, metaContent: e.target.value },
+                            }))
+                          }
+                          className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-white font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {metaTagPreview && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-zinc-900/70 border border-zinc-800 font-mono text-[11px] text-emerald-300">
+                      <code className="truncate">{metaTagPreview}</code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(metaTagPreview);
+                          showToast('Copied verification meta tag to clipboard.', 'success');
+                        }}
+                        className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 flex items-center gap-1 shrink-0 cursor-pointer"
+                      >
+                        <Copy className="w-3 h-3" /> Copy
+                      </button>
+                    </div>
+                  )}
+                  {draft.notes && <p className="text-[11px] text-zinc-400">{draft.notes}</p>}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* robots.txt & Automated Search Engine Indexing */}
+          <div className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h5 className="font-heading font-bold text-sm text-white">Crawler Access (/robots.txt) &amp; Cron Sitemap Monitor</h5>
+                <p className="text-[11px] text-zinc-400">
+                  Served dynamically at /robots.txt alongside XML sitemaps and audited by the scheduled Webmaster Health Cron job.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-200">
+                <input
+                  type="checkbox"
+                  checked={Boolean(autoPingDraft)}
+                  onChange={(e) => setAutoPingDraft(e.target.checked)}
+                  className="accent-emerald-500"
+                />
+                <span>Auto-Audit Sitemap &amp; Tags via Cron</span>
+              </label>
+            </div>
+            <textarea
+              rows={5}
+              value={robotsTxtDraft ?? ''}
+              onChange={(e) => setRobotsTxtDraft(e.target.value)}
+              className="w-full p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 text-cyan-300 font-mono text-[11px]"
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                onClick={async () => {
+                  await updateSiteVerifications({
+                    robotsTxtCustom: robotsTxtDraft,
+                    autoPingSearchEngines: autoPingDraft,
+                  });
+                }}
+                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Save robots.txt &amp; Crawler Settings</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -982,9 +1545,29 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <option value="weekly">Weekly</option>
                 <option value="monthly">Monthly</option>
               </select>
+              <div className="col-span-2 grid grid-cols-2 gap-2 text-[11px]">
+                <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(newSitemap.noIndex)}
+                    onChange={(e) => setNewSitemap({ ...newSitemap, noIndex: e.target.checked })}
+                    className="accent-amber-500"
+                  />
+                  <span>Apply NoIndex Tag</span>
+                </label>
+                <label className="flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 cursor-pointer text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(newSitemap.disallowCrawl)}
+                    onChange={(e) => setNewSitemap({ ...newSitemap, disallowCrawl: e.target.checked })}
+                    className="accent-rose-500"
+                  />
+                  <span>Disallow in robots.txt</span>
+                </label>
+              </div>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center justify-center gap-1 cursor-pointer"
+                className="col-span-2 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Route
               </button>
@@ -997,16 +1580,56 @@ export const AdminSeoFaqManager: React.FC = () => {
                   className="p-3 rounded-2xl bg-zinc-900/50 border border-zinc-800 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-cyan-400 font-bold">{entry.path}</span>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-cyan-400 font-bold">/{entry.path.replace(/^\/+/, '')}</span>
                       <span className="font-semibold text-white truncate">{entry.title}</span>
+                      {entry.noIndex && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono text-[9px] font-bold">
+                          NOINDEX
+                        </span>
+                      )}
+                      {entry.disallowCrawl && (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-mono text-[9px] font-bold">
+                          DISALLOW
+                        </span>
+                      )}
                     </div>
                     <p className="text-[11px] text-zinc-400 truncate">{entry.description}</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
+                      onClick={() =>
+                        updateSitemapEntry(entry.id, {
+                          noIndex: !entry.noIndex,
+                          isActive: entry.noIndex ? true : false,
+                        })
+                      }
+                      title="Toggle NoIndex meta & sitemap exclusion"
+                      className={`px-2 py-1 rounded-lg border font-mono text-[10px] font-bold cursor-pointer ${
+                        entry.noIndex
+                          ? 'bg-amber-500/20 border-amber-500/40 text-amber-300'
+                          : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {entry.noIndex ? 'NoIndex' : 'Index'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => updateSitemapEntry(entry.id, { disallowCrawl: !entry.disallowCrawl })}
+                      title="Toggle robots.txt Disallow directive"
+                      className={`px-2 py-1 rounded-lg border font-mono text-[10px] font-bold cursor-pointer ${
+                        entry.disallowCrawl
+                          ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                          : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-white'
+                      }`}
+                    >
+                      {entry.disallowCrawl ? 'Blocked' : 'Crawl OK'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => updateSitemapEntry(entry.id, { isActive: !entry.isActive })}
+                      title={entry.isActive ? 'Exclude from sitemap.xml' : 'Include in sitemap.xml'}
                       className={`p-1.5 rounded-lg border cursor-pointer ${
                         entry.isActive
                           ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'

@@ -43,6 +43,8 @@ import {
   Download,
   Coins,
   Share2,
+  Mail,
+  KeyRound,
 } from 'lucide-react';
 import { TeslaVehicle, ServiceBooking, UserKycData, FeaturedStockPlan, EngagementActionType } from '../types';
 import { ReferralHub } from './ReferralHub';
@@ -145,6 +147,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
     engagementActivities,
     getUserEngagementSummary,
     activePlatformSeconds,
+    authSecurityConfig,
+    verifyEmailCode,
+    resendVerificationCode,
+    requestPasswordReset,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
@@ -219,12 +225,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [editLocation, setEditLocation] = useState(currentUser?.location || 'Fremont, CA');
   const [editCenter, setEditCenter] = useState(currentUser?.preferredServiceCenter || 'Apex Fremont Technology Center');
 
-  // Change password state
+  // Change password & email verification state
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [passwordStatus, setPasswordStatus] = useState<string | null>(null);
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [emailVerifyOtp, setEmailVerifyOtp] = useState('');
+  const [isSendingVerifyOtp, setIsSendingVerifyOtp] = useState(false);
+  const [isConfirmingVerifyOtp, setIsConfirmingVerifyOtp] = useState(false);
 
   // KYC Submission state
   const [kycForm, setKycForm] = useState<UserKycData>({
@@ -1774,6 +1783,67 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </div>
 
+            {/* Email Verification & Brute-Force Guard Banner */}
+            <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-sky-400" />
+                  <span className="text-sm font-bold text-white">Email Verification &amp; Brute-Force Guard</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+                      displayUser.emailVerified !== false
+                        ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    }`}
+                  >
+                    {displayUser.emailVerified !== false ? 'VERIFIED' : 'UNVERIFIED'}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-400">
+                  {displayUser.email} • Brute-force shield: {authSecurityConfig.maxPasswordAttempts} max attempts ({authSecurityConfig.lockoutMinutes}m lockout)
+                </p>
+              </div>
+
+              {currentUser && currentUser.emailVerified === false && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={emailVerifyOtp ?? ''}
+                    onChange={(e) => setEmailVerifyOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    placeholder="6-digit OTP"
+                    className="w-32 bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-1.5 text-xs font-mono text-white tracking-widest focus:outline-none focus:border-emerald-500"
+                  />
+                  <button
+                    type="button"
+                    disabled={isConfirmingVerifyOtp || emailVerifyOtp.length !== 6}
+                    onClick={async () => {
+                      setIsConfirmingVerifyOtp(true);
+                      await verifyEmailCode(currentUser.email, emailVerifyOtp);
+                      setIsConfirmingVerifyOtp(false);
+                      setEmailVerifyOtp('');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+                  >
+                    {isConfirmingVerifyOtp ? 'Checking...' : 'Verify Email'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isSendingVerifyOtp}
+                    onClick={async () => {
+                      setIsSendingVerifyOtp(true);
+                      await resendVerificationCode(currentUser.email);
+                      setIsSendingVerifyOtp(false);
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sky-300 text-xs font-semibold cursor-pointer"
+                  >
+                    {isSendingVerifyOtp ? 'Sending...' : 'Email Code'}
+                  </button>
+                </div>
+              )}
+            </div>
+
             {/* Change Password with scrypt */}
             <form onSubmit={handleChangePasswordSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2">
               <div>
@@ -1781,7 +1851,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <input
                   type="password"
                   required
-                  value={currentPassword}
+                  value={currentPassword ?? ''}
                   onChange={(e) => setCurrentPassword(e.target.value)}
                   placeholder="••••••••••••"
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-500"
@@ -1793,7 +1863,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <input
                   type="password"
                   required
-                  value={newPassword}
+                  value={newPassword ?? ''}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-500"
@@ -1805,7 +1875,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <input
                   type="password"
                   required
-                  value={confirmPassword}
+                  value={confirmPassword ?? ''}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm new password"
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-red-500"
@@ -1818,7 +1888,19 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 </div>
               )}
 
-              <div className="md:col-span-3 text-right pt-1">
+              <div className="md:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+                {currentUser && authSecurityConfig.passwordResetEnabled !== false && currentUser.role !== 'admin' ? (
+                  <button
+                    type="button"
+                    onClick={() => void requestPasswordReset(currentUser.email)}
+                    className="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Email 6-Digit Password Reset Code</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
                 <button
                   type="submit"
                   disabled={isChangingPassword}

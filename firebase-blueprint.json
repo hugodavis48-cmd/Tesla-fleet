@@ -285,6 +285,8 @@
         "memberSince": { "type": "string", "minLength": 1, "maxLength": 64 },
         "walletAddress": { "type": "string", "minLength": 0, "maxLength": 128 },
         "twoFactorEnabled": { "type": "boolean" },
+        "emailVerified": { "type": "boolean" },
+        "verificationSource": { "type": "string", "enum": ["email_otp", "google_oauth", "admin_manual", "legacy"] },
         "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -426,7 +428,7 @@
     },
     "/admin_settings/{sectionId}": {
       "schema": { "$ref": "#/entities/AdminSettingSection" },
-      "description": "All admin-saved platform settings slices (currencies, toggles, menus, FAQs, inventory, etc.)."
+      "description": "All admin-saved platform settings slices (currencies, toggles, menus, FAQs, inventory, site_verifications, ad_manager_config, promo_popup_config, etc.)."
     },
     "/media_assets/{assetId}": {
       "schema": { "$ref": "#/entities/MediaAssetRecord" },
