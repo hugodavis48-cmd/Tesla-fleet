@@ -1146,6 +1146,8 @@ export interface CronDispatchedEmail {
   status: 'delivered' | 'queued' | 'failed';
   detail?: string;
   host?: string;
+  channel?: 'users_otp' | 'marketing_continuous';
+  smtpLabel?: string;
 }
 
 export interface WonPrizeItem {

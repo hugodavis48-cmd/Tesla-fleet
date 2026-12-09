@@ -467,8 +467,8 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
 
       {/* Official Yield Certificate Modal */}
       {selectedCertificate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-zinc-950 border-2 border-purple-500/40 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-6 text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-zinc-950 border-2 border-purple-500/40 rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-8 space-y-6 text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
             {/* Header */}
             <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
               <div className="flex items-center gap-2.5">
@@ -568,8 +568,8 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
 
       {/* Early Unstake Confirmation Modal */}
       {confirmEarlyUnstakeId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl shadow-2xl p-6 space-y-5 text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-6 space-y-5 text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center gap-3 text-rose-400">
               <AlertCircle className="w-6 h-6 shrink-0" />
               <h3 className="font-heading font-bold text-lg text-white">Premature Plan Unstake</h3>

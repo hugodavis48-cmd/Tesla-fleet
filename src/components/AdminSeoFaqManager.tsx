@@ -68,8 +68,14 @@ const formatBytes = (bytes: number): string => {
 
 export type SeoFaqSubTab = 'seo_branding' | 'webmaster_verify' | 'file_manager' | 'sitemap_rss' | 'faqs';
 
-export const AdminSeoFaqManager: React.FC<{ initialSubTab?: SeoFaqSubTab }> = ({
+export const AdminSeoFaqManager: React.FC<{
+  initialSubTab?: SeoFaqSubTab;
+  sectionMode?: 'seo_cms' | 'webmaster_only';
+  onNavigateTab?: (tab: string) => void;
+}> = ({
   initialSubTab = 'seo_branding',
+  sectionMode = 'seo_cms',
+  onNavigateTab,
 }) => {
   const {
     seoSettings,
@@ -103,15 +109,24 @@ export const AdminSeoFaqManager: React.FC<{ initialSubTab?: SeoFaqSubTab }> = ({
     showToast,
   } = useApp();
 
-  const [subTab, setSubTab] = useState<SeoFaqSubTab>(initialSubTab);
+  const resolvedInitialSubTab: SeoFaqSubTab =
+    sectionMode === 'webmaster_only'
+      ? 'webmaster_verify'
+      : initialSubTab === 'webmaster_verify'
+      ? 'seo_branding'
+      : initialSubTab;
+
+  const [subTab, setSubTab] = useState<SeoFaqSubTab>(resolvedInitialSubTab);
 
   useEffect(() => {
-    setSubTab(initialSubTab);
-  }, [initialSubTab]);
+    setSubTab(resolvedInitialSubTab);
+  }, [resolvedInitialSubTab]);
 
   const [seoForm, setSeoForm] = useState(seoSettings);
 
   useEffect(() => {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.closest('[data-seo-manager-form="true"]')) return;
     setSeoForm(seoSettings);
   }, [seoSettings]);
 
@@ -144,6 +159,8 @@ export const AdminSeoFaqManager: React.FC<{ initialSubTab?: SeoFaqSubTab }> = ({
   });
 
   useEffect(() => {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.closest('[data-seo-manager-form="true"]')) return;
     setRobotsTxtDraft(siteVerifications.robotsTxtCustom ?? '');
     setAutoPingDraft(Boolean(siteVerifications.autoPingSearchEngines));
     const mapped: Record<string, SiteVerificationEntry> = {};
@@ -456,7 +473,7 @@ export const AdminSeoFaqManager: React.FC<{ initialSubTab?: SeoFaqSubTab }> = ({
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-200">
+    <div data-seo-manager-form="true" className="space-y-6 animate-in fade-in duration-200 min-w-0">
       {/* Firebase Cloud & Firestore Sync Status Strip */}
       <div className="p-4 sm:p-5 rounded-2xl bg-zinc-950 border border-zinc-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
@@ -514,36 +531,73 @@ export const AdminSeoFaqManager: React.FC<{ initialSubTab?: SeoFaqSubTab }> = ({
         </div>
       </div>
 
-      {/* Subtab Bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800 pb-3">
-        {[
-          { id: 'seo_branding', label: 'SEO Meta & Per-Page Manager', icon: Globe },
-          {
-            id: 'webmaster_verify',
-            label: `Webmaster Verification (${(siteVerifications.entries || []).filter((e) => e.enabled).length} Active)`,
-            icon: ShieldCheck,
-          },
-          { id: 'file_manager', label: `Logo & Favicon File Manager (${mediaAssets.length})`, icon: FolderOpen },
-          { id: 'sitemap_rss', label: `Sitemap (${sitemapEntries.length}) & RSS (${rssFeedItems.length})`, icon: Rss },
-          { id: 'faqs', label: `FAQs Slider (${faqsList.length})`, icon: HelpCircle },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
+      {/* Subtab Bar — strictly scoped by sectionMode to prevent duplicate pages */}
+      {sectionMode === 'webmaster_only' ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-red-600/15 border border-red-500/40 text-red-400 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <h3 className="font-heading font-bold text-sm text-white truncate">
+                Webmaster Tools &amp; Search Console Verification
+              </h3>
+              <p className="text-[11px] text-zinc-400">
+                {(siteVerifications.entries || []).filter((e) => e.enabled).length} active verification tags · robots.txt &amp; crawler health check
+              </p>
+            </div>
+          </div>
+          {onNavigateTab && (
             <button
-              key={tab.id}
               type="button"
-              onClick={() => setSubTab(tab.id as SeoFaqSubTab)}
-              className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
-                active ? 'bg-red-600 text-white shadow-lg shadow-red-950/30' : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
-              }`}
+              onClick={() => onNavigateTab('seo_faq_cms')}
+              className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs flex items-center gap-1.5 cursor-pointer transition shrink-0 self-start sm:self-auto"
             >
-              <Icon className="w-4 h-4 shrink-0" />
-              <span>{tab.label}</span>
+              <Globe className="w-3.5 h-3.5 text-cyan-400" />
+              <span>Open SEO, Logo, RSS &amp; FAQs</span>
+              <ExternalLink className="w-3 h-3 text-zinc-400" />
             </button>
-          );
-        })}
-      </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+          <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap pb-1 sm:pb-0 no-scrollbar min-w-0">
+            {[
+              { id: 'seo_branding', label: 'SEO Meta & Per-Page Manager', icon: Globe },
+              { id: 'file_manager', label: `Logo & Favicon File Manager (${mediaAssets.length})`, icon: FolderOpen },
+              { id: 'sitemap_rss', label: `Sitemap (${sitemapEntries.length}) & RSS (${rssFeedItems.length})`, icon: Rss },
+              { id: 'faqs', label: `FAQs Slider (${faqsList.length})`, icon: HelpCircle },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const active = subTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSubTab(tab.id as SeoFaqSubTab)}
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition whitespace-nowrap shrink-0 ${
+                    active ? 'bg-red-600 text-white shadow-lg shadow-red-950/30' : 'bg-zinc-900 text-zinc-400 hover:text-white border border-zinc-800'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('webmaster_verify')}
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 hover:text-white font-bold text-[11px] flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap shrink-0 self-start lg:self-auto"
+              title="Dedicated Webmaster Verification page"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+              <span>Webmaster Tools ({(siteVerifications.entries || []).filter((e) => e.enabled).length}) →</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* TAB 1: GLOBAL & DYNAMIC PER-PAGE SEO MANAGEMENT */}
       {subTab === 'seo_branding' && (

@@ -544,8 +544,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
 
       {/* Legal Modal */}
       {modalContent && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl p-6 space-y-4 text-zinc-200">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 space-y-4 text-zinc-200 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex justify-between items-center border-b border-zinc-800 pb-3">
               <h3 className="font-heading font-bold text-lg text-white">{modalContent.title}</h3>
               <button

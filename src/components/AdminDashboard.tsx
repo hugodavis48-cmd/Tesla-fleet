@@ -76,6 +76,7 @@ import {
   Newspaper,
   Download,
   LayoutGrid,
+  BookOpen,
 } from 'lucide-react';
 import {
   SmtpConfig,
@@ -123,11 +124,11 @@ import { AdminSeoFaqManager } from './AdminSeoFaqManager';
 import { AdminWonPrizesManager } from './AdminWonPrizesManager';
 import { AdminPromoVideosManager } from './AdminPromoVideosManager';
 import { AdminCertificatesManager } from './AdminCertificatesManager';
-import { AdminPerformanceChart } from './AdminPerformanceChart';
 import { AdminEmailMarketingSuite } from './AdminEmailMarketingSuite';
 import { AdminBlogRewardsManager } from './AdminBlogRewardsManager';
 import { AdminAdsManager } from './AdminAdsManager';
 import { AdminPromoPopupManager } from './AdminPromoPopupManager';
+import { AdminReadmePage } from './AdminReadmePage';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -259,7 +260,8 @@ type AdminTab =
   | 'certificates_cms'
   | 'visitors_analytics'
   | 'email_marketing'
-  | 'fleet_ops';
+  | 'fleet_ops'
+  | 'readme_docs';
 
 const ADMIN_PRIVILEGE_CATALOG: {
   id: AdminPrivilege;
@@ -1005,13 +1007,53 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const [smtpChannelsStatus, setSmtpChannelsStatus] = useState<{
+    usersOtpSmtp?: { label?: string; host: string; port: number; hasCredentials: boolean; fromEmail?: string; source?: string };
+    marketingContinuousSmtp?: { label?: string; host: string; port: number; hasCredentials: boolean; fromEmail?: string; source?: string };
+  } | null>(null);
+
+  const fetchSmtpChannelsStatus = async () => {
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok) return;
+    try {
+      const res = await fetch('/api/mailer/channels-status', {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${tok}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.usersOtpSmtp || data?.marketingContinuousSmtp) {
+          setSmtpChannelsStatus({
+            usersOtpSmtp: data.usersOtpSmtp,
+            marketingContinuousSmtp: data.marketingContinuousSmtp,
+          });
+        }
+      }
+    } catch {
+      // non-fatal
+    }
+  };
+
   useEffect(() => {
     if (currentUser?.role !== 'admin') return;
     void fetchMailerFailuresSummary();
+    void fetchSmtpChannelsStatus();
     const timer = setInterval(() => {
       void fetchMailerFailuresSummary();
     }, 20000);
-    return () => clearInterval(timer);
+    const onLiveSync = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ scopes?: string[] }>).detail;
+      const scopes = Array.isArray(detail?.scopes) ? detail.scopes : [];
+      if (scopes.includes('smtp')) {
+        void fetchSmtpChannelsStatus();
+        void fetchMailerFailuresSummary();
+      }
+    };
+    window.addEventListener('apex:live-sync', onLiveSync);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('apex:live-sync', onLiveSync);
+    };
   }, [currentUser?.role, sessionToken, activeAdminTab]);
 
   useEffect(() => {
@@ -1054,7 +1096,7 @@ export const AdminDashboard: React.FC = () => {
 
   const ALL_ADMIN_CATEGORIES: {
     id: AdminTab;
-    requiredPrivilege: AdminPrivilege;
+    requiredPrivilege?: AdminPrivilege;
     label: string;
     shortLabel: string;
     description: string;
@@ -1145,18 +1187,18 @@ export const AdminDashboard: React.FC = () => {
     {
       id: 'promo_popup_cms',
       requiredPrivilege: 'manage_marketing',
-      label: 'Promo Pop-Up (10 Free Spins) & Win Options',
+      label: 'Welcome Promo Pop-Up (10 Free Spins)',
       shortLabel: 'Promo Popup CMS',
-      description: 'Edit 10 free signup spin popup, jackpot messaging, page targeting & live spin wheel slice rewards',
+      description: 'Configure 10 free signup spin popup copy, timing, cooldown & page targeting rules',
       icon: Sparkles,
       badge: `${promoPopupConfig?.welcomeFreeSpinsCount ?? 10} Free Spins`,
     },
     {
       id: 'blog_rewards_cms',
       requiredPrivilege: 'manage_marketing',
-      label: 'Blog CMS & Editorial SEO',
+      label: 'Blog CMS & AI Draft Pipeline',
       shortLabel: 'Blog & SEO CMS',
-      description: 'Toggle blog visibility, write SEO-optimized articles, moderate comments & manage social share links',
+      description: 'Write SEO-optimized articles, approve automated news drafts & moderate comments',
       icon: Newspaper,
       badge: featureToggles.enableBlogPage !== false ? 'Blog ON' : 'Blog OFF',
     },
@@ -1259,10 +1301,18 @@ export const AdminDashboard: React.FC = () => {
       icon: Bot,
       badge: 'Live Telematics',
     },
+    {
+      id: 'readme_docs',
+      label: 'Admin README & Operations Guide',
+      shortLabel: 'Docs / README',
+      description: 'Setup guide, environment variables, two-channel SMTP, deployment, security & troubleshooting',
+      icon: BookOpen,
+      badge: 'README.md',
+    },
   ];
 
-  const ADMIN_CATEGORIES = ALL_ADMIN_CATEGORIES.filter((cat) =>
-    hasAdminPrivilege(cat.requiredPrivilege)
+  const ADMIN_CATEGORIES = ALL_ADMIN_CATEGORIES.filter(
+    (cat) => !cat.requiredPrivilege || hasAdminPrivilege(cat.requiredPrivilege)
   );
 
   useEffect(() => {
@@ -1533,6 +1583,19 @@ export const AdminDashboard: React.FC = () => {
           </button>
           <button
             type="button"
+            onClick={() => setActiveAdminTab('readme_docs')}
+            className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              activeAdminTab === 'readme_docs'
+                ? 'bg-cyan-500 text-black border-cyan-400'
+                : 'bg-cyan-950/40 hover:bg-cyan-900/50 border-cyan-500/40 text-cyan-300'
+            }`}
+            title="Open Admin README, setup, env vars & security documentation"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            <span>Docs</span>
+          </button>
+          <button
+            type="button"
             onClick={logout}
             className="px-3 py-1.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/40 text-rose-300 font-bold flex items-center gap-1.5 transition cursor-pointer"
             title="Lock /admin gateway and sign out"
@@ -1593,7 +1656,7 @@ export const AdminDashboard: React.FC = () => {
 
             {/* Dropdown Menu Popover */}
             {isCategoryDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl p-2 space-y-1 animate-in fade-in slide-in-from-top-2 backdrop-blur-xl">
+              <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-zinc-950 border border-zinc-700 rounded-2xl shadow-2xl p-2 space-y-1 max-h-[70vh] overflow-y-auto overscroll-contain animate-in fade-in slide-in-from-top-2 backdrop-blur-xl">
                 {ADMIN_CATEGORIES.map((cat) => {
                   const isSelected = activeAdminTab === cat.id;
                   const CatIcon = cat.icon;
@@ -1704,9 +1767,6 @@ export const AdminDashboard: React.FC = () => {
           </button>
         </div>
       )}
-
-      {/* Admin-Only Performance Overview Chart (Recharts) */}
-      {currentUser?.role === 'admin' && <AdminPerformanceChart />}
 
       {/* TAB 1: ALL USERS PROFILE & KYC MANAGEMENT (FULL CRUD + FIRESTORE) */}
       {activeAdminTab === 'users_kyc' && (() => {
@@ -1960,11 +2020,50 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
             </div>
+
+            {/* Compact Read-Only Users Management OTP SMTP Routing Status Strip */}
+            <div className="p-3 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+              <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                <Mail className="w-4 h-4 text-cyan-400 shrink-0 mt-0.5 sm:mt-0" />
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-bold text-white">Users Management SMTP Relay:</span>
+                    <span className="font-mono text-[11px] text-cyan-300 truncate">
+                      {smtpChannelsStatus?.usersOtpSmtp
+                        ? `${smtpChannelsStatus.usersOtpSmtp.label || 'Users SMTP'} (${smtpChannelsStatus.usersOtpSmtp.host}:${smtpChannelsStatus.usersOtpSmtp.port})`
+                        : `${smtpConfig.host}:${smtpConfig.port}`}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase border ${
+                        smtpChannelsStatus?.usersOtpSmtp?.hasCredentials
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                      }`}
+                    >
+                      {smtpChannelsStatus?.usersOtpSmtp?.hasCredentials ? 'LIVE USERS RELAY' : 'QUEUED / NEEDS CREDENTIALS'}
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-zinc-400">
+                    All signed-up user functions (6-digit OTPs, password resets, welcomes), newsletters, deposits, withdrawals, ROI maturities, shipment updates, and alerts run on Users Management SMTP.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDesiredEmailSubTab('smtp');
+                  setActiveAdminTab('email_marketing');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-200 font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer self-start sm:self-auto transition"
+              >
+                Configure Users SMTP →
+              </button>
+            </div>
           </div>
 
           {/* Search & Multi-Filter Toolbar */}
           <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between bg-zinc-950 border border-zinc-800 rounded-2xl p-3">
-            <div className="relative flex-1 min-w-[220px]">
+            <div className="relative flex-1 min-w-0 w-full">
               <Search className="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
@@ -2851,9 +2950,20 @@ export const AdminDashboard: React.FC = () => {
                   Real-time audit log of automated emails dispatched by the server.ts Cron Engine via configured SMTP relay (or queued when SMTP is unconfigured) upon plan completion.
                 </p>
               </div>
-              <span className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-300 w-fit">
-                App SMTP: {smtpConfig.host}:{smtpConfig.port}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDesiredEmailSubTab('smtp');
+                  setActiveAdminTab('email_marketing');
+                }}
+                className="text-[10px] font-mono px-2.5 py-1 rounded-full bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 w-fit cursor-pointer transition"
+                title="Managed in Users Management SMTP"
+              >
+                Users Management SMTP:{' '}
+                {smtpChannelsStatus?.usersOtpSmtp?.hasCredentials
+                  ? `${smtpChannelsStatus.usersOtpSmtp.host}:${smtpChannelsStatus.usersOtpSmtp.port}`
+                  : 'Configure Relay →'}
+              </button>
             </div>
 
             {dispatchedCronEmails.length === 0 ? (
@@ -3180,8 +3290,8 @@ export const AdminDashboard: React.FC = () => {
               </p>
             </div>
 
-            {/* Sub-tab pills */}
-            <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-zinc-900 border border-zinc-800">
+            {/* Sub-tab pills (touch-scrollable on mobile) */}
+            <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-zinc-900 border border-zinc-800 overflow-x-auto sm:flex-wrap no-scrollbar max-w-full">
               {[
                 { id: 'pages', label: 'Pages', count: sitePages.length },
                 { id: 'menus', label: 'Nav Menus', count: navigationMenus.length },
@@ -3730,19 +3840,26 @@ export const AdminDashboard: React.FC = () => {
                   <div>
                     <h4 className="font-heading font-bold text-base text-white flex items-center gap-2">
                       <Gift className="w-4 h-4 text-amber-400" />
-                      <span>Promotional Headlines, Announcement Banner & Spin Pricing</span>
+                      <span>Promotions Hub Copy &amp; Scratch Card Cap</span>
                     </h4>
                     <p className="text-xs text-zinc-400">
-                      Edit homepage hero copy, top ticker announcement banner, Spin & Win cost, and Scratch Card promotional headings.
+                      Edit Promotions Hub headline, subtitle, and Scratch Card max jackpot display. Global ticker lives in Global Rules; wheel spin cost lives in Spins CMS.
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
+                      onClick={() => setSiteCmsSubTab('global_settings')}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-zinc-200 font-semibold cursor-pointer"
+                    >
+                      Flash Ticker (Global Rules) →
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setActiveAdminTab('spins_cms')}
                       className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 text-amber-300 font-semibold cursor-pointer"
                     >
-                      Spin Wheel Slices →
+                      Spin Cost &amp; Wheel →
                     </button>
                     <button
                       type="button"
@@ -3765,12 +3882,12 @@ export const AdminDashboard: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Live Flash Announcement Ticker</label>
+                    <label className="text-zinc-300 block mb-1 font-medium">Max Scratch Jackpot Display (USD)</label>
                     <input
-                      type="text"
-                      value={siteSettingsForm.announcementBanner}
-                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, announcementBanner: e.target.value })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-white"
+                      type="number"
+                      value={siteSettingsForm.maxScratchPrizeUsd}
+                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, maxScratchPrizeUsd: Number(e.target.value) })}
+                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-white font-mono"
                     />
                   </div>
                 </div>
@@ -3785,34 +3902,12 @@ export const AdminDashboard: React.FC = () => {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Wheel Spin Cost (USD, $150 Min)</label>
-                    <input
-                      type="number"
-                      min={150}
-                      value={siteSettingsForm.spinCostUsd}
-                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, spinCostUsd: Math.max(150, Number(e.target.value) || 150) })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-white font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Max Scratch Jackpot Display (USD)</label>
-                    <input
-                      type="number"
-                      value={siteSettingsForm.maxScratchPrizeUsd}
-                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, maxScratchPrizeUsd: Number(e.target.value) })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2 text-white font-mono"
-                    />
-                  </div>
-                </div>
-
                 <div className="pt-1">
                   <button
                     type="submit"
                     className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs cursor-pointer"
                   >
-                    Save Promotional Copy & Pricing
+                    Save Promotional Copy &amp; Cap
                   </button>
                 </div>
               </form>
@@ -4275,27 +4370,7 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Wheel Spin Cost (USD)</label>
-                    <input
-                      type="number"
-                      value={siteSettingsForm.spinCostUsd}
-                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, spinCostUsd: Number(e.target.value) })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="text-zinc-300 block mb-1 font-medium">Scratch Card Max Prize Cap (USD)</label>
-                    <input
-                      type="number"
-                      value={siteSettingsForm.maxScratchPrizeUsd}
-                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, maxScratchPrizeUsd: Number(e.target.value) })}
-                      className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
-                    />
-                  </div>
-
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="text-zinc-300 block mb-1 font-medium">Hourly Bay Labor Rate (USD)</label>
                     <input
@@ -4304,6 +4379,32 @@ export const AdminDashboard: React.FC = () => {
                       onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, hourlyBayRateUsd: Number(e.target.value) })}
                       className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                     />
+                  </div>
+                  <div className="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 flex flex-col justify-between gap-2">
+                    <span className="text-[10px] font-mono uppercase text-zinc-400">Dedicated Pricing &amp; Feature Controls</span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveAdminTab('spins_cms')}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 text-amber-300 font-semibold text-[11px] cursor-pointer"
+                      >
+                        Spin Cost (${siteSettingsForm.spinCostUsd}) →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSiteCmsSubTab('promo_content')}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 text-emerald-300 font-semibold text-[11px] cursor-pointer"
+                      >
+                        Scratch Cap (${siteSettingsForm.maxScratchPrizeUsd.toLocaleString()}) →
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveAdminTab('feature_switches')}
+                        className="px-2.5 py-1 rounded-lg bg-zinc-950 border border-zinc-700 text-cyan-300 font-semibold text-[11px] cursor-pointer"
+                      >
+                        Crypto &amp; Feature Toggles →
+                      </button>
+                    </div>
                   </div>
                 </div>
 
@@ -4317,19 +4418,7 @@ export const AdminDashboard: React.FC = () => {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                  <label className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between cursor-pointer">
-                    <div>
-                      <span className="font-bold text-white block">Enable Crypto Deposit Gateways</span>
-                      <span className="text-[10px] text-zinc-400">Accept BTC, USDT, XRP & BNB wallet funding</span>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={siteSettingsForm.enableCryptoDeposits}
-                      onChange={(e) => setSiteSettingsForm({ ...siteSettingsForm, enableCryptoDeposits: e.target.checked })}
-                      className="w-4 h-4 accent-emerald-500"
-                    />
-                  </label>
+                <div className="grid grid-cols-1 gap-3 pt-1">
                   <label className="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-between cursor-pointer">
                     <div>
                       <span className="font-bold text-amber-300 block">Sitewide Maintenance Banner</span>
@@ -6977,8 +7066,8 @@ export const AdminDashboard: React.FC = () => {
 
             {/* Add / Edit Reward Modal */}
             {isAddingReward && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4">
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+                <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-5 sm:p-6 w-full max-w-md space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain">
                   <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
                     <h3 className="font-heading font-black text-white text-base">
                       {editingReward
@@ -10172,8 +10261,8 @@ export const AdminDashboard: React.FC = () => {
 
       {/* Edit Investment Position Modal */}
       {editingInvestment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-6 space-y-4 text-zinc-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 space-y-4 text-zinc-100 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <h3 className="font-heading font-bold text-base text-white">
                 Edit Investment: {editingInvestment.poolTitle || editingInvestment.poolName}
@@ -11208,12 +11297,20 @@ export const AdminDashboard: React.FC = () => {
 
       {/* TAB: SEO, LOGO/FAVICON, SITEMAP, RSS & FAQS CMS */}
       {activeAdminTab === 'seo_faq_cms' && hasAdminPrivilege('manage_site_cms') && (
-        <AdminSeoFaqManager initialSubTab="seo_branding" />
+        <AdminSeoFaqManager
+          initialSubTab="seo_branding"
+          sectionMode="seo_cms"
+          onNavigateTab={(tab) => setActiveAdminTab(tab as any)}
+        />
       )}
 
       {/* TAB: WEBMASTER & SEARCH VERIFICATION TOOLS */}
       {activeAdminTab === 'webmaster_verify' && hasAdminPrivilege('manage_site_cms') && (
-        <AdminSeoFaqManager initialSubTab="webmaster_verify" />
+        <AdminSeoFaqManager
+          initialSubTab="webmaster_verify"
+          sectionMode="webmaster_only"
+          onNavigateTab={(tab) => setActiveAdminTab(tab as any)}
+        />
       )}
 
       {/* TAB: GOOGLE ADS & THIRD-PARTY AD SLOTS */}
@@ -11221,24 +11318,48 @@ export const AdminDashboard: React.FC = () => {
         <AdminAdsManager />
       )}
 
-      {/* TAB: AUTO PROMOTIONAL POP-UP & WIN OPTIONS */}
+      {/* TAB: AUTO PROMOTIONAL POP-UP */}
       {activeAdminTab === 'promo_popup_cms' && hasAdminPrivilege('manage_marketing') && (
-        <AdminPromoPopupManager />
+        <AdminPromoPopupManager onNavigateTab={(tab) => setActiveAdminTab(tab as any)} />
       )}
 
       {/* TAB: BLOG CMS & EDITORIAL SEO */}
       {activeAdminTab === 'blog_rewards_cms' && hasAdminPrivilege('manage_marketing') && (
-        <AdminBlogRewardsManager initialSubTab="posts" sectionMode="blog" />
+        <AdminBlogRewardsManager
+          initialSubTab="posts"
+          sectionMode="blog"
+          onNavigateTab={(tab) => setActiveAdminTab(tab as any)}
+        />
       )}
 
       {/* TAB: ENGAGEMENT REWARDS & TIER THRESHOLDS */}
       {activeAdminTab === 'engagement_rewards' && hasAdminPrivilege('manage_marketing') && (
-        <AdminBlogRewardsManager initialSubTab="rewards" sectionMode="engagement_rewards" />
+        <AdminBlogRewardsManager
+          initialSubTab="rewards"
+          sectionMode="engagement_rewards"
+          onNavigateTab={(tab) => setActiveAdminTab(tab as any)}
+        />
       )}
 
       {/* TAB: BUSINESS & OPERATING LICENSE CERTIFICATES CMS */}
       {activeAdminTab === 'certificates_cms' && hasAdminPrivilege('manage_site_cms') && (
         <AdminCertificatesManager />
+      )}
+
+      {/* TAB: ADMIN README & OPERATIONS DOCUMENTATION */}
+      {activeAdminTab === 'readme_docs' && (
+        <AdminReadmePage
+          onNavigateTab={(tab, emailSubTab) => {
+            if (emailSubTab) {
+              setDesiredEmailSubTab(emailSubTab as any);
+            }
+            setActiveAdminTab(tab as AdminTab);
+          }}
+          smtpChannelsStatus={smtpChannelsStatus}
+          mongoDbStatus={mongoDbStatus}
+          firebaseCloudConnected={firebaseCloudConnected}
+          onShowToast={(msg, type) => showToast(msg, type || 'success')}
+        />
       )}
 
       {/* User Management Modal (Create / Edit User Record -> Firestore `/managed_users`) */}

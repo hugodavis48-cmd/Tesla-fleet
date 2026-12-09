@@ -226,8 +226,8 @@ export const ScratchCardModal: React.FC<ScratchCardModalProps> = ({
   const isCashWin = !isCarWin && !assignedPrize.isTryAgain && assignedPrize.amountUsd > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden text-zinc-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
+      <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
         {/* Header bar */}
         <div className={`px-6 py-4 bg-gradient-to-r ${tier.gradient} flex items-center justify-between text-white`}>
           <div className="flex items-center gap-2">

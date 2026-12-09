@@ -318,7 +318,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
     [sessionToken]
   );
 
-  // Deep-link sync from AdminDashboard failure alert banner
+  // Deep-link sync from AdminDashboard failure alert banner or Users SMTP link
   useEffect(() => {
     if (initialSubTab) {
       setSubTab(initialSubTab);
@@ -466,6 +466,19 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
 
   useEffect(() => {
     void fetchSuiteState(false);
+  }, [fetchSuiteState]);
+
+  // Listen for live SSE sync notifications affecting SMTP or email broadcasts
+  useEffect(() => {
+    const onLiveSync = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ scopes?: string[] }>).detail;
+      const scopes = Array.isArray(detail?.scopes) ? detail.scopes : [];
+      if (scopes.includes('smtp')) {
+        void fetchSuiteState(true);
+      }
+    };
+    window.addEventListener('apex:live-sync', onLiveSync);
+    return () => window.removeEventListener('apex:live-sync', onLiveSync);
   }, [fetchSuiteState]);
 
   // Keep App SMTP editor synced with selected profile when not creating new
@@ -1041,7 +1054,18 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
         showToast(data?.error || 'Could not start broadcast.', 'error');
         return;
       }
-      showToast(`Broadcast "${campaignTitle}" launched across Bulk SMTP pool!`, 'success');
+      const isUsersAudience = [
+        'all_users',
+        'plaid_members',
+        'newsletter_subscribers',
+        'all_registered_and_subscribers',
+      ].includes(campaignAudience);
+      showToast(
+        isUsersAudience
+          ? `Campaign "${campaignTitle}" launched via Users Management SMTP!`
+          : `Broadcast "${campaignTitle}" launched across Bulk Marketing SMTP pool!`,
+        'success'
+      );
     } catch {
       showToast('Failed to start broadcast job.', 'error');
     } finally {
@@ -1377,20 +1401,20 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
               <span>Enterprise Multi-SMTP Broadcast &amp; Lead Engine</span>
             </div>
             <p className="text-xs text-zinc-400 max-w-3xl leading-relaxed">
-              Isolated App Users Management SMTP for platform alerts, multi-relay Bulk Broadcast SMTP pool with per-SMTP send limits, automatic relay rotation, cooldown &amp; condition-gated auto-resume, auto-separated imported leads, and full action trackability.
+              Two-channel SMTP isolation: <strong className="text-cyan-300">Users Management SMTP</strong> runs all signed-up user functions (6-digit email OTP verification, password reset OTP, signup welcomes), newsletters, deposits, withdrawals, ROI maturities, shipment updates &amp; alerts, while the <strong className="text-amber-300">Bulk Marketing Broadcast SMTP Pool</strong> handles external/imported lead rotation campaigns.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-            <div className="px-3 py-2 rounded-2xl bg-zinc-900/90 border border-zinc-800">
-              <span className="text-[10px] text-zinc-500 block">APP USERS SMTP</span>
+            <div className="px-3 py-2 rounded-2xl bg-zinc-900/90 border border-cyan-500/30">
+              <span className="text-[10px] text-cyan-400 block">USERS MGMT SMTP</span>
               <span className="text-emerald-400 font-bold truncate max-w-[160px] block">
                 {activeAppSmtp?.host || smtpEnvSummary?.host || 'Configured'}
               </span>
             </div>
-            <div className="px-3 py-2 rounded-2xl bg-zinc-900/90 border border-zinc-800">
-              <span className="text-[10px] text-zinc-500 block">BULK SMTP POOL</span>
-              <span className="text-amber-400 font-bold tabular-nums">
+            <div className="px-3 py-2 rounded-2xl bg-zinc-900/90 border border-amber-500/30">
+              <span className="text-[10px] text-amber-400 block">BULK MARKETING POOL</span>
+              <span className="text-amber-300 font-bold tabular-nums">
                 {enabledBulkSmtps.length}/{bulkSmtpProfiles.length} Active
               </span>
             </div>
@@ -1437,8 +1461,8 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
           </div>
         </div>
 
-        {/* Sub-Navigation Bar */}
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-zinc-800/80">
+        {/* Sub-Navigation Bar (touch-scrollable on mobile) */}
+        <div className="flex items-center gap-2 pt-2 pb-1 sm:pb-0 sm:flex-wrap overflow-x-auto no-scrollbar border-t border-zinc-800/80">
           {[
             {
               id: 'broadcast' as SuiteSubTab,
@@ -1451,13 +1475,13 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
             },
             {
               id: 'smtp' as SuiteSubTab,
-              label: 'SMTP Architecture (App + Bulk Pool)',
+              label: 'SMTP Channels (OTP + Marketing)',
               icon: Server,
-              badge: `${bulkSmtpProfiles.length} Bulk`,
+              badge: `${bulkSmtpProfiles.length} Pool`,
             },
             {
               id: 'leads' as SuiteSubTab,
-              label: 'Imported Leads (Auto-Separated)',
+              label: 'Imported Leads',
               icon: FileSpreadsheet,
               badge: `${leadStats.nonBroadcasted} / ${leadStats.total}`,
             },
@@ -1494,7 +1518,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                 key={tab.id}
                 type="button"
                 onClick={() => setSubTab(tab.id)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer ${
+                className={`px-3.5 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 ${
                   active
                     ? 'bg-red-600 text-white shadow-lg shadow-red-950/40'
                     : (tab as any).alert
@@ -2342,14 +2366,17 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
           <div className="xl:col-span-5 p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-cyan-500/30 space-y-5 shadow-xl">
             <div className="flex items-start justify-between gap-3 border-b border-zinc-800 pb-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-5 h-5 text-cyan-400" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ShieldCheck className="w-5 h-5 text-cyan-400 shrink-0" />
                   <h4 className="font-heading font-bold text-sm sm:text-base text-white">
-                    App Users Management SMTP
+                    Users Management SMTP
                   </h4>
+                  <span className="px-2 py-0.5 rounded-md bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[9px] font-bold uppercase">
+                    Users, Newsletters &amp; Alerts
+                  </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 leading-relaxed">
-                  Dedicated solely to user registration welcomes, vault deposits, investment maturities, and won-vehicle shipments. Completely isolated from bulk campaigns.
+                  Runs all signed-up user functions (6-digit email OTP verification, password reset OTP, signup welcomes), member &amp; subscriber newsletters, deposits, withdrawals, automated ROI maturities, won-vehicle shipment updates, and system/asset alerts.
                 </p>
               </div>
               <button
@@ -2612,14 +2639,17 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
           <div className="xl:col-span-7 p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-amber-500/30 space-y-5 shadow-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <ArrowRightLeft className="w-5 h-5 text-amber-400" />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ArrowRightLeft className="w-5 h-5 text-amber-400 shrink-0" />
                   <h4 className="font-heading font-bold text-sm sm:text-base text-white">
-                    Bulk Broadcast Multi-SMTP Rotation Pool
+                    Bulk Marketing Broadcast SMTP Pool
                   </h4>
+                  <span className="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-300 font-mono text-[9px] font-bold uppercase">
+                    External Leads &amp; Bulk
+                  </span>
                 </div>
-                <p className="text-[11px] text-zinc-400">
-                  Add multiple SMTP accounts with per-SMTP send limits. Broadcasts automatically rotate across relays when limits trigger and enter cooldown when exhausted.
+                <p className="text-[11px] text-zinc-400 leading-relaxed">
+                  Dedicated to external &amp; imported lead bulk marketing broadcast campaigns with automatic per-relay send limits, round-robin rotation, failover, and cooldown protection — keeping member emails isolated.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -4006,17 +4036,17 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                 <div className="flex items-center gap-2">
                   <Activity className="w-5 h-5 text-emerald-400" />
                   <h4 className="font-heading font-bold text-sm sm:text-base text-white">
-                    App Users Management SMTP Dispatch Log
+                    Unified Two-Channel SMTP Dispatch Log
                   </h4>
                 </div>
                 <p className="text-xs text-zinc-400">
-                  Transactional emails sent via your dedicated App Users SMTP (registrations, deposits, maturities, shipments).
+                  Live audit log tagging every outbound email by isolated channel (<span className="text-cyan-300 font-semibold">Users Mgmt SMTP</span> vs <span className="text-amber-300 font-semibold">Bulk Broadcast Pool</span>).
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => void fetchSuiteState(false)}
-                className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 cursor-pointer shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Refresh</span>
@@ -4025,14 +4055,14 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
 
             {mailerLogs.length === 0 ? (
               <div className="p-6 text-center rounded-2xl bg-zinc-900/60 border border-zinc-800 text-xs text-zinc-400">
-                No transactional dispatches logged in this session yet.
+                No email dispatches logged in this session yet.
               </div>
             ) : (
               <div className="overflow-x-auto rounded-2xl border border-zinc-800 max-h-[340px] overflow-y-auto">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-xs min-w-[640px]">
                   <thead className="bg-zinc-900 text-zinc-400 font-mono text-[10px] uppercase border-b border-zinc-800 sticky top-0">
                     <tr>
-                      <th className="p-3">Type</th>
+                      <th className="p-3">Channel &amp; Type</th>
                       <th className="p-3">Recipient</th>
                       <th className="p-3">Subject &amp; Relay Detail</th>
                       <th className="p-3">Status</th>
@@ -4040,16 +4070,32 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/70 font-mono">
-                    {mailerLogs.slice(0, 50).map((log) => (
+                    {mailerLogs.slice(0, 50).map((log) => {
+                      const isUsersChannel = log.channel !== 'marketing_continuous';
+                      return (
                       <tr key={log.id} className="hover:bg-zinc-900/40">
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] uppercase text-cyan-300 font-bold">
+                        <td className="p-3 space-y-1">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded text-[9px] uppercase font-bold border ${
+                              isUsersChannel
+                                ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                                : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                            }`}
+                          >
+                            {isUsersChannel ? 'USERS MGMT SMTP' : 'BULK BROADCAST'}
+                          </span>
+                          <span className="block px-2 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] uppercase text-zinc-200 font-bold w-fit">
                             {log.type.replace(/_/g, ' ')}
                           </span>
                         </td>
-                        <td className="p-3 text-white">{log.recipient}</td>
+                        <td className="p-3 text-white break-all max-w-[180px]">{log.recipient}</td>
                         <td className="p-3 text-zinc-300">
                           <span className="block truncate max-w-xs">{log.subject}</span>
+                          {(log.smtpLabel || log.host) && (
+                            <span className="text-[10px] text-zinc-400 block truncate max-w-xs">
+                              Relay: {log.smtpLabel ? `${log.smtpLabel} · ` : ''}{log.host || 'default'}
+                            </span>
+                          )}
                           {log.detail && (
                             <span className="text-[10px] text-zinc-500 block truncate max-w-xs">
                               {log.detail}
@@ -4069,11 +4115,12 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                             {log.status}
                           </span>
                         </td>
-                        <td className="p-3 text-right text-zinc-400 text-[10px]">
+                        <td className="p-3 text-right text-zinc-400 text-[10px] whitespace-nowrap">
                           {new Date(log.dispatchedAt).toLocaleString()}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

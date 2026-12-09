@@ -13,6 +13,7 @@ import {
   buildBulkCampaignHtml,
   sendAdminFailureNotificationEmail,
   sendStrictSmtpEmail,
+  setRuntimeMarketingSmtpConfig,
   setRuntimeSmtpConfig,
 } from './mailer.ts';
 import { stripControlChars } from './security.ts';
@@ -227,6 +228,17 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 }
 
+const USERS_MANAGEMENT_AUDIENCES = new Set([
+  'all_users',
+  'plaid_members',
+  'newsletter_subscribers',
+  'all_registered_and_subscribers',
+]);
+
+function isUsersManagementAudience(audience?: string): boolean {
+  return USERS_MANAGEMENT_AUDIENCES.has(String(audience || '').trim().toLowerCase());
+}
+
 function hasLiveSmtpCreds(profile: {
   host?: string;
   username?: string;
@@ -308,6 +320,7 @@ export class BroadcastEngine {
   constructor(callbacks: BroadcastEngineHostCallbacks) {
     this.callbacks = callbacks;
     this.syncActiveAppSmtpToMailer();
+    this.syncActiveMarketingSmtpToMailer();
     this.ensureTicker();
   }
 
@@ -325,6 +338,7 @@ export class BroadcastEngine {
       this.appSmtpProfiles[0];
     if (active) {
       setRuntimeSmtpConfig({
+        label: active.label || 'Users Management & OTP SMTP',
         host: active.host,
         port: active.port,
         secure: active.secure,
@@ -334,6 +348,36 @@ export class BroadcastEngine {
         fromEmail: active.fromEmail,
         replyTo: active.replyTo || active.fromEmail,
       });
+    }
+  }
+
+  getPrimaryEnabledBulkSmtpProfile(): BulkSmtpProfile | null {
+    const enabled = this.bulkSmtpProfiles
+      .filter((p) => p.enabled)
+      .sort((a, b) => (a.priority || 99) - (b.priority || 99));
+    if (enabled.length === 0) return this.bulkSmtpProfiles[0] || null;
+    const withCreds = enabled.find(
+      (p) => Boolean(p.host?.trim() && p.username?.trim() && p.password?.trim() && !p.password.includes('•••'))
+    );
+    return withCreds || enabled[0];
+  }
+
+  private syncActiveMarketingSmtpToMailer() {
+    const primary = this.getPrimaryEnabledBulkSmtpProfile();
+    if (primary && primary.enabled) {
+      setRuntimeMarketingSmtpConfig({
+        label: primary.label || 'Marketing & Continuous SMTP',
+        host: primary.host,
+        port: primary.port,
+        secure: primary.secure,
+        username: primary.username,
+        password: primary.password || '',
+        fromName: primary.fromName,
+        fromEmail: primary.fromEmail,
+        replyTo: primary.replyTo || primary.fromEmail,
+      });
+    } else {
+      setRuntimeMarketingSmtpConfig(null);
     }
   }
 
@@ -578,6 +622,7 @@ export class BroadcastEngine {
     }
 
     this.syncActiveAppSmtpToMailer();
+    this.syncActiveMarketingSmtpToMailer();
   }
 
   private rollDailyCountersIfNeeded() {
@@ -613,6 +658,21 @@ export class BroadcastEngine {
     }
     if (!job.subject.trim() || !job.bodyContent.trim()) {
       unmet.push('Campaign subject and body content are required.');
+    }
+
+    if (isUsersManagementAudience(job.targetAudience)) {
+      const appProfile = this.getRawAppSmtpProfile();
+      if (this.broadcastSettings.requireLiveSmtpCredentials && (!appProfile || !hasLiveSmtpCreds(appProfile))) {
+        unmet.push(
+          'Live SMTP Credentials mode is required, but the active Users Management SMTP lacks host/username/password.'
+        );
+      }
+      return {
+        canRun: unmet.length === 0,
+        unmetConditions: unmet,
+        eligibleNow: [],
+        poolHasDailyCapacity: true,
+      };
     }
 
     const enabledProfiles = [...this.bulkSmtpProfiles]
@@ -931,6 +991,21 @@ export class BroadcastEngine {
       if (!this.broadcastSettings.autoResumeEnabled) return;
       const evalRes = this.evaluateConditions(job);
       if (evalRes.canRun) {
+        if (isUsersManagementAudience(job.targetAudience)) {
+          const appProfile = this.getRawAppSmtpProfile();
+          job.status = 'running';
+          job.unmetConditions = [];
+          job.activeSmtpId = appProfile?.id || 'users-mgmt-smtp';
+          job.activeSmtpLabel = appProfile?.label || 'Users Management SMTP';
+          job.updatedAt = new Date().toISOString();
+          this.addActionLog(
+            'auto_resumed',
+            `Required conditions satisfied! Auto-resumed user/newsletter dispatch via Users Management SMTP "${job.activeSmtpLabel}".`,
+            { smtpId: job.activeSmtpId, smtpLabel: job.activeSmtpLabel }
+          );
+          this.persist(true);
+          return;
+        }
         const nextSmtp = this.pickNextEligibleSmtp(evalRes.eligibleNow, job.activeSmtpId);
         job.status = 'running';
         job.unmetConditions = [];
@@ -969,6 +1044,133 @@ export class BroadcastEngine {
     }
 
     this.rollDailyCountersIfNeeded();
+
+    if (isUsersManagementAudience(job.targetAudience)) {
+      const appProfile = this.getRawAppSmtpProfile();
+      if (this.broadcastSettings.requireLiveSmtpCredentials && (!appProfile || !hasLiveSmtpCreds(appProfile))) {
+        job.status = 'paused_conditions';
+        job.unmetConditions = [
+          'Live SMTP Credentials mode is required, but the active Users Management SMTP lacks host/username/password.',
+        ];
+        job.activeSmtpId = null;
+        job.activeSmtpLabel = null;
+        job.updatedAt = new Date().toISOString();
+        this.addActionLog(
+          'conditions_blocked',
+          `User/newsletter dispatch paused: ${job.unmetConditions.join(' | ')}`
+        );
+        this.persist(true);
+        return;
+      }
+
+      const appSmtpId = appProfile?.id || 'users-mgmt-smtp';
+      const appSmtpLabel = appProfile?.label || 'Users Management SMTP';
+      job.activeSmtpId = appSmtpId;
+      job.activeSmtpLabel = appSmtpLabel;
+
+      const targetEmail = job.pendingQueue.shift()!;
+      job.remainingCount = job.pendingQueue.length;
+
+      const html = buildBulkCampaignHtml(job.campaignTitle, job.bodyContent);
+      const result = await sendStrictSmtpEmail({
+        smtpProfile: appProfile || { label: appSmtpLabel },
+        to: targetEmail,
+        subject: job.subject,
+        text: job.bodyContent,
+        html,
+        campaignId: job.id,
+        allowSimulatedQueue: !this.broadcastSettings.requireLiveSmtpCredentials,
+        channel: 'users_otp',
+      });
+
+      const nowIso = new Date().toISOString();
+      if (result.ok) {
+        job.sentCount += 1;
+        job.completedEmails.unshift(targetEmail);
+        if (job.completedEmails.length > 1000) {
+          job.completedEmails.length = 1000;
+        }
+        job.updatedAt = nowIso;
+        this.addActionLog(
+          'email_sent',
+          `Dispatched to ${targetEmail} via Users Management SMTP "${appSmtpLabel}" (${job.targetAudience}).`,
+          {
+            smtpId: appSmtpId,
+            smtpLabel: appSmtpLabel,
+            recipientEmail: targetEmail,
+          }
+        );
+      } else {
+        const errorCode = result.errorCode || 'SMTP_SEND_ERR';
+        const errorMessage = result.error || 'SMTP delivery failed';
+        const troubleshooting = buildFailureTroubleshooting(errorCode, errorMessage);
+
+        job.failedCount += 1;
+        job.failedEmails.unshift({
+          email: targetEmail,
+          error: errorMessage,
+          smtpLabel: appSmtpLabel,
+          at: nowIso,
+        });
+        if (job.failedEmails.length > 500) {
+          job.failedEmails.length = 500;
+        }
+        job.updatedAt = nowIso;
+
+        const report: FailedBroadcastReport = {
+          id: `fail-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          timestamp: nowIso,
+          campaignId: job.id,
+          campaignTitle: job.campaignTitle,
+          recipientEmail: targetEmail,
+          smtpId: appSmtpId,
+          smtpLabel: appSmtpLabel,
+          smtpHost: appProfile?.host || result.host || 'unconfigured',
+          errorCode,
+          errorMessage,
+          troubleshooting,
+          adminNotified: false,
+          adminNotifiedAt: null,
+          adminNotifiedEmail: null,
+          resolved: false,
+          resolvedAt: null,
+          resolutionNote: null,
+        };
+        this.failedBroadcastReports.unshift(report);
+        if (this.failedBroadcastReports.length > 500) {
+          this.failedBroadcastReports.length = 500;
+        }
+
+        this.addActionLog(
+          'email_failed',
+          `Failed ${targetEmail} via Users Management SMTP "${appSmtpLabel}" (${errorCode}): ${errorMessage}`,
+          {
+            smtpId: appSmtpId,
+            smtpLabel: appSmtpLabel,
+            recipientEmail: targetEmail,
+          }
+        );
+
+        const nowMs = Date.now();
+        if (nowMs - this.lastInAppAlertAt >= 20000) {
+          this.lastInAppAlertAt = nowMs;
+          this.callbacks.onAdminFailureAlert?.({
+            title: `Users SMTP Delivery Failure (${errorCode})`,
+            message: `Failed sending "${job.campaignTitle}" to ${targetEmail} via ${appSmtpLabel}: ${errorMessage}`,
+            recipientEmail: targetEmail,
+          });
+        }
+      }
+
+      if (job.pendingQueue.length === 0) {
+        this.finalizeCompletedJob();
+        return;
+      }
+
+      this.nextStepAllowedAt = Date.now() + Math.max(100, this.broadcastSettings.delayBetweenEmailsMs);
+      this.persist(false);
+      return;
+    }
 
     let activeSmtp = this.bulkSmtpProfiles.find((p) => p.id === job.activeSmtpId) || null;
     const isSmtpEligible = (p: BulkSmtpProfile | null): p is BulkSmtpProfile => {
@@ -1523,6 +1725,7 @@ export class BroadcastEngine {
       this.bulkSmtpProfiles.push(next);
     }
 
+    this.syncActiveMarketingSmtpToMailer();
     this.tryAutoResumeIfConditionsMet(actor, `Bulk SMTP "${next.label}" saved/updated.`);
     this.persist(true);
     return this.getSnapshotForAdmin();
@@ -1542,6 +1745,7 @@ export class BroadcastEngine {
         smtpLabel: target.label,
       });
     }
+    this.syncActiveMarketingSmtpToMailer();
     this.persist(true);
     return this.getSnapshotForAdmin();
   }
@@ -1906,9 +2110,10 @@ export class BroadcastEngine {
     };
 
     this.broadcastJob = job;
+    const isUsersAudience = isUsersManagementAudience(job.targetAudience);
     const evalRes = this.evaluateConditions(job);
     if (!evalRes.canRun) {
-      if (evalRes.poolHasDailyCapacity && evalRes.eligibleNow.length === 0) {
+      if (!isUsersAudience && evalRes.poolHasDailyCapacity && evalRes.eligibleNow.length === 0) {
         this.triggerPoolCooldown(
           'Bulk SMTP cycle limits already reached — entering cooldown before restarting from 1st SMTP.',
           actor
@@ -1923,6 +2128,23 @@ export class BroadcastEngine {
         );
         this.persist(true);
       }
+      return { started: true, snapshot: this.getSnapshotForAdmin() };
+    }
+
+    if (isUsersAudience) {
+      const appProfile = this.getRawAppSmtpProfile();
+      const appSmtpId = appProfile?.id || 'users-mgmt-smtp';
+      const appSmtpLabel = appProfile?.label || 'Users Management SMTP';
+      job.activeSmtpId = appSmtpId;
+      job.activeSmtpLabel = appSmtpLabel;
+      this.nextStepAllowedAt = 0;
+
+      this.addActionLog(
+        'job_started',
+        `Started user/newsletter campaign "${title}" for ${queue.length} recipient(s) via Users Management SMTP "${appSmtpLabel}" (audience: ${job.targetAudience}).`,
+        { actor, smtpId: appSmtpId, smtpLabel: appSmtpLabel }
+      );
+      this.persist(true);
       return { started: true, snapshot: this.getSnapshotForAdmin() };
     }
 
@@ -1991,6 +2213,43 @@ export class BroadcastEngine {
       job.cooldownRemainingSec = 0;
       job.roundNumber = (job.roundNumber || 1) + 1;
       restartedFromFirst = true;
+    }
+
+    if (isUsersManagementAudience(job.targetAudience)) {
+      const appEval = this.evaluateConditions(job);
+      if (!appEval.canRun) {
+        job.status = 'paused_conditions';
+        job.unmetConditions = appEval.unmetConditions;
+        job.updatedAt = new Date().toISOString();
+        this.addActionLog(
+          'conditions_blocked',
+          `Resume blocked — unmet conditions: ${appEval.unmetConditions.join(' | ')}`,
+          { actor }
+        );
+        this.persist(true);
+        return {
+          resumed: false,
+          error: appEval.unmetConditions.join(' '),
+          snapshot: this.getSnapshotForAdmin(),
+        };
+      }
+      const appProfile = this.getRawAppSmtpProfile();
+      job.status = 'running';
+      job.unmetConditions = [];
+      job.cooldownReason = null;
+      job.cooldownUntil = null;
+      job.cooldownRemainingSec = 0;
+      job.activeSmtpId = appProfile?.id || 'users-mgmt-smtp';
+      job.activeSmtpLabel = appProfile?.label || 'Users Management SMTP';
+      job.updatedAt = new Date().toISOString();
+      this.nextStepAllowedAt = 0;
+      this.addActionLog(
+        'manual_resumed',
+        `User/newsletter campaign resumed by ${actor} via Users Management SMTP "${job.activeSmtpLabel}" (${job.pendingQueue.length} remaining).`,
+        { actor, smtpId: job.activeSmtpId, smtpLabel: job.activeSmtpLabel }
+      );
+      this.persist(true);
+      return { resumed: true, snapshot: this.getSnapshotForAdmin() };
     }
 
     const evalRes = this.evaluateConditions(job);
@@ -2073,6 +2332,14 @@ export class BroadcastEngine {
     message: string;
     snapshot: ReturnType<BroadcastEngine['getSnapshotForAdmin']>;
   } {
+    if (isUsersManagementAudience(this.broadcastJob.targetAudience)) {
+      return {
+        rotated: false,
+        message:
+          'Active campaign targets signed-up users/newsletters and runs on the Users Management SMTP. Switch active App SMTP in SMTP Config to change relays.',
+        snapshot: this.getSnapshotForAdmin(),
+      };
+    }
     const evalRes = this.evaluateConditions(this.broadcastJob);
     const others = evalRes.eligibleNow.filter((p) => p.id !== this.broadcastJob.activeSmtpId);
     const nextSmtp = others[0] || null;
@@ -2618,6 +2885,20 @@ export class BroadcastEngine {
     if (!this.broadcastSettings.autoResumeEnabled) return;
     const evalRes = this.evaluateConditions(job);
     if (evalRes.canRun) {
+      if (isUsersManagementAudience(job.targetAudience)) {
+        const appProfile = this.getRawAppSmtpProfile();
+        job.status = 'running';
+        job.unmetConditions = [];
+        job.activeSmtpId = appProfile?.id || 'users-mgmt-smtp';
+        job.activeSmtpLabel = appProfile?.label || 'Users Management SMTP';
+        job.updatedAt = new Date().toISOString();
+        this.addActionLog(
+          'auto_resumed',
+          `${reasonDetail} Required conditions now met — auto-resumed on Users Management SMTP "${job.activeSmtpLabel}".`,
+          { actor, smtpId: job.activeSmtpId, smtpLabel: job.activeSmtpLabel }
+        );
+        return;
+      }
       const nextSmtp = this.pickNextEligibleSmtp(evalRes.eligibleNow, job.activeSmtpId);
       job.status = 'running';
       job.unmetConditions = [];

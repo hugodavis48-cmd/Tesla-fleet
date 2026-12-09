@@ -934,8 +934,8 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
 
       {/* Staking Action Modal */}
       {activePoolToStake && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl shadow-2xl overflow-hidden text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="p-6 bg-gradient-to-r from-emerald-950/70 via-zinc-900 to-zinc-950 border-b border-zinc-800 flex items-center justify-between">
               <div>
                 <span className="text-[10px] uppercase font-mono text-emerald-400 font-bold tracking-wider">

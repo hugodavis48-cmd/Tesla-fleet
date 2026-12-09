@@ -609,8 +609,8 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit, onN
 
       {/* MODAL: INVEST IN FEATURED FAST-ROI PLAN */}
       {selectedPlanForInvest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-lg bg-zinc-950 border border-red-500/40 rounded-3xl shadow-2xl overflow-hidden text-zinc-100 p-6 sm:p-8 space-y-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-zinc-950 border border-red-500/40 rounded-2xl sm:rounded-3xl shadow-2xl overflow-hidden text-zinc-100 p-5 sm:p-8 space-y-6 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-4">
               <div className="flex items-center gap-3">
                 <div className="p-2.5 rounded-xl bg-red-600/20 text-red-400 border border-red-500/30">
@@ -692,8 +692,8 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit, onN
 
       {/* MODAL: SELL / LIQUIDATE SPOT SHARES */}
       {isSellModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl shadow-2xl p-6 sm:p-8 space-y-5 text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200 overflow-y-auto">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl shadow-2xl p-5 sm:p-8 space-y-5 text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <h3 className="font-heading font-black text-lg text-white">Liquidate TSLA Spot Shares</h3>
               <button onClick={() => setIsSellModalOpen(false)} className="text-zinc-400 hover:text-white">✕</button>

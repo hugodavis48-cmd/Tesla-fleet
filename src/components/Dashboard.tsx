@@ -2594,8 +2594,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Modal for Subscribing to Featured Fast-ROI Stock Plan */}
       {selectedPlanForInvest && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-5 text-zinc-100 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 space-y-5 text-zinc-100 shadow-2xl animate-in zoom-in-95 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-5 h-5 text-emerald-400" />
@@ -2724,8 +2724,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Avatar Selector / Editor Modal */}
       {showAvatarModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-5 text-zinc-100 shadow-2xl animate-in zoom-in-95">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 space-y-5 text-zinc-100 shadow-2xl animate-in zoom-in-95 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <Camera className="w-5 h-5 text-red-500" />
@@ -2848,8 +2848,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Edit Bio Details Modal */}
       {showEditProfileModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-4 text-zinc-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 space-y-4 text-zinc-100 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <Edit3 className="w-5 h-5 text-red-500" />
@@ -2946,8 +2946,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Invoice / Work Order Modal */}
       {showInvoiceModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-3xl p-6 sm:p-8 space-y-5 text-zinc-100 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-lg bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-8 space-y-5 text-zinc-100 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-red-500" />
@@ -3029,8 +3029,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Add Vehicle Modal */}
       {showAddVehicleModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-3xl p-6 space-y-4 text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 space-y-4 text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <h3 className="font-heading font-bold text-lg text-white">Add Tesla Vehicle to Garage</h3>
             <form onSubmit={handleCreateVehicle} className="space-y-3 text-xs">
               <div>
@@ -3104,8 +3104,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* Security PIN Modal */}
       {showPinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-          <div className="relative w-full max-w-sm bg-zinc-950 border border-zinc-800 rounded-3xl p-6 space-y-4 text-zinc-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md overflow-y-auto">
+          <div className="relative w-full max-w-sm bg-zinc-950 border border-zinc-800 rounded-2xl sm:rounded-3xl p-5 sm:p-6 space-y-4 text-zinc-100 max-h-[92dvh] overflow-y-auto overscroll-contain">
             <h3 className="font-heading font-bold text-lg text-white">Set 4-Digit Security PIN</h3>
             <p className="text-xs text-zinc-400">Used to authorize cryptocurrency withdrawals and high-value orders.</p>
             <form onSubmit={handleSavePin} className="space-y-4">

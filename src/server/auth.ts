@@ -183,6 +183,13 @@ export function registerWelcomeReferralHook(hook: WelcomeReferralHook) {
   welcomeReferralHook = hook;
 }
 
+type AuthStateChangeHook = () => void;
+let authStateChangeHook: AuthStateChangeHook | null = null;
+
+export function registerAuthStateChangeHook(hook: AuthStateChangeHook) {
+  authStateChangeHook = hook;
+}
+
 // ============================================================================
 // BRUTE-FORCE & MULTIPLE PASSWORD ATTEMPT PROTECTION
 // ============================================================================
@@ -306,6 +313,11 @@ function persistAuthStore() {
     fs.writeFileSync(AUTH_STORE_FILE, JSON.stringify(payload, null, 2), 'utf-8');
   } catch {
     // non-fatal on read-only fs
+  }
+  try {
+    authStateChangeHook?.();
+  } catch {
+    // non-fatal live sync hook error
   }
 }
 
@@ -873,8 +885,9 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
     persistAuthStore();
     void upsertUserInMongo(newUser);
 
-    // Send 6-digit verification email
+    // Send 6-digit verification email strictly via Users Management & OTP Verification SMTP
     let verificationMailStatus: string = 'queued';
+    let verificationMailHost = '';
     try {
       const otpMailRes = await sendEmailVerificationCodeEmail({
         email: newUser.email,
@@ -883,6 +896,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
         ttlMinutes,
       });
       verificationMailStatus = otpMailRes.status;
+      verificationMailHost = otpMailRes.host;
     } catch (otpMailErr) {
       console.warn('[Signup OTP Mailer] Failed to dispatch verification code:', otpMailErr);
     }
@@ -896,7 +910,12 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
         verificationRequiredEmail: newUser.email,
         verificationCodeTtlMinutes: ttlMinutes,
         emailNotificationStatus: verificationMailStatus,
-        message: `Account created! Enter the 6-digit verification code sent to ${newUser.email} to activate your dashboard.`,
+        smtpChannel: 'users_otp',
+        smtpHost: verificationMailHost,
+        message:
+          verificationMailStatus === 'delivered'
+            ? `Account created! Enter the 6-digit verification code sent to ${newUser.email} via Users Management SMTP to activate your dashboard.`
+            : `Account created! Verification OTP for ${newUser.email} is queued (configure Users Management SMTP credentials in Admin → Email & SMTP for live delivery).`,
       });
     }
 
@@ -1144,7 +1163,12 @@ authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, r
     return res.json({
       success: true,
       emailNotificationStatus: mailRes.status,
-      message: `A new 6-digit verification code has been emailed to ${user.email}.`,
+      smtpChannel: 'users_otp',
+      smtpHost: mailRes.host,
+      message:
+        mailRes.status === 'delivered'
+          ? `A new 6-digit verification code has been emailed to ${user.email} via Users Management SMTP.`
+          : `A new 6-digit verification code for ${user.email} was queued (configure live Users Management SMTP in Admin → Email & SMTP).`,
     });
   } catch (err) {
     console.error('Error resending verification code:', err);
@@ -1507,6 +1531,7 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
         code: 'EMAIL_VERIFICATION_REQUIRED',
         requiresEmailVerification: true,
         verificationRequiredEmail: user.email,
+        smtpChannel: 'users_otp',
       });
     }
 

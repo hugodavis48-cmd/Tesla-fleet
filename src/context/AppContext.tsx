@@ -3465,6 +3465,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [seoSettings, sitemapEntries, rssFeedItems, currentUser?.role]);
 
+  const applyLoadedSectionsRef = useRef<((sections: Record<string, any>) => void) | null>(null);
+  const liveSyncVersionRef = useRef<number>(0);
+
+  const notifyLocalLiveSyncChannel = useCallback((scopes: string[]) => {
+    try {
+      if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+        const ch = new BroadcastChannel('apex_tesla_live_sync_v1');
+        ch.postMessage({ scopes, ts: Date.now() });
+        ch.close();
+      }
+    } catch {
+      // ignore unsupported BroadcastChannel
+    }
+  }, []);
+
   // Monitor Firebase Auth state & hydrate remote Firestore + server state on boot
   useEffect(() => {
     const applyLoadedSections = (sections: Record<string, any>) => {
@@ -3747,10 +3762,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               return Array.from(merged.values());
             });
           }
+          if (typeof data?.version === 'number') {
+            liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.version);
+          }
+          applyLoadedSectionsRef.current = applyLoadedSections;
           applyLoadedSections(st);
         }
       } catch {
-        // ignore server state error
+        applyLoadedSectionsRef.current = applyLoadedSections;
       }
 
       try {
@@ -4257,6 +4276,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       })
       .catch(() => {});
+
+    const wdrEndpoint = currentUser.role === 'admin' ? '/api/withdrawals/requests' : '/api/withdrawals/requests/mine';
+    fetch(wdrEndpoint, { credentials: 'include', headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.requests)) {
+          setWithdrawalRequests(data.requests);
+        }
+      })
+      .catch(() => {});
   }, [currentUser?.id, currentUser?.role, getAuthHeaders, applyServerWallet]);
 
   const [sessionToken, setSessionToken] = useState<string | null>(() => {
@@ -4467,71 +4496,353 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [depositRequests, currentUser?.id, currentUser?.email, transactions, applyServerWallet, showToast]);
 
-  // Live polling & Firestore onSnapshot sync for pending deposits, wallet balance, and notifications
+  // Real-time Live Sync Engine: SSE push + BroadcastChannel + focus/visibility + lightweight version fallback
   useEffect(() => {
-    if (!currentUser?.id) return;
+    let pendingScopes = new Set<string>();
+    let debounceTimer: number | null = null;
+    let isDisposed = false;
 
-    const pollUpdates = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    const refreshScopesNow = (scopesInput: string[]) => {
+      if (isDisposed) return;
+      const scopeSet = new Set(scopesInput);
+      const isAll = scopeSet.has('all');
       const tok = getMemorySessionToken() || sessionToken;
-      if (!tok) return;
-      const headers = { Authorization: `Bearer ${tok}` };
-      const reqEndpoint =
-        currentUser.role === 'admin' ? '/api/deposits/requests' : '/api/deposits/requests/mine';
+      const headers: Record<string, string> = tok ? { Authorization: `Bearer ${tok}` } : {};
+      const uid = currentUser?.id;
+      const isAdmin = currentUser?.role === 'admin';
 
-      fetch(reqEndpoint, { credentials: 'include', headers })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (Array.isArray(data?.requests)) {
-            setDepositRequests(data.requests);
-          }
-        })
-        .catch(() => {});
+      // Broadcast custom DOM event so mounted panels (e.g., SMTP status / Email Suite) refresh immediately
+      try {
+        window.dispatchEvent(new CustomEvent('apex:live-sync', { detail: { scopes: Array.from(scopeSet) } }));
+      } catch {
+        // ignore
+      }
 
-      fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}`, { headers })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data?.wallet && typeof data.wallet.usd === 'number') {
-            applyServerWallet(data.wallet, currentUser.id);
-          }
-        })
-        .catch(() => {});
+      // 1. Public & CMS site state (works for guests, users, and admins)
+      if (isAll || scopeSet.has('site_state') || scopeSet.has('blog') || scopeSet.has('engagement')) {
+        fetch('/api/admin/state', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (isDisposed || !data?.state) return;
+            if (typeof data.version === 'number') {
+              liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.version);
+            }
+            const st = data.state;
+            const prevHydrating = isHydratingRemoteRef.current;
+            isHydratingRemoteRef.current = true;
+            try {
+              if (st.seoSettings) {
+                setSeoSettings((prev) => ({
+                  ...prev,
+                  ...st.seoSettings,
+                  pageMeta: { ...(prev.pageMeta || {}), ...(st.seoSettings.pageMeta || {}) },
+                }));
+              }
+              if (Array.isArray(st.sitemapEntries) && st.sitemapEntries.length > 0) {
+                setSitemapEntries(mergeDefaultSitemap(st.sitemapEntries));
+              }
+              if (Array.isArray(st.rssFeedItems) && st.rssFeedItems.length > 0) {
+                setRssFeedItems(st.rssFeedItems);
+              }
+              if (isAdmin && Array.isArray(st.newsletterSubscribers) && st.newsletterSubscribers.length > 0) {
+                setNewsletterSubscribers((prev) => {
+                  const merged = new Map<string, NewsletterSubscriber>();
+                  prev.forEach((s) => merged.set(s.email.toLowerCase(), s));
+                  (st.newsletterSubscribers as NewsletterSubscriber[]).forEach((s) =>
+                    merged.set(s.email.toLowerCase(), s)
+                  );
+                  return Array.from(merged.values());
+                });
+              }
+              applyLoadedSectionsRef.current?.(st);
+            } finally {
+              window.setTimeout(() => {
+                isHydratingRemoteRef.current = prevHydrating;
+              }, 120);
+            }
+          })
+          .catch(() => {});
+      }
 
-      fetch('/api/notifications', { headers })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (Array.isArray(data?.notifications) && data.notifications.length > 0) {
-            setAdminNotifications((prev) => {
-              const byId = new Map<string, AdminNotificationMessage>();
-              prev.forEach((n) => byId.set(n.id, n));
-              (data.notifications as AdminNotificationMessage[]).forEach((sn) => {
-                const existing = byId.get(sn.id);
-                if (existing) {
-                  byId.set(sn.id, {
-                    ...sn,
-                    readBy: Array.from(new Set([...(existing.readBy || []), ...(sn.readBy || [])])),
-                    dismissedBy: Array.from(
-                      new Set([...(existing.dismissedBy || []), ...(sn.dismissedBy || [])])
-                    ),
-                  });
-                } else {
-                  byId.set(sn.id, sn);
-                }
+      // 2. Public investment activity feed
+      if (isAll || scopeSet.has('investments')) {
+        fetch('/api/investments/activities', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data?.activities)) {
+              setInvestmentActivities(data.activities);
+            }
+          })
+          .catch(() => {});
+      }
+
+      if (!uid || !tok) return;
+
+      // 3. Authenticated deposits sync
+      if (isAll || scopeSet.has('deposits')) {
+        const depEndpoint = isAdmin ? '/api/deposits/requests' : '/api/deposits/requests/mine';
+        fetch(depEndpoint, { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data?.requests)) {
+              setDepositRequests(data.requests);
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 4. Authenticated withdrawals sync
+      if (isAll || scopeSet.has('withdrawals')) {
+        const wdrEndpoint = isAdmin ? '/api/withdrawals/requests' : '/api/withdrawals/requests/mine';
+        fetch(wdrEndpoint, { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data?.requests)) {
+              setWithdrawalRequests(data.requests);
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 5. Authenticated wallet balance sync
+      if (
+        isAll ||
+        scopeSet.has('wallet') ||
+        scopeSet.has('deposits') ||
+        scopeSet.has('withdrawals') ||
+        scopeSet.has('wins') ||
+        scopeSet.has('investments') ||
+        scopeSet.has('engagement')
+      ) {
+        fetch(`/api/wallet/${encodeURIComponent(uid)}`, { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (isDisposed) return;
+            if (data?.wallet && typeof data.wallet.usd === 'number') {
+              applyServerWallet(data.wallet, uid);
+            }
+            if (typeof data?.activeOfferSpinsRemaining === 'number') {
+              setAvailableSpins(Math.max(0, Number(data.activeOfferSpinsRemaining)));
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 6. Authenticated investments positions sync
+      if (isAll || scopeSet.has('investments')) {
+        fetch('/api/investments', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data) && data.length > 0) {
+              setUserInvestments((prev) => {
+                const byId = new Map<string, UserInvestment>();
+                prev.forEach((inv) => byId.set(inv.id, inv));
+                (data as UserInvestment[]).forEach((srvInv) => {
+                  if (srvInv?.id) byId.set(srvInv.id, { ...(byId.get(srvInv.id) || {}), ...srvInv });
+                });
+                return Array.from(byId.values());
               });
-              return Array.from(byId.values()).sort((a, b) =>
-                String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 7. Authenticated won prizes & shipments sync
+      if (isAll || scopeSet.has('wins')) {
+        fetch('/api/won-prizes', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data?.prizes)) {
+              setWonPrizes((prev) => {
+                const byId = new Map<string, WonPrizeItem>();
+                prev.forEach((p) => byId.set(p.id, normalizeWonPrizeRecord(p)));
+                (data.prizes as Partial<WonPrizeItem>[]).forEach((p) => {
+                  const norm = normalizeWonPrizeRecord(p);
+                  byId.set(norm.id, norm);
+                });
+                return Array.from(byId.values());
+              });
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 8. Authenticated notifications sync
+      if (isAll || scopeSet.has('notifications') || scopeSet.has('deposits') || scopeSet.has('withdrawals') || scopeSet.has('wins')) {
+        fetch('/api/notifications', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data?.notifications) && data.notifications.length > 0) {
+              setAdminNotifications((prev) => {
+                const byId = new Map<string, AdminNotificationMessage>();
+                prev.forEach((n) => byId.set(n.id, n));
+                (data.notifications as AdminNotificationMessage[]).forEach((sn) => {
+                  const existing = byId.get(sn.id);
+                  if (existing) {
+                    byId.set(sn.id, {
+                      ...sn,
+                      readBy: Array.from(new Set([...(existing.readBy || []), ...(sn.readBy || [])])),
+                      dismissedBy: Array.from(
+                        new Set([...(existing.dismissedBy || []), ...(sn.dismissedBy || [])])
+                      ),
+                    });
+                  } else {
+                    byId.set(sn.id, sn);
+                  }
+                });
+                return Array.from(byId.values()).sort((a, b) =>
+                  String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+                );
+              });
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 9. Daily streak state sync
+      if (scopeSet.has('streak')) {
+        fetch(`/api/streak/state/${encodeURIComponent(uid)}`, { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (isDisposed) return;
+            if (data?.state) {
+              setUserStreakStatesById((prev) => ({ ...prev, [uid]: data.state }));
+            }
+            if (data?.config) {
+              setDailyStreakConfig((prev) => ({ ...prev, ...data.config }));
+            }
+          })
+          .catch(() => {});
+      }
+
+      // 10. Admin user verification & security policy sync
+      if (isAdmin && scopeSet.has('users')) {
+        fetch('/api/auth/admin/security-settings', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (isDisposed || !data) return;
+            if (data.policy) {
+              setAuthSecurityConfig((prev) => ({
+                ...DEFAULT_AUTH_SECURITY_CONFIG,
+                ...prev,
+                ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
+              }));
+            }
+            if (data.usersVerificationMap && typeof data.usersVerificationMap === 'object') {
+              const vmap = data.usersVerificationMap as Record<
+                string,
+                { emailVerified: boolean; verificationSource?: string; accountStatus?: string }
+              >;
+              setAllUsers((prev) =>
+                prev.map((u) => {
+                  const match = vmap[u.id] || vmap[u.email.toLowerCase()];
+                  if (!match) return u;
+                  return {
+                    ...u,
+                    emailVerified: match.emailVerified,
+                    verificationSource: (match.verificationSource as User['verificationSource']) || u.verificationSource,
+                    accountStatus: (match.accountStatus as User['accountStatus']) || u.accountStatus,
+                  };
+                })
               );
-            });
+            }
+          })
+          .catch(() => {});
+      }
+    };
+
+    const scheduleScopes = (scopes: string[]) => {
+      if (isDisposed) return;
+      scopes.forEach((s) => pendingScopes.add(s));
+      if (debounceTimer !== null) return;
+      debounceTimer = window.setTimeout(() => {
+        const batch = Array.from(pendingScopes);
+        pendingScopes = new Set<string>();
+        debounceTimer = null;
+        if (batch.length > 0) {
+          refreshScopesNow(batch);
+        }
+      }, 260);
+    };
+
+    // Real-time Server-Sent Events stream (emits only { version, scopes, ts } — zero PII)
+    let eventSource: EventSource | null = null;
+    if (typeof window !== 'undefined' && 'EventSource' in window) {
+      try {
+        eventSource = new EventSource('/api/live-sync/stream');
+        eventSource.onmessage = (evt) => {
+          try {
+            const payload = JSON.parse(evt.data || '{}');
+            const incomingVersion = Number(payload?.version || 0);
+            const rawScopes: string[] = Array.isArray(payload?.scopes)
+              ? payload.scopes.map((s: unknown) => String(s))
+              : [];
+            if (rawScopes.length === 1 && rawScopes[0] === 'connected') {
+              if (incomingVersion > liveSyncVersionRef.current && liveSyncVersionRef.current > 0) {
+                liveSyncVersionRef.current = incomingVersion;
+                scheduleScopes(['all']);
+              } else if (incomingVersion > liveSyncVersionRef.current) {
+                liveSyncVersionRef.current = incomingVersion;
+              }
+              return;
+            }
+            if (incomingVersion > liveSyncVersionRef.current) {
+              liveSyncVersionRef.current = incomingVersion;
+              scheduleScopes(rawScopes.length > 0 ? rawScopes : ['all']);
+            }
+          } catch {
+            // ignore malformed frame
+          }
+        };
+      } catch {
+        eventSource = null;
+      }
+    }
+
+    // Same-browser instant cross-tab channel
+    let bc: BroadcastChannel | null = null;
+    if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
+      try {
+        bc = new BroadcastChannel('apex_tesla_live_sync_v1');
+        bc.onmessage = (evt) => {
+          const scopes = Array.isArray(evt?.data?.scopes) ? evt.data.scopes : ['all'];
+          scheduleScopes(scopes);
+        };
+      } catch {
+        bc = null;
+      }
+    }
+
+    // Lightweight version-check fallback poll (12s) in case proxies buffer SSE
+    const checkVersionFallback = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      fetch('/api/live-sync/version')
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (isDisposed) return;
+          const v = Number(data?.version || 0);
+          if (v > liveSyncVersionRef.current) {
+            liveSyncVersionRef.current = v;
+            scheduleScopes(['all']);
           }
         })
         .catch(() => {});
     };
 
-    const intervalId = window.setInterval(pollUpdates, 8000);
-    window.addEventListener('focus', pollUpdates);
+    const onFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (currentUser?.id) {
+        scheduleScopes(['deposits', 'withdrawals', 'wallet', 'notifications', 'wins']);
+      }
+      checkVersionFallback();
+    };
+
+    const intervalId = window.setInterval(checkVersionFallback, 12000);
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
 
     let unsubscribeFirestore = () => {};
-    if (auth.currentUser?.emailVerified) {
+    if (currentUser?.id && auth.currentUser?.emailVerified) {
       unsubscribeFirestore = subscribeDepositRequestsFromFirestore(
         currentUser.role === 'admin',
         (fsRequests) => {
@@ -4554,11 +4865,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     return () => {
+      isDisposed = true;
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       window.clearInterval(intervalId);
-      window.removeEventListener('focus', pollUpdates);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      eventSource?.close();
+      bc?.close();
       unsubscribeFirestore();
     };
-  }, [currentUser?.id, currentUser?.role, applyServerWallet]);
+  }, [currentUser?.id, currentUser?.role, sessionToken, applyServerWallet]);
 
   const requireSignedIn = (actionLabel?: string): boolean => {
     if (!currentUser) {
@@ -8967,7 +9283,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       netAmountUsd,
     };
 
-    setWithdrawalRequests((prev) => [newReq, ...prev]);
+    setWithdrawalRequests((prev) => [newReq, ...prev.filter((r) => r.id !== newReq.id)]);
+
+    // Persist withdrawal request on Express server for immediate admin <-> user synchronization
+    try {
+      const wdrRes = await fetch('/api/withdrawals/requests', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(newReq),
+      });
+      if (wdrRes.ok) {
+        const wdrData = await wdrRes.json();
+        if (wdrData?.request?.id) {
+          setWithdrawalRequests((prev) => [
+            wdrData.request,
+            ...prev.filter((r) => r.id !== reqId && r.id !== wdrData.request.id),
+          ]);
+        }
+        notifyLocalLiveSyncChannel(['withdrawals', 'wallet', 'notifications']);
+      }
+    } catch {
+      // keep optimistic request in local list
+    }
 
     const tx: Transaction = {
       id: `tx-wdr-${Date.now()}`,
@@ -8994,55 +9332,78 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   ) => {
     const targetReq = withdrawalRequests.find((r) => r.id === id);
     if (!targetReq) return;
+    if (targetReq.status !== 'pending') {
+      showToast(`Withdrawal #${id} was already ${targetReq.status}.`, 'info');
+      return;
+    }
 
+    const fallbackHash =
+      txHash || (status === 'approved' ? `0x${Math.random().toString(16).substring(2, 14)}...settled` : undefined);
+    const prevSnapshot = targetReq;
+
+    // Optimistic UI update
     setWithdrawalRequests((prev) =>
-      prev.map((r) => {
-        if (r.id !== id) return r;
-        return {
-          ...r,
-          status,
-          processedAt: new Date().toISOString(),
-          txHash: txHash || (status === 'approved' ? `0x${Math.random().toString(16).substring(2, 14)}...settled` : undefined),
-          rejectionReason: rejectionReason,
-        };
-      })
+      prev.map((r) =>
+        r.id === id
+          ? {
+              ...r,
+              status,
+              processedAt: new Date().toISOString(),
+              txHash: status === 'approved' ? fallbackHash : undefined,
+              rejectionReason: status === 'rejected' ? rejectionReason : undefined,
+            }
+          : r
+      )
     );
 
-    if (status === 'rejected') {
-      // Refund user balance & reconcile server wallet
-      if (targetReq.userId === currentUser?.id) {
-        setBalances((prev) => ({ ...prev, usd: Number((prev.usd + targetReq.amountUsd).toFixed(2)) }));
-      } else {
-        setUserBalancesById((prev) => {
-          const existing = prev[targetReq.userId] || { usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 };
-          return {
-            ...prev,
-            [targetReq.userId]: { ...existing, usd: Number((existing.usd + targetReq.amountUsd).toFixed(2)) },
-          };
-        });
-      }
-      setActiveDepositByUserId((prev) => ({
-        ...prev,
-        [targetReq.userId]: Number(((prev[targetReq.userId] || 0) + targetReq.amountUsd).toFixed(2)),
-      }));
-      fetch(`/api/wallet/${encodeURIComponent(targetReq.userId)}/credit`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          amountUsd: targetReq.amountUsd,
-          fundingType: 'deposit',
-          reason: `Refund rejected withdrawal #${id}`,
-        }),
+    // Authoritative server review (atomically guards pending status & refunds wallet on rejection)
+    fetch(`/api/withdrawals/requests/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ status, txHash: fallbackHash, rejectionReason }),
+    })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          // Restore authoritative server record on conflict or error
+          if (data?.request) {
+            setWithdrawalRequests((prev) => prev.map((r) => (r.id === id ? data.request : r)));
+          } else {
+            setWithdrawalRequests((prev) => prev.map((r) => (r.id === id ? prevSnapshot : r)));
+          }
+          showToast(data?.error || `Could not update withdrawal #${id}.`, 'error');
+          return;
+        }
+        if (data?.request) {
+          setWithdrawalRequests((prev) => prev.map((r) => (r.id === id ? data.request : r)));
+        }
+        if (data?.wallet) {
+          applyServerWallet(data.wallet, targetReq.userId);
+        } else if (status === 'rejected') {
+          if (targetReq.userId === currentUser?.id) {
+            setBalances((prev) => ({ ...prev, usd: Number((prev.usd + targetReq.amountUsd).toFixed(2)) }));
+          } else {
+            setUserBalancesById((prev) => {
+              const existing = prev[targetReq.userId] || { usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 };
+              return {
+                ...prev,
+                [targetReq.userId]: { ...existing, usd: Number((existing.usd + targetReq.amountUsd).toFixed(2)) },
+              };
+            });
+          }
+        }
+        notifyLocalLiveSyncChannel(['withdrawals', 'wallet', 'notifications']);
+        if (status === 'rejected') {
+          showToast(`Withdrawal #${id} rejected. $${targetReq.amountUsd.toLocaleString()} refunded to user vault.`, 'info');
+        } else {
+          showToast(`Withdrawal #${id} approved and dispatched!`, 'success');
+        }
       })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.wallet) applyServerWallet(d.wallet, targetReq.userId);
-        })
-        .catch(() => {});
-      showToast(`Withdrawal #${id} rejected. $${targetReq.amountUsd} refunded to user vault.`, 'info');
-    } else {
-      showToast(`Withdrawal #${id} approved and dispatched!`, 'success');
-    }
+      .catch(() => {
+        setWithdrawalRequests((prev) => prev.map((r) => (r.id === id ? prevSnapshot : r)));
+        showToast(`Network error processing withdrawal #${id}. Please retry.`, 'error');
+      });
   };
 
   // ==========================================
@@ -11020,12 +11381,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const sections = collectAdminSectionsMap();
     const entries = Object.entries(sections);
 
-    // Always mirror to Express /api/admin/state
+    // Always mirror to Express /api/admin/state and notify open tabs
     fetch('/api/admin/state', {
       method: 'POST',
+      credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({ sections: { ...sections, seoSettings } }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      })
+      .catch(() => {});
 
     if (!auth.currentUser || !firebaseAdminAuthorizedRef.current) {
       if (!quiet) {

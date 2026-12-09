@@ -16,6 +16,7 @@ import {
   getAuthenticatedUser,
   getPrimaryAdminEmail,
   registerWelcomeReferralHook,
+  registerAuthStateChangeHook,
 } from './src/server/auth.ts';
 import {
   securityHeadersMiddleware,
@@ -28,13 +29,16 @@ import {
   validateAndSaveSafeMedia,
   stripUnsafeHtmlTags,
   stripControlChars,
+  escapeHtml,
 } from './src/server/security.ts';
 import {
   setRuntimeSmtpConfig,
   sendDepositNotificationEmail,
+  sendWithdrawalNotificationEmail,
   sendMaturityNotificationEmail,
   sendBulkNewsletterEmail,
   sendWonVehicleShipmentNotificationEmail,
+  sendAssetAlertEmail,
   getDispatchedEmailLogs,
   getEffectiveSmtpSummary,
 } from './src/server/mailer.ts';
@@ -515,29 +519,44 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
         port,
         secure,
         auth: { user, pass },
-        tls: { rejectUnauthorized: false },
+        tls: { rejectUnauthorized: process.env.SMTP_ALLOW_SELF_SIGNED !== 'true' },
         connectionTimeout: 8000,
         greetingTimeout: 8000,
       });
 
       await transporter.verify();
 
+      const channelLabel =
+        poolType === 'bulk'
+          ? 'Bulk Marketing Broadcast SMTP Pool'
+          : 'Users Management SMTP';
+      const safeHost = escapeHtml(stripControlChars(host, 120));
+      const safeRecipient = escapeHtml(stripControlChars(testEmail, 180));
+      const safeFromName = stripControlChars(fromName, 100).replace(/"/g, '');
+      const safeFromEmail = stripControlChars(fromEmail, 160);
+      const otpNoteHtml =
+        poolType === 'bulk'
+          ? '<p style="color:#fbbf24;font-size:12px;">Channel: <strong>Bulk Marketing Broadcast SMTP Pool</strong> (external &amp; imported lead multi-relay broadcast campaigns).</p>'
+          : '<p style="color:#38bdf8;font-size:12px;">Channel: <strong>Users Management SMTP</strong> (all signed-up user functions, 6-digit OTPs, password resets, welcomes, newsletters, deposits, withdrawals, ROI maturities, shipment updates &amp; alerts).</p>';
+
       const info = await transporter.sendMail({
-        from: `"${fromName}" <${fromEmail}>`,
-        to: testEmail,
-        subject: '⚡ Apex Tesla Hub — SMTP Test Verification Successful',
-        text: `This is a test email sent from Apex Tesla Hub Email Marketing Engine.\nHost: ${host}:${port}\nTLS/SSL: ${secure ? 'Enabled' : 'STARTTLS'}\nTimestamp: ${new Date().toISOString()}`,
+        from: `"${safeFromName}" <${safeFromEmail}>`,
+        to: stripControlChars(testEmail, 180),
+        subject: `⚡ Apex Tesla Hub — ${channelLabel} Test Successful`,
+        text: `This is a test email sent from Apex Tesla Hub (${channelLabel}).\nHost: ${host}:${port}\nTLS/SSL: ${secure ? 'Enabled' : 'STARTTLS'}\nTimestamp: ${new Date().toISOString()}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 24px; border-radius: 12px; border: 1px solid #dc2626;">
             <h2 style="color: #dc2626; margin-top: 0;">⚡ Apex Tesla Hub — Mailer Engine</h2>
             <p>Your SMTP handshake and test email dispatch succeeded!</p>
+            ${otpNoteHtml}
             <div style="background: #18181b; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; color: #10b981;">
               STATUS: 250 OK • Message accepted for delivery<br/>
-              HOST: ${host}:${port}<br/>
-              RECIPIENT: ${testEmail}<br/>
-              TIME: ${new Date().toUTCString()}
+              CHANNEL: ${escapeHtml(channelLabel)}<br/>
+              HOST: ${safeHost}:${port}<br/>
+              RECIPIENT: ${safeRecipient}<br/>
+              TIME: ${escapeHtml(new Date().toUTCString())}
             </div>
-            <p style="color: #a1a1aa; font-size: 12px; margin-top: 16px;">Apex Tesla Hub • Executive Operations • Automated Telematics & Marketing</p>
+            <p style="color: #a1a1aa; font-size: 12px; margin-top: 16px;">Apex Tesla Hub • Executive Operations • Automated Telematics &amp; Marketing</p>
           </div>
         `,
       });
@@ -550,7 +569,8 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
         success: true,
         delivered: true,
         status: 'delivered',
-        message: `Live test email successfully DELIVERED to ${testEmail}! (Status: 250 OK)`,
+        channel: poolType === 'bulk' ? 'marketing_continuous' : 'users_otp',
+        message: `Live test email successfully DELIVERED to ${testEmail} via ${channelLabel}! (Status: 250 OK)`,
         messageId: info.messageId,
         recipient: testEmail,
         host,
@@ -626,20 +646,31 @@ app.post('/api/mailer/asset-alert', authenticateToken, async (req, res) => {
 
     const safeTitle = stripControlChars(assetTitle || 'Tesla Fleet Asset', 120);
     const safeMetric = stripControlChars(metricLabel || 'Target', 80);
+    const safeTarget = stripControlChars(targetValue ?? '', 60);
     const safeCurrent = stripControlChars(currentValue ?? '', 60);
     const timestamp = new Date().toLocaleString('en-US', { timeZoneName: 'short' });
     const alertSubject = `⚡ [ALERT] Tesla Fleet Asset Target Reached: ${safeTitle} (${safeMetric}: ${safeCurrent})`;
 
+    const mailRes = await sendAssetAlertEmail({
+      email: cleanEmail,
+      assetTitle: safeTitle,
+      metricLabel: safeMetric,
+      targetValue: safeTarget,
+      currentValue: safeCurrent,
+    });
+
     return res.json({
       success: true,
       deliveredTo: cleanEmail,
+      deliveryStatus: mailRes.status,
+      smtpChannel: mailRes.channel,
       subject: alertSubject,
       timestamp,
       assetTitle: safeTitle,
       metricLabel: safeMetric,
-      targetValue: stripControlChars(targetValue ?? '', 60),
+      targetValue: safeTarget,
       currentValue: safeCurrent,
-      message: `Performance target alert successfully dispatched to ${cleanEmail}!`,
+      message: `Performance target alert ${mailRes.status === 'delivered' ? 'delivered' : 'queued'} to ${cleanEmail} via Users Management SMTP!`,
     });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || 'Failed to dispatch asset alert' });
@@ -649,7 +680,8 @@ app.post('/api/mailer/asset-alert', authenticateToken, async (req, res) => {
 // Send Marketing / Bulk Newsletter Campaign
 app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { campaignTitle, subject, bodyHtml, recipients, smtpConfig } = req.body || {};
+    const { campaignTitle, subject, bodyHtml, recipients, smtpConfig, poolType, targetAudience } =
+      req.body || {};
 
     if (!recipients || !Array.isArray(recipients) || recipients.length === 0) {
       return res.status(400).json({ error: 'At least one recipient email address is required.' });
@@ -674,15 +706,46 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
       String(bodyHtml || '').trim() ||
       `Hello,\n\nImportant fleet, service, and platform bulletin from Apex Tesla Hub: ${subject || campaignTitle}.\n\nVisit your Member Dashboard for live details.`;
 
+    // Route newsletters & signed-up member campaigns through Users Management SMTP (`users_otp`);
+    // reserve the Bulk Broadcast pool (`marketing_continuous`) for explicit external/imported lead campaigns.
+    const audienceNorm = String(targetAudience || '').trim().toLowerCase();
+    const useBulkPool =
+      poolType === 'bulk' ||
+      audienceNorm === 'non_broadcasted_imported' ||
+      audienceNorm === 'all_imported' ||
+      audienceNorm === 'external_leads';
+    const targetChannel = useBulkPool ? ('marketing_continuous' as const) : ('users_otp' as const);
     const rawPass = String(smtpConfig?.password || '').trim();
+    const matchedProfile = useBulkPool
+      ? (smtpConfig?.id ? broadcastEngine.getRawBulkSmtpProfile(String(smtpConfig.id)) : null) ||
+        broadcastEngine.getPrimaryEnabledBulkSmtpProfile()
+      : (smtpConfig?.id ? broadcastEngine.getRawAppSmtpProfile(String(smtpConfig.id)) : null) ||
+        broadcastEngine.getRawAppSmtpProfile();
+
     const resolvedOverride =
-      smtpConfig && typeof smtpConfig === 'object'
+      smtpConfig && typeof smtpConfig === 'object' && smtpConfig.host
         ? {
             ...smtpConfig,
+            label:
+              smtpConfig.label ||
+              matchedProfile?.label ||
+              (useBulkPool ? 'Bulk Marketing Broadcast SMTP' : 'Users Management SMTP'),
             password:
               rawPass && !rawPass.includes('•••')
                 ? rawPass
-                : broadcastEngine.getRawAppSmtpProfile(smtpConfig.id)?.password || '',
+                : matchedProfile?.password || '',
+          }
+        : matchedProfile
+        ? {
+            label: matchedProfile.label,
+            host: matchedProfile.host,
+            port: matchedProfile.port,
+            secure: matchedProfile.secure,
+            username: matchedProfile.username,
+            password: matchedProfile.password,
+            fromName: matchedProfile.fromName,
+            fromEmail: matchedProfile.fromEmail,
+            replyTo: matchedProfile.replyTo,
           }
         : undefined;
 
@@ -694,6 +757,7 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
           subject: String(subject || 'Apex Tesla Hub Official Update'),
           bodyContent: messageBody,
           smtpOverride: resolvedOverride,
+          channel: targetChannel,
         });
         if (result.status === 'delivered') {
           delivered += 1;
@@ -705,17 +769,19 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
       }
     }
 
+    const channelDesc = useBulkPool ? 'Bulk Marketing Broadcast SMTP Pool' : 'Users Management SMTP';
     return res.json({
       success: true,
       campaignTitle,
       subject,
+      smtpChannel: targetChannel,
       totalRecipients: cleanRecipients.length,
       delivered: delivered + queued,
       liveSmtpDelivered: delivered,
       queuedCount: queued,
       failed,
       dispatchedAt: new Date().toISOString(),
-      message: `Bulk update "${campaignTitle}" dispatched to ${cleanRecipients.length} recipient(s) (${delivered} live SMTP, ${queued} queued).`,
+      message: `Update "${campaignTitle}" dispatched to ${cleanRecipients.length} recipient(s) via ${channelDesc} (${delivered} live SMTP, ${queued} queued).`,
     });
   } catch (error: any) {
     return res.status(500).json({ error: error?.message || 'Campaign dispatch failed' });
@@ -1415,6 +1481,13 @@ app.get('/api/mailer/logs', authenticateToken, requireAdmin, (_req, res) => {
     success: true,
     smtpSummary: getEffectiveSmtpSummary(),
     logs: getDispatchedEmailLogs(),
+  });
+});
+
+app.get('/api/mailer/channels-status', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({
+    success: true,
+    ...getEffectiveSmtpSummary(),
   });
 });
 
@@ -2295,6 +2368,28 @@ const broadcastEngine = new BroadcastEngine({
   },
 });
 
+const serverWithdrawalRequests: Array<{
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  amountUsd: number;
+  currency: string;
+  destinationAddress: string;
+  network?: string;
+  bankName?: string;
+  accountNumber?: string;
+  routingNumber?: string;
+  accountName?: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+  processedAt?: string;
+  txHash?: string;
+  rejectionReason?: string;
+  feeUsd: number;
+  netAmountUsd: number;
+}> = [];
+
 function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   if (!raw || typeof raw !== 'object') return;
   try {
@@ -2310,6 +2405,14 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
       for (const n of raw.userNotifications) {
         if (n && n.id) {
           serverUserNotifications.push(n);
+        }
+      }
+    }
+    if (Array.isArray(raw.withdrawalRequests)) {
+      serverWithdrawalRequests.length = 0;
+      for (const wr of raw.withdrawalRequests) {
+        if (wr && wr.id) {
+          serverWithdrawalRequests.push(wr);
         }
       }
     }
@@ -2506,6 +2609,7 @@ function buildFullServerSnapshot(): Record<string, any> {
     cronJobs: serverCronJobs,
     depositRecords: validatorExport.depositRecords,
     depositRequests: serverDepositRequests.slice(0, 300),
+    withdrawalRequests: serverWithdrawalRequests.slice(0, 500),
     transactionAudits: validatorExport.transactionAudits,
     serverWalletsFreeWin,
     spotHoldings: spotHoldingsObj,
@@ -5185,6 +5289,196 @@ app.post('/api/deposits/requests/:id/review', authenticateToken, requireAdmin, (
   });
 });
 
+// ============================================================================
+// SERVER-BACKED WITHDRAWAL REQUESTS (IMMEDIATE ADMIN <-> USER SYNC)
+// (serverWithdrawalRequests array declared above hydrateServerStoresFromRaw)
+// ============================================================================
+
+app.get('/api/withdrawals/requests/mine', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const uid = String(caller?.id || '');
+  const uEmail = String(caller?.email || '').trim().toLowerCase();
+  const mine = serverWithdrawalRequests.filter(
+    (r) => r.userId === uid || (uEmail && String(r.userEmail || '').trim().toLowerCase() === uEmail)
+  );
+  return res.json({ success: true, requests: mine });
+});
+
+app.get('/api/withdrawals/requests', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({ success: true, requests: serverWithdrawalRequests });
+});
+
+app.post('/api/withdrawals/requests', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const body = req.body || {};
+  const amountUsd = Number(body.amountUsd);
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0 || amountUsd > 50_000_000) {
+    return res.status(400).json({ error: 'Valid positive withdrawal amount is required.' });
+  }
+  const currency = stripControlChars(body.currency || 'USDT', 32);
+  const destinationAddress = stripControlChars(body.destinationAddress || '', 240);
+  if (!destinationAddress) {
+    return res.status(400).json({ error: 'Destination address or bank detail is required.' });
+  }
+
+  const feeUsd = Number.isFinite(Number(body.feeUsd)) ? Math.max(0, Math.min(amountUsd, Number(body.feeUsd))) : 0;
+  const netAmountUsd = Number(Math.max(0, amountUsd - feeUsd).toFixed(2));
+  const rawId = stripControlChars(body.id || '', 64);
+  const reqId = rawId && /^wdr-[a-zA-Z0-9_-]+$/.test(rawId)
+    ? rawId
+    : `wdr-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  if (serverWithdrawalRequests.some((r) => r.id === reqId)) {
+    const existing = serverWithdrawalRequests.find((r) => r.id === reqId);
+    return res.json({ success: true, request: existing });
+  }
+
+  const nowIso = new Date().toISOString();
+  const newReq = {
+    id: reqId,
+    userId: String(caller.id),
+    userName: stripControlChars(caller.name || body.userName || 'Apex Member', 120),
+    userEmail: stripControlChars(caller.email || body.userEmail || '', 180),
+    amountUsd: Number(amountUsd.toFixed(2)),
+    currency,
+    destinationAddress,
+    network: body.network ? stripControlChars(body.network, 60) : undefined,
+    bankName: body.bankName ? stripControlChars(body.bankName, 120) : undefined,
+    accountNumber: body.accountNumber ? stripControlChars(body.accountNumber, 80) : undefined,
+    routingNumber: body.routingNumber ? stripControlChars(body.routingNumber, 60) : undefined,
+    accountName: body.accountName ? stripControlChars(body.accountName, 120) : undefined,
+    status: 'pending' as const,
+    requestedAt: nowIso,
+    feeUsd: Number(feeUsd.toFixed(2)),
+    netAmountUsd,
+  };
+
+  serverWithdrawalRequests.unshift(newReq);
+  if (serverWithdrawalRequests.length > 500) {
+    serverWithdrawalRequests.length = 500;
+  }
+
+  serverUserNotifications.unshift({
+    id: `notif-wdr-new-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    title: 'New Withdrawal Request Pending Review',
+    message: `${newReq.userName} requested $${newReq.amountUsd.toLocaleString()} USD via ${newReq.currency}.`,
+    type: 'alert',
+    createdAt: nowIso.replace('T', ' ').slice(0, 16),
+    targetType: 'admin',
+    readBy: [],
+  });
+
+  writeServerAdminState({
+    withdrawalRequests: serverWithdrawalRequests,
+    userNotifications: serverUserNotifications.slice(0, 200),
+  });
+
+  if (newReq.userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newReq.userEmail)) {
+    void sendWithdrawalNotificationEmail({
+      email: newReq.userEmail,
+      name: newReq.userName,
+      requestId: newReq.id,
+      amountUsd: newReq.amountUsd,
+      feeUsd: newReq.feeUsd,
+      netAmountUsd: newReq.netAmountUsd,
+      currency: newReq.currency,
+      destinationAddress: newReq.destinationAddress,
+      status: 'pending',
+    }).catch(() => {});
+  }
+
+  return res.status(201).json({ success: true, request: newReq });
+});
+
+app.post('/api/withdrawals/requests/:id/review', authenticateToken, requireAdmin, (req, res) => {
+  const reqId = String(req.params.id || '').trim();
+  const status = req.body?.status === 'approved' ? 'approved' : req.body?.status === 'rejected' ? 'rejected' : null;
+  if (!status) {
+    return res.status(400).json({ error: 'Review status must be "approved" or "rejected".' });
+  }
+  const target = serverWithdrawalRequests.find((r) => r.id === reqId);
+  if (!target) {
+    return res.status(404).json({ error: 'Withdrawal request not found.' });
+  }
+  if (target.status !== 'pending') {
+    return res.status(409).json({
+      error: `Withdrawal request #${reqId} was already ${target.status}.`,
+      request: target,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const txHashRaw = req.body?.txHash ? stripControlChars(req.body.txHash, 180) : '';
+  const rejectionReason = req.body?.rejectionReason ? stripControlChars(req.body.rejectionReason, 300) : undefined;
+
+  target.status = status;
+  target.processedAt = nowIso;
+  if (status === 'approved') {
+    target.txHash = txHashRaw || `0x${crypto.randomBytes(8).toString('hex')}...settled`;
+  } else {
+    target.rejectionReason = rejectionReason || 'Declined by treasury administrator';
+  }
+
+  let updatedWallet = reconcileWalletFromDepositRecords(target.userId, serverWallets);
+  if (status === 'rejected') {
+    const refundRes = registerVerifiedDepositRecord({
+      userId: target.userId,
+      currency: 'USD',
+      amount: target.amountUsd,
+      usdEquivalent: target.amountUsd,
+      txHash: `REFUND-${target.id}`,
+      gatewayName: `Withdrawal Refund #${target.id}`,
+      source: 'admin_deposit_credit',
+      walletsMap: serverWallets,
+    });
+    updatedWallet = refundRes.wallet;
+  }
+
+  serverUserNotifications.unshift({
+    id: `notif-wdr-rev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    title: status === 'approved' ? 'Withdrawal Approved & Dispatched' : 'Withdrawal Declined & Refunded',
+    message:
+      status === 'approved'
+        ? `Your withdrawal of $${target.amountUsd.toLocaleString()} USD via ${target.currency} was approved. Ref: ${target.txHash}`
+        : `Your withdrawal of $${target.amountUsd.toLocaleString()} USD was declined (${target.rejectionReason}). $${target.amountUsd.toLocaleString()} refunded to your vault.`,
+    type: status === 'approved' ? 'success' : 'alert',
+    createdAt: nowIso.replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: target.userId,
+    targetUserEmail: target.userEmail,
+    readBy: [],
+  });
+
+  writeServerAdminState({
+    withdrawalRequests: serverWithdrawalRequests,
+    userNotifications: serverUserNotifications.slice(0, 200),
+    ...exportValidatorState(),
+  });
+
+  if (target.userEmail && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target.userEmail)) {
+    void sendWithdrawalNotificationEmail({
+      email: target.userEmail,
+      name: target.userName,
+      requestId: target.id,
+      amountUsd: target.amountUsd,
+      feeUsd: target.feeUsd,
+      netAmountUsd: target.netAmountUsd,
+      currency: target.currency,
+      destinationAddress: target.destinationAddress,
+      status,
+      txHash: target.txHash,
+      rejectionReason: target.rejectionReason,
+      newBalanceUsd: updatedWallet?.usd,
+    }).catch(() => {});
+  }
+
+  return res.json({
+    success: true,
+    request: target,
+    wallet: updatedWallet,
+  });
+});
+
 app.get('/api/deposits/:userId', authenticateToken, requireSelfOrAdmin, (req, res) => {
   const { userId } = req.params;
   const wallet = reconcileWalletFromDepositRecords(userId, serverWallets);
@@ -6778,6 +7072,107 @@ const readServerAdminState = (): Record<string, unknown> => {
   return {};
 };
 
+// ============================================================================
+// REAL-TIME LIVE SYNC SSE ENGINE (NON-SENSITIVE VERSION + SCOPE SIGNALS ONLY)
+// ============================================================================
+let serverLiveSyncVersion = 1;
+const liveSyncSseClients = new Set<express.Response>();
+
+function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
+  const scopes = new Set<string>();
+  const keys = Object.keys(patch || {});
+  for (const k of keys) {
+    if (k === 'depositRequests' || k === 'depositRecords' || k === 'transactionAudits') {
+      scopes.add('deposits');
+      scopes.add('wallet');
+    } else if (k === 'withdrawalRequests') {
+      scopes.add('withdrawals');
+      scopes.add('wallet');
+    } else if (k === 'investmentsList' || k === 'investmentActivities' || k === 'investment_activities') {
+      scopes.add('investments');
+      scopes.add('wallet');
+    } else if (k === 'wonPrizesList' || k === 'won_prizes') {
+      scopes.add('wins');
+    } else if (k === 'userNotifications') {
+      scopes.add('notifications');
+    } else if (k === 'streakStates' || k === 'streak_config') {
+      scopes.add('streak');
+      scopes.add('site_state');
+    } else if (k === 'engagement_rewards' || k === 'engagement_reward_config') {
+      scopes.add('engagement');
+      scopes.add('wallet');
+      scopes.add('site_state');
+    } else if (k === 'serverWalletsFreeWin') {
+      scopes.add('wallet');
+    } else if (k === 'appSmtpProfiles' || k === 'activeAppSmtpId' || k === 'bulkSmtpProfiles' || k === 'smtp_config') {
+      scopes.add('smtp');
+    } else if (k === 'blog_posts' || k === 'blog_comments' || k === 'auto_blog_config' || k === 'auto_blog_logs') {
+      scopes.add('blog');
+      scopes.add('site_state');
+    } else if (k !== 'updatedAt') {
+      scopes.add('site_state');
+    }
+  }
+  if (scopes.size === 0) scopes.add('site_state');
+  return Array.from(scopes);
+}
+
+function broadcastLiveSyncEvent(scopes: string[]) {
+  serverLiveSyncVersion += 1;
+  if (liveSyncSseClients.size === 0) return;
+  const payload = JSON.stringify({
+    version: serverLiveSyncVersion,
+    scopes: Array.from(new Set(scopes)),
+    ts: new Date().toISOString(),
+  });
+  const frame = `data: ${payload}\n\n`;
+  for (const clientRes of liveSyncSseClients) {
+    try {
+      clientRes.write(frame);
+    } catch {
+      liveSyncSseClients.delete(clientRes);
+    }
+  }
+}
+
+registerAuthStateChangeHook(() => {
+  broadcastLiveSyncEvent(['users']);
+});
+
+// Periodic SSE heartbeat keeps nginx/proxy connections open without buffering
+setInterval(() => {
+  if (liveSyncSseClients.size === 0) return;
+  for (const clientRes of liveSyncSseClients) {
+    try {
+      clientRes.write(`: hb ${serverLiveSyncVersion}\n\n`);
+    } catch {
+      liveSyncSseClients.delete(clientRes);
+    }
+  }
+}, 25000);
+
+app.get('/api/live-sync/version', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({ version: serverLiveSyncVersion, ts: new Date().toISOString() });
+});
+
+app.get('/api/live-sync/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  res.flushHeaders?.();
+
+  res.write(
+    `data: ${JSON.stringify({ version: serverLiveSyncVersion, scopes: ['connected'], ts: new Date().toISOString() })}\n\n`
+  );
+  liveSyncSseClients.add(res);
+
+  req.on('close', () => {
+    liveSyncSseClients.delete(res);
+  });
+});
+
 const writeServerAdminState = (patch: Record<string, unknown>) => {
   const safePatch: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(patch || {})) {
@@ -6794,6 +7189,7 @@ const writeServerAdminState = (patch: Record<string, unknown>) => {
     // non-fatal on read-only filesystem
   }
   syncStatePatchToMongo(safePatch);
+  broadcastLiveSyncEvent(inferScopesFromPatch(safePatch));
 };
 
 let serverSeoState: Record<string, any> = {
@@ -6919,6 +7315,7 @@ app.get('/api/admin/state', (req, res) => {
     }
     return res.json({
       state: adminState,
+      version: serverLiveSyncVersion,
       geminiConfigured: Boolean(ai),
       mongoConnected: isMongoConnected(),
     });
@@ -6926,6 +7323,7 @@ app.get('/api/admin/state', (req, res) => {
   const {
     depositRecords: _dr,
     depositRequests: _dreq,
+    withdrawalRequests: _wreq,
     transactionAudits: _ta,
     serverWalletsFreeWin: _fw,
     streakStates: _ss,
@@ -6961,6 +7359,7 @@ app.get('/api/admin/state', (req, res) => {
   }
   return res.json({
     state: publicState,
+    version: serverLiveSyncVersion,
     geminiConfigured: Boolean(ai),
     mongoConnected: isMongoConnected(),
   });
@@ -7040,6 +7439,26 @@ app.get('/api/admin/database/export', authenticateToken, requireAdmin, async (_r
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Database export failed.' });
+  }
+});
+
+app.get('/api/admin/readme', authenticateToken, requireAdmin, (_req, res) => {
+  try {
+    const readmePath = path.resolve(process.cwd(), 'README.md');
+    if (!fs.existsSync(readmePath)) {
+      return res.status(404).json({ error: 'README.md was not found in the project root.' });
+    }
+    const stat = fs.statSync(readmePath);
+    const content = fs.readFileSync(readmePath, 'utf-8');
+    return res.json({
+      success: true,
+      filename: 'README.md',
+      bytes: stat.size,
+      updatedAt: stat.mtime.toISOString(),
+      content,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Unable to read README.md.' });
   }
 });
 
@@ -8795,6 +9214,26 @@ async function startServer() {
 
   const isProd = process.env.NODE_ENV === 'production';
   const httpServer = http.createServer(app);
+
+  // Graceful fallback middleware if MongoDB is offline (direct TCP blocked in container)
+  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const errName = String(err?.name || '');
+    const errMsg = String(err?.message || '');
+    if (
+      errName === 'MongooseError' ||
+      errName === 'MongoNetworkError' ||
+      errName === 'MongoServerSelectionError' ||
+      errName === 'MongoNotConnectedError' ||
+      errMsg.includes('buffering timed out')
+    ) {
+      console.warn('[AI Studio] Database offline — returning graceful fallback response');
+      if (req.method === 'GET') {
+        return res.json(req.path.endsWith('s') || req.path.endsWith('s/') ? [] : {});
+      }
+      return res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
+    }
+    next(err);
+  });
 
   if (!isProd) {
     const vite = await createViteServer({

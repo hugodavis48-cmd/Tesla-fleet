@@ -127,11 +127,13 @@ const computeSeoScore = (draft: {
 interface AdminBlogRewardsManagerProps {
   initialSubTab?: 'posts' | 'autoblog' | 'rewards' | 'analytics';
   sectionMode?: 'blog' | 'engagement_rewards';
+  onNavigateTab?: (tab: string) => void;
 }
 
 export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = ({
   initialSubTab = 'posts',
   sectionMode = 'blog',
+  onNavigateTab,
 }) => {
   const {
     blogPosts,
@@ -140,7 +142,6 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     engagementRewardLogs,
     engagementActivities,
     featureToggles,
-    updateFeatureToggles,
     allUsers,
     createBlogPost,
     updateBlogPost,
@@ -174,7 +175,19 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     showToast,
   } = useApp();
 
-  const [subTab, setSubTab] = useState<'posts' | 'autoblog' | 'rewards' | 'analytics'>(initialSubTab);
+  const resolvedInitialSubTab: 'posts' | 'autoblog' | 'rewards' | 'analytics' =
+    sectionMode === 'engagement_rewards'
+      ? initialSubTab === 'analytics'
+        ? 'analytics'
+        : 'rewards'
+      : initialSubTab === 'autoblog'
+      ? 'autoblog'
+      : 'posts';
+  const [subTab, setSubTab] = useState<'posts' | 'autoblog' | 'rewards' | 'analytics'>(resolvedInitialSubTab);
+
+  useEffect(() => {
+    setSubTab(resolvedInitialSubTab);
+  }, [resolvedInitialSubTab]);
   const [postSearch, setPostSearch] = useState('');
   const [postStatusFilter, setPostStatusFilter] = useState<'all' | BlogPostStatus>('all');
   const [isComposerOpen, setIsComposerOpen] = useState(false);
@@ -615,99 +628,132 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
 
   return (
     <div className="space-y-6 text-zinc-100">
-      {/* Header & Subtabs */}
-      <div className="rounded-3xl bg-zinc-950 border border-zinc-800 p-6 space-y-5 shadow-xl">
+      {/* Header & Subtabs — strictly separated between Blog CMS & Engagement Rewards */}
+      <div className="rounded-3xl bg-zinc-950 border border-zinc-800 p-4 sm:p-6 space-y-5 shadow-xl min-w-0">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
+          <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2 text-xs font-mono text-red-400 uppercase tracking-wider">
-              {sectionMode === 'engagement_rewards' ? <Coins className="w-4 h-4" /> : <Newspaper className="w-4 h-4" />}
-              <span>
+              {sectionMode === 'engagement_rewards' ? <Coins className="w-4 h-4 shrink-0" /> : <Newspaper className="w-4 h-4 shrink-0" />}
+              <span className="truncate">
                 {sectionMode === 'engagement_rewards'
                   ? 'Engagement Rewards, Tier Thresholds & Referral Engine'
-                  : 'Blog, SEO Studio & Engagement Rewards Management'}
+                  : 'Editorial Blog CMS & Automated Draft Pipeline'}
               </span>
             </div>
-            <h2 className="font-heading font-black text-2xl text-white tracking-tight">
+            <h2 className="font-heading font-black text-xl sm:text-2xl text-white tracking-tight">
               {sectionMode === 'engagement_rewards'
                 ? 'Cent-Reward Rates, Tier Thresholds & $25–$200 Referral Rules'
-                : 'Editorial CMS, Social Share Multiplier & Fractional Cents Engine'}
+                : 'Editorial Articles & AI Draft Pipeline'}
             </h2>
             <p className="text-xs text-zinc-400">
               {sectionMode === 'engagement_rewards'
-                ? 'Set cent rates for page dwell time, article reads & social sharing, define tier level thresholds, configure $25–$200 referral bonuses, and inspect Firestore activity logs.'
-                : 'Toggle blog visibility on the public site, publish SEO-optimized articles, regulate tier-multiplied USD cent payouts, and audit all rewards.'}
+                ? 'Configure cent rates for dwell time, article reads & social sharing, tier level thresholds, daily streaks, referral bonuses, and reward audit logs.'
+                : 'Publish SEO-optimized EV articles, review automated news drafts, and manage comments feeding sitemap.xml and rss.xml.'}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              disabled={isSyncingAutoBlog}
-              onClick={() => {
-                setSubTab('autoblog');
-                void runAutoBlogSyncNow(true, autoBlogDraft.maxArticlesPerSync, true);
-              }}
-              className="px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-bold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAutoBlog ? 'animate-spin' : ''}`} />
-              <span>{isSyncingAutoBlog ? 'Running Draft Pipeline...' : 'Run Draft Pipeline'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => updateFeatureToggles({ enableBlogPage: featureToggles.enableBlogPage === false })}
-              className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition ${
-                featureToggles.enableBlogPage !== false
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-zinc-900 border-zinc-700 text-zinc-400'
-              }`}
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>Blog Page: {featureToggles.enableBlogPage !== false ? 'VISIBLE (ON)' : 'HIDDEN (OFF)'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={openCreateComposer}
-              className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Write New Article</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {sectionMode === 'blog' ? (
+              <>
+                <button
+                  type="button"
+                  disabled={isSyncingAutoBlog}
+                  onClick={() => {
+                    setSubTab('autoblog');
+                    void runAutoBlogSyncNow(true, autoBlogDraft.maxArticlesPerSync, true);
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-bold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSyncingAutoBlog ? 'animate-spin' : ''}`} />
+                  <span>{isSyncingAutoBlog ? 'Running Draft Pipeline...' : 'Run Draft Pipeline'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab?.('feature_switches')}
+                  className={`px-3 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition ${
+                    featureToggles.enableBlogPage !== false
+                      ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300 hover:bg-emerald-500/20'
+                      : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-white'
+                  }`}
+                  title="Manage page visibility inside Feature Toggles"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Status: {featureToggles.enableBlogPage !== false ? 'VISIBLE' : 'HIDDEN'}</span>
+                  {onNavigateTab && <span className="text-[10px] opacity-75">· Toggles →</span>}
+                </button>
+                <button
+                  type="button"
+                  onClick={openCreateComposer}
+                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Write New Article</span>
+                </button>
+              </>
+            ) : (
+              onNavigateTab && (
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab('blog_rewards_cms')}
+                  className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold text-xs flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition"
+                >
+                  <Newspaper className="w-3.5 h-3.5 text-red-400" />
+                  <span>Manage Blog Articles ({blogPosts.length}) →</span>
+                </button>
+              )
+            )}
           </div>
         </div>
 
-        {/* Sub-navigation tabs */}
-        <div className="flex flex-wrap items-center gap-2 border-t border-zinc-800 pt-4">
-          {[
-            {
-              id: 'posts',
-              label: `Articles & SEO CMS (${blogPosts.length})${draftReviewPosts.length > 0 ? ` · ${draftReviewPosts.length} Drafts` : ''}`,
-              icon: Newspaper,
-            },
-            {
-              id: 'autoblog',
-              label: `Gemini Draft Pipeline (${draftReviewPosts.length} Pending)`,
-              icon: Rss,
-            },
-            { id: 'rewards', label: 'Cents Rates & Tier Multipliers', icon: Coins },
-            { id: 'analytics', label: `Analytics, Grants & Ledger (${engagementRewardLogs.length})`, icon: BarChart3 },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSubTab(tab.id as typeof subTab)}
-                className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 ${
-                  subTab === tab.id
-                    ? 'bg-red-600 text-white'
-                    : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+        {/* Sub-navigation tabs (touch-scrollable on mobile) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-t border-zinc-800 pt-4">
+          <div className="flex items-center gap-2 overflow-x-auto sm:flex-wrap pb-1 sm:pb-0 no-scrollbar min-w-0">
+            {(sectionMode === 'blog'
+              ? [
+                  {
+                    id: 'posts',
+                    label: `Articles & SEO CMS (${blogPosts.length})${draftReviewPosts.length > 0 ? ` · ${draftReviewPosts.length} Drafts` : ''}`,
+                    icon: Newspaper,
+                  },
+                  {
+                    id: 'autoblog',
+                    label: `AI Draft Pipeline (${draftReviewPosts.length} Pending)`,
+                    icon: Rss,
+                  },
+                ]
+              : [
+                  { id: 'rewards', label: 'Cents Rates & Tier Multipliers', icon: Coins },
+                  { id: 'analytics', label: `Analytics, Grants & Ledger (${engagementRewardLogs.length})`, icon: BarChart3 },
+                ]
+            ).map((tab) => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSubTab(tab.id as typeof subTab)}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition cursor-pointer whitespace-nowrap shrink-0 ${
+                    subTab === tab.id
+                      ? 'bg-red-600 text-white'
+                      : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          {sectionMode === 'blog' && onNavigateTab && (
+            <button
+              type="button"
+              onClick={() => onNavigateTab('engagement_rewards')}
+              className="px-3 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-amber-300 font-bold text-[11px] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-auto transition"
+            >
+              <Coins className="w-3.5 h-3.5" />
+              <span>Engagement Rewards &amp; Ledger →</span>
+            </button>
+          )}
         </div>
       </div>
 
