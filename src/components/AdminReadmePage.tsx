@@ -297,6 +297,7 @@ const PRIVILEGE_SCOPES = [
 const CANONICAL_PAGE_MAP = [
   { area: 'Branding, Logos, Meta Tags & FAQs', tab: 'seo_faq_cms', label: 'SEO & FAQs CMS' },
   { area: 'Google Analytics (G-/GT-/UA-) & Search Verification', tab: 'webmaster_verify', label: 'Webmaster Tools' },
+  { area: 'Pay-Gated Digital Products, Private Uploads & AI Studio', tab: 'digital_products', label: 'Digital Products' },
   { area: 'Apps, APK / iOS / PC Uploads, Smart OS Popup & 15-Spin Rewards', tab: 'apps_manager', label: 'Apps & Software' },
   { area: 'Strategic Partners Slider, Reviews & Portfolio USD', tab: 'partners_cms', label: 'Partners CMS' },
   { area: 'Cloudflare API Connect, wrangler.toml & Multi-DB Guides', tab: 'cloudflare_connect', label: 'Cloudflare Connect' },
@@ -320,6 +321,11 @@ const API_GROUPS = [
     group: 'Auth, OTP & Overrides',
     auth: 'Public / Session / Admin',
     routes: 'POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}, GET/POST /api/auth/security-policy, GET /api/auth/me',
+  },
+  {
+    group: 'Digital Products Vault',
+    auth: 'Public (Sanitized) / Paid / Admin',
+    routes: 'GET /api/digital-products, GET /api/digital-products/my-vault, POST /api/digital-products/purchase, GET /api/digital-products/:id/{access,download}, POST /api/digital-products/:id/share, POST /api/admin/digital-products/{upload,upload-image,ai-generate}, GET /api/admin/digital-products/analytics, POST/PUT/DELETE /api/admin/digital-products(/:id), POST /api/admin/digital-products/:id/{ai-cover,ai-promote}',
   },
   {
     group: 'Apps & Software Manager',
@@ -1401,6 +1407,12 @@ npm run dev`}
                     <span className="font-bold text-amber-300 block">GA4, 2-Link Auto Blog &amp; View Isolation</span>
                     <p className="text-zinc-400 leading-relaxed">
                       Configure live <strong>Google Analytics</strong> (<code className="text-zinc-200">G-</code>) in Webmaster Tools and run <strong>2-link SEO internal linking</strong> across blog posts. Signed-in Admins remain isolated inside <code className="text-zinc-200">/admin</code> with deduplicated home menus &amp; enforced session/cookie expiry (<code className="text-zinc-200">1440m</code> TTL / <code className="text-zinc-200">120m</code> idle).
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5 md:col-span-3">
+                    <span className="font-bold text-rose-300 block">Pay-Gated Digital Products &amp; AI Studio (30 Releases)</span>
+                    <p className="text-zinc-400 leading-relaxed">
+                      30 downloadable EV manuals/PDFs, CAN/DBC diagnostics, PPF vectors, software utilities &amp; TSLA tax kits with <strong>Image Lightbox</strong>, <strong>Related Products</strong>, <strong>3–5★ Reviews</strong> &amp; <strong>Share Tracking</strong>. Files stay confined in <code className="text-zinc-200">/private_digital_files/</code> outside <code className="text-zinc-200">/public</code> and unlock inside the user&apos;s <strong>Dashboard Vault</strong> strictly after verified wallet payment.
                     </p>
                   </div>
                 </div>

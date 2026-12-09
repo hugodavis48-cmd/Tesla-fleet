@@ -137,6 +137,7 @@ import { AdminReadmePage } from './AdminReadmePage';
 import { AdminSocialAutoShareManager } from './AdminSocialAutoShareManager';
 import { AdminAppsManager } from './AdminAppsManager';
 import { AdminCloudflareManager } from './AdminCloudflareManager';
+import { AdminDigitalProductsManager } from './AdminDigitalProductsManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -271,6 +272,7 @@ type AdminTab =
   | 'email_marketing'
   | 'fleet_ops'
   | 'apps_manager'
+  | 'digital_products'
   | 'partners_cms'
   | 'cloudflare_connect'
   | 'readme_docs';
@@ -528,6 +530,7 @@ export const AdminDashboard: React.FC = () => {
     partnersCatalog,
     savePartnersCatalog,
     cloudflareStatus,
+    digitalProducts,
   } = useApp();
   const { isLight } = useTheme();
 
@@ -1333,6 +1336,15 @@ export const AdminDashboard: React.FC = () => {
       description: 'Service bay tickets, Mobile Ranger dispatch & AI intelligence copilot',
       icon: Bot,
       badge: 'Live Telematics',
+    },
+    {
+      id: 'digital_products',
+      requiredPrivilege: 'manage_cars_store',
+      label: 'Digital Downloads & AI Storefront',
+      shortLabel: 'Digital Products',
+      description: 'Create, edit, upload private pay-gated PDFs/tools, AI product & cover generator, and AI promo campaigns',
+      icon: Download,
+      badge: `${(digitalProducts || []).length} SKUs`,
     },
     {
       id: 'apps_manager',
@@ -11758,6 +11770,11 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB: APPS, APK, SOFTWARE & DEVICE-AWARE POPUP MANAGER */}
       {activeAdminTab === 'apps_manager' && hasAdminPrivilege('manage_marketing') && (
         <AdminAppsManager />
+      )}
+
+      {/* TAB: DIGITAL DOWNLOADABLE PRODUCTS & AI STOREFRONT */}
+      {activeAdminTab === 'digital_products' && hasAdminPrivilege('manage_cars_store') && (
+        <AdminDigitalProductsManager onNavigateTab={(tab) => setActiveAdminTab(tab as AdminTab)} />
       )}
 
       {/* TAB: PARTNERS BRAND SLIDER & PORTFOLIO HUB CMS */}

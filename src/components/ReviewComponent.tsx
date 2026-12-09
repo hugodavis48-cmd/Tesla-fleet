@@ -25,6 +25,7 @@ interface ReviewComponentProps {
   selectableTargets?: SelectableTarget[];
   onOpenAuth?: () => void;
   compact?: boolean;
+  minRating?: 1 | 3;
 }
 
 export const ReviewComponent: React.FC<ReviewComponentProps> = ({
@@ -34,10 +35,11 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
   selectableTargets = [],
   onOpenAuth,
   compact = false,
+  minRating = 1,
 }) => {
   const { reviews, addReview, markReviewHelpful, deleteReview, currentUser, userRole } = useApp();
 
-  const [starFilter, setStarFilter] = useState<'all' | 5 | 4>('all');
+  const [starFilter, setStarFilter] = useState<'all' | 5 | 4 | 3>('all');
   const [sortBy, setSortBy] = useState<'newest' | 'helpful' | 'rating'>('newest');
   const [showWriteForm, setShowWriteForm] = useState(false);
   const [helpfulClickedIds, setHelpfulClickedIds] = useState<string[]>([]);
@@ -56,14 +58,16 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
     return reviews.filter((r) => {
       if (targetId && r.targetId !== targetId) return false;
       if (!targetId && targetType !== 'all' && r.targetType !== targetType) return false;
+      if (minRating === 3 && r.rating < 3) return false;
       return true;
     });
-  }, [reviews, targetId, targetType]);
+  }, [reviews, targetId, targetType, minRating]);
 
   const filteredReviews = useMemo(() => {
     const base = scopedReviews.filter((r) => {
       if (starFilter === 5 && r.rating !== 5) return false;
       if (starFilter === 4 && r.rating !== 4) return false;
+      if (starFilter === 3 && r.rating !== 3) return false;
       return true;
     });
 
@@ -77,16 +81,18 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
   const stats = useMemo(() => {
     const total = scopedReviews.length;
     if (total === 0) {
-      return { avg: 4.9, total: 0, fiveStarPct: 88, fourStarPct: 12 };
+      return { avg: 4.9, total: 0, fiveStarPct: 86, fourStarPct: 11, threeStarPct: 3 };
     }
     const sum = scopedReviews.reduce((acc, r) => acc + r.rating, 0);
     const fiveCount = scopedReviews.filter((r) => r.rating === 5).length;
     const fourCount = scopedReviews.filter((r) => r.rating === 4).length;
+    const threeCount = scopedReviews.filter((r) => r.rating === 3).length;
     return {
       avg: Number((sum / total).toFixed(2)),
       total,
       fiveStarPct: Math.round((fiveCount / total) * 100),
       fourStarPct: Math.round((fourCount / total) * 100),
+      threeStarPct: Math.round((threeCount / total) * 100),
     };
   }, [scopedReviews]);
 
@@ -187,6 +193,18 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
                     {stats.fourStarPct}%
                   </span>
                 </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="font-mono text-zinc-300 w-7">3 ★</span>
+                  <div className="flex-1 h-2 rounded-full bg-zinc-800 overflow-hidden">
+                    <div
+                      className="h-full bg-sky-400 rounded-full"
+                      style={{ width: `${stats.threeStarPct}%` }}
+                    />
+                  </div>
+                  <span className="font-mono text-[11px] text-zinc-400 w-9 text-right">
+                    {stats.threeStarPct}%
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -199,7 +217,9 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
                 {targetName ? `Reviews for ${targetName}` : 'Customer Ratings & Verified Reviews'}
               </h3>
               <p className="text-xs text-zinc-400 max-w-md">
-                Authentic 4–5 star experiences from confirmed Tesla vehicle owners and Apex hardware store buyers.
+                {minRating === 3
+                  ? 'Verified 3–5 star customer reviews from signed-in buyers and digital vault license holders.'
+                  : 'Authentic customer experiences from confirmed Tesla vehicle owners and Apex store buyers.'}
               </p>
             </div>
           </div>
@@ -251,8 +271,10 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
 
               {/* Interactive Star Picker */}
               <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 px-3 py-2 rounded-xl">
-                <span className="text-[11px] font-mono text-zinc-400 mr-1">Your Rating:</span>
-                {[1, 2, 3, 4, 5].map((starVal) => {
+                <span className="text-[11px] font-mono text-zinc-400 mr-1">
+                  {minRating === 3 ? 'Rate (3–5 ★):' : 'Your Rating:'}
+                </span>
+                {(minRating === 3 ? [3, 4, 5] : [1, 2, 3, 4, 5]).map((starVal) => {
                   const active = (hoverRating || rating) >= starVal;
                   return (
                     <button
@@ -351,17 +373,18 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
 
       {/* Filter & Sort Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <Filter className="w-3.5 h-3.5 text-zinc-500 mr-1" />
           {[
             { id: 'all', label: `All (${scopedReviews.length})` },
-            { id: 5, label: `5 Stars (${scopedReviews.filter((r) => r.rating === 5).length})` },
-            { id: 4, label: `4 Stars (${scopedReviews.filter((r) => r.rating === 4).length})` },
+            { id: 5, label: `5 ★ (${scopedReviews.filter((r) => r.rating === 5).length})` },
+            { id: 4, label: `4 ★ (${scopedReviews.filter((r) => r.rating === 4).length})` },
+            { id: 3, label: `3 ★ (${scopedReviews.filter((r) => r.rating === 3).length})` },
           ].map((btn) => (
             <button
               key={String(btn.id)}
               type="button"
-              onClick={() => setStarFilter(btn.id as 'all' | 5 | 4)}
+              onClick={() => setStarFilter(btn.id as 'all' | 5 | 4 | 3)}
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                 starFilter === btn.id
                   ? 'bg-red-600 text-white shadow'

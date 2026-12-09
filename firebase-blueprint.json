@@ -365,7 +365,7 @@
         "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "category": {
           "type": "string",
-          "enum": ["spin_payment", "scratch_purchase", "won_vehicle_shipping", "vehicle_order_shipping", "deposit_record", "admin_adjust", "security_rejection"]
+          "enum": ["spin_payment", "scratch_purchase", "won_vehicle_shipping", "vehicle_order_shipping", "shop_checkout", "deposit_record", "admin_adjust", "security_rejection"]
         },
         "amountUsd": { "type": "number" },
         "depositConsumedUsd": { "type": "number" },
@@ -430,7 +430,7 @@
     },
     "/admin_settings/{sectionId}": {
       "schema": { "$ref": "#/entities/AdminSettingSection" },
-      "description": "All admin-saved platform settings slices (currencies, toggles, menus, FAQs, inventory, site_verifications, ad_manager_config, promo_popup_config, app_releases, app_popup_config, partners_catalog, cloudflare_config, etc.)."
+      "description": "All admin-saved platform settings slices (currencies, toggles, menus, FAQs, inventory, digital_products [sanitized without private download links/keys], site_verifications, ad_manager_config, promo_popup_config, app_releases, app_popup_config, partners_catalog, cloudflare_config, etc.)."
     },
     "/media_assets/{assetId}": {
       "schema": { "$ref": "#/entities/MediaAssetRecord" },

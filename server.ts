@@ -109,6 +109,25 @@ import {
   generateContentWithQuotaGuard,
   isGeminiTextQuotaHealthy,
 } from './src/server/geminiHelper.ts';
+import type {
+  DigitalProduct,
+  DigitalProductCategory,
+  DigitalPurchaseRecord,
+} from './src/types/index.ts';
+import {
+  DIGITAL_PRODUCT_CATEGORIES,
+  stripPrivateDigitalFields,
+} from './src/data/digitalProducts.ts';
+import {
+  aiGenerateDigitalProduct,
+  aiPromoteDigitalProduct,
+  buildGeneratedDownloadPayload,
+  createDigitalProductSvgFiles,
+  generateDigitalProductCoverWithAi,
+  resolveSafePrivateDigitalFile,
+  seedOrHydrateDigitalProducts,
+  validateAndSaveDigitalProductFile,
+} from './src/server/digitalProducts.ts';
 
 dotenv.config();
 
@@ -139,6 +158,8 @@ app.use(originProtectionMiddleware);
 // Allow larger payloads specifically for validated media & app package uploads; tighten all other JSON endpoints against DDoS body flooding
 app.use('/api/media/upload', express.json({ limit: '22mb' }));
 app.use('/api/apps/upload', express.json({ limit: '68mb' }));
+app.use('/api/admin/digital-products/upload', express.json({ limit: '68mb' }));
+app.use('/api/admin/digital-products/upload-image', express.json({ limit: '22mb' }));
 app.use(express.json({ limit: '2mb' }));
 app.use(inputInjectionGuardMiddleware);
 app.use('/api/', globalApiLimiter);
@@ -7417,6 +7438,12 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
       scopes.add('site_state');
     } else if (k === 'app_releases' || k === 'app_popup_config' || k === 'partners_catalog') {
       scopes.add('site_state');
+    } else if (k === 'digital_products' || k === 'digitalProducts') {
+      scopes.add('digital_products');
+      scopes.add('site_state');
+    } else if (k === 'digital_purchases' || k === 'digitalPurchases') {
+      scopes.add('digital_products');
+      scopes.add('wallet');
     } else if (k === 'manual_deposits' || k === 'manualDeposits') {
       scopes.add('site_state');
       scopes.add('deposits');
@@ -7692,9 +7719,17 @@ app.get('/api/admin/state', (req, res) => {
     cloudflare_config: _cfc,
     cloudflareConfig: _cfc2,
     app_download_logs: _adl,
+    digital_purchases: _dpurch,
+    digitalPurchases: _dpurch2,
+    digital_products: rawDigitalProducts,
     spinSystemConfig: rawSpinCfg,
     ...publicState
   } = state as Record<string, any>;
+  if (Array.isArray(rawDigitalProducts)) {
+    publicState.digital_products = rawDigitalProducts.map((p: any) =>
+      stripPrivateDigitalFields(p, { includePrivate: false, hasPurchased: false })
+    );
+  }
   if (rawSpinCfg && typeof rawSpinCfg === 'object') {
     const safeTrackers = caller?.id && rawSpinCfg.userTrackers?.[caller.id]
       ? { [caller.id]: rawSpinCfg.userTrackers[caller.id] }
@@ -10759,6 +10794,800 @@ app.post('/api/admin/cloudflare/deploy', authenticateToken, requireAdmin, async 
       config: getSanitizedCloudflareConfig(),
       wranglerToml,
     });
+  }
+});
+
+// ============================================================================
+// DIGITAL DOWNLOADABLE PRODUCTS MARKETPLACE, PAY-GATED VAULT & AI STUDIO
+// ============================================================================
+function getStoredDigitalData(): {
+  products: DigitalProduct[];
+  purchases: DigitalPurchaseRecord[];
+} {
+  const st = readServerAdminState();
+  const hydratedProducts = seedOrHydrateDigitalProducts(st.digital_products);
+  const existingLen = Array.isArray(st.digital_products) ? st.digital_products.length : 0;
+  if (
+    existingLen !== hydratedProducts.length ||
+    JSON.stringify(st.digital_products) !== JSON.stringify(hydratedProducts)
+  ) {
+    writeServerAdminState({ digital_products: hydratedProducts });
+  }
+  const purchases = Array.isArray(st.digital_purchases)
+    ? (st.digital_purchases as DigitalPurchaseRecord[])
+    : [];
+  return { products: hydratedProducts, purchases };
+}
+
+function userOwnsDigitalProduct(
+  userId: string | undefined,
+  userEmail: string | undefined,
+  productId: string,
+  purchases: DigitalPurchaseRecord[]
+): DigitalPurchaseRecord | undefined {
+  if (!userId && !userEmail) return undefined;
+  const emailNorm = String(userEmail || '').trim().toLowerCase();
+  return purchases.find(
+    (p) =>
+      p &&
+      p.status === 'paid' &&
+      p.productId === productId &&
+      ((userId && p.userId === userId) ||
+        (emailNorm && String(p.userEmail || '').trim().toLowerCase() === emailNorm))
+  );
+}
+
+// Seed initial 30 niche digital product covers synchronously once on startup
+try {
+  getStoredDigitalData();
+} catch {
+  // non-fatal on readonly FS
+}
+
+app.get('/api/digital-products', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const isAdmin = caller?.role === 'admin';
+  const { products, purchases } = getStoredDigitalData();
+  const visible = isAdmin
+    ? products
+    : products.filter((p) => p && p.isActive !== false);
+
+  const sanitized = visible.map((prod) => {
+    const owned = caller
+      ? Boolean(userOwnsDigitalProduct(caller.id, caller.email, prod.id, purchases))
+      : false;
+    return stripPrivateDigitalFields(prod, {
+      includePrivate: isAdmin,
+      hasPurchased: owned,
+    });
+  });
+
+  return res.json({
+    success: true,
+    products: sanitized,
+    categories: DIGITAL_PRODUCT_CATEGORIES,
+  });
+});
+
+app.get('/api/digital-products/my-vault', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const { products, purchases } = getStoredDigitalData();
+  const emailNorm = String(caller.email || '').trim().toLowerCase();
+  const myPurchases = purchases.filter(
+    (p) =>
+      p &&
+      p.status === 'paid' &&
+      (p.userId === caller.id ||
+        (emailNorm && String(p.userEmail || '').trim().toLowerCase() === emailNorm))
+  );
+
+  const items = myPurchases.map((rec) => {
+    const prod = products.find((x) => x.id === rec.productId);
+    const hasLocalFile = Boolean(prod?.localFileName && resolveSafePrivateDigitalFile(prod.localFileName));
+    const safeExternal = prod?.downloadUrl ? sanitizeSafeHttpUrl(prod.downloadUrl, false) : '';
+    return {
+      ...rec,
+      product: prod
+        ? stripPrivateDigitalFields(prod, { includePrivate: caller.role === 'admin', hasPurchased: true })
+        : undefined,
+      downloadEndpoint: `/api/digital-products/${encodeURIComponent(rec.productId)}/download`,
+      externalUrl: safeExternal || undefined,
+      hasLocalFile,
+      hasExternalLink: Boolean(safeExternal),
+      licenseInstructions: prod?.licenseInstructions || 'Unlocked inside your Apex Dashboard Digital Vault.',
+      sha256Checksum: prod?.sha256Checksum,
+    };
+  });
+
+  return res.json({ success: true, vault: items, purchases: myPurchases });
+});
+
+app.post('/api/digital-products/purchase', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const body = req.body || {};
+  const requestedIdsRaw: unknown[] = Array.isArray(body.productIds)
+    ? body.productIds
+    : body.productId
+    ? [body.productId]
+    : [];
+  const requestedIds = Array.from(
+    new Set(requestedIdsRaw.map((x) => String(x || '').trim()).filter(Boolean))
+  ).slice(0, 30);
+
+  if (requestedIds.length === 0) {
+    return res.status(400).json({ error: 'Select at least one digital product to purchase.' });
+  }
+
+  const { products, purchases } = getStoredDigitalData();
+  const selectedProducts = requestedIds
+    .map((id) => products.find((p) => p.id === id && p.isActive !== false))
+    .filter((p): p is DigitalProduct => Boolean(p));
+
+  if (selectedProducts.length === 0) {
+    return res.status(404).json({ error: 'No active digital products matched your selection.' });
+  }
+
+  const unownedProducts = selectedProducts.filter(
+    (p) => !userOwnsDigitalProduct(caller.id, caller.email, p.id, purchases)
+  );
+  if (unownedProducts.length === 0) {
+    return res.status(409).json({
+      error: 'Selected digital product(s) are already unlocked in your Dashboard Digital Vault.',
+      alreadyOwned: true,
+    });
+  }
+
+  const subtotalUsd = Number(
+    unownedProducts.reduce((sum, p) => sum + Math.max(0.5, Number(p.priceUsd) || 0), 0).toFixed(2)
+  );
+
+  // Authoritative server-side coupon lookup
+  const adminState = readServerAdminState();
+  const couponsList = Array.isArray(adminState.coupons) ? (adminState.coupons as any[]) : [];
+  const rawCoupon = String(body.couponCode || '').trim().toUpperCase();
+  let discountUsd = 0;
+  let appliedCoupon: string | undefined;
+  if (rawCoupon) {
+    const matchedCoupon = couponsList.find(
+      (c) =>
+        c &&
+        String(c.code || '').trim().toUpperCase() === rawCoupon &&
+        c.isActive !== false &&
+        (!c.applicableTo || c.applicableTo === 'all' || c.applicableTo === 'products')
+    );
+    if (matchedCoupon) {
+      const pct = Math.max(0, Math.min(50, Number(matchedCoupon.discountPercent ?? 0)));
+      const flat = Math.max(0, Math.min(200, Number(matchedCoupon.discountAmountUsd ?? 0)));
+      discountUsd = pct > 0 ? Number(((subtotalUsd * pct) / 100).toFixed(2)) : flat;
+      discountUsd = Math.min(subtotalUsd - 0.5, discountUsd);
+      if (discountUsd > 0) appliedCoupon = rawCoupon;
+    }
+  }
+
+  const totalCostUsd = Number(Math.max(0.5, subtotalUsd - discountUsd).toFixed(2));
+  const validation = validateAndConsumePayment({
+    userId: caller.id,
+    category: 'shop_checkout',
+    totalCostUsd,
+    expectedMinimumUsd: totalCostUsd,
+    requireDepositOnly: false,
+    clientClaimedDepositUsd:
+      typeof body.clientClaimedDepositUsd === 'number' ? body.clientClaimedDepositUsd : undefined,
+    clientClaimedWalletUsd:
+      typeof body.clientClaimedWalletUsd === 'number' ? body.clientClaimedWalletUsd : undefined,
+    notes: `Digital Store unlock: ${unownedProducts.map((p) => p.title).join(', ')}${
+      appliedCoupon ? ` [Coupon: ${appliedCoupon}]` : ''
+    }`,
+    walletsMap: serverWallets,
+  });
+
+  if (!validation.ok) {
+    persistServerGameAndCronState();
+    return res.status(validation.statusCode).json({
+      error: validation.error,
+      code: validation.code,
+      wallet: validation.wallet,
+      audit: validation.audit,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const invoiceId = `INV-DP-${Date.now().toString(36).toUpperCase()}`;
+  const ratio = subtotalUsd > 0 ? totalCostUsd / subtotalUsd : 1;
+
+  const newRecords: DigitalPurchaseRecord[] = unownedProducts.map((prod) => {
+    const recId = `dpurch-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+    const licenseKey = `APX-DP-${crypto.randomBytes(2).toString('hex').toUpperCase()}-${crypto
+      .randomBytes(2)
+      .toString('hex')
+      .toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+    const paidUsd = Number((prod.priceUsd * ratio).toFixed(2));
+    const sig = signValidationPayload({
+      recId,
+      userId: caller.id,
+      productId: prod.id,
+      paidUsd,
+      licenseKey,
+      purchasedAt: nowIso,
+    });
+    return {
+      id: recId,
+      userId: caller.id,
+      userEmail: caller.email,
+      userName: caller.name || caller.email,
+      productId: prod.id,
+      productTitle: prod.title,
+      productCategory: prod.category,
+      format: prod.format,
+      version: prod.version,
+      pricePaidUsd: paidUsd,
+      amountPaidUsd: paidUsd,
+      couponCode: appliedCoupon,
+      discountUsd: discountUsd > 0 ? Number((prod.priceUsd - paidUsd).toFixed(2)) : undefined,
+      invoiceId,
+      invoiceNumber: invoiceId,
+      txHash: validation.audit?.id || invoiceId,
+      licenseKey,
+      purchasedAt: nowIso,
+      downloadsCount: 0,
+      status: 'paid',
+      securitySig: sig,
+      integritySig: sig,
+    };
+  });
+
+  const purchasedIds = new Set(unownedProducts.map((p) => p.id));
+  const nextProducts = products.map((p) =>
+    purchasedIds.has(p.id)
+      ? { ...p, salesCount: (Number(p.salesCount) || 0) + 1 }
+      : p
+  );
+  const nextPurchases = [...newRecords, ...purchases].slice(0, 1500);
+
+  serverUserNotifications.unshift({
+    id: `notif-dp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    title: `🔓 Digital Download Unlocked (${unownedProducts.length} ${
+      unownedProducts.length === 1 ? 'Item' : 'Items'
+    })`,
+    message: `Payment of $${totalCostUsd.toFixed(2)} USD confirmed (${invoiceId}). Your license key(s) & files are ready in Dashboard -> Digital Downloads.`,
+    type: 'success',
+    createdAt: nowIso.replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: caller.id,
+    targetUserEmail: caller.email || '',
+    readBy: [],
+    actionUrl: 'dashboard',
+    actionLabel: 'Open Digital Vault',
+  });
+  if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+  writeServerAdminState({
+    digital_products: nextProducts,
+    digital_purchases: nextPurchases,
+  });
+  persistServerGameAndCronState();
+
+  const unlockedProducts = nextProducts
+    .filter((p) => purchasedIds.has(p.id))
+    .map((p) => stripPrivateDigitalFields(p, { includePrivate: caller.role === 'admin', hasPurchased: true }));
+
+  return res.json({
+    success: true,
+    invoiceId,
+    totalPaidUsd: totalCostUsd,
+    purchases: newRecords,
+    unlockedProducts,
+    wallet: validation.wallet,
+    message: `Unlocked ${newRecords.length} digital release(s) inside your Dashboard Digital Vault.`,
+  });
+});
+
+app.get('/api/digital-products/:id/access', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const id = String(req.params.id || '').trim();
+  const { products, purchases } = getStoredDigitalData();
+  const product = products.find((p) => p.id === id);
+  if (!product) {
+    return res.status(404).json({ error: 'Digital product not found.' });
+  }
+
+  const owned = userOwnsDigitalProduct(caller.id, caller.email, id, purchases);
+  const isAdmin = caller.role === 'admin';
+  if (!isAdmin && !owned) {
+    return res.status(403).json({
+      error: 'Payment required. Download links are only accessible to signed-in buyers after purchasing this product.',
+      code: 'PAYMENT_REQUIRED',
+    });
+  }
+
+  const safeExt = product.downloadUrl ? sanitizeSafeHttpUrl(product.downloadUrl, false) : '';
+  const hasLocalFile = Boolean(product.localFileName && resolveSafePrivateDigitalFile(product.localFileName));
+
+  return res.json({
+    success: true,
+    unlocked: true,
+    productId: product.id,
+    title: product.title,
+    format: product.format,
+    version: product.version,
+    licenseKey: owned?.licenseKey || 'ADMIN-MASTER-ACCESS',
+    invoiceId: owned?.invoiceId || 'ADMIN-PREVIEW',
+    downloadEndpoint: `/api/digital-products/${encodeURIComponent(product.id)}/download`,
+    externalUrl: safeExt || undefined,
+    hasLocalFile,
+    hasExternalLink: Boolean(safeExt),
+    licenseInstructions: product.licenseInstructions || 'Unlocked inside your Dashboard Digital Vault.',
+    sha256Checksum: product.sha256Checksum,
+  });
+});
+
+app.get('/api/digital-products/:id/download', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const id = String(req.params.id || '').trim();
+  const { products, purchases } = getStoredDigitalData();
+  const product = products.find((p) => p.id === id);
+  if (!product) {
+    return res.status(404).json({ error: 'Digital product not found.' });
+  }
+
+  const owned = userOwnsDigitalProduct(caller.id, caller.email, id, purchases);
+  const isAdmin = caller.role === 'admin';
+  if (!isAdmin && !owned) {
+    return res.status(403).json({
+      error: 'Access denied. Only signed-in users who have paid for this digital product can download files.',
+      code: 'PAYMENT_REQUIRED',
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  if (owned) {
+    const nextPurchases = purchases.map((p) =>
+      p.id === owned.id
+        ? {
+            ...p,
+            downloadsCount: (Number(p.downloadsCount) || 0) + 1,
+            lastDownloadedAt: nowIso,
+          }
+        : p
+    );
+    writeServerAdminState({ digital_purchases: nextPurchases });
+  }
+
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+
+  if (product.localFileName) {
+    const resolvedPath = resolveSafePrivateDigitalFile(product.localFileName);
+    if (resolvedPath) {
+      return res.download(resolvedPath, product.localFileName);
+    }
+  }
+
+  const generated = buildGeneratedDownloadPayload({
+    product,
+    licenseKey: owned?.licenseKey || 'APX-DP-ADMIN-VERIFIED',
+    buyerName: caller.name || caller.email || 'Verified Buyer',
+    buyerEmail: caller.email || 'member@apex-tesla.io',
+  });
+  res.setHeader('Content-Type', generated.mimeType);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${generated.filename.replace(/"/g, '')}"`
+  );
+  return res.send(generated.buffer);
+});
+
+app.post('/api/digital-products/:id/share', publicWriteLimiter, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { products } = getStoredDigitalData();
+  const target = products.find((p) => p.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'Digital product not found.' });
+  }
+  const nextProducts = products.map((p) =>
+    p.id === id ? { ...p, sharesCount: (Number(p.sharesCount) || 0) + 1 } : p
+  );
+  writeServerAdminState({ digital_products: nextProducts });
+  const updated = nextProducts.find((p) => p.id === id);
+  return res.json({ success: true, sharesCount: updated?.sharesCount || 1 });
+});
+
+app.post('/api/admin/digital-products/upload', uploadEndpointLimiter, authenticateToken, requireAdmin, (req, res) => {
+  const { fileName, base64Data, dataUrl } = req.body || {};
+  const payload = String(base64Data || dataUrl || '');
+  if (!fileName || !payload) {
+    return res.status(400).json({ error: 'fileName and base64Data are required.' });
+  }
+  const saved = validateAndSaveDigitalProductFile({
+    filename: String(fileName),
+    dataBase64: payload,
+    maxBytes: 60 * 1024 * 1024,
+  });
+  if (!saved.ok) {
+    const errObj = saved as { ok: false; statusCode: number; error: string };
+    return res.status(errObj.statusCode).json({ error: errObj.error });
+  }
+  return res.json({
+    success: true,
+    localFileName: saved.localFileName,
+    extension: saved.extension,
+    sizeBytes: saved.sizeBytes,
+    sizeLabel: saved.sizeLabel,
+    sha256Checksum: saved.sha256Checksum,
+  });
+});
+
+app.post('/api/admin/digital-products/upload-image', uploadEndpointLimiter, authenticateToken, requireAdmin, (req, res) => {
+  const { fileName, base64Data, dataUrl } = req.body || {};
+  const rawDataUrl = String(dataUrl || base64Data || '');
+  if (!fileName || !rawDataUrl) {
+    return res.status(400).json({ error: 'fileName and image dataUrl are required.' });
+  }
+  const saved = validateAndSaveSafeMedia({
+    uploadsDir,
+    filename: String(fileName),
+    dataUrl: rawDataUrl,
+  });
+  if (!saved.ok) {
+    return res.status(saved.statusCode).json({ error: saved.error });
+  }
+  return res.json({
+    success: true,
+    url: saved.publicUrl,
+    mimeType: saved.mimeType,
+    filename: saved.outName,
+    sizeBytes: saved.sizeBytes,
+  });
+});
+
+app.get('/api/admin/digital-products/analytics', authenticateToken, requireAdmin, (_req, res) => {
+  const { products, purchases } = getStoredDigitalData();
+  const totalSales = purchases.filter((p) => p.status === 'paid').length;
+  const totalRevenueUsd = Number(
+    purchases
+      .filter((p) => p.status === 'paid')
+      .reduce((sum, p) => sum + (Number(p.pricePaidUsd) || 0), 0)
+      .toFixed(2)
+  );
+  const totalDownloads = purchases.reduce((sum, p) => sum + (Number(p.downloadsCount) || 0), 0);
+  const totalShares = products.reduce((sum, p) => sum + (Number(p.sharesCount) || 0), 0);
+  return res.json({
+    success: true,
+    summary: {
+      totalProducts: products.length,
+      activeProducts: products.filter((p) => p.isActive !== false).length,
+      totalSales,
+      totalRevenueUsd,
+      totalDownloads,
+      totalShares,
+    },
+    products,
+    recentPurchases: purchases.slice(0, 120),
+  });
+});
+
+app.post('/api/admin/digital-products', authenticateToken, requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const title = stripControlChars(body.title || '', 120);
+  if (!title) {
+    return res.status(400).json({ error: 'Product title is required.' });
+  }
+  const { products } = getStoredDigitalData();
+  const nowIso = new Date().toISOString();
+  const id = `dp-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+  const category: DigitalProductCategory = DIGITAL_PRODUCT_CATEGORIES.includes(body.category)
+    ? body.category
+    : 'PDF Guides & Manuals';
+  const format = stripControlChars(body.format || 'PDF', 28) || 'PDF';
+  const version = stripControlChars(body.version || 'v2026.1', 28) || 'v2026.1';
+  const priceUsd = Math.max(0.5, Math.min(9999, Number(body.priceUsd ?? 49)));
+  const originalPriceUsd = body.originalPriceUsd
+    ? Math.max(priceUsd, Number(body.originalPriceUsd))
+    : undefined;
+  const subtitle = stripControlChars(body.subtitle || `${format} digital release for Apex members`, 160);
+  const svgPair = createDigitalProductSvgFiles({
+    id,
+    slug: slugifyText(body.slug || title) || id,
+    title,
+    subtitle,
+    category,
+    format,
+    version,
+    priceUsd,
+  });
+
+  const cleanPreview = body.previewImageUrl
+    ? sanitizeSafeHttpUrl(String(body.previewImageUrl), true)
+    : '';
+  const previewImageUrl = cleanPreview || svgPair.previewImageUrl;
+  const galleryImagesRaw = Array.isArray(body.galleryImages)
+    ? body.galleryImages
+        .map((u: any) => sanitizeSafeHttpUrl(String(u || ''), true))
+        .filter(Boolean)
+    : [];
+  const galleryImages =
+    galleryImagesRaw.length > 0
+      ? galleryImagesRaw
+      : [previewImageUrl, svgPair.specImageUrl];
+
+  const cleanExternalUrl = body.downloadUrl
+    ? sanitizeSafeHttpUrl(String(body.downloadUrl), false)
+    : '';
+
+  const newProduct: DigitalProduct = {
+    id,
+    slug: slugifyText(body.slug || title) || id,
+    title,
+    subtitle,
+    category,
+    format,
+    fileSizeLabel: stripControlChars(body.fileSizeLabel || '28.5 MB', 28),
+    version,
+    priceUsd,
+    originalPriceUsd,
+    compatibility: stripControlChars(
+      body.compatibility || 'Model S, Model 3, Model X, Model Y, Cybertruck',
+      160
+    ),
+    description: stripUnsafeHtmlTags(
+      body.description ||
+        `${title} downloadable engineering package unlocked inside your verified Dashboard Digital Vault.`,
+      1600
+    ),
+    highlights: Array.isArray(body.highlights)
+      ? body.highlights.slice(0, 8).map((s: any) => stripControlChars(String(s), 180)).filter(Boolean)
+      : [
+          'Instant encrypted Vault unlock after purchase',
+          'Includes lifetime version updates and SHA-256 verification',
+        ],
+    whatsIncluded: Array.isArray(body.whatsIncluded)
+      ? body.whatsIncluded.slice(0, 10).map((s: any) => stripControlChars(String(s), 140)).filter(Boolean)
+      : [`${slugifyText(title).slice(0, 32) || 'package'}.${format.toLowerCase().includes('zip') ? 'zip' : 'pdf'}`],
+    searchTags: Array.isArray(body.searchTags)
+      ? body.searchTags.slice(0, 8).map((s: any) => stripControlChars(String(s), 48).toLowerCase()).filter(Boolean)
+      : [category.toLowerCase()],
+    previewImageUrl,
+    galleryImages,
+    rating: Math.max(3, Math.min(5, Number(body.rating ?? 4.9))),
+    reviewsCount: Math.max(1, Math.round(Number(body.reviewsCount ?? 1))),
+    salesCount: Math.max(0, Math.round(Number(body.salesCount ?? 0))),
+    sharesCount: Math.max(0, Math.round(Number(body.sharesCount ?? 0))),
+    isFeatured: Boolean(body.isFeatured),
+    isAiGenerated: Boolean(body.isAiGenerated),
+    isActive: body.isActive !== false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+    downloadUrl: cleanExternalUrl || undefined,
+    localFileName: body.localFileName
+      ? path.basename(stripControlChars(String(body.localFileName), 140))
+      : undefined,
+    licenseInstructions: stripControlChars(
+      body.licenseInstructions ||
+        'Unlocked automatically inside Dashboard -> Digital Vault after purchase.',
+      300
+    ),
+    sha256Checksum: body.sha256Checksum
+      ? stripControlChars(String(body.sha256Checksum), 128)
+      : undefined,
+  };
+
+  const nextProducts = [newProduct, ...products];
+  writeServerAdminState({ digital_products: nextProducts });
+  return res.status(201).json({ success: true, product: newProduct, products: nextProducts });
+});
+
+app.put('/api/admin/digital-products/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { products } = getStoredDigitalData();
+  const existing = products.find((p) => p.id === id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Digital product not found.' });
+  }
+  const body = req.body || {};
+  const nextTitle =
+    body.title !== undefined ? stripControlChars(body.title, 120) || existing.title : existing.title;
+  const nextCategory: DigitalProductCategory =
+    body.category && DIGITAL_PRODUCT_CATEGORIES.includes(body.category)
+      ? body.category
+      : existing.category;
+  const nextPrice =
+    body.priceUsd !== undefined
+      ? Math.max(0.5, Math.min(9999, Number(body.priceUsd)))
+      : existing.priceUsd;
+  const nextPreview =
+    body.previewImageUrl !== undefined
+      ? sanitizeSafeHttpUrl(String(body.previewImageUrl || ''), true) || existing.previewImageUrl
+      : existing.previewImageUrl;
+  const nextExternal =
+    body.downloadUrl !== undefined
+      ? body.downloadUrl
+        ? sanitizeSafeHttpUrl(String(body.downloadUrl), false) || undefined
+        : undefined
+      : existing.downloadUrl;
+  const nextLocalFile =
+    body.localFileName !== undefined
+      ? body.localFileName
+        ? path.basename(stripControlChars(String(body.localFileName), 140))
+        : undefined
+      : existing.localFileName;
+
+  const updated: DigitalProduct = {
+    ...existing,
+    title: nextTitle,
+    subtitle:
+      body.subtitle !== undefined ? stripControlChars(body.subtitle, 160) : existing.subtitle,
+    category: nextCategory,
+    format: body.format !== undefined ? stripControlChars(body.format, 28) : existing.format,
+    fileSizeLabel:
+      body.fileSizeLabel !== undefined
+        ? stripControlChars(body.fileSizeLabel, 28)
+        : existing.fileSizeLabel,
+    version: body.version !== undefined ? stripControlChars(body.version, 28) : existing.version,
+    priceUsd: nextPrice,
+    originalPriceUsd:
+      body.originalPriceUsd !== undefined
+        ? body.originalPriceUsd
+          ? Math.max(nextPrice, Number(body.originalPriceUsd))
+          : undefined
+        : existing.originalPriceUsd,
+    compatibility:
+      body.compatibility !== undefined
+        ? stripControlChars(body.compatibility, 160)
+        : existing.compatibility,
+    description:
+      body.description !== undefined
+        ? stripUnsafeHtmlTags(body.description, 1600)
+        : existing.description,
+    highlights: Array.isArray(body.highlights)
+      ? body.highlights.slice(0, 8).map((s: any) => stripControlChars(String(s), 180)).filter(Boolean)
+      : existing.highlights,
+    whatsIncluded: Array.isArray(body.whatsIncluded)
+      ? body.whatsIncluded.slice(0, 10).map((s: any) => stripControlChars(String(s), 140)).filter(Boolean)
+      : existing.whatsIncluded,
+    searchTags: Array.isArray(body.searchTags)
+      ? body.searchTags.slice(0, 8).map((s: any) => stripControlChars(String(s), 48).toLowerCase()).filter(Boolean)
+      : existing.searchTags,
+    previewImageUrl: nextPreview,
+    galleryImages: Array.isArray(body.galleryImages)
+      ? body.galleryImages
+          .map((u: any) => sanitizeSafeHttpUrl(String(u || ''), true))
+          .filter(Boolean)
+      : existing.galleryImages,
+    rating: body.rating !== undefined ? Math.max(3, Math.min(5, Number(body.rating))) : existing.rating,
+    isFeatured: typeof body.isFeatured === 'boolean' ? body.isFeatured : existing.isFeatured,
+    isActive: typeof body.isActive === 'boolean' ? body.isActive : existing.isActive,
+    downloadUrl: nextExternal,
+    localFileName: nextLocalFile,
+    licenseInstructions:
+      body.licenseInstructions !== undefined
+        ? stripControlChars(body.licenseInstructions, 300)
+        : existing.licenseInstructions,
+    sha256Checksum:
+      body.sha256Checksum !== undefined
+        ? stripControlChars(body.sha256Checksum, 128) || undefined
+        : existing.sha256Checksum,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextProducts = products.map((p) => (p.id === id ? updated : p));
+  writeServerAdminState({ digital_products: nextProducts });
+  return res.json({ success: true, product: updated, products: nextProducts });
+});
+
+app.delete('/api/admin/digital-products/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { products } = getStoredDigitalData();
+  const target = products.find((p) => p.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'Digital product not found.' });
+  }
+  if (target.localFileName) {
+    const resolved = resolveSafePrivateDigitalFile(target.localFileName);
+    if (resolved) {
+      try {
+        fs.unlinkSync(resolved);
+      } catch {
+        // non-fatal cleanup
+      }
+    }
+  }
+  const nextProducts = products.filter((p) => p.id !== id);
+  writeServerAdminState({ digital_products: nextProducts });
+  return res.json({ success: true, products: nextProducts });
+});
+
+app.post('/api/admin/digital-products/ai-generate', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = await aiGenerateDigitalProduct({
+      ai,
+      topicPrompt: String(body.topicPrompt || body.prompt || 'Tesla Cybertruck & FSD Diagnostics Suite'),
+      preferredCategory: body.category,
+      preferredFormat: body.format ? String(body.format) : undefined,
+      targetPriceUsd: body.priceUsd ? Number(body.priceUsd) : undefined,
+      generateImagenCover: Boolean(body.generateImagenCover ?? true),
+    });
+
+    const saveImmediately = body.saveImmediately !== false;
+    if (saveImmediately) {
+      const { products } = getStoredDigitalData();
+      const nextProducts = [result.product, ...products];
+      writeServerAdminState({ digital_products: nextProducts });
+      return res.status(201).json({
+        success: true,
+        product: result.product,
+        products: nextProducts,
+        aiPowered: result.aiPowered,
+        warning: result.warning,
+      });
+    }
+
+    return res.json({
+      success: true,
+      product: result.product,
+      aiPowered: result.aiPowered,
+      warning: result.warning,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'AI product generation failed.' });
+  }
+});
+
+app.post('/api/admin/digital-products/:id/ai-cover', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const { products } = getStoredDigitalData();
+    const target = products.find((p) => p.id === id);
+    if (!target) {
+      return res.status(404).json({ error: 'Digital product not found.' });
+    }
+    const imgRes = await generateDigitalProductCoverWithAi({
+      ai,
+      product: target,
+      preferImagen: Boolean(req.body?.preferImagen ?? true),
+    });
+    const updated: DigitalProduct = {
+      ...target,
+      previewImageUrl: imgRes.previewImageUrl,
+      galleryImages: [imgRes.previewImageUrl, imgRes.specImageUrl],
+      updatedAt: new Date().toISOString(),
+    };
+    const nextProducts = products.map((p) => (p.id === id ? updated : p));
+    writeServerAdminState({ digital_products: nextProducts });
+    return res.json({
+      success: true,
+      product: updated,
+      products: nextProducts,
+      aiPowered: imgRes.aiPowered,
+      note: imgRes.note,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'AI cover generation failed.' });
+  }
+});
+
+app.post('/api/admin/digital-products/:id/ai-promote', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const id = String(req.params.id || '').trim();
+    const { products } = getStoredDigitalData();
+    const target = products.find((p) => p.id === id);
+    if (!target) {
+      return res.status(404).json({ error: 'Digital product not found.' });
+    }
+    const promo = await aiPromoteDigitalProduct({
+      ai,
+      product: target,
+      campaignGoal: req.body?.campaignGoal ? String(req.body.campaignGoal) : undefined,
+    });
+    return res.json({
+      success: true,
+      productId: target.id,
+      productTitle: target.title,
+      ...promo,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'AI promotion generation failed.' });
   }
 });
 

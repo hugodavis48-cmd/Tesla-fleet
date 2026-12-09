@@ -231,7 +231,8 @@ service cloud.firestore {
         'auth_security_config',
         'app_releases',
         'app_popup_config',
-        'partners_catalog'
+        'partners_catalog',
+        'digital_products'
       ];
     }
 
@@ -817,7 +818,7 @@ service cloud.firestore {
         ]) &&
         isValidId(data.id) &&
         isValidId(data.userId) &&
-        data.category in ['spin_payment', 'scratch_purchase', 'won_vehicle_shipping', 'vehicle_order_shipping', 'deposit_record', 'admin_adjust', 'security_rejection'] &&
+        data.category in ['spin_payment', 'scratch_purchase', 'won_vehicle_shipping', 'vehicle_order_shipping', 'shop_checkout', 'deposit_record', 'admin_adjust', 'security_rejection'] &&
         data.amountUsd is number && data.amountUsd >= 0 && data.amountUsd <= 50000000 &&
         data.depositConsumedUsd is number && data.depositConsumedUsd >= 0 && data.depositConsumedUsd <= 50000000 &&
         data.freeWinConsumedUsd is number && data.freeWinConsumedUsd >= 0 && data.freeWinConsumedUsd <= 50000000 &&

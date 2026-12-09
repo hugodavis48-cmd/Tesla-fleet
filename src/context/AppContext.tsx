@@ -131,7 +131,15 @@ import {
   AppDownloadAnalyticsLog,
   PartnerBrand,
   CloudflareIntegrationConfig,
+  DigitalProduct,
+  DigitalProductCategory,
+  DigitalPurchaseRecord,
 } from '../types';
+import {
+  INITIAL_DIGITAL_PRODUCTS,
+  INITIAL_DIGITAL_REVIEWS,
+  stripPrivateDigitalFields,
+} from '../data/digitalProducts';
 import { INITIAL_INVESTMENT_ACTIVITIES } from '../components/InvestmentActivityTable';
 import {
   CRYPTO_NETWORKS,
@@ -1040,6 +1048,82 @@ interface AppContextType {
   ) => Promise<{ success: boolean; verifiedWithCloudflare?: boolean; message?: string; error?: string }>;
   disconnectCloudflare: () => Promise<{ success: boolean; message?: string }>;
   deployCloudflare: () => Promise<{ success: boolean; deploymentUrl?: string; message?: string; error?: string }>;
+  // Digital Downloadable Products Marketplace, Pay-Gated Vault & AI Store Studio
+  digitalProducts: DigitalProduct[];
+  digitalPurchases: DigitalPurchaseRecord[];
+  refreshDigitalMarketplace: () => Promise<void>;
+  purchaseDigitalProducts: (
+    productIds: string[],
+    couponCode?: string
+  ) => Promise<{
+    success: boolean;
+    message: string;
+    invoiceId?: string;
+    purchases?: DigitalPurchaseRecord[];
+  }>;
+  fetchDigitalProductAccess: (productId: string) => Promise<{
+    success: boolean;
+    unlocked?: boolean;
+    licenseKey?: string;
+    downloadEndpoint?: string;
+    externalUrl?: string;
+    hasLocalFile?: boolean;
+    hasExternalLink?: boolean;
+    licenseInstructions?: string;
+    sha256Checksum?: string;
+    error?: string;
+  }>;
+  downloadDigitalProductFile: (productId: string, preferredTitle?: string) => Promise<{ success: boolean; error?: string }>;
+  shareDigitalProduct: (productId: string) => Promise<void>;
+  adminUploadDigitalFile: (file: File) => Promise<{
+    localFileName: string;
+    extension: string;
+    sizeBytes: number;
+    sizeLabel: string;
+    sha256Checksum: string;
+  }>;
+  adminUploadDigitalCoverImage: (file: File) => Promise<{ url: string; filename: string }>;
+  adminCreateDigitalProduct: (
+    payload: Partial<DigitalProduct>
+  ) => Promise<{ success: boolean; product?: DigitalProduct; error?: string }>;
+  adminUpdateDigitalProduct: (
+    id: string,
+    updates: Partial<DigitalProduct>
+  ) => Promise<{ success: boolean; product?: DigitalProduct; error?: string }>;
+  adminDeleteDigitalProduct: (id: string) => Promise<{ success: boolean; error?: string }>;
+  adminAiGenerateDigitalProduct: (params: {
+    topicPrompt: string;
+    category?: DigitalProductCategory;
+    format?: string;
+    priceUsd?: number;
+    generateImagenCover?: boolean;
+    saveImmediately?: boolean;
+  }) => Promise<{
+    success: boolean;
+    product?: DigitalProduct;
+    aiPowered?: boolean;
+    warning?: string;
+    error?: string;
+  }>;
+  adminRegenerateDigitalCover: (
+    id: string,
+    preferImagen?: boolean
+  ) => Promise<{ success: boolean; product?: DigitalProduct; aiPowered?: boolean; note?: string; error?: string }>;
+  adminAiPromoteDigitalProduct: (
+    id: string,
+    campaignGoal?: string
+  ) => Promise<{
+    success: boolean;
+    emailSubject?: string;
+    emailHeadline?: string;
+    emailBody?: string;
+    socialPostX?: string;
+    socialPostTelegram?: string;
+    promoHook?: string;
+    aiPowered?: boolean;
+    warning?: string;
+    error?: string;
+  }>;
 }
 
 
@@ -2119,7 +2203,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [reviews, setReviews] = useState<ReviewItem[]>(() => {
     const saved = localStorage.getItem('apex_reviews_v1');
-    return safeJsonParse<ReviewItem[]>(saved, INITIAL_REVIEWS);
+    const baseList = [...INITIAL_REVIEWS, ...INITIAL_DIGITAL_REVIEWS];
+    const parsed = safeJsonParse<ReviewItem[] | null>(saved, null);
+    if (!Array.isArray(parsed) || parsed.length === 0) return baseList;
+    const seen = new Set(parsed.map((r) => r.id));
+    const missingDigital = INITIAL_DIGITAL_REVIEWS.filter((r) => !seen.has(r.id));
+    return missingDigital.length > 0 ? [...parsed, ...missingDigital] : parsed;
   });
 
   const [stockPriceAlerts, setStockPriceAlerts] = useState<StockPriceAlert[]>(() => {
@@ -2311,6 +2400,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     wranglerToml: string;
   } | null>(null);
 
+  // Digital Downloadable Products Marketplace (public catalog is sanitized; paid vault loads strictly via auth)
+  const [digitalProducts, setDigitalProducts] = useState<DigitalProduct[]>(() =>
+    INITIAL_DIGITAL_PRODUCTS.map((p) =>
+      stripPrivateDigitalFields(p, { includePrivate: false, hasPurchased: false })
+    )
+  );
+  const [digitalPurchases, setDigitalPurchases] = useState<DigitalPurchaseRecord[]>([]);
+
   const welcomeFreeSpinsCount = Math.max(
     0,
     Math.min(100, Number(promoPopupConfig.welcomeFreeSpinsCount ?? 10))
@@ -2331,34 +2428,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const mergeDefaultNavMenus = (menus: NavigationMenuItem[]): NavigationMenuItem[] => {
-    let next = [...menus];
-    const hasFooterAbout = next.some(
-      (m) => m.id === 'menu-f-about' || (m.location === 'footer_legal' && m.targetTab === 'about')
-    );
-    if (!hasFooterAbout) {
-      const aboutMenu = INITIAL_NAVIGATION_MENUS.find((m) => m.id === 'menu-f-about');
-      if (aboutMenu) next = [...next, aboutMenu];
-    }
-    const hasNavBlog = next.some(
-      (m) => m.id === 'menu-blog' || (m.location === 'navbar' && m.targetTab === 'blog')
-    );
-    if (!hasNavBlog) {
-      const blogNav = INITIAL_NAVIGATION_MENUS.find((m) => m.id === 'menu-blog');
-      if (blogNav) next = [...next, blogNav];
-    }
-    const hasNavPartners = next.some(
-      (m) => m.id === 'menu-partners' || (m.location === 'navbar' && m.targetTab === 'partners')
-    );
-    if (!hasNavPartners) {
-      const partnersNav = INITIAL_NAVIGATION_MENUS.find((m) => m.id === 'menu-partners');
-      if (partnersNav) next = [...next, partnersNav];
-    }
-    const hasFooterBlog = next.some(
-      (m) => m.id === 'menu-f-blog' || (m.location === 'footer_legal' && m.targetTab === 'blog')
-    );
-    if (!hasFooterBlog) {
-      const blogFooter = INITIAL_NAVIGATION_MENUS.find((m) => m.id === 'menu-f-blog');
-      if (blogFooter) next = [...next, blogFooter];
+    const CONTACT_GROUP_IDS = new Set([
+      'menu-about',
+      'menu-partners',
+      'menu-certificates',
+      'menu-social',
+    ]);
+    let next = menus.map((m) => {
+      if (m.id === 'menu-shop' && (m.label === 'Store' || m.label === 'Shop')) {
+        return { ...m, label: 'Marketplace', order: m.order || 2, iconName: m.iconName || 'ShoppingBag' };
+      }
+      if (m.id === 'menu-certificates') {
+        return { ...m, label: 'Apex Certified Fleet Warranty', location: 'dropdown' as const };
+      }
+      if (CONTACT_GROUP_IDS.has(m.id)) {
+        return { ...m, location: 'dropdown' as const };
+      }
+      return m;
+    });
+
+    const requiredIds = [
+      'menu-shop',
+      'menu-blog',
+      'menu-contact',
+      'menu-about',
+      'menu-partners',
+      'menu-certificates',
+      'menu-social',
+      'menu-f-about',
+      'menu-f-blog',
+    ];
+    for (const reqId of requiredIds) {
+      if (!next.some((m) => m.id === reqId)) {
+        const def = INITIAL_NAVIGATION_MENUS.find((m) => m.id === reqId);
+        if (def) next = [...next, def];
+      }
     }
     return next;
   };
@@ -3162,6 +3266,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('apex_partners_catalog_v1', JSON.stringify(partnersCatalog));
   }, [partnersCatalog]);
 
+  const refreshDigitalMarketplace = useCallback(async () => {
+    try {
+      const tok = getMemorySessionToken();
+      const headers: Record<string, string> = tok ? { Authorization: `Bearer ${tok}` } : {};
+      const catRes = await fetch('/api/digital-products', { credentials: 'include', headers });
+      if (catRes.ok) {
+        const catData = await catRes.json();
+        if (Array.isArray(catData?.products) && catData.products.length > 0) {
+          setDigitalProducts(catData.products as DigitalProduct[]);
+        }
+      }
+      if (tok && currentUser?.id) {
+        const vaultRes = await fetch('/api/digital-products/my-vault', {
+          credentials: 'include',
+          headers,
+        });
+        if (vaultRes.ok) {
+          const vaultData = await vaultRes.json();
+          if (Array.isArray(vaultData?.vault)) {
+            setDigitalPurchases(vaultData.vault as DigitalPurchaseRecord[]);
+          }
+        }
+      } else {
+        setDigitalPurchases([]);
+      }
+    } catch {
+      // non-fatal network fallback
+    }
+  }, [currentUser?.id, currentUser?.role]);
+
+  useEffect(() => {
+    void refreshDigitalMarketplace();
+  }, [refreshDigitalMarketplace]);
+
   // Live DOM <head> injector for Webmaster Site Verification Meta Tags & Google Analytics 4 (G-...) + Google AdSense / Ads Scripts
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -3900,6 +4038,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       if (Array.isArray(sections.partners_catalog) && sections.partners_catalog.length > 0) {
         setPartnersCatalog(sections.partners_catalog as PartnerBrand[]);
+      }
+      if (Array.isArray(sections.digital_products) && sections.digital_products.length > 0) {
+        setDigitalProducts((prev) => {
+          const prevAccess = new Map(prev.map((x) => [x.id, Boolean(x.hasAccess)]));
+          return (sections.digital_products as DigitalProduct[]).map((dp) => ({
+            ...dp,
+            hasAccess: Boolean(dp.hasAccess) || Boolean(prevAccess.get(dp.id)),
+          }));
+        });
       }
     };
 
@@ -4764,6 +4911,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           })
           .catch(() => {});
+      }
+
+      // 2b. Digital downloadable marketplace & buyer vault sync
+      if (isAll || scopeSet.has('digital_products') || scopeSet.has('site_state')) {
+        void refreshDigitalMarketplace();
       }
 
       if (!uid || !tok) return;
@@ -11633,6 +11785,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     app_releases: appReleases,
     app_popup_config: appPopupConfig,
     partners_catalog: partnersCatalog,
+    digital_products: digitalProducts.map((p) =>
+      stripPrivateDigitalFields(p, { includePrivate: false, hasPurchased: false })
+    ),
   });
 
   // Business & Operating License Certificates CMS CRUD
@@ -14575,6 +14730,331 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             return { success: false, error: data?.error };
           } catch {
             return { success: false, error: 'Network error deploying to Cloudflare.' };
+          }
+        },
+        digitalProducts,
+        digitalPurchases,
+        refreshDigitalMarketplace,
+        purchaseDigitalProducts: async (productIds, couponCode) => {
+          if (!requireSignedIn('purchase and unlock digital downloads')) {
+            return { success: false, message: 'Please sign in or create an account first.' };
+          }
+          try {
+            const res = await fetch('/api/digital-products/purchase', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({
+                productIds,
+                couponCode: couponCode?.trim() || undefined,
+                clientClaimedDepositUsd: currentUser?.totalDepositedUsd,
+                clientClaimedWalletUsd: balances.usd,
+              }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Could not complete digital product checkout.', 'error');
+              return { success: false, message: data?.error || 'Checkout failed.' };
+            }
+            if (data.wallet && currentUser?.id) {
+              applyServerWallet(data.wallet, currentUser.id);
+            }
+            if (Array.isArray(data.purchases) && data.purchases.length > 0) {
+              const totalPaid = Number(data.totalPaidUsd || 0);
+              const invId = String(data.invoiceId || `DP-${Date.now()}`);
+              const newTx: Transaction = {
+                id: invId,
+                type: 'digital_purchase',
+                currency: 'USD',
+                amount: totalPaid,
+                usdEquivalent: totalPaid,
+                timestamp: new Date().toISOString().replace('T', ' ').slice(0, 16),
+                status: 'completed',
+                txHash: invId,
+                description: `Digital Vault Unlock (${data.purchases.map((p: any) => p.productTitle).join(', ')})`,
+              };
+              setTransactions((prev) => [newTx, ...prev]);
+            }
+            await refreshDigitalMarketplace();
+            showToast(
+              data.message || 'Unlocked in your Dashboard Digital Vault!',
+              'success'
+            );
+            return {
+              success: true,
+              message: data.message || 'Digital release unlocked in your Dashboard Vault!',
+              invoiceId: data.invoiceId,
+              purchases: data.purchases,
+            };
+          } catch {
+            return { success: false, message: 'Network error during digital checkout.' };
+          }
+        },
+        fetchDigitalProductAccess: async (productId) => {
+          try {
+            const res = await fetch(`/api/digital-products/${encodeURIComponent(productId)}/access`, {
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              return { success: false, error: data?.error || 'Purchase required to unlock links.' };
+            }
+            return {
+              success: true,
+              unlocked: true,
+              licenseKey: data.licenseKey,
+              downloadEndpoint: data.downloadEndpoint,
+              externalUrl: data.externalUrl,
+              hasLocalFile: Boolean(data.hasLocalFile),
+              hasExternalLink: Boolean(data.hasExternalLink),
+              licenseInstructions: data.licenseInstructions,
+              sha256Checksum: data.sha256Checksum,
+            };
+          } catch {
+            return { success: false, error: 'Network error verifying access.' };
+          }
+        },
+        downloadDigitalProductFile: async (productId, preferredTitle) => {
+          if (!requireSignedIn('download licensed digital files')) {
+            return { success: false, error: 'Please sign in first.' };
+          }
+          try {
+            const res = await fetch(`/api/digital-products/${encodeURIComponent(productId)}/download`, {
+              method: 'GET',
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            if (!res.ok) {
+              let errMsg = 'Download blocked — purchase required.';
+              try {
+                const j = await res.json();
+                errMsg = j?.error || errMsg;
+              } catch {
+                // ignore
+              }
+              showToast(errMsg, 'error');
+              return { success: false, error: errMsg };
+            }
+            const blob = await res.blob();
+            const disp = res.headers.get('Content-Disposition') || '';
+            const match = disp.match(/filename="?([^"]+)"?/i);
+            const fallbackName = `${(preferredTitle || productId).replace(/[^a-zA-Z0-9._-]+/g, '-')}.pdf`;
+            const fileName = match?.[1] || fallbackName;
+            const blobUrl = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = blobUrl;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+            void refreshDigitalMarketplace();
+            showToast(`Downloading ${fileName}...`, 'success');
+            return { success: true };
+          } catch {
+            showToast('Download failed. Please retry.', 'error');
+            return { success: false, error: 'Network error downloading digital file.' };
+          }
+        },
+        shareDigitalProduct: async (productId) => {
+          try {
+            const res = await fetch(`/api/digital-products/${encodeURIComponent(productId)}/share`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+            });
+            const data = await res.json();
+            if (res.ok && typeof data?.sharesCount === 'number') {
+              setDigitalProducts((prev) =>
+                prev.map((p) => (p.id === productId ? { ...p, sharesCount: data.sharesCount } : p))
+              );
+            }
+          } catch {
+            // non-fatal
+          }
+        },
+        adminUploadDigitalFile: async (file) => {
+          const base64Data = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read selected digital file.'));
+            reader.readAsDataURL(file);
+          });
+          const res = await fetch('/api/admin/digital-products/upload', {
+            method: 'POST',
+            credentials: 'include',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ fileName: file.name, base64Data }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.localFileName) {
+            throw new Error(data?.error || 'Digital file upload failed.');
+          }
+          return {
+            localFileName: String(data.localFileName),
+            extension: String(data.extension || ''),
+            sizeBytes: Number(data.sizeBytes || file.size),
+            sizeLabel: String(data.sizeLabel || ''),
+            sha256Checksum: String(data.sha256Checksum || ''),
+          };
+        },
+        adminUploadDigitalCoverImage: async (file) => {
+          const dataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = () => reject(new Error('Failed to read selected cover image.'));
+            reader.readAsDataURL(file);
+          });
+          const res = await fetch('/api/admin/digital-products/upload-image', {
+            method: 'POST',
+            credentials: 'include',
+            headers: getAuthHeaders(),
+            body: JSON.stringify({ fileName: file.name, dataUrl }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.url) {
+            throw new Error(data?.error || 'Cover image upload failed.');
+          }
+          return { url: String(data.url), filename: String(data.filename || file.name) };
+        },
+        adminCreateDigitalProduct: async (payload) => {
+          try {
+            const res = await fetch('/api/admin/digital-products', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to create digital product.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.products)) setDigitalProducts(data.products);
+            showToast(`Created digital release "${data.product?.title || payload.title}".`, 'success');
+            return { success: true, product: data.product };
+          } catch {
+            return { success: false, error: 'Network error creating digital product.' };
+          }
+        },
+        adminUpdateDigitalProduct: async (id, updates) => {
+          try {
+            const res = await fetch(`/api/admin/digital-products/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(updates),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to update digital product.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.products)) setDigitalProducts(data.products);
+            showToast('Digital product saved & synced live!', 'success');
+            return { success: true, product: data.product };
+          } catch {
+            return { success: false, error: 'Network error updating digital product.' };
+          }
+        },
+        adminDeleteDigitalProduct: async (id) => {
+          try {
+            const res = await fetch(`/api/admin/digital-products/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to delete digital product.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.products)) setDigitalProducts(data.products);
+            showToast('Digital product removed from catalog.', 'info');
+            return { success: true };
+          } catch {
+            return { success: false, error: 'Network error deleting digital product.' };
+          }
+        },
+        adminAiGenerateDigitalProduct: async (params) => {
+          try {
+            const res = await fetch('/api/admin/digital-products/ai-generate', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(params),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'AI generation failed.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.products)) setDigitalProducts(data.products);
+            showToast(
+              `Generated "${data.product?.title}"${data.aiPowered ? ' via AI' : ' with Studio Blueprint'}!`,
+              'success'
+            );
+            return {
+              success: true,
+              product: data.product,
+              aiPowered: Boolean(data.aiPowered),
+              warning: data.warning,
+            };
+          } catch {
+            return { success: false, error: 'Network error generating product.' };
+          }
+        },
+        adminRegenerateDigitalCover: async (id, preferImagen = true) => {
+          try {
+            const res = await fetch(`/api/admin/digital-products/${encodeURIComponent(id)}/ai-cover`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ preferImagen }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Cover regeneration failed.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.products)) setDigitalProducts(data.products);
+            showToast('Updated product cover artwork!', 'success');
+            return {
+              success: true,
+              product: data.product,
+              aiPowered: Boolean(data.aiPowered),
+              note: data.note,
+            };
+          } catch {
+            return { success: false, error: 'Network error generating cover.' };
+          }
+        },
+        adminAiPromoteDigitalProduct: async (id, campaignGoal) => {
+          try {
+            const res = await fetch(`/api/admin/digital-products/${encodeURIComponent(id)}/ai-promote`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({ campaignGoal }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'AI promo generation failed.', 'error');
+              return { success: false, error: data?.error };
+            }
+            return {
+              success: true,
+              emailSubject: data.emailSubject,
+              emailHeadline: data.emailHeadline,
+              emailBody: data.emailBody,
+              socialPostX: data.socialPostX,
+              socialPostTelegram: data.socialPostTelegram,
+              promoHook: data.promoHook,
+              aiPowered: Boolean(data.aiPowered),
+              warning: data.warning,
+            };
+          } catch {
+            return { success: false, error: 'Network error generating promotional campaign.' };
           }
         },
       }}

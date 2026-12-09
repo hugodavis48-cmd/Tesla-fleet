@@ -42,7 +42,13 @@ import {
   VolumeX,
   Newspaper,
   Handshake,
+  FileDown,
+  Store,
+  ShieldCheck,
+  Info,
+  Phone,
 } from 'lucide-react';
+import { MARKETPLACE_CATEGORIES, type MarketplaceCategoryKey } from '../data/marketplaceCatalog';
 
 interface NavbarProps {
   activeTab: string;
@@ -89,6 +95,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const prefersReducedMotion = useReducedMotion();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [openHeaderDropdown, setOpenHeaderDropdown] = useState<{
+    kind: 'marketplace' | 'contact';
+    left: number;
+    top: number;
+    width: number;
+  } | null>(null);
+  const [mobileMarketplaceExpanded, setMobileMarketplaceExpanded] = useState(true);
+  const [mobileContactExpanded, setMobileContactExpanded] = useState(true);
   const desktopNavRef = useRef<HTMLElement>(null);
   const mobileBarRef = useRef<HTMLDivElement>(null);
 
@@ -117,7 +131,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     Megaphone,
     Newspaper,
     Handshake,
+    ShoppingBag,
+    Store,
   };
+
+  // Destinations grouped under the 'Contact' dropdown (never scattered as separate flat header tabs)
+  const CONTACT_GROUP_TABS = new Set(['about', 'partners', 'certificates', 'social', 'warranty-policy']);
 
   const primaryMenuLinks = navigationMenus
     .filter((m) => m.location === 'navbar' && m.isVisible)
@@ -125,8 +144,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     .sort((a, b) => a.order - b.order)
     .map((m) => ({
       id: m.targetTab,
-      label: m.isSystem ? t(`nav.${m.targetTab}`, m.label) : m.label,
-      icon: m.iconName ? iconMap[m.iconName] : undefined,
+      label:
+        m.targetTab === 'shop' && (m.label === 'Store' || m.label === 'Shop')
+          ? 'Marketplace'
+          : m.isSystem
+          ? t(`nav.${m.targetTab}`, m.label)
+          : m.label,
+      icon: m.iconName ? iconMap[m.iconName] : m.targetTab === 'shop' ? Store : undefined,
       highlight: m.highlight,
       badge: m.badge,
       stockPill: m.targetTab === 'stocks' ? `$${tslaQuote.price.toFixed(1)}` : undefined,
@@ -146,6 +170,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     .filter((p) => !p.isSystem && (p.isPublished ?? p.published) && p.displayLocation !== 'hidden')
     .filter((p) => isTabEnabled(p.slug, featureToggles))
     .filter((p) => !primaryMenuLinks.some((m) => m.id === p.slug))
+    .filter((p) => !CONTACT_GROUP_TABS.has(p.slug))
     .sort((a, b) => a.order - b.order)
     .map((p) => ({
       id: p.slug,
@@ -156,8 +181,9 @@ export const Navbar: React.FC<NavbarProps> = ({
       stockPill: undefined as string | undefined,
     }));
 
-  // Combine all accessible pages so every page is reachable via the slidable menu
+  // Non-grouped dropdown links (exclude items grouped inside the Contact dropdown)
   const extraDropdownAsNav = dropdownMenuLinks
+    .filter((m) => !CONTACT_GROUP_TABS.has(m.targetTab))
     .filter((m) => !primaryMenuLinks.some((p) => p.id === m.targetTab))
     .map((m) => ({
       id: m.targetTab,
@@ -168,10 +194,33 @@ export const Navbar: React.FC<NavbarProps> = ({
       stockPill: undefined as string | undefined,
     }));
 
-  // Deduplicate navigation destinations so Menu 1 (top bar) never repeats the same category twice
+  // Deduplicate navigation destinations and ensure 'Marketplace' and 'Contact' remain clean dropdown triggers
   const seenNavIds = new Set<string>();
-  const navLinks = [...primaryMenuLinks, ...extraDropdownAsNav, ...customNavbarPages].filter((link) => {
-    if (link.id === 'admin') return false;
+  const rawCombinedNav = [...primaryMenuLinks, ...extraDropdownAsNav, ...customNavbarPages];
+  if (!rawCombinedNav.some((l) => l.id === 'shop' || l.id === 'marketplace')) {
+    rawCombinedNav.splice(1, 0, {
+      id: 'shop',
+      label: 'Marketplace',
+      icon: Store,
+      highlight: true,
+      badge: undefined,
+      stockPill: undefined,
+    });
+  }
+  if (!rawCombinedNav.some((l) => l.id === 'contact')) {
+    rawCombinedNav.push({
+      id: 'contact',
+      label: 'Contact',
+      icon: Phone,
+      highlight: false,
+      badge: undefined,
+      stockPill: undefined,
+    });
+  }
+
+  const navLinks = rawCombinedNav.filter((link) => {
+    if (link.id === 'admin' || link.id === 'marketplace') return false;
+    if (CONTACT_GROUP_TABS.has(link.id)) return false;
     if (!currentUser && link.id === 'dashboard') return false;
     if (!isTabEnabled(link.id, featureToggles)) return false;
     if (seenNavIds.has(link.id)) return false;
@@ -180,8 +229,53 @@ export const Navbar: React.FC<NavbarProps> = ({
   });
 
   const deduplicatedMobileOnlyLinks = mobileOnlyLinks.filter(
-    (m) => !seenNavIds.has(m.targetTab) && m.targetTab !== 'admin'
+    (m) => !seenNavIds.has(m.targetTab) && !CONTACT_GROUP_TABS.has(m.targetTab) && m.targetTab !== 'admin'
   );
+
+  // Dynamic items inside the Contact header dropdown
+  const contactDropdownItems = [
+    {
+      id: 'contact',
+      label: 'Contact & Concierge',
+      subtitle: 'Direct support, service hours & HQ map',
+      Icon: Phone,
+    },
+    {
+      id: 'about',
+      label: 'About Us',
+      subtitle: 'Engineering bays, proof of reserves & custody',
+      Icon: Info,
+    },
+    {
+      id: 'partners',
+      label: 'Partners',
+      subtitle: 'OEM, Megawatt energy & fleet alliances',
+      Icon: Handshake,
+    },
+    {
+      id: 'certificates',
+      label: 'Apex Certified Fleet Warranty',
+      subtitle: 'Warranty terms, EV licenses & HV credentials',
+      Icon: ShieldCheck,
+    },
+    {
+      id: 'social',
+      label: 'Social Channels',
+      subtitle: 'X, YouTube, Instagram, Telegram & VIP updates',
+      Icon: Share2,
+    },
+  ].filter((item) => isTabEnabled(item.id, featureToggles));
+
+  const marketplaceCategoryIcons: Record<MarketplaceCategoryKey, React.ComponentType<{ className?: string }>> = {
+    all: Store,
+    digital: FileDown,
+    hardware: ShoppingBag,
+    vehicles: Car,
+    services: Wrench,
+    wraps: Palette,
+    rentals: Car,
+    yield: TrendingUp,
+  };
 
   const whatsappChannel = socialLinks.find((s) => s.platform === 'whatsapp' && s.enabled);
   const whatsappUrl =
@@ -193,6 +287,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     : [siteSettings.siteName, ''];
 
   const handleNavClick = (id: string) => {
+    setOpenHeaderDropdown(null);
     if (currentUser?.role === 'admin' && id !== 'admin') {
       setActiveTab('admin');
       setMobileMenuOpen(false);
@@ -205,6 +300,44 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
     setActiveTab(id);
     setMobileMenuOpen(false);
+  };
+
+  const handleMarketplaceCategorySelect = (cat: MarketplaceCategoryKey) => {
+    setOpenHeaderDropdown(null);
+    setMobileMenuOpen(false);
+    if (currentUser?.role === 'admin') {
+      setActiveTab('admin');
+      return;
+    }
+    setActiveTab('shop');
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set('tab', 'shop');
+      if (cat === 'all') nextUrl.searchParams.delete('cat');
+      else nextUrl.searchParams.set('cat', cat);
+      nextUrl.searchParams.delete('dp');
+      window.history.replaceState({}, '', nextUrl.toString());
+      window.dispatchEvent(new CustomEvent('apex:shop-category', { detail: { category: cat } }));
+    }
+  };
+
+  const toggleHeaderDropdown = (kind: 'marketplace' | 'contact', buttonEl: HTMLButtonElement) => {
+    if (openHeaderDropdown?.kind === kind) {
+      setOpenHeaderDropdown(null);
+      return;
+    }
+    const rect = buttonEl.getBoundingClientRect();
+    const desiredWidth = kind === 'marketplace' ? 320 : 300;
+    const clampedLeft =
+      typeof window !== 'undefined'
+        ? Math.max(12, Math.min(rect.left, window.innerWidth - desiredWidth - 12))
+        : rect.left;
+    setOpenHeaderDropdown({
+      kind,
+      left: clampedLeft,
+      top: rect.bottom + 8,
+      width: desiredWidth,
+    });
   };
 
   const updateSlideButtons = useCallback(() => {
@@ -225,6 +358,30 @@ export const Navbar: React.FC<NavbarProps> = ({
     window.addEventListener('resize', updateSlideButtons);
     return () => window.removeEventListener('resize', updateSlideButtons);
   }, [updateSlideButtons, navLinks.length]);
+
+  useEffect(() => {
+    if (!openHeaderDropdown) return;
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (target.closest('[data-header-dropdown-menu]') || target.closest('[data-header-dropdown-trigger]')) {
+        return;
+      }
+      setOpenHeaderDropdown(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenHeaderDropdown(null);
+    };
+    const onResize = () => setOpenHeaderDropdown(null);
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [openHeaderDropdown]);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -391,16 +548,46 @@ export const Navbar: React.FC<NavbarProps> = ({
             className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1"
           >
             {navLinks.map((link) => {
-              const active = activeTab === link.id;
+              const isMarketplaceTrigger = link.id === 'shop';
+              const isContactTrigger = link.id === 'contact';
+              const isContactGroupActive =
+                activeTab === 'contact' || CONTACT_GROUP_TABS.has(activeTab);
+              const isMarketplaceGroupActive =
+                activeTab === 'shop' || activeTab === 'marketplace';
+              const active = isMarketplaceTrigger
+                ? isMarketplaceGroupActive
+                : isContactTrigger
+                ? isContactGroupActive
+                : activeTab === link.id;
+              const dropdownOpenForThis =
+                (isMarketplaceTrigger && openHeaderDropdown?.kind === 'marketplace') ||
+                (isContactTrigger && openHeaderDropdown?.kind === 'contact');
+
               return (
                 <button
                   key={link.id}
+                  type="button"
+                  data-header-dropdown-trigger={
+                    isMarketplaceTrigger ? 'marketplace' : isContactTrigger ? 'contact' : undefined
+                  }
+                  aria-expanded={
+                    isMarketplaceTrigger || isContactTrigger ? dropdownOpenForThis : undefined
+                  }
+                  aria-haspopup={isMarketplaceTrigger || isContactTrigger ? 'menu' : undefined}
                   onClick={(e) => {
                     centerNavButtonHorizontally(e.currentTarget);
+                    if (isMarketplaceTrigger) {
+                      toggleHeaderDropdown('marketplace', e.currentTarget);
+                      return;
+                    }
+                    if (isContactTrigger) {
+                      toggleHeaderDropdown('contact', e.currentTarget);
+                      return;
+                    }
                     handleNavClick(link.id);
                   }}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
-                    active
+                    active || dropdownOpenForThis
                       ? 'text-white bg-red-600/20 border border-red-500/40'
                       : link.highlight
                       ? 'text-yellow-400 hover:text-yellow-300 hover:bg-yellow-500/10'
@@ -409,15 +596,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                       : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
                   }`}
                 >
-                  {link.icon && <link.icon className={`w-3.5 h-3.5 ${link.highlight ? 'text-yellow-400' : link.badge ? 'text-emerald-400' : ''}`} />}
-                  <span>{link.label}</span>
+                  {link.icon && (
+                    <link.icon
+                      className={`w-3.5 h-3.5 ${
+                        link.highlight ? 'text-yellow-400' : link.badge ? 'text-emerald-400' : ''
+                      }`}
+                    />
+                  )}
+                  <span>{isMarketplaceTrigger ? 'Marketplace' : link.label}</span>
                   {(link as any).stockPill && (
                     <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-zinc-900 border border-emerald-500/40 text-emerald-400">
                       {(link as any).stockPill}
                     </span>
                   )}
-                  {link.highlight && !(link as any).stockPill && (
-                    <span className="text-[9px] px-1 py-0.2 bg-red-600 text-white rounded font-bold uppercase animate-pulse">
+                  {link.highlight && !(link as any).stockPill && !isMarketplaceTrigger && (
+                    <span className="text-[9px] px-1 py-0.2 bg-red-600 text-white rounded font-bold uppercase">
                       HOT
                     </span>
                   )}
@@ -425,6 +618,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <span className="text-[9px] px-1 py-0.2 bg-emerald-600 text-white rounded font-bold">
                       {link.badge}
                     </span>
+                  )}
+                  {(isMarketplaceTrigger || isContactTrigger) && (
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 opacity-80 transition-transform ${
+                        dropdownOpenForThis ? 'rotate-180' : ''
+                      }`}
+                    />
                   )}
                 </button>
               );
@@ -890,13 +1090,30 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {navLinks.map((link) => {
-            const active = activeTab === link.id;
+            const isMarketplaceTrigger = link.id === 'shop';
+            const isContactTrigger = link.id === 'contact';
+            const active = isMarketplaceTrigger
+              ? activeTab === 'shop' || activeTab === 'marketplace'
+              : isContactTrigger
+              ? activeTab === 'contact' || CONTACT_GROUP_TABS.has(activeTab)
+              : activeTab === link.id;
             return (
               <button
                 key={`mob-rail-${link.id}`}
                 type="button"
+                data-header-dropdown-trigger={
+                  isMarketplaceTrigger ? 'marketplace' : isContactTrigger ? 'contact' : undefined
+                }
                 onClick={(e) => {
                   centerNavButtonHorizontally(e.currentTarget);
+                  if (isMarketplaceTrigger) {
+                    toggleHeaderDropdown('marketplace', e.currentTarget);
+                    return;
+                  }
+                  if (isContactTrigger) {
+                    toggleHeaderDropdown('contact', e.currentTarget);
+                    return;
+                  }
                   handleNavClick(link.id);
                 }}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold flex items-center gap-1 shrink-0 whitespace-nowrap border transition cursor-pointer ${
@@ -908,7 +1125,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }`}
               >
                 {link.icon && <link.icon className="w-3 h-3" />}
-                <span>{link.label}</span>
+                <span>{isMarketplaceTrigger ? 'Marketplace' : link.label}</span>
+                {(isMarketplaceTrigger || isContactTrigger) && (
+                  <ChevronDown className="w-3 h-3 opacity-80" />
+                )}
               </button>
             );
           })}
@@ -1200,54 +1420,196 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </span>
                       </div>
 
-                      <nav aria-label="Full-screen mobile navigation links" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {navLinks.map((link) => {
-                          const active = activeTab === link.id;
-                          return (
-                            <button
-                              key={`fs-nav-${link.id}`}
-                              type="button"
-                              onClick={() => handleNavClick(link.id)}
-                              className={`min-h-[52px] px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-3 transition cursor-pointer ${
-                                active
-                                  ? 'bg-red-600/20 border-red-500/60 text-white'
-                                  : isLight
-                                  ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-900'
-                                  : 'bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
-                              }`}
-                            >
-                              <span className="flex items-center gap-3 min-w-0">
-                                <span
-                                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                                    active
-                                      ? 'bg-red-600 text-white'
-                                      : isLight
-                                      ? 'bg-white border border-slate-200 text-red-600'
-                                      : 'bg-zinc-950 border border-zinc-800 text-red-400'
+                      {/* Marketplace & Storefront Dropdown Accordion */}
+                      <div
+                        className={`rounded-2xl border overflow-hidden ${
+                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/60 border-zinc-800'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setMobileMarketplaceExpanded((v) => !v)}
+                          aria-expanded={mobileMarketplaceExpanded}
+                          className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+                        >
+                          <span className="flex items-center gap-3">
+                            <span className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+                              <Store className="w-4 h-4" />
+                            </span>
+                            <span>
+                              <span
+                                className={`font-heading font-bold text-sm block ${
+                                  isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                              >
+                                Marketplace &amp; Storefront
+                              </span>
+                              <span className="text-[11px] text-zinc-400 block">
+                                Digital Vault, Parts, Vehicles, Services &amp; Yield
+                              </span>
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-zinc-400 transition-transform ${
+                              mobileMarketplaceExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                        {mobileMarketplaceExpanded && (
+                          <div
+                            className={`px-3 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t ${
+                              isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                            }`}
+                          >
+                            {MARKETPLACE_CATEGORIES.map((cat) => {
+                              const CatIcon = marketplaceCategoryIcons[cat.key] || Store;
+                              return (
+                                <button
+                                  key={`mob-mkt-${cat.key}`}
+                                  type="button"
+                                  onClick={() => handleMarketplaceCategorySelect(cat.key)}
+                                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                                    isLight
+                                      ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
+                                      : 'bg-zinc-950/70 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
                                   }`}
                                 >
-                                  {link.icon ? <link.icon className="w-4 h-4" /> : <Zap className="w-4 h-4" />}
-                                </span>
-                                <span className="min-w-0">
-                                  <span className="font-heading font-semibold text-sm block truncate">
-                                    {link.label}
+                                  <span className="flex items-center gap-2.5 min-w-0">
+                                    <CatIcon className="w-4 h-4 text-red-500 shrink-0" />
+                                    <span className="text-xs font-semibold truncate">{cat.label}</span>
                                   </span>
-                                  {(link as any).stockPill && (
-                                    <span className="text-[11px] font-mono text-emerald-400">
-                                      TSLA {(link as any).stockPill}
-                                    </span>
-                                  )}
-                                  {link.badge && (
-                                    <span className="text-[11px] font-mono text-emerald-400">
-                                      {link.badge}
-                                    </span>
-                                  )}
-                                </span>
+                                  <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Contact, About, Partners & Fleet Warranty Accordion */}
+                      <div
+                        className={`rounded-2xl border overflow-hidden ${
+                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/60 border-zinc-800'
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setMobileContactExpanded((v) => !v)}
+                          aria-expanded={mobileContactExpanded}
+                          className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+                        >
+                          <span className="flex items-center gap-3">
+                            <span
+                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                                isLight
+                                  ? 'bg-white border-slate-200 text-red-600'
+                                  : 'bg-zinc-950 border-zinc-800 text-red-400'
+                              }`}
+                            >
+                              <Phone className="w-4 h-4" />
+                            </span>
+                            <span>
+                              <span
+                                className={`font-heading font-bold text-sm block ${
+                                  isLight ? 'text-slate-900' : 'text-white'
+                                }`}
+                              >
+                                Contact, About &amp; Fleet Warranty
                               </span>
-                              <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
-                            </button>
-                          );
-                        })}
+                              <span className="text-[11px] text-zinc-400 block">
+                                About Us, Partners, Warranty &amp; Social Channels
+                              </span>
+                            </span>
+                          </span>
+                          <ChevronDown
+                            className={`w-4 h-4 text-zinc-400 transition-transform ${
+                              mobileContactExpanded ? 'rotate-180' : ''
+                            }`}
+                          />
+                        </button>
+                        {mobileContactExpanded && (
+                          <div
+                            className={`px-3 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t ${
+                              isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                            }`}
+                          >
+                            {contactDropdownItems.map((item) => {
+                              const active = activeTab === item.id;
+                              return (
+                                <button
+                                  key={`mob-contact-${item.id}`}
+                                  type="button"
+                                  onClick={() => handleNavClick(item.id)}
+                                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                                    active
+                                      ? 'bg-red-600/20 border-red-500/60 text-white'
+                                      : isLight
+                                      ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
+                                      : 'bg-zinc-950/70 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
+                                  }`}
+                                >
+                                  <span className="flex items-center gap-2.5 min-w-0">
+                                    <item.Icon className="w-4 h-4 text-red-400 shrink-0" />
+                                    <span className="text-xs font-semibold truncate">{item.label}</span>
+                                  </span>
+                                  <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      <nav aria-label="Full-screen mobile navigation links" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {navLinks
+                          .filter((l) => l.id !== 'shop' && l.id !== 'contact')
+                          .map((link) => {
+                            const active = activeTab === link.id;
+                            return (
+                              <button
+                                key={`fs-nav-${link.id}`}
+                                type="button"
+                                onClick={() => handleNavClick(link.id)}
+                                className={`min-h-[52px] px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-3 transition cursor-pointer ${
+                                  active
+                                    ? 'bg-red-600/20 border-red-500/60 text-white'
+                                    : isLight
+                                    ? 'bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-900'
+                                    : 'bg-zinc-900/60 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
+                                }`}
+                              >
+                                <span className="flex items-center gap-3 min-w-0">
+                                  <span
+                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                      active
+                                        ? 'bg-red-600 text-white'
+                                        : isLight
+                                        ? 'bg-white border border-slate-200 text-red-600'
+                                        : 'bg-zinc-950 border border-zinc-800 text-red-400'
+                                    }`}
+                                  >
+                                    {link.icon ? <link.icon className="w-4 h-4" /> : <Zap className="w-4 h-4" />}
+                                  </span>
+                                  <span className="min-w-0">
+                                    <span className="font-heading font-semibold text-sm block truncate">
+                                      {link.label}
+                                    </span>
+                                    {(link as any).stockPill && (
+                                      <span className="text-[11px] font-mono text-emerald-400">
+                                        TSLA {(link as any).stockPill}
+                                      </span>
+                                    )}
+                                    {link.badge && (
+                                      <span className="text-[11px] font-mono text-emerald-400">
+                                        {link.badge}
+                                      </span>
+                                    )}
+                                  </span>
+                                </span>
+                                <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
+                              </button>
+                            );
+                          })}
 
                         {deduplicatedMobileOnlyLinks.map((m) => {
                           const MobIcon = (m.iconName && iconMap[m.iconName]) || Megaphone;
@@ -1369,6 +1731,147 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             )}
           </AnimatePresence>,
+          document.body
+        )}
+
+      {/* Non-Clipped Desktop & Quick-Strip Header Portal Dropdowns (Marketplace & Contact) */}
+      {typeof document !== 'undefined' &&
+        openHeaderDropdown &&
+        createPortal(
+          <div
+            data-header-dropdown-menu={openHeaderDropdown.kind}
+            role="menu"
+            style={{
+              position: 'fixed',
+              top: `${openHeaderDropdown.top}px`,
+              left: `${openHeaderDropdown.left}px`,
+              width: `${openHeaderDropdown.width}px`,
+            }}
+            className={`z-[95] rounded-2xl border shadow-2xl overflow-hidden backdrop-blur-2xl ${
+              isBlue
+                ? 'bg-white/98 border-blue-200 text-slate-900'
+                : isLight
+                ? 'bg-white/98 border-slate-200 text-slate-900'
+                : 'bg-zinc-950/98 border-zinc-800 text-zinc-100'
+            }`}
+          >
+            {openHeaderDropdown.kind === 'marketplace' ? (
+              <div className="p-2">
+                <div
+                  className={`px-3 py-2 mb-1 flex items-center justify-between border-b ${
+                    isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                  }`}
+                >
+                  <div>
+                    <p className="text-xs font-bold tracking-tight">Marketplace &amp; Storefront</p>
+                    <p className="text-[11px] text-zinc-400">
+                      All paid digital kits, parts, vehicles &amp; services
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleMarketplaceCategorySelect('all')}
+                    className="text-[11px] font-semibold text-red-500 hover:text-red-400 cursor-pointer shrink-0"
+                  >
+                    Open All
+                  </button>
+                </div>
+                <div className="space-y-1 max-h-[65vh] overflow-y-auto">
+                  {MARKETPLACE_CATEGORIES.map((cat) => {
+                    const CatIcon = marketplaceCategoryIcons[cat.key] || Store;
+                    return (
+                      <button
+                        key={`hdr-mkt-${cat.key}`}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleMarketplaceCategorySelect(cat.key)}
+                        className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
+                          isLight
+                            ? 'hover:bg-slate-100 text-slate-900'
+                            : 'hover:bg-zinc-900 text-zinc-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              cat.key === 'all'
+                                ? 'bg-red-600 text-white'
+                                : isLight
+                                ? 'bg-slate-100 text-red-600'
+                                : 'bg-zinc-900 border border-zinc-800 text-red-400'
+                            }`}
+                          >
+                            <CatIcon className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold block truncate">{cat.label}</span>
+                            <span className="text-[11px] text-zinc-400 block truncate">
+                              {cat.description}
+                            </span>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="p-2">
+                <div
+                  className={`px-3 py-2 mb-1 border-b ${
+                    isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                  }`}
+                >
+                  <p className="text-xs font-bold tracking-tight">Contact, Company &amp; Trust</p>
+                  <p className="text-[11px] text-zinc-400">
+                    Support, company credentials, partners &amp; social channels
+                  </p>
+                </div>
+                <div className="space-y-1 max-h-[65vh] overflow-y-auto">
+                  {contactDropdownItems.map((item) => {
+                    const isItemActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={`hdr-contact-${item.id}`}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => handleNavClick(item.id)}
+                        className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
+                          isItemActive
+                            ? 'bg-red-600/15 border border-red-500/30 text-white'
+                            : isLight
+                            ? 'hover:bg-slate-100 text-slate-900'
+                            : 'hover:bg-zinc-900 text-zinc-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span
+                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                              isItemActive
+                                ? 'bg-red-600 text-white'
+                                : isLight
+                                ? 'bg-slate-100 text-red-600'
+                                : 'bg-zinc-900 border border-zinc-800 text-red-400'
+                            }`}
+                          >
+                            <item.Icon className="w-4 h-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold block truncate">{item.label}</span>
+                            <span className="text-[11px] text-zinc-400 block truncate">
+                              {item.subtitle}
+                            </span>
+                          </div>
+                        </div>
+                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>,
           document.body
         )}
     </header>

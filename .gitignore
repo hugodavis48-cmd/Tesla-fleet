@@ -9,3 +9,4 @@ coverage/
 .apex_auth_sessions.json
 .apex_cloudflare_secret.json
 public/apps-files/
+private_digital_files/

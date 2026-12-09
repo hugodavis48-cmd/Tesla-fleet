@@ -385,7 +385,7 @@ export interface TransactionInvoiceItem {
 
 export interface TransactionInvoiceDetails {
   invoiceNumber: string;
-  receiptCategory: 'shop_order' | 'service_booking' | 'deposit' | 'withdrawal' | 'investment' | 'reward';
+  receiptCategory: 'shop_order' | 'service_booking' | 'deposit' | 'withdrawal' | 'investment' | 'reward' | 'digital_purchase';
   customerName: string;
   customerEmail: string;
   customerLocation?: string;
@@ -406,7 +406,7 @@ export interface TransactionInvoiceDetails {
 
 export interface Transaction {
   id: string;
-  type: 'deposit' | 'service_payment' | 'rental_payment' | 'investment_deposit' | 'dividend_claim' | 'promotion_win' | 'scratch_card_purchase' | 'referral_credit' | 'engagement_reward';
+  type: 'deposit' | 'service_payment' | 'rental_payment' | 'investment_deposit' | 'dividend_claim' | 'promotion_win' | 'scratch_card_purchase' | 'referral_credit' | 'engagement_reward' | 'digital_purchase';
   currency: CryptoCurrency | 'USD';
   amount: number;
   usdEquivalent: number;
@@ -1967,4 +1967,85 @@ export interface CloudflareIntegrationConfig {
   notes?: string;
   updatedAt?: string;
 }
+
+export type DigitalProductCategory =
+  | 'PDF Guides & Manuals'
+  | 'Diagnostics & CAN Tools'
+  | 'Software & Firmware Utilities'
+  | 'PPF & Wrap Templates'
+  | 'Fleet & Staking Calculators'
+  | 'TSLA & Crypto Tax Kits';
+
+export interface DigitalProduct {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  category: DigitalProductCategory;
+  format: string;
+  fileSizeLabel: string;
+  version: string;
+  priceUsd: number;
+  originalPriceUsd?: number;
+  compatibility: string;
+  description: string;
+  highlights: string[];
+  whatsIncluded: string[];
+  previewImageUrl: string;
+  galleryImages: string[];
+  searchTags: string[];
+  rating: number;
+  reviewsCount: number;
+  salesCount: number;
+  sharesCount: number;
+  isFeatured: boolean;
+  isAiGenerated: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+  // Server-gated fields: stripped from unauthenticated / unpaid catalog payloads
+  downloadUrl?: string;
+  localFileName?: string;
+  licenseInstructions?: string;
+  sha256Checksum?: string;
+  // Client runtime flags computed server-side
+  hasAccess?: boolean;
+  hasLocalFile?: boolean;
+  hasExternalLink?: boolean;
+}
+
+export interface DigitalPurchaseRecord {
+  id: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  productId: string;
+  productTitle: string;
+  productCategory: DigitalProductCategory;
+  format: string;
+  version: string;
+  pricePaidUsd: number;
+  amountPaidUsd?: number;
+  couponCode?: string;
+  discountUsd?: number;
+  licenseKey: string;
+  invoiceId: string;
+  invoiceNumber?: string;
+  txHash?: string;
+  status: 'paid' | 'refunded' | 'revoked';
+  purchasedAt: string;
+  downloadsCount: number;
+  lastDownloadedAt?: string;
+  securitySig?: string;
+  integritySig?: string;
+  // Runtime enriched fields returned exclusively for authenticated paid vault owners
+  product?: DigitalProduct;
+  downloadEndpoint?: string;
+  externalUrl?: string;
+  hasLocalFile?: boolean;
+  hasExternalLink?: boolean;
+  licenseInstructions?: string;
+  sha256Checksum?: string;
+}
+
 

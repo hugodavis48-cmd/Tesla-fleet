@@ -50,7 +50,12 @@ import {
   ExternalLink,
   Gift,
   Sparkles,
+  FileDown,
+  Copy,
+  Check,
+  FolderLock,
 } from 'lucide-react';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import { TeslaVehicle, ServiceBooking, UserKycData, FeaturedStockPlan, EngagementActionType } from '../types';
 import { ReferralHub } from './ReferralHub';
 import { UserInvestmentBoard } from './UserInvestmentBoard';
@@ -163,10 +168,15 @@ export const Dashboard: React.FC<DashboardProps> = ({
     isCurrentUserBenefitsVerified,
     requireVerifiedBenefitsForAction,
     openVerificationPrompt,
+    digitalProducts,
+    digitalPurchases,
+    downloadDigitalProductFile,
+    fetchDigitalProductAccess,
+    refreshDigitalMarketplace,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<
-    'garage' | 'apps' | 'loyalty' | 'engagement' | 'won_prizes' | 'stocks' | 'services' | 'history' | 'wallet' | 'investments' | 'notifications' | 'kyc' | 'referrals' | 'security'
+    'garage' | 'digital_vault' | 'apps' | 'loyalty' | 'engagement' | 'won_prizes' | 'stocks' | 'services' | 'history' | 'wallet' | 'investments' | 'notifications' | 'kyc' | 'referrals' | 'security'
   >(() => {
     try {
       const target = sessionStorage.getItem('apex_dashboard_target_tab');
@@ -224,6 +234,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const [showAvatarModal, setShowAvatarModal] = useState(false);
   const [showInvoiceModal, setShowInvoiceModal] = useState<ServiceBooking | null>(null);
   const [garageLightboxIndex, setGarageLightboxIndex] = useState<number | null>(null);
+  const [vaultDownloadingId, setVaultDownloadingId] = useState<string | null>(null);
+  const [copiedLicenseId, setCopiedLicenseId] = useState<string | null>(null);
+  const [revealedAccessById, setRevealedAccessById] = useState<Record<string, { externalUrl?: string; sha256Checksum?: string; licenseInstructions?: string }>>({});
 
   // Avatar Editor state
   const [selectedAvatarUrl, setSelectedAvatarUrl] = useState(currentUser?.avatar || PRESET_AVATARS[0].url);
@@ -865,6 +878,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
           const activeAppsCount = (appReleases || []).filter((a) => a.isActive).length;
           return [
           { id: 'garage', label: 'My Digital Garage', count: vehicles.length, icon: Car },
+          {
+            id: 'digital_vault',
+            label: 'Digital Vault Downloads',
+            count: digitalPurchases.length,
+            icon: FileDown,
+            badge: digitalPurchases.length > 0 ? `${digitalPurchases.length} PAID` : 'LOCKED',
+          },
           { id: 'apps', label: 'Apps & Downloads', count: activeAppsCount, icon: Smartphone, badge: activeAppsCount > 0 ? '15⚡ + USD' : undefined },
           { id: 'loyalty', label: 'Loyalty & Tiers', icon: Crown, badge: `${loyaltySummary.activeTier.name.toUpperCase()} ${loyaltySummary.activeTier.multiplierLabel}` },
           { id: 'engagement', label: 'Engagement Rewards', icon: Coins, badge: `${engSum.totalCents.toFixed(0)}¢` },
@@ -1043,6 +1063,199 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Tab: Pay-Gated Digital Downloads Vault (Only Unlocked Paid Purchases) */}
+      {activeTab === 'digital_vault' && (
+        <div className="space-y-6 animate-in fade-in duration-300">
+          <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-zinc-950 via-zinc-900/80 to-emerald-950/20 border border-zinc-800 shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+            <div className="space-y-2 max-w-2xl">
+              <div className="flex flex-wrap items-center gap-2 text-[10px] font-mono font-bold uppercase text-emerald-400">
+                <FolderLock className="w-3.5 h-3.5" />
+                <span>Authenticated Buyer Vault · Pay-Gated Delivery</span>
+              </div>
+              <h3 className="font-heading font-black text-2xl text-white">
+                Purchased Digital Downloads &amp; License Vault
+              </h3>
+              <p className="text-xs text-zinc-400 leading-relaxed">
+                Download links, binary packages, PDF manuals, CAD vectors, and verified license keys are released here exclusively after verified payment on your account.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => void refreshDigitalMarketplace()}
+                className="px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-200 cursor-pointer"
+              >
+                Refresh Vault
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'shop' }));
+                }}
+                className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+              >
+                Browse 30+ Digital Releases →
+              </button>
+            </div>
+          </div>
+
+          {digitalPurchases.length === 0 ? (
+            <div className="p-12 text-center rounded-3xl bg-zinc-950 border border-zinc-800 space-y-3">
+              <Lock className="w-12 h-12 text-zinc-600 mx-auto" />
+              <h4 className="font-heading font-bold text-lg text-white">Your Digital Vault is Empty</h4>
+              <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                Download links and license keys stay locked until you purchase a digital manual, diagnostics suite, PPF template, or tax kit in the store.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'shop' }));
+                }}
+                className="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white text-xs font-bold cursor-pointer"
+              >
+                Explore Digital Storefront
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {digitalPurchases.map((rec) => {
+                const matchedProd = digitalProducts.find((p) => p.id === rec.productId) || rec.product;
+                const extraAccess = revealedAccessById[rec.productId];
+                const externalMirror = extraAccess?.externalUrl || rec.externalUrl;
+                const checksum = extraAccess?.sha256Checksum || rec.sha256Checksum;
+                const instructions = extraAccess?.licenseInstructions || rec.licenseInstructions;
+
+                return (
+                  <div
+                    key={rec.id}
+                    className="rounded-3xl bg-zinc-950 border border-zinc-800 p-6 flex flex-col justify-between gap-4 shadow-xl"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-start gap-4">
+                        <img
+                          src={sanitizeDisplayUrl(
+                            matchedProd?.previewImageUrl,
+                            `/digital-products/${rec.productId}.svg`
+                          )}
+                          alt={rec.productTitle}
+                          className="w-20 h-16 rounded-2xl object-cover border border-zinc-800 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[10px] font-mono text-emerald-400 uppercase font-bold">
+                            {rec.format} · {rec.version} · Invoice {rec.invoiceId}
+                          </div>
+                          <h4 className="font-heading font-bold text-base text-white mt-0.5">
+                            {rec.productTitle}
+                          </h4>
+                          <div className="text-[11px] font-mono text-zinc-400 mt-1">
+                            Paid {formatCurrency(rec.pricePaidUsd)} on {rec.purchasedAt.slice(0, 10)} · {rec.downloadsCount || 0} download(s)
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* License Key Strip */}
+                      <div className="p-3 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="text-[10px] font-mono text-zinc-500 uppercase block">
+                            Verified License Key
+                          </span>
+                          <code className="text-xs font-mono font-bold text-amber-300 truncate block">
+                            {rec.licenseKey}
+                          </code>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(rec.licenseKey);
+                            setCopiedLicenseId(rec.id);
+                            window.setTimeout(() => setCopiedLicenseId(null), 1600);
+                            showToast('License key copied!', 'success');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-zinc-950 border border-zinc-700 text-xs font-bold text-zinc-200 flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          {copiedLicenseId === rec.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3.5 h-3.5" />
+                          )}
+                          <span>{copiedLicenseId === rec.id ? 'Copied' : 'Copy Key'}</span>
+                        </button>
+                      </div>
+
+                      {instructions && (
+                        <p className="text-xs text-zinc-400 leading-relaxed">{instructions}</p>
+                      )}
+
+                      {checksum && (
+                        <div className="text-[10px] font-mono text-zinc-500 break-all">
+                          SHA-256: {checksum}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-3 border-t border-zinc-900">
+                      <button
+                        type="button"
+                        disabled={vaultDownloadingId === rec.productId}
+                        onClick={async () => {
+                          setVaultDownloadingId(rec.productId);
+                          try {
+                            await downloadDigitalProductFile(rec.productId, rec.productTitle);
+                          } finally {
+                            setVaultDownloadingId(null);
+                          }
+                        }}
+                        className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+                      >
+                        <Download className="w-4 h-4" />
+                        <span>
+                          {vaultDownloadingId === rec.productId ? 'Downloading...' : 'Download File Now'}
+                        </span>
+                      </button>
+
+                      {externalMirror ? (
+                        <a
+                          href={sanitizeDisplayUrl(externalMirror, '#')}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 text-xs font-bold flex items-center gap-1.5"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5 text-sky-400" />
+                          <span>Cloud Mirror</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const acc = await fetchDigitalProductAccess(rec.productId);
+                            if (acc.success) {
+                              setRevealedAccessById((prev) => ({
+                                ...prev,
+                                [rec.productId]: {
+                                  externalUrl: acc.externalUrl,
+                                  sha256Checksum: acc.sha256Checksum,
+                                  licenseInstructions: acc.licenseInstructions,
+                                },
+                              }));
+                              showToast('Verified server access token active for this license.', 'success');
+                            } else if (acc.error) {
+                              showToast(acc.error, 'error');
+                            }
+                          }}
+                          className="py-2.5 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-xs font-bold cursor-pointer"
+                        >
+                          Verify Link
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

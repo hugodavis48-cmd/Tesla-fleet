@@ -28,7 +28,7 @@
 ### Customer & Member Portal
 - **Vehicle Sales & Orders**: Browse Tesla inventory, filter by model, inspect specifications, calculate nationwide shipping, apply promo coupons, and track order status with PDF invoices (`jspdf`).
 - **Service Bays & Custom Studio**: Book high-voltage diagnostics, maintenance, mobile ranger visits, ceramic PPF, and 3M vinyl wrap configurations.
-- **Rental Fleet & Accessories Shop**: Reserve fleet vehicles and purchase EV hardware with an interactive cart and checkout flow.
+- **Rental Fleet, Accessories Shop & Pay-Gated Digital Products Vault**: Reserve fleet vehicles, purchase EV hardware, or unlock **30 high-demand niche digital products** across 6 categories (**EV Manuals & PDFs**, **Diagnostics & CAN Tools**, **Software & Utilities**, **Wraps & PPF Vectors**, **Fleet & Yield Calculators**, and **TSLA & Crypto Tax Kits**). Storefront cards include custom cover artwork + blueprint spec slides, fullscreen **Image Lightbox**, **Related Products**, **3–5 Star Ratings & Reviews**, and **Social Share** tracking. All download URLs, private uploaded files (`/private_digital_files/`), and license keys remain strictly hidden until verified payment, then unlock permanently inside the signed-in **User Dashboard → Digital Vault Downloads**.
 - **Fleet Yield Investments & TSLA Stock Hub**: Stake into managed yield pools with automated maturity payouts, interactive Recharts ROI visualizations, live activity feed, and simulated TSLA stock holding controls.
 - **Strategic Partners Showcase & Category Page**: Homepage animated marquee displaying **Bitcoin, USDT, Tron, XRP, X, TikTok**, and institutional EV/financial partners, plus a dedicated **Partners** category view featuring partner bios, 4–5 star ratings, written recommendations, and verified portfolio/investment allocations.
 - **Promotions, Welcome Spins & Gamification**: Every newly registered member receives **10 free signup spins** (plus referrer bonus spins) credited straight into their member vault upon completing signup. Daily check-in streak rewards, probability-weighted Spin Wheel, multi-tier Scratch Cards, referral hub, loyalty tiers, engagement rewards, and won-vehicle fee activation/shipment tracking.
@@ -43,6 +43,7 @@
 - Role-based admin portal with 9 granular privilege scopes, hardened **absolute + idle session & cookie expiration** (`sessionTimeoutMinutes` & `sessionIdleTimeoutMinutes`), and real-time SSE synchronization across open tabs.
 - Dedicated single-purpose management screens:
   - Users, Profiles, KYC & **Per-User Email Verification Overrides** (`Verify Now`, `Waive Gate`, `Send 20m OTP`, `Revoke`)
+  - **Digital Products & AI Manager** (Create, edit, delete, toggle active/featured, upload private files to `/private_digital_files/` outside `/public`, synthesize new listings + cover artwork + multi-channel promo copy with Gemini AI, & view buyer revenue analytics with immediate SSE live sync)
   - **Apps & Software Manager** (Upload APK/iOS/PC binaries or URLs, guides, 15-spin + USD rewards, smart OS popup toggle & download/engagement analytics)
   - **Partners CMS** (Add/edit/remove partners, star reviews, quotes & portfolio USD investments)
   - **Cloudflare Connect & Multi-Database Suite** (Connect/disconnect Cloudflare API, configure Pages/Workers/D1/KV/R2, generate `wrangler.toml`, run live deployment & inspect MongoDB/MySQL/Firestore guides)
@@ -99,20 +100,22 @@
 ├── firebase-blueprint.json       # Firestore schema blueprint
 ├── firestore.rules               # Production Firestore security rules
 ├── server.ts                     # Unified Express backend, API routes, cron engine & SSE live sync
-├── public/                       # Static assets, logos, promos, certificates, /uploads, /apps-files, /generated-blog
+├── public/                       # Static assets, logos, promos, /digital-products covers, /uploads, /apps-files
+├── private_digital_files/        # Pay-gated private downloadable files (excluded from Git & static serving)
 └── src/
     ├── main.tsx                  # React root bootstrap
     ├── App.tsx                   # Top-level routing & shell
     ├── index.css                 # Tailwind v4 global styles, theme tokens & scroll utilities
     ├── types/index.ts            # Shared TypeScript interfaces & domain models
     ├── context/                  # AppContext (state + SSE live sync), LanguageContext, ThemeContext
-    ├── data/mockData.ts          # Initial storefront catalog & seed defaults
+    ├── data/                     # mockData.ts & digitalProducts.ts (30 pay-gated digital product catalog)
     ├── i18n/translations.ts      # Multilingual translation dictionaries
     ├── lib/                      # Client helpers (firebase, sanitizeUrl, invoicePdf, sessionMemory, tracking)
-    ├── components/               # Customer UI & Admin modules (including AdminDashboard & AdminReadmePage)
+    ├── components/               # Customer UI & Admin modules (DigitalProductsMarketplace, AdminDigitalProductsManager, etc.)
     └── server/                   # Server-only modules:
         ├── auth.ts               # scrypt hashing, session tokens, 6-digit OTPs, lockout & RBAC
         ├── broadcastEngine.ts    # Multi-SMTP pool rotation, cooldowns, lead separation & failure tracking
+        ├── digitalProducts.ts    # Pay-gated digital downloads, private storage confinement & Gemini AI covers/copy
         ├── mailer.ts             # Two-channel Nodemailer engine & HTML email templates
         ├── mongo.ts              # Optional MongoDB persistence & local JSON fallback adapter
         ├── security.ts           # Rate limiters, media upload validation, HTML escaping & sanitization
@@ -387,11 +390,19 @@ See the dedicated guide **[`CLOUDFLARE_AND_DATABASES_GUIDE.md`](./CLOUDFLARE_AND
 - Supports keyboard navigation (`Esc`, `←`, `→`, `+`, `-`), **mobile touch swipe left/right**, click-to-zoom (`100% / 150% / 200%`), scrollable thumbnail strip, body scroll locking, and URL sanitization.
 - **Canonical Admin Controls**: Toggle `enableImageLightbox`, `enableBlogLightbox`, `enableProductLightbox`, `enableServiceLightbox`, `enableLightboxZoom`, and `enableLightboxThumbnails` in real time from **Admin -> Feature Toggles -> Media & Image Lightbox Controls**.
 
+### Pay-Gated Digital Products Marketplace & Dashboard Vault
+- Located in **Shop → Digital Downloads** (`src/components/DigitalProductsMarketplace.tsx`), **Dashboard → Digital Vault Downloads** (`src/components/Dashboard.tsx`), and **Admin → Digital Products** (`src/components/AdminDigitalProductsManager.tsx`).
+- **30 Niche EV & Trading Releases**: Pre-seeded across 6 categories (`EV Manuals & PDFs`, `Diagnostics & CAN Tools`, `Software & Utilities`, `Wraps & PPF Vectors`, `Fleet & Yield Calculators`, `TSLA & Crypto Tax Kits`).
+- **Strict Payment & Auth Gating**: Public catalog responses (`GET /api/digital-products`, `GET /api/admin/state`, and Firestore `admin_settings/digital_products`) run `stripPrivateDigitalFields` so `downloadUrl`, `localFileName`, `licenseInstructions`, and `sha256Checksum` never reach unauthenticated or unpaid callers. Uploaded binaries live exclusively inside `/private_digital_files/` (outside `/public/`) with `path.basename` + path-prefix containment and `X-Content-Type-Options: nosniff`.
+- **Storefront Features**: Custom box-art + technical spec slide pairs (`public/digital-products/`), fullscreen `ImageLightbox` galleries, **Related Products** recommendations, **3–5 Star Ratings & Verified Reviews**, and one-click **Social Share** counters.
+- **AI Product Studio (Admin)**: Admins can generate complete product listings (`POST /api/admin/digital-products/ai-generate`), generate/refresh cover artwork (`POST /api/admin/digital-products/:id/ai-cover`), and draft X/LinkedIn/Telegram/Email promo campaigns (`POST /api/admin/digital-products/:id/ai-promote`). Changes broadcast live across all open storefront & dashboard sessions via SSE.
+
 ### Single-Source-of-Truth Admin Pages
 Controls are consolidated so each setting lives in one canonical place:
 - **Branding, Logos, Meta Tags & FAQs** -> `SEO & FAQs CMS`
 - **Google Analytics (`G-`/`GT-`/`UA-`), Search Engine Tags & Verification Files** -> `Webmaster Verification`
 - **Editorial Posts, Auto-Newsroom & 2-Link SEO Internal Linking** -> `Blog CMS`
+- **Digital Downloadable Products, Private File Uploads & AI Generator/Promos** -> `Digital Products`
 - **Official Apps, APK / iOS / PC Uploads, Smart OS Popup & 15-Spin Rewards** -> `Apps & Software`
 - **Strategic Partners Slider, Star Reviews & Portfolio USD** -> `Partners CMS`
 - **Cloudflare API Connect, `wrangler.toml` & Multi-DB Status** -> `Cloudflare Connect`
@@ -428,6 +439,7 @@ All admin endpoints enforce `authenticateToken` + `requireAdmin`. User-scoped en
 | Group | Key Endpoints | Auth Level |
 | :--- | :--- | :--- |
 | **Auth & Security** | `POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}`, `GET /api/auth/{me,security-policy}`, `POST /api/auth/security-policy` | Public / Session / Admin |
+| **Digital Products Vault** | `GET /api/digital-products`, `GET /api/digital-products/my-vault`, `POST /api/digital-products/purchase`, `GET /api/digital-products/:id/{access,download}`, `POST /api/digital-products/:id/share`, `POST /api/admin/digital-products/{upload,upload-image,ai-generate}`, `GET /api/admin/digital-products/analytics`, `POST/PUT/DELETE /api/admin/digital-products(/:id)`, `POST /api/admin/digital-products/:id/{ai-cover,ai-promote}` | Public (sanitized) / Paid User / Admin |
 | **Apps & Software** | `GET /api/apps`, `POST /api/apps/upload`, `POST /api/apps`, `PUT/DELETE /api/apps/:id`, `GET/POST /api/apps/popup-config`, `POST /api/apps/:id/{track-download,claim-reward}`, `GET /api/apps/analytics` | Public / User / Admin |
 | **Partners & Cloudflare** | `GET/POST /api/partners`, `GET /api/cloudflare/status`, `POST /api/cloudflare/{connect,disconnect,config,deploy,wrangler-preview}` | Public / Admin |
 | **Live Sync** | `GET /api/live-sync/version`, `GET /api/live-sync/stream` | Public (non-PII version frame) |
@@ -496,7 +508,7 @@ Built-in protections already implemented across the codebase:
 - **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` `SameSite=Lax` cookies (`apex_sid`) synchronized with both absolute (`sessionTimeoutMinutes`, default 1440m) and sliding idle (`sessionIdleTimeoutMinutes`, default 120m) server expiration.
 - **20-Minute Benefit OTP & Admin Isolation**: Benefit-gated endpoints strictly enforce `403 EMAIL_VERIFICATION_REQUIRED_FOR_ACTION` for unverified users until a 6-digit OTP (20m TTL) is verified or waived by Admin. Admin sessions isolate `/admin` away from storefront customer routes.
 - **HMAC Ledger Integrity**: Deposits and vault credits are cross-checked against HMAC-signed records (`transactionValidator.ts`) with atomic single-refund protection on declined withdrawals.
-- **Input & Output Hygiene**: Control-character stripping (`stripControlChars`), HTML escaping (`escapeHtml`) across all outbound emails, safe URL validation (`sanitizeUrl`), and strict file-type/size validation on media & app binary uploads (`validateAndSaveSafeMedia` + `.apk`/`.ipa`/`.exe` allowlists).
+- **Input, Media & Pay-Gated File Hygiene**: Control-character stripping (`stripControlChars`), HTML escaping (`escapeHtml`) across all outbound emails, safe URL validation (`sanitizeUrl`), strict file-type/size validation on media & app binary uploads (`validateAndSaveSafeMedia` + `.apk`/`.ipa`/`.exe` allowlists), and strict pay-gated private storage under `/private_digital_files/` with path-traversal confinement (`path.basename`) + `X-Content-Type-Options: nosniff` + field stripping (`stripPrivateDigitalFields`) until `hasPurchased` verifies server-side payment.
 - **Rate Limiting**: Dedicated Express limiters (`globalApiLimiter`, `publicWriteLimiter`, `aiEndpointLimiter`, `uploadEndpointLimiter`).
 - **TLS Verification**: Nodemailer enforces valid TLS certificates by default (`rejectUnauthorized: true`).
 - **Firestore Security Rules**: Strict owner-only PII isolation, immutable role/audit fields, server-timestamp checks, and admin-only sensitive settings (see `/security_spec.md`).

@@ -36,7 +36,7 @@ import { CouponsHub } from './components/CouponsHub';
 import { OrderTrackingModal } from './components/OrderTrackingModal';
 import { WithdrawModal } from './components/WithdrawModal';
 import { TeslaStockHub } from './components/TeslaStockHub';
-import { UnifiedShowcaseDeck } from './components/UnifiedShowcaseDeck';
+import { MarketplaceHomepageSlider } from './components/MarketplaceHomepageSlider';
 import { PromoBannersPage } from './components/PromoBannersPage';
 import { CustomPageView } from './components/CustomPageView';
 import { SitemapRssPage } from './components/SitemapRssPage';
@@ -68,6 +68,7 @@ const KNOWN_ROUTE_TABS = new Set([
   'referrals',
   'banners',
   'shop',
+  'marketplace',
   'dashboard',
   'admin',
   'social',
@@ -278,6 +279,7 @@ const MainAppContent: React.FC = () => {
     'referrals',
     'banners',
     'shop',
+    'marketplace',
     'dashboard',
     'admin',
     'social',
@@ -416,15 +418,19 @@ const MainAppContent: React.FC = () => {
               onOpenDeposit={openDepositModalGated}
             />
 
-            {/* Unified Interactive Showcase Slides (Reduces lengthy page and highlights all products, services & stock yields) */}
+            {/* Marketplace Storefront Interactive Slider (Up to 30 Paid Products, Digital Vault, Vehicles, Services & Yield) */}
             {featureToggles.enableShowcaseDeck !== false && (
-              <UnifiedShowcaseDeck
+              <MarketplaceHomepageSlider
                 onNavigate={(tab) => {
                   setActiveTab(tab);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
                 onOpenDeposit={openDepositModalGated}
                 onOpenCart={() => setIsCartModalOpen(true)}
+                onOpenAuth={() => {
+                  setAuthModalInitialMode('login');
+                  setIsAuthModalOpen(true);
+                }}
               />
             )}
 
@@ -572,11 +578,15 @@ const MainAppContent: React.FC = () => {
           />
         )}
 
-        {activeTab === 'shop' && (
+        {(activeTab === 'shop' || activeTab === 'marketplace') && (
           <ProductShop
             onOpenCart={() => setIsCartModalOpen(true)}
             onOpenDeposit={openDepositModalGated}
             onOpenAuth={() => setIsAuthModalOpen(true)}
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
           />
         )}
 
