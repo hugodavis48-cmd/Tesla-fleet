@@ -357,22 +357,22 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
   const openEditComposer = (post: BlogPost) => {
     setEditingPostId(post.id);
     setDraft({
-      title: post.title,
+      title: post.title ?? '',
       subtitle: post.subtitle || '',
-      slug: post.slug,
-      category: post.category,
-      status: post.status,
+      slug: post.slug ?? '',
+      category: post.category ?? 'EV Engineering & Diagnostics',
+      status: post.status ?? 'published',
       featured: Boolean(post.featured),
-      authorName: post.authorName,
-      authorRole: post.authorRole,
-      coverImageUrl: post.coverImageUrl,
+      authorName: post.authorName ?? 'Apex Editorial Desk',
+      authorRole: post.authorRole ?? 'Lead EV Engineering Analyst',
+      coverImageUrl: post.coverImageUrl ?? '/cert-hv-safety.jpg',
       contentImages: Array.isArray(post.contentImages) ? post.contentImages : [],
-      readTimeMinutes: post.readTimeMinutes,
-      publishedAt: post.publishedAt,
-      excerpt: post.excerpt,
-      content: post.content,
-      seoTitle: post.seoTitle,
-      metaDescription: post.metaDescription,
+      readTimeMinutes: post.readTimeMinutes ?? 5,
+      publishedAt: post.publishedAt ?? new Date().toISOString().split('T')[0],
+      excerpt: post.excerpt ?? '',
+      content: post.content ?? '',
+      seoTitle: post.seoTitle ?? '',
+      metaDescription: post.metaDescription ?? '',
       focusKeywordsText: post.focusKeywords || '',
       schemaType: post.schemaType || 'NewsArticle',
       sourceName: post.sourceName || '',
@@ -727,7 +727,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <input
                         type="text"
                         required
-                        value={draft.title}
+                        value={draft.title ?? ''}
                         onChange={(e) => {
                           const nextTitle = e.target.value;
                           setDraft((prev) => ({
@@ -746,7 +746,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">URL Slug</label>
                       <input
                         type="text"
-                        value={draft.slug}
+                        value={draft.slug ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, slug: slugify(e.target.value) }))}
                         placeholder="cybertruck-800v-supercharging-analysis"
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-cyan-300 font-mono outline-none focus:border-red-500"
@@ -758,7 +758,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     <div>
                       <label className="text-zinc-400 block mb-1">Category</label>
                       <select
-                        value={draft.category}
+                        value={draft.category ?? 'EV Engineering & Diagnostics'}
                         onChange={(e) => setDraft((prev) => ({ ...prev, category: e.target.value as BlogCategory }))}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-white"
                       >
@@ -771,7 +771,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     <div>
                       <label className="text-zinc-400 block mb-1">Status</label>
                       <select
-                        value={draft.status}
+                        value={draft.status ?? 'published'}
                         onChange={(e) => setDraft((prev) => ({ ...prev, status: e.target.value as BlogPostStatus }))}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-white"
                       >
@@ -787,7 +787,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         type="number"
                         min={1}
                         max={45}
-                        value={draft.readTimeMinutes}
+                        value={draft.readTimeMinutes ?? 5}
                         onChange={(e) =>
                           setDraft((prev) => ({ ...prev, readTimeMinutes: Math.max(1, Number(e.target.value) || 3) }))
                         }
@@ -799,7 +799,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">Publish Date</label>
                       <input
                         type="date"
-                        value={draft.publishedAt}
+                        value={draft.publishedAt ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, publishedAt: e.target.value }))}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-white font-mono"
                       />
@@ -811,7 +811,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">Author Name</label>
                       <input
                         type="text"
-                        value={draft.authorName}
+                        value={draft.authorName ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, authorName: e.target.value }))}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-white"
                       />
@@ -820,7 +820,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">Author Title / Credential</label>
                       <input
                         type="text"
-                        value={draft.authorRole}
+                        value={draft.authorRole ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, authorRole: e.target.value }))}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-white"
                       />
@@ -829,7 +829,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="flex items-center gap-2.5 w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={draft.featured}
+                          checked={Boolean(draft.featured)}
                           onChange={(e) => setDraft((prev) => ({ ...prev, featured: e.target.checked }))}
                           className="accent-red-600"
                         />
@@ -842,7 +842,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     <label className="text-zinc-400 block mb-1">Summary Excerpt</label>
                     <textarea
                       rows={2}
-                      value={draft.excerpt}
+                      value={draft.excerpt ?? ''}
                       onChange={(e) => setDraft((prev) => ({ ...prev, excerpt: e.target.value }))}
                       placeholder="Concise hook displayed on editorial feed cards..."
                       className="w-full rounded-xl bg-zinc-900 border border-zinc-800 p-3 text-white outline-none focus:border-red-500"
@@ -882,7 +882,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     <textarea
                       rows={9}
                       required
-                      value={draft.content}
+                      value={draft.content ?? ''}
                       onChange={(e) => {
                         const val = e.target.value;
                         const words = val.trim().split(/\s+/).filter(Boolean).length;
@@ -902,7 +902,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     <div className="flex flex-wrap gap-2">
                       <input
                         type="text"
-                        value={draft.coverImageUrl}
+                        value={draft.coverImageUrl ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, coverImageUrl: e.target.value }))}
                         className="flex-1 min-w-[200px] rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2 text-cyan-300 font-mono"
                       />
@@ -966,7 +966,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="flex items-center gap-1.5 text-[11px] text-emerald-400 cursor-pointer">
                         <input
                           type="checkbox"
-                          checked={draft.isAiRewritten}
+                          checked={Boolean(draft.isAiRewritten)}
                           onChange={(e) => setDraft((prev) => ({ ...prev, isAiRewritten: e.target.checked }))}
                           className="accent-emerald-500"
                         />
@@ -978,7 +978,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <label className="text-zinc-400 block mb-1">Source Publication</label>
                         <input
                           type="text"
-                          value={draft.sourceName}
+                          value={draft.sourceName ?? ''}
                           onChange={(e) => setDraft((prev) => ({ ...prev, sourceName: e.target.value }))}
                           placeholder="InsideEVs"
                           className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-white"
@@ -988,7 +988,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <label className="text-zinc-400 block mb-1">Original Article URL (Hyperlinked in Post)</label>
                         <input
                           type="url"
-                          value={draft.sourceUrl}
+                          value={draft.sourceUrl ?? ''}
                           onChange={(e) => setDraft((prev) => ({ ...prev, sourceUrl: e.target.value }))}
                           placeholder="https://insideevs.com/news/..."
                           className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-cyan-300 font-mono"
@@ -1044,7 +1044,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                             />
                             <input
                               type="text"
-                              value={img.url}
+                              value={img.url ?? ''}
                               onChange={(e) =>
                                 setDraft((prev) => ({
                                   ...prev,
@@ -1093,7 +1093,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">Subtitle / Editorial Subhead</label>
                       <input
                         type="text"
-                        value={draft.subtitle}
+                        value={draft.subtitle ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, subtitle: e.target.value }))}
                         placeholder="Supporting deck headline..."
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2 text-white"
@@ -1105,7 +1105,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         type="number"
                         step="0.5"
                         min="0"
-                        value={draft.customReadCents}
+                        value={draft.customReadCents ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, customReadCents: e.target.value }))}
                         placeholder={`Default: ${engagementRewardConfig.readArticleBaseCents}¢`}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2 text-emerald-400 font-mono"
@@ -1117,7 +1117,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         type="number"
                         step="0.5"
                         min="0"
-                        value={draft.customShareCents}
+                        value={draft.customShareCents ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, customShareCents: e.target.value }))}
                         placeholder={`Default: ${engagementRewardConfig.shareArticleBaseCents}¢`}
                         className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2 text-sky-400 font-mono"
@@ -1151,7 +1151,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">SEO Meta Title</label>
                       <input
                         type="text"
-                        value={draft.seoTitle}
+                        value={draft.seoTitle ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, seoTitle: e.target.value }))}
                         placeholder="Target 50–65 characters..."
                         className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-white"
@@ -1162,7 +1162,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">Meta Description</label>
                       <textarea
                         rows={3}
-                        value={draft.metaDescription}
+                        value={draft.metaDescription ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, metaDescription: e.target.value }))}
                         placeholder="Compelling 120–160 char summary for search snippets..."
                         className="w-full rounded-xl bg-zinc-950 border border-zinc-800 p-2.5 text-white"
@@ -1173,7 +1173,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-zinc-400 block mb-1">Focus Keywords (comma separated)</label>
                       <input
                         type="text"
-                        value={draft.focusKeywordsText}
+                        value={draft.focusKeywordsText ?? ''}
                         onChange={(e) => setDraft((prev) => ({ ...prev, focusKeywordsText: e.target.value }))}
                         className="w-full rounded-xl bg-zinc-950 border border-zinc-800 px-3 py-2 text-white"
                       />
@@ -1182,7 +1182,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     <div>
                       <label className="text-zinc-400 block mb-1">Schema.org Type</label>
                       <select
-                        value={draft.schemaType}
+                        value={draft.schemaType ?? 'NewsArticle'}
                         onChange={(e) =>
                           setDraft((prev) => ({
                             ...prev,
@@ -1674,7 +1674,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   <label className="text-zinc-400 block mb-1">InsideEVs Source URL</label>
                   <input
                     type="url"
-                    value={autoBlogDraft.sourceUrl}
+                    value={autoBlogDraft.sourceUrl ?? ''}
                     onChange={(e) => setAutoBlogDraft((prev) => ({ ...prev, sourceUrl: e.target.value }))}
                     className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2 text-cyan-300 font-mono"
                   />
@@ -1684,7 +1684,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   <div>
                     <label className="text-zinc-400 block mb-1">Sync Interval</label>
                     <select
-                      value={autoBlogDraft.intervalMinutes}
+                      value={autoBlogDraft.intervalMinutes ?? 60}
                       onChange={(e) =>
                         setAutoBlogDraft((prev) => ({ ...prev, intervalMinutes: Number(e.target.value) || 60 }))
                       }
@@ -1705,7 +1705,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       type="number"
                       min={1}
                       max={25}
-                      value={autoBlogDraft.maxArticlesPerSync}
+                      value={autoBlogDraft.maxArticlesPerSync ?? 6}
                       onChange={(e) =>
                         setAutoBlogDraft((prev) => ({
                           ...prev,
@@ -1721,7 +1721,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   <div>
                     <label className="text-zinc-400 block mb-1">Default Category</label>
                     <select
-                      value={autoBlogDraft.defaultCategory}
+                      value={autoBlogDraft.defaultCategory ?? 'EV Engineering & Diagnostics'}
                       onChange={(e) =>
                         setAutoBlogDraft((prev) => ({ ...prev, defaultCategory: e.target.value as BlogCategory }))
                       }
@@ -1736,7 +1736,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   <div>
                     <label className="text-zinc-400 block mb-1">AI Editorial Voice</label>
                     <select
-                      value={autoBlogDraft.targetTone}
+                      value={autoBlogDraft.targetTone ?? 'Authoritative EV Engineering'}
                       onChange={(e) =>
                         setAutoBlogDraft((prev) => ({
                           ...prev,
@@ -1777,7 +1777,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     </span>
                     <input
                       type="checkbox"
-                      checked={!autoBlogDraft.autoPublish}
+                      checked={!Boolean(autoBlogDraft.autoPublish)}
                       onChange={(e) =>
                         setAutoBlogDraft((prev) => ({ ...prev, autoPublish: !e.target.checked }))
                       }
@@ -1823,7 +1823,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   <label className="text-zinc-400 block mb-1">Attribution Callout Prefix</label>
                   <input
                     type="text"
-                    value={autoBlogDraft.attributionPrefix}
+                    value={autoBlogDraft.attributionPrefix ?? ''}
                     onChange={(e) =>
                       setAutoBlogDraft((prev) => ({ ...prev, attributionPrefix: e.target.value }))
                     }
@@ -2099,7 +2099,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
               <label className="flex items-center gap-2 cursor-pointer text-xs font-bold">
                 <input
                   type="checkbox"
-                  checked={rewardDraft.enabled}
+                  checked={Boolean(rewardDraft.enabled)}
                   onChange={(e) => setRewardDraft((prev) => ({ ...prev, enabled: e.target.checked }))}
                   className="accent-emerald-500 w-4 h-4"
                 />
@@ -2116,7 +2116,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   step="0.5"
                   min="0"
-                  value={rewardDraft.readArticleBaseCents}
+                  value={rewardDraft.readArticleBaseCents ?? 0}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({ ...prev, readArticleBaseCents: Math.max(0, Number(e.target.value)) }))
                   }
@@ -2129,7 +2129,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                 <input
                   type="number"
                   min="5"
-                  value={rewardDraft.readMinDwellSeconds}
+                  value={rewardDraft.readMinDwellSeconds ?? 15}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({ ...prev, readMinDwellSeconds: Math.max(5, Number(e.target.value)) }))
                   }
@@ -2143,7 +2143,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   step="0.5"
                   min="0"
-                  value={rewardDraft.shareArticleBaseCents}
+                  value={rewardDraft.shareArticleBaseCents ?? 0}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({ ...prev, shareArticleBaseCents: Math.max(0, Number(e.target.value)) }))
                   }
@@ -2157,7 +2157,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   step="0.5"
                   min="0"
-                  value={rewardDraft.shareProgressiveStepCents}
+                  value={rewardDraft.shareProgressiveStepCents ?? 0}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({
                       ...prev,
@@ -2174,7 +2174,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   step="0.5"
                   min="0"
-                  value={rewardDraft.engagementActionBaseCents}
+                  value={rewardDraft.engagementActionBaseCents ?? 0}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({
                       ...prev,
@@ -2191,7 +2191,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   min="1"
                   max="14"
-                  value={rewardDraft.maxRewardedSharesPerPostPerDay}
+                  value={rewardDraft.maxRewardedSharesPerPostPerDay ?? 5}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({
                       ...prev,
@@ -2207,7 +2207,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                 <input
                   type="number"
                   min="15"
-                  value={rewardDraft.timeOnPlatformIntervalSeconds}
+                  value={rewardDraft.timeOnPlatformIntervalSeconds ?? 60}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({
                       ...prev,
@@ -2224,7 +2224,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   step="0.5"
                   min="0"
-                  value={rewardDraft.timeOnPlatformCentsPerInterval}
+                  value={rewardDraft.timeOnPlatformCentsPerInterval ?? 0}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({
                       ...prev,
@@ -2241,7 +2241,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   step="0.5"
                   min="0.5"
-                  value={rewardDraft.dailyCapUsd}
+                  value={rewardDraft.dailyCapUsd ?? 10}
                   onChange={(e) =>
                     setRewardDraft((prev) => ({ ...prev, dailyCapUsd: Math.max(0.5, Number(e.target.value)) }))
                   }
@@ -2289,7 +2289,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <label className="text-[10px] font-mono text-zinc-400 block mb-1">Tier Label</label>
                       <input
                         type="text"
-                        value={lvl.name}
+                        value={lvl.name ?? ''}
                         onChange={(e) => {
                           const next = [...(rewardDraft.tierLevels || [])];
                           next[idx] = { ...lvl, name: e.target.value };
@@ -2303,7 +2303,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                       <input
                         type="number"
                         min="0"
-                        value={lvl.minPoints}
+                        value={lvl.minPoints ?? 0}
                         onChange={(e) => {
                           const next = [...(rewardDraft.tierLevels || [])];
                           next[idx] = { ...lvl, minPoints: Math.max(0, Number(e.target.value) || 0) };
@@ -2318,7 +2318,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         type="number"
                         min="0"
                         step="100"
-                        value={lvl.minDepositUsd}
+                        value={lvl.minDepositUsd ?? 0}
                         onChange={(e) => {
                           const next = [...(rewardDraft.tierLevels || [])];
                           next[idx] = { ...lvl, minDepositUsd: Math.max(0, Number(e.target.value) || 0) };
@@ -2333,7 +2333,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         type="number"
                         step="0.05"
                         min="0.5"
-                        value={lvl.multiplier}
+                        value={lvl.multiplier ?? 1}
                         onChange={(e) => {
                           const nextVal = Math.max(0.5, Number(e.target.value) || 1);
                           const next = [...(rewardDraft.tierLevels || [])];
@@ -2357,7 +2357,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         min="25"
                         max="200"
                         step="5"
-                        value={lvl.referralRewardUsd}
+                        value={lvl.referralRewardUsd ?? 25}
                         onChange={(e) => {
                           const nextVal = Math.min(200, Math.max(25, Number(e.target.value) || 25));
                           const next = [...(rewardDraft.tierLevels || [])];
@@ -2538,7 +2538,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   min={24}
                   max={72}
-                  value={streakDraft.graceWindowHours}
+                  value={streakDraft.graceWindowHours ?? 36}
                   onChange={(e) =>
                     setStreakDraft((prev) => ({
                       ...prev,
@@ -2554,7 +2554,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   type="number"
                   min={24}
                   max={120}
-                  value={streakDraft.resetAfterHours}
+                  value={streakDraft.resetAfterHours ?? 48}
                   onChange={(e) =>
                     setStreakDraft((prev) => ({
                       ...prev,
@@ -2571,7 +2571,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   min={1}
                   max={10}
                   step={0.1}
-                  value={streakDraft.maxStreakMultiplier}
+                  value={streakDraft.maxStreakMultiplier ?? 2.5}
                   onChange={(e) =>
                     setStreakDraft((prev) => ({
                       ...prev,
@@ -2645,7 +2645,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <input
                           type="number"
                           min={1}
-                          value={rate.day}
+                          value={rate.day ?? 1}
                           onChange={(e) => {
                             const next = [...streakDraft.dailyRates];
                             next[idx] = { ...rate, day: Math.max(1, Number(e.target.value) || 1) };
@@ -2658,7 +2658,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <label className="text-[10px] text-zinc-500 block">Label</label>
                         <input
                           type="text"
-                          value={rate.label}
+                          value={rate.label ?? ''}
                           onChange={(e) => {
                             const next = [...streakDraft.dailyRates];
                             next[idx] = { ...rate, label: e.target.value };
@@ -2672,7 +2672,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <input
                           type="number"
                           min={0}
-                          value={rate.bonusPoints}
+                          value={rate.bonusPoints ?? 0}
                           onChange={(e) => {
                             const next = [...streakDraft.dailyRates];
                             next[idx] = { ...rate, bonusPoints: Math.max(0, Number(e.target.value) || 0) };
@@ -2687,7 +2687,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                           type="number"
                           min={0}
                           step={0.5}
-                          value={rate.bonusCents}
+                          value={rate.bonusCents ?? 0}
                           onChange={(e) => {
                             const next = [...streakDraft.dailyRates];
                             next[idx] = { ...rate, bonusCents: Math.max(0, Number(e.target.value) || 0) };
@@ -2760,7 +2760,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <input
                           type="number"
                           min={2}
-                          value={ms.daysRequired}
+                          value={ms.daysRequired ?? 7}
                           onChange={(e) => {
                             const next = [...streakDraft.milestoneBonuses];
                             next[idx] = { ...ms, daysRequired: Math.max(2, Number(e.target.value) || 2) };
@@ -2773,7 +2773,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <label className="text-[10px] text-zinc-500 block">Chest Title</label>
                         <input
                           type="text"
-                          value={ms.label}
+                          value={ms.label ?? ''}
                           onChange={(e) => {
                             const next = [...streakDraft.milestoneBonuses];
                             next[idx] = { ...ms, label: e.target.value };
@@ -2787,7 +2787,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <input
                           type="number"
                           min={0}
-                          value={ms.bonusPoints}
+                          value={ms.bonusPoints ?? 0}
                           onChange={(e) => {
                             const next = [...streakDraft.milestoneBonuses];
                             next[idx] = { ...ms, bonusPoints: Math.max(0, Number(e.target.value) || 0) };
@@ -2801,7 +2801,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                         <input
                           type="number"
                           min={0}
-                          value={ms.bonusCents}
+                          value={ms.bonusCents ?? 0}
                           onChange={(e) => {
                             const next = [...streakDraft.milestoneBonuses];
                             next[idx] = { ...ms, bonusCents: Math.max(0, Number(e.target.value) || 0) };
@@ -2884,7 +2884,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                             <input
                               type="number"
                               min={0}
-                              value={edit.currentStreak}
+                              value={edit.currentStreak ?? 0}
                               onChange={(e) =>
                                 setStreakUserEdits((prev) => ({
                                   ...prev,
@@ -2901,7 +2901,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                             <input
                               type="number"
                               min={0}
-                              value={edit.totalStreakPoints}
+                              value={edit.totalStreakPoints ?? 0}
                               onChange={(e) =>
                                 setStreakUserEdits((prev) => ({
                                   ...prev,
@@ -3013,7 +3013,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                 <div>
                   <label className="text-zinc-400 block mb-1">Select Member Account</label>
                   <select
-                    value={grantUserId}
+                    value={grantUserId ?? ''}
                     onChange={(e) => setGrantUserId(e.target.value)}
                     className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-white"
                   >
@@ -3033,7 +3033,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     type="number"
                     min="1"
                     step="1"
-                    value={grantCents}
+                    value={grantCents ?? 0}
                     onChange={(e) => setGrantCents(Math.max(1, Number(e.target.value) || 0))}
                     className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-emerald-400 font-mono font-bold"
                   />
@@ -3055,7 +3055,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   <label className="text-zinc-400 block mb-1">Credit Note / Reason</label>
                   <input
                     type="text"
-                    value={grantReason}
+                    value={grantReason ?? ''}
                     onChange={(e) => setGrantReason(e.target.value)}
                     className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-white"
                   />
@@ -3081,7 +3081,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                 </h3>
                 <input
                   type="text"
-                  value={commentSearch}
+                  value={commentSearch ?? ''}
                   onChange={(e) => setCommentSearch(e.target.value)}
                   placeholder="Search comments..."
                   className="rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-1.5 text-xs text-white outline-none"

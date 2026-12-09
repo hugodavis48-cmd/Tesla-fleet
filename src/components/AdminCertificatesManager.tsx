@@ -112,21 +112,21 @@ export const AdminCertificatesManager: React.FC = () => {
   const [form, setForm] = useState<CertificateFormState>(() =>
     sortedCertificates[0]
       ? {
-          title: sortedCertificates[0].title,
-          certificateNumber: sortedCertificates[0].certificateNumber,
-          category: sortedCertificates[0].category,
-          issuingAuthority: sortedCertificates[0].issuingAuthority,
-          legalEntityName: sortedCertificates[0].legalEntityName,
-          jurisdiction: sortedCertificates[0].jurisdiction,
-          issuedDate: sortedCertificates[0].issuedDate,
-          expiryDate: sortedCertificates[0].expiryDate,
-          status: sortedCertificates[0].status,
-          summary: sortedCertificates[0].summary,
-          imageUrl: sortedCertificates[0].imageUrl,
-          watermarkCode: sortedCertificates[0].watermarkCode,
-          isPublished: sortedCertificates[0].isPublished,
-          displayOnAbout: sortedCertificates[0].displayOnAbout,
-          order: sortedCertificates[0].order,
+          title: sortedCertificates[0].title ?? '',
+          certificateNumber: sortedCertificates[0].certificateNumber ?? '',
+          category: sortedCertificates[0].category ?? 'Corporate Registration',
+          issuingAuthority: sortedCertificates[0].issuingAuthority ?? '',
+          legalEntityName: sortedCertificates[0].legalEntityName ?? '',
+          jurisdiction: sortedCertificates[0].jurisdiction ?? '',
+          issuedDate: sortedCertificates[0].issuedDate ?? '',
+          expiryDate: sortedCertificates[0].expiryDate ?? '',
+          status: sortedCertificates[0].status ?? 'Verified Active',
+          summary: sortedCertificates[0].summary ?? '',
+          imageUrl: sortedCertificates[0].imageUrl ?? '',
+          watermarkCode: sortedCertificates[0].watermarkCode ?? '',
+          isPublished: Boolean(sortedCertificates[0].isPublished),
+          displayOnAbout: Boolean(sortedCertificates[0].displayOnAbout),
+          order: sortedCertificates[0].order ?? 1,
         }
       : buildEmptyForm(sortedCertificates.length + 1)
   );
@@ -143,21 +143,21 @@ export const AdminCertificatesManager: React.FC = () => {
   const selectForEdit = (cert: BusinessCertificate) => {
     setEditingId(cert.id);
     setForm({
-      title: cert.title,
-      certificateNumber: cert.certificateNumber,
-      category: cert.category,
-      issuingAuthority: cert.issuingAuthority,
-      legalEntityName: cert.legalEntityName,
-      jurisdiction: cert.jurisdiction,
-      issuedDate: cert.issuedDate,
-      expiryDate: cert.expiryDate,
-      status: cert.status,
-      summary: cert.summary,
-      imageUrl: cert.imageUrl,
-      watermarkCode: cert.watermarkCode,
-      isPublished: cert.isPublished,
-      displayOnAbout: cert.displayOnAbout,
-      order: cert.order,
+      title: cert.title ?? '',
+      certificateNumber: cert.certificateNumber ?? '',
+      category: cert.category ?? 'Corporate Registration',
+      issuingAuthority: cert.issuingAuthority ?? '',
+      legalEntityName: cert.legalEntityName ?? '',
+      jurisdiction: cert.jurisdiction ?? '',
+      issuedDate: cert.issuedDate ?? '',
+      expiryDate: cert.expiryDate ?? '',
+      status: cert.status ?? 'Verified Active',
+      summary: cert.summary ?? '',
+      imageUrl: cert.imageUrl ?? '',
+      watermarkCode: cert.watermarkCode ?? '',
+      isPublished: Boolean(cert.isPublished),
+      displayOnAbout: Boolean(cert.displayOnAbout),
+      order: cert.order ?? 1,
     });
   };
 
@@ -480,7 +480,7 @@ export const AdminCertificatesManager: React.FC = () => {
 
               <input
                 type="text"
-                value={form.imageUrl}
+                value={form.imageUrl ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, imageUrl: e.target.value }))}
                 placeholder="/uploads/certificate.jpg or https://..."
                 aria-label="Certificate Image URL"
@@ -495,7 +495,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <input
                 type="text"
                 required
-                value={form.title}
+                value={form.title ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
                 placeholder="e.g. Certificate of Formation & Operating Authority"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60"
@@ -507,7 +507,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <input
                 type="text"
                 required
-                value={form.certificateNumber}
+                value={form.certificateNumber ?? ''}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, certificateNumber: e.target.value.toUpperCase() }))
                 }
@@ -519,7 +519,7 @@ export const AdminCertificatesManager: React.FC = () => {
             <div>
               <label className="text-zinc-400 block mb-1.5 font-medium">License Category</label>
               <select
-                value={form.category}
+                value={form.category ?? 'Corporate Registration'}
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, category: e.target.value as CertificateCategory }))
                 }
@@ -537,7 +537,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <label className="text-zinc-400 block mb-1.5 font-medium">Registered Legal Entity</label>
               <input
                 type="text"
-                value={form.legalEntityName}
+                value={form.legalEntityName ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, legalEntityName: e.target.value }))}
                 placeholder="Apex Tesla Hub LLC"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60"
@@ -547,7 +547,7 @@ export const AdminCertificatesManager: React.FC = () => {
             <div>
               <label className="text-zinc-400 block mb-1.5 font-medium">Verification Status</label>
               <select
-                value={form.status}
+                value={form.status ?? 'Verified Active'}
                 onChange={(e) =>
                   setForm((prev) => ({
                     ...prev,
@@ -569,7 +569,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <input
                 type="text"
                 required
-                value={form.issuingAuthority}
+                value={form.issuingAuthority ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, issuingAuthority: e.target.value }))}
                 placeholder="Secretary of State / DMV Regulation Division"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60"
@@ -580,7 +580,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <label className="text-zinc-400 block mb-1.5 font-medium">Operating Jurisdiction</label>
               <input
                 type="text"
-                value={form.jurisdiction}
+                value={form.jurisdiction ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, jurisdiction: e.target.value }))}
                 placeholder="State of California, United States"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60"
@@ -591,7 +591,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <label className="text-zinc-400 block mb-1.5 font-medium">Issue Date</label>
               <input
                 type="date"
-                value={form.issuedDate}
+                value={form.issuedDate ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, issuedDate: e.target.value }))}
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-emerald-500/60"
               />
@@ -601,7 +601,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <label className="text-zinc-400 block mb-1.5 font-medium">Expiry / Renewal Date</label>
               <input
                 type="date"
-                value={form.expiryDate}
+                value={form.expiryDate ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, expiryDate: e.target.value }))}
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-emerald-500/60"
               />
@@ -611,7 +611,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <label className="text-zinc-400 block mb-1.5 font-medium">View-Only Security Watermark Stamp</label>
               <input
                 type="text"
-                value={form.watermarkCode}
+                value={form.watermarkCode ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, watermarkCode: e.target.value }))}
                 placeholder="VIEW ONLY · REG-NO · ENTITY NAME"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-amber-300 font-mono focus:outline-none focus:border-emerald-500/60"
@@ -622,7 +622,7 @@ export const AdminCertificatesManager: React.FC = () => {
               <label className="text-zinc-400 block mb-1.5 font-medium">Authorized Operational Scope Summary</label>
               <textarea
                 rows={3}
-                value={form.summary}
+                value={form.summary ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, summary: e.target.value }))}
                 placeholder="Describe commercial operating authorizations, service capabilities, and compliance scope..."
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60"
@@ -635,7 +635,7 @@ export const AdminCertificatesManager: React.FC = () => {
             <label className="inline-flex items-center gap-2 text-zinc-200 cursor-pointer">
               <input
                 type="checkbox"
-                checked={form.isPublished}
+                checked={Boolean(form.isPublished)}
                 onChange={(e) => setForm((prev) => ({ ...prev, isPublished: e.target.checked }))}
                 className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-emerald-500"
               />
@@ -645,7 +645,7 @@ export const AdminCertificatesManager: React.FC = () => {
             <label className="inline-flex items-center gap-2 text-zinc-200 cursor-pointer">
               <input
                 type="checkbox"
-                checked={form.displayOnAbout}
+                checked={Boolean(form.displayOnAbout)}
                 onChange={(e) => setForm((prev) => ({ ...prev, displayOnAbout: e.target.checked }))}
                 className="rounded border-zinc-700 bg-zinc-900 text-emerald-500 focus:ring-emerald-500"
               />

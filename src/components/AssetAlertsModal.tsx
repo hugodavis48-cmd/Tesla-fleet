@@ -100,7 +100,21 @@ export const AssetAlertsModal: React.FC<AssetAlertsModalProps> = ({
   onTriggerTestAlert,
   isSendingTest,
 }) => {
-  const [localSettings, setLocalSettings] = useState<AssetNotificationSettings>(settings);
+  const normalizeAlertSettings = (raw: AssetNotificationSettings): AssetNotificationSettings => ({
+    ...raw,
+    targetEmail: raw.targetEmail ?? '',
+    customThresholds: {
+      minDailyYieldUsd: raw.customThresholds?.minDailyYieldUsd ?? 25,
+      poolCapWarningPercent: raw.customThresholds?.poolCapWarningPercent ?? 90,
+      payoutReadyAlert: raw.customThresholds?.payoutReadyAlert ?? true,
+      minApy: raw.customThresholds?.minApy ?? 15,
+      minUtilization: raw.customThresholds?.minUtilization ?? 85,
+    },
+  });
+
+  const [localSettings, setLocalSettings] = useState<AssetNotificationSettings>(() =>
+    normalizeAlertSettings(settings)
+  );
   const [activeTab, setActiveTab] = useState<'channels' | 'targets' | 'history'>('channels');
   const [browserPermission, setBrowserPermission] = useState<string>(
     typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'
@@ -108,7 +122,7 @@ export const AssetAlertsModal: React.FC<AssetAlertsModalProps> = ({
   const [testSuccessMessage, setTestSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    setLocalSettings(settings);
+    setLocalSettings(normalizeAlertSettings(settings));
   }, [settings]);
 
   useEffect(() => {
@@ -417,7 +431,7 @@ export const AssetAlertsModal: React.FC<AssetAlertsModalProps> = ({
                       <div className="flex items-center gap-2">
                         <input
                           type="email"
-                          value={localSettings.targetEmail}
+                          value={localSettings.targetEmail ?? ''}
                           onChange={(e) => {
                             const updated = { ...localSettings, targetEmail: e.target.value };
                             setLocalSettings(updated);
@@ -635,7 +649,7 @@ export const AssetAlertsModal: React.FC<AssetAlertsModalProps> = ({
                       min={12}
                       max={28}
                       step={0.5}
-                      value={localSettings.customThresholds.minApy}
+                      value={localSettings.customThresholds?.minApy ?? 15}
                       onChange={(e) => {
                         const updated = {
                           ...localSettings,
@@ -656,7 +670,7 @@ export const AssetAlertsModal: React.FC<AssetAlertsModalProps> = ({
                     <div className="flex justify-between text-xs">
                       <span className="text-zinc-400">Fleet Utilization Alert:</span>
                       <span className="text-emerald-400 font-mono font-bold">
-                        ≥ {localSettings.customThresholds.minUtilization}%
+                        ≥ {localSettings.customThresholds?.minUtilization ?? 85}%
                       </span>
                     </div>
                     <input
@@ -664,7 +678,7 @@ export const AssetAlertsModal: React.FC<AssetAlertsModalProps> = ({
                       min={70}
                       max={98}
                       step={1}
-                      value={localSettings.customThresholds.minUtilization}
+                      value={localSettings.customThresholds?.minUtilization ?? 85}
                       onChange={(e) => {
                         const updated = {
                           ...localSettings,

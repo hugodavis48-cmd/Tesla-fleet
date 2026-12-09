@@ -341,7 +341,7 @@ export const AdminNewsletterManager: React.FC<AdminNewsletterManagerProps> = ({
                   <td className="p-3 text-zinc-300">{sub.name || '—'}</td>
                   <td className="p-3">
                     <select
-                      value={sub.interestCategory}
+                      value={sub.interestCategory ?? 'General'}
                       onChange={(e) =>
                         updateNewsletterSubscriber(sub.id, {
                           interestCategory: e.target

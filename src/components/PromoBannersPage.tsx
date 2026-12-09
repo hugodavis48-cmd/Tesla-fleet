@@ -1405,7 +1405,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                     <label className="text-[11px] text-zinc-400 block mb-1">Banner Name</label>
                     <input
                       type="text"
-                      value={studioDraft.title}
+                      value={studioDraft.title ?? ''}
                       onChange={(e) => setStudioDraft((prev) => ({ ...prev, title: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                     />
@@ -1413,7 +1413,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                   <div>
                     <label className="text-[11px] text-zinc-400 block mb-1">Target Page</label>
                     <select
-                      value={studioDraft.targetTab}
+                      value={studioDraft.targetTab ?? 'vehicles'}
                       onChange={(e) => setStudioDraft((prev) => ({ ...prev, targetTab: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                     >
@@ -1431,7 +1431,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                   <label className="text-[11px] text-zinc-400 block mb-1">Headline</label>
                   <input
                     type="text"
-                    value={studioDraft.headline}
+                    value={studioDraft.headline ?? ''}
                     onChange={(e) => setStudioDraft((prev) => ({ ...prev, headline: e.target.value }))}
                     className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                   />
@@ -1441,7 +1441,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                   <label className="text-[11px] text-zinc-400 block mb-1">Subheadline</label>
                   <textarea
                     rows={2}
-                    value={studioDraft.subheadline}
+                    value={studioDraft.subheadline ?? ''}
                     onChange={(e) => setStudioDraft((prev) => ({ ...prev, subheadline: e.target.value }))}
                     className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                   />
@@ -1452,7 +1452,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                     <label className="text-[11px] text-zinc-400 block mb-1">CTA Button Text</label>
                     <input
                       type="text"
-                      value={studioDraft.ctaText}
+                      value={studioDraft.ctaText ?? ''}
                       onChange={(e) => setStudioDraft((prev) => ({ ...prev, ctaText: e.target.value }))}
                       className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                     />
@@ -1460,7 +1460,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                   <div>
                     <label className="text-[11px] text-zinc-400 block mb-1">Theme Gradient</label>
                     <select
-                      value={studioDraft.themeGradient}
+                      value={studioDraft.themeGradient ?? GRADIENT_THEMES[0].value}
                       onChange={(e) => {
                         const found = GRADIENT_THEMES.find((g) => g.value === e.target.value);
                         setStudioDraft((prev) => ({
@@ -1497,7 +1497,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                     ))}
                     <input
                       type="color"
-                      value={studioDraft.accentColor}
+                      value={studioDraft.accentColor ?? '#ef4444'}
                       onChange={(e) => setStudioDraft((prev) => ({ ...prev, accentColor: e.target.value }))}
                       className="w-7 h-7 rounded-lg bg-zinc-900 border border-zinc-700 cursor-pointer"
                       title="Custom accent color"
@@ -1827,7 +1827,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                       <div className="space-y-2">
                         <label className="text-zinc-300 font-semibold block">Banner Size &amp; Custom px</label>
                         <select
-                          value={banner.size}
+                          value={banner.size ?? 'leaderboard'}
                           onChange={(e) => {
                             const s = e.target.value as BannerSizeType;
                             const preset = SIZE_PRESETS[s];
@@ -1854,7 +1854,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                             type="number"
                             min={120}
                             max={2400}
-                            value={dim.w}
+                            value={dim.w ?? 728}
                             aria-label="Custom banner width"
                             onChange={(e) => {
                               const w = Math.max(120, Math.min(2400, Number(e.target.value) || 300));
@@ -1875,7 +1875,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                             type="number"
                             min={60}
                             max={2400}
-                            value={dim.h}
+                            value={dim.h ?? 90}
                             aria-label="Custom banner height"
                             onChange={(e) => {
                               const h = Math.max(60, Math.min(2400, Number(e.target.value) || 250));
@@ -2027,7 +2027,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
                             ))}
                             <input
                               type="color"
-                              value={banner.accentColor}
+                              value={banner.accentColor ?? '#ef4444'}
                               onChange={(e) =>
                                 setBannerOverrides((prev) => ({
                                   ...prev,

@@ -646,7 +646,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <Globe className="w-3 h-3 text-cyan-400" />
                   <select
                     aria-label="Dashboard Display Currency"
-                    value={selectedCurrencyCode}
+                    value={selectedCurrencyCode ?? 'USD'}
                     onChange={(e) => setSelectedCurrencyCode(e.target.value)}
                     className="bg-transparent text-[10px] font-mono font-bold text-white focus:outline-none cursor-pointer"
                   >
@@ -1602,7 +1602,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <input
                     type="text"
                     required
-                    value={kycForm.legalName}
+                    value={kycForm.legalName ?? ''}
                     onChange={(e) => setKycForm({ ...kycForm, legalName: e.target.value })}
                     placeholder="e.g. Elon Reeve Musk"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
@@ -1614,7 +1614,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <input
                     type="date"
                     required
-                    value={kycForm.dob}
+                    value={kycForm.dob ?? ''}
                     onChange={(e) => setKycForm({ ...kycForm, dob: e.target.value })}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
                   />
@@ -1627,7 +1627,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <input
                     type="text"
                     required
-                    value={kycForm.nationality}
+                    value={kycForm.nationality ?? ''}
                     onChange={(e) => setKycForm({ ...kycForm, nationality: e.target.value })}
                     placeholder="e.g. United States, Germany, Japan"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
@@ -1637,7 +1637,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <div>
                   <label className="text-zinc-300 block mb-1 font-medium">Government ID Document Type</label>
                   <select
-                    value={kycForm.idType}
+                    value={kycForm.idType ?? 'passport'}
                     onChange={(e) => setKycForm({ ...kycForm, idType: e.target.value as UserKycData['idType'] })}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
                   >
@@ -1654,7 +1654,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <input
                     type="text"
                     required
-                    value={kycForm.idNumber}
+                    value={kycForm.idNumber ?? ''}
                     onChange={(e) => setKycForm({ ...kycForm, idNumber: e.target.value })}
                     placeholder="e.g. 5Y89104192B"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white font-mono focus:outline-none focus:border-red-500"
@@ -1666,7 +1666,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <input
                     type="text"
                     required
-                    value={kycForm.residentialAddress}
+                    value={kycForm.residentialAddress ?? ''}
                     onChange={(e) => setKycForm({ ...kycForm, residentialAddress: e.target.value })}
                     placeholder="Full street address, city, state, zip"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-red-500"
@@ -2787,7 +2787,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <input
                   type="text"
                   required
-                  value={editName}
+                  value={editName ?? ''}
                   onChange={(e) => setEditName(e.target.value)}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-red-500"
                 />
@@ -2797,7 +2797,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <label className="text-zinc-300 block mb-1 font-medium">Bio Details & Enthusiast Notes</label>
                 <textarea
                   rows={3}
-                  value={editBio}
+                  value={editBio ?? ''}
                   onChange={(e) => setEditBio(e.target.value)}
                   placeholder="Share details about your Tesla models, driving habits, or customization projects..."
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl p-3 text-white text-sm focus:outline-none focus:border-red-500"
@@ -2809,7 +2809,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <label className="text-zinc-300 block mb-1 font-medium">Location</label>
                   <input
                     type="text"
-                    value={editLocation}
+                    value={editLocation ?? ''}
                     onChange={(e) => setEditLocation(e.target.value)}
                     placeholder="e.g. Austin, TX"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-red-500"
@@ -2819,7 +2819,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <label className="text-zinc-300 block mb-1 font-medium">Phone Number</label>
                   <input
                     type="tel"
-                    value={editPhone}
+                    value={editPhone ?? ''}
                     onChange={(e) => setEditPhone(e.target.value)}
                     placeholder="+1 (555) 000-0000"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-red-500"
@@ -2830,7 +2830,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div>
                 <label className="text-zinc-300 block mb-1 font-medium">Preferred Tesla Service Center</label>
                 <select
-                  value={editCenter}
+                  value={editCenter ?? 'Apex Fremont Technology Center'}
                   onChange={(e) => setEditCenter(e.target.value)}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white text-sm focus:outline-none focus:border-red-500"
                 >
@@ -2954,7 +2954,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <div>
                 <label className="text-zinc-400 block mb-1">Tesla Model</label>
                 <select
-                  value={newVehicle.model}
+                  value={newVehicle.model ?? 'Model S'}
                   onChange={(e) => setNewVehicle({ ...newVehicle, model: e.target.value as TeslaVehicle['model'] })}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                 >
@@ -2972,7 +2972,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                 <input
                   type="text"
                   required
-                  value={newVehicle.trim}
+                  value={newVehicle.trim ?? ''}
                   onChange={(e) => setNewVehicle({ ...newVehicle, trim: e.target.value })}
                   placeholder="e.g. Plaid Tri-Motor"
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
@@ -2984,7 +2984,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <label className="text-zinc-400 block mb-1">Year</label>
                   <input
                     type="number"
-                    value={newVehicle.year}
+                    value={newVehicle.year ?? 2026}
                     onChange={(e) => setNewVehicle({ ...newVehicle, year: Number(e.target.value) })}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   />
@@ -2993,7 +2993,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   <label className="text-zinc-400 block mb-1">License Plate</label>
                   <input
                     type="text"
-                    value={newVehicle.licensePlate}
+                    value={newVehicle.licensePlate ?? ''}
                     onChange={(e) => setNewVehicle({ ...newVehicle, licensePlate: e.target.value })}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   />

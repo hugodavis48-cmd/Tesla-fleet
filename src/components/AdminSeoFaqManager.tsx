@@ -107,36 +107,31 @@ export const AdminSeoFaqManager: React.FC = () => {
   }, [sitePages]);
 
   const [selectedPageKey, setSelectedPageKey] = useState<string>('home');
+  const buildPageSeoDefaults = useCallback(
+    (key: string, label: string): PageSeoMeta => ({
+      pageKey: key,
+      pageLabel: label,
+      metaTitle: key === 'home' ? seoSettings.siteTitle || '' : `${label} | ${seoSettings.siteTitle || ''}`,
+      metaDescription: seoSettings.metaDescription || '',
+      keywords: seoSettings.keywords || '',
+      ogTitle: key === 'home' ? seoSettings.ogTitle || '' : `${label} — ${seoSettings.siteTitle || ''}`,
+      ogImageUrl: seoSettings.ogImageUrl || '',
+    }),
+    [seoSettings]
+  );
+
   const [pageSeoForm, setPageSeoForm] = useState<PageSeoMeta>(() => {
+    const defaults = buildPageSeoDefaults('home', 'Home Portal');
     const existing = seoSettings.pageMeta?.home;
-    return (
-      existing || {
-        pageKey: 'home',
-        pageLabel: 'Home Portal',
-        metaTitle: seoSettings.siteTitle,
-        metaDescription: seoSettings.metaDescription,
-        keywords: seoSettings.keywords,
-        ogTitle: seoSettings.ogTitle,
-        ogImageUrl: seoSettings.ogImageUrl,
-      }
-    );
+    return existing ? { ...defaults, ...existing } : defaults;
   });
 
   useEffect(() => {
     const label = selectablePages.find((p) => p.key === selectedPageKey)?.label || selectedPageKey;
+    const defaults = buildPageSeoDefaults(selectedPageKey, label);
     const existing = seoSettings.pageMeta?.[selectedPageKey];
-    setPageSeoForm(
-      existing || {
-        pageKey: selectedPageKey,
-        pageLabel: label,
-        metaTitle: `${label} | ${seoSettings.siteTitle}`,
-        metaDescription: seoSettings.metaDescription,
-        keywords: seoSettings.keywords,
-        ogTitle: `${label} — ${seoSettings.siteTitle}`,
-        ogImageUrl: seoSettings.ogImageUrl,
-      }
-    );
-  }, [selectedPageKey, seoSettings, selectablePages]);
+    setPageSeoForm(existing ? { ...defaults, ...existing } : defaults);
+  }, [selectedPageKey, seoSettings, selectablePages, buildPageSeoDefaults]);
 
   // File Management State (Firebase Storage + Media Library)
   const [uploadingTarget, setUploadingTarget] = useState<'logo' | 'favicon' | 'og_image' | 'general' | null>(null);
@@ -509,7 +504,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                       type="text"
                       required
                       maxLength={180}
-                      value={pageSeoForm.metaTitle}
+                      value={pageSeoForm.metaTitle ?? ''}
                       onChange={(e) => setPageSeoForm({ ...pageSeoForm, metaTitle: e.target.value })}
                       className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                     />
@@ -519,7 +514,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                     <input
                       type="text"
                       maxLength={180}
-                      value={pageSeoForm.ogTitle || ''}
+                      value={pageSeoForm.ogTitle ?? ''}
                       onChange={(e) => setPageSeoForm({ ...pageSeoForm, ogTitle: e.target.value })}
                       className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                     />
@@ -528,12 +523,12 @@ export const AdminSeoFaqManager: React.FC = () => {
 
                 <div>
                   <label className="text-zinc-400 block mb-1">
-                    Page Meta Description <span className="text-zinc-500 font-mono">({pageSeoForm.metaDescription.length}/160 recommended)</span>
+                    Page Meta Description <span className="text-zinc-500 font-mono">({(pageSeoForm.metaDescription ?? '').length}/160 recommended)</span>
                   </label>
                   <textarea
                     rows={3}
                     maxLength={500}
-                    value={pageSeoForm.metaDescription}
+                    value={pageSeoForm.metaDescription ?? ''}
                     onChange={(e) => setPageSeoForm({ ...pageSeoForm, metaDescription: e.target.value })}
                     className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                   />
@@ -544,7 +539,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                   <input
                     type="text"
                     maxLength={500}
-                    value={pageSeoForm.keywords}
+                    value={pageSeoForm.keywords ?? ''}
                     onChange={(e) => setPageSeoForm({ ...pageSeoForm, keywords: e.target.value })}
                     className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                   />
@@ -627,7 +622,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">Default Site Title (Fallback)</label>
                 <input
                   type="text"
-                  value={seoForm.siteTitle}
+                  value={seoForm.siteTitle ?? ''}
                   onChange={(e) => setSeoForm({ ...seoForm, siteTitle: e.target.value, metaTitle: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                 />
@@ -636,7 +631,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">Canonical Base URL</label>
                 <input
                   type="text"
-                  value={seoForm.canonicalUrl}
+                  value={seoForm.canonicalUrl ?? ''}
                   onChange={(e) => setSeoForm({ ...seoForm, canonicalUrl: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-mono"
                 />
@@ -646,7 +641,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">Global Meta Description</label>
                 <textarea
                   rows={2}
-                  value={seoForm.metaDescription}
+                  value={seoForm.metaDescription ?? ''}
                   onChange={(e) => setSeoForm({ ...seoForm, metaDescription: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                 />
@@ -656,7 +651,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">Global Keywords (comma-separated)</label>
                 <input
                   type="text"
-                  value={seoForm.keywords}
+                  value={seoForm.keywords ?? ''}
                   onChange={(e) => setSeoForm({ ...seoForm, keywords: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                 />
@@ -666,7 +661,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">Robots Indexing Directive</label>
                 <input
                   type="text"
-                  value={seoForm.robotsDirective}
+                  value={seoForm.robotsDirective ?? ''}
                   onChange={(e) => setSeoForm({ ...seoForm, robotsDirective: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-mono"
                 />
@@ -676,7 +671,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <label className="text-zinc-400 block mb-1">OpenGraph Social Title</label>
                 <input
                   type="text"
-                  value={seoForm.ogTitle}
+                  value={seoForm.ogTitle ?? ''}
                   onChange={(e) => setSeoForm({ ...seoForm, ogTitle: e.target.value })}
                   className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
                 />
@@ -689,7 +684,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 </div>
                 <input
                   type="checkbox"
-                  checked={seoForm.schemaOrgEnabled}
+                  checked={Boolean(seoForm.schemaOrgEnabled)}
                   onChange={(e) => setSeoForm({ ...seoForm, schemaOrgEnabled: e.target.checked })}
                   className="w-4 h-4 accent-red-600 cursor-pointer"
                 />
@@ -769,7 +764,7 @@ export const AdminSeoFaqManager: React.FC = () => {
                 </div>
                 <input
                   type="text"
-                  value={slot.url}
+                  value={slot.url ?? ''}
                   onChange={(e) => {
                     const val = e.target.value;
                     if (slot.role === 'logo') {
@@ -960,26 +955,26 @@ export const AdminSeoFaqManager: React.FC = () => {
               <input
                 type="text"
                 placeholder="Path (e.g. /fleet)"
-                value={newSitemap.path}
+                value={newSitemap.path ?? ''}
                 onChange={(e) => setNewSitemap({ ...newSitemap, path: e.target.value })}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white font-mono"
               />
               <input
                 type="text"
                 placeholder="Route Title"
-                value={newSitemap.title}
+                value={newSitemap.title ?? ''}
                 onChange={(e) => setNewSitemap({ ...newSitemap, title: e.target.value })}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
               />
               <input
                 type="text"
                 placeholder="Description"
-                value={newSitemap.description}
+                value={newSitemap.description ?? ''}
                 onChange={(e) => setNewSitemap({ ...newSitemap, description: e.target.value })}
                 className="col-span-2 px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
               />
               <select
-                value={newSitemap.changeFreq}
+                value={newSitemap.changeFreq ?? 'weekly'}
                 onChange={(e) => setNewSitemap({ ...newSitemap, changeFreq: e.target.value as any })}
                 className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
               >
@@ -1054,7 +1049,7 @@ export const AdminSeoFaqManager: React.FC = () => {
               <input
                 type="text"
                 placeholder="Headline Title"
-                value={newRss.title}
+                value={newRss.title ?? ''}
                 onChange={(e) => setNewRss({ ...newRss, title: e.target.value })}
                 className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
               />
@@ -1062,14 +1057,14 @@ export const AdminSeoFaqManager: React.FC = () => {
                 <input
                   type="text"
                   placeholder="Target Tab (e.g. vehicles)"
-                  value={newRss.linkTab}
+                  value={newRss.linkTab ?? 'home'}
                   onChange={(e) => setNewRss({ ...newRss, linkTab: e.target.value })}
                   className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white font-mono"
                 />
                 <input
                   type="text"
                   placeholder="Category"
-                  value={newRss.category}
+                  value={newRss.category ?? ''}
                   onChange={(e) => setNewRss({ ...newRss, category: e.target.value })}
                   className="px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
                 />
@@ -1077,7 +1072,7 @@ export const AdminSeoFaqManager: React.FC = () => {
               <textarea
                 rows={2}
                 placeholder="RSS feed summary description..."
-                value={newRss.description}
+                value={newRss.description ?? ''}
                 onChange={(e) => setNewRss({ ...newRss, description: e.target.value })}
                 className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
               />
@@ -1139,21 +1134,21 @@ export const AdminSeoFaqManager: React.FC = () => {
               <input
                 type="text"
                 placeholder="Category (e.g. Winnings & Shipping)"
-                value={faqForm.category}
+                value={faqForm.category ?? ''}
                 onChange={(e) => setFaqForm({ ...faqForm, category: e.target.value })}
                 className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
               />
               <input
                 type="number"
                 placeholder="Display Order"
-                value={faqForm.order}
+                value={faqForm.order ?? 1}
                 onChange={(e) => setFaqForm({ ...faqForm, order: Number(e.target.value) })}
                 className="px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-mono"
               />
               <label className="flex items-center gap-2 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-zinc-200 cursor-pointer">
                 <input
                   type="checkbox"
-                  checked={faqForm.isPublished}
+                  checked={Boolean(faqForm.isPublished)}
                   onChange={(e) => setFaqForm({ ...faqForm, isPublished: e.target.checked })}
                   className="accent-red-600"
                 />
@@ -1163,14 +1158,14 @@ export const AdminSeoFaqManager: React.FC = () => {
             <input
               type="text"
               placeholder="FAQ Question*"
-              value={faqForm.question}
+              value={faqForm.question ?? ''}
               onChange={(e) => setFaqForm({ ...faqForm, question: e.target.value })}
               className="w-full px-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-semibold"
             />
             <textarea
               rows={3}
               placeholder="Comprehensive Answer*"
-              value={faqForm.answer}
+              value={faqForm.answer ?? ''}
               onChange={(e) => setFaqForm({ ...faqForm, answer: e.target.value })}
               className="w-full px-3 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
             />

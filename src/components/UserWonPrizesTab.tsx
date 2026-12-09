@@ -81,9 +81,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const getForm = (prize: WonPrizeItem): NonNullable<WonPrizeItem['shippingAddress']> => {
-    if (formsByPrize[prize.id]) return formsByPrize[prize.id];
-    if (prize.shippingAddress) return prize.shippingAddress;
-    return {
+    const defaults: NonNullable<WonPrizeItem['shippingAddress']> = {
       fullName: currentUser?.name || '',
       country: 'United States',
       street: '',
@@ -94,6 +92,20 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
       phone: currentUser?.phone || '',
       deliveryMethod: prize.prizeType === 'vehicle' ? 'ocean_roro_intl' : 'air_freight_intl',
       deliveryNotes: '',
+    };
+    const existing = formsByPrize[prize.id] ?? prize.shippingAddress;
+    if (!existing) return defaults;
+    return {
+      fullName: existing.fullName ?? defaults.fullName,
+      country: existing.country ?? defaults.country,
+      street: existing.street ?? '',
+      apartmentOrSuite: existing.apartmentOrSuite ?? '',
+      city: existing.city ?? '',
+      state: existing.state ?? '',
+      zipCode: existing.zipCode ?? '',
+      phone: existing.phone ?? defaults.phone,
+      deliveryMethod: existing.deliveryMethod ?? defaults.deliveryMethod,
+      deliveryNotes: existing.deliveryNotes ?? '',
     };
   };
 
@@ -411,7 +423,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                             <label className="text-[11px] text-zinc-400 block mb-1">Full Legal Name (For Title &amp; Customs)*</label>
                             <input
                               type="text"
-                              value={form.fullName}
+                              value={form.fullName ?? ''}
                               onChange={(e) => updateFormField(prize, 'fullName', e.target.value)}
                               placeholder="Alex Vance"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
@@ -421,7 +433,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                           <div>
                             <label className="text-[11px] text-zinc-400 block mb-1">Destination Country*</label>
                             <select
-                              value={form.country}
+                              value={form.country ?? 'United States'}
                               onChange={(e) => updateFormField(prize, 'country', e.target.value)}
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
                             >
@@ -437,7 +449,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                             <label className="text-[11px] text-zinc-400 block mb-1">Street Address / Port Delivery Street*</label>
                             <input
                               type="text"
-                              value={form.street}
+                              value={form.street ?? ''}
                               onChange={(e) => updateFormField(prize, 'street', e.target.value)}
                               placeholder="Street number, road name, district"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
@@ -448,7 +460,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                             <label className="text-[11px] text-zinc-400 block mb-1">City*</label>
                             <input
                               type="text"
-                              value={form.city}
+                              value={form.city ?? ''}
                               onChange={(e) => updateFormField(prize, 'city', e.target.value)}
                               placeholder="City / Metro"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
@@ -459,7 +471,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                             <label className="text-[11px] text-zinc-400 block mb-1">State / Province / Region</label>
                             <input
                               type="text"
-                              value={form.state}
+                              value={form.state ?? ''}
                               onChange={(e) => updateFormField(prize, 'state', e.target.value)}
                               placeholder="State / Province"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
@@ -470,7 +482,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                             <label className="text-[11px] text-zinc-400 block mb-1">Postal / ZIP Code*</label>
                             <input
                               type="text"
-                              value={form.zipCode}
+                              value={form.zipCode ?? ''}
                               onChange={(e) => updateFormField(prize, 'zipCode', e.target.value)}
                               placeholder="ZIP / Postal"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
@@ -481,7 +493,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                             <label className="text-[11px] text-zinc-400 block mb-1">Contact Phone (Carrier SMS)*</label>
                             <input
                               type="text"
-                              value={form.phone}
+                              value={form.phone ?? ''}
                               onChange={(e) => updateFormField(prize, 'phone', e.target.value)}
                               placeholder="+1 555-000-0000"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
@@ -491,7 +503,7 @@ export const UserWonPrizesTab: React.FC<UserWonPrizesTabProps> = ({ onOpenDeposi
                           <div className="sm:col-span-2">
                             <label className="text-[11px] text-zinc-400 block mb-1">Freight &amp; Customs Delivery Method</label>
                             <select
-                              value={form.deliveryMethod}
+                              value={form.deliveryMethod ?? 'air_freight_intl'}
                               onChange={(e) => updateFormField(prize, 'deliveryMethod', e.target.value)}
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-xl text-white focus:border-red-500 outline-none"
                             >

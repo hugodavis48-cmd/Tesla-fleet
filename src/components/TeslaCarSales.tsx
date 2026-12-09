@@ -373,7 +373,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                   <Globe className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                   <select
                     aria-label="Vehicle Price Currency"
-                    value={selectedCurrencyCode}
+                    value={selectedCurrencyCode ?? 'USD'}
                     onChange={(e) => setSelectedCurrencyCode(e.target.value)}
                     className="bg-transparent text-xs font-mono font-bold text-white focus:outline-none cursor-pointer"
                   >
@@ -907,7 +907,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <label className="block text-[11px] text-zinc-400 mb-1">Full Legal Name (as on Title)</label>
                         <input
                           type="text"
-                          value={shippingAddress.fullName}
+                          value={shippingAddress.fullName ?? ''}
                           onChange={(e) => setShippingAddress({ ...shippingAddress, fullName: e.target.value })}
                           className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white focus:outline-none focus:border-red-500"
                           placeholder="Alex Vance"
@@ -918,7 +918,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <label className="block text-[11px] text-zinc-400 mb-1">Phone Number for Carrier Dispatch</label>
                         <input
                           type="text"
-                          value={shippingAddress.phone}
+                          value={shippingAddress.phone ?? ''}
                           onChange={(e) => setShippingAddress({ ...shippingAddress, phone: e.target.value })}
                           className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white focus:outline-none focus:border-red-500"
                           placeholder="+1 (555) 000-0000"
@@ -929,7 +929,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <label className="block text-[11px] text-zinc-400 mb-1">Delivery Street Address</label>
                         <input
                           type="text"
-                          value={shippingAddress.street}
+                          value={shippingAddress.street ?? ''}
                           onChange={(e) => setShippingAddress({ ...shippingAddress, street: e.target.value })}
                           className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white focus:outline-none focus:border-red-500"
                           placeholder="45500 Fremont Blvd"
@@ -951,7 +951,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <label className="block text-[11px] text-zinc-400 mb-1">City</label>
                         <input
                           type="text"
-                          value={shippingAddress.city}
+                          value={shippingAddress.city ?? ''}
                           onChange={(e) => setShippingAddress({ ...shippingAddress, city: e.target.value })}
                           className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white focus:outline-none focus:border-red-500"
                           placeholder="Fremont"
@@ -962,7 +962,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <label className="block text-[11px] text-zinc-400 mb-1">State / Province</label>
                         <input
                           type="text"
-                          value={shippingAddress.state}
+                          value={shippingAddress.state ?? ''}
                           onChange={(e) => setShippingAddress({ ...shippingAddress, state: e.target.value })}
                           className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white focus:outline-none focus:border-red-500"
                           placeholder="CA"
@@ -973,7 +973,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <label className="block text-[11px] text-zinc-400 mb-1">ZIP / Postal Code</label>
                         <input
                           type="text"
-                          value={shippingAddress.zipCode}
+                          value={shippingAddress.zipCode ?? ''}
                           onChange={(e) => setShippingAddress({ ...shippingAddress, zipCode: e.target.value })}
                           className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white focus:outline-none focus:border-red-500"
                           placeholder="94538"

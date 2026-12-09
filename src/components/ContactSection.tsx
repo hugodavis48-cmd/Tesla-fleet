@@ -113,7 +113,7 @@ export const ContactSection: React.FC = () => {
                     <input
                       type="text"
                       required
-                      value={formData.name}
+                      value={formData.name ?? ''}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       placeholder="e.g. Elena Rostova"
                       className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"
@@ -125,7 +125,7 @@ export const ContactSection: React.FC = () => {
                     <input
                       type="email"
                       required
-                      value={formData.email}
+                      value={formData.email ?? ''}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                       placeholder="you@domain.com"
                       className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"
@@ -137,7 +137,7 @@ export const ContactSection: React.FC = () => {
                   <div>
                     <label className="text-xs text-zinc-300 block mb-1">Tesla Vehicle Model</label>
                     <select
-                      value={formData.model}
+                      value={formData.model ?? 'Model S Plaid'}
                       onChange={(e) => setFormData({ ...formData, model: e.target.value })}
                       className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"
                     >
@@ -153,7 +153,7 @@ export const ContactSection: React.FC = () => {
                   <div>
                     <label className="text-xs text-zinc-300 block mb-1">Inquiry Topic</label>
                     <select
-                      value={formData.subject}
+                      value={formData.subject ?? 'Service Inquiry'}
                       onChange={(e) => setFormData({ ...formData, subject: e.target.value })}
                       className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"
                     >
@@ -171,7 +171,7 @@ export const ContactSection: React.FC = () => {
                   <textarea
                     required
                     rows={4}
-                    value={formData.message}
+                    value={formData.message ?? ''}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                     placeholder="Provide details about your Tesla, desired wrap shade, error code, or specific delivery request..."
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-red-500"

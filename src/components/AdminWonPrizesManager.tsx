@@ -87,10 +87,10 @@ export const AdminWonPrizesManager: React.FC = () => {
     setEditingId(prize.id);
     setEditTracking(prize.trackingNumber || '');
     setEditCarrier(prize.carrierName || 'Apex Bonded Enclosed EV Carrier');
-    setEditStatus(prize.shippingStatus);
-    setEditProcessingFee(String(prize.processingFeeUsd || 0));
-    setEditDocFee(String(prize.shippingDocFeeUsd || 0));
-    setEditFreightFee(String(prize.shippingFreightFeeUsd || 0));
+    setEditStatus(prize.shippingStatus ?? 'awaiting_details');
+    setEditProcessingFee(String(prize.processingFeeUsd ?? 0));
+    setEditDocFee(String(prize.shippingDocFeeUsd ?? 0));
+    setEditFreightFee(String(prize.shippingFreightFeeUsd ?? 0));
     setEditApproved(
       Boolean(prize.adminApprovedForShipment) ||
         prize.shippingStatus === 'approved' ||
@@ -195,7 +195,7 @@ export const AdminWonPrizesManager: React.FC = () => {
           <div>
             <label className="text-[11px] text-zinc-400 block mb-1">Member Account</label>
             <select
-              value={grantForm.userId}
+              value={grantForm.userId ?? ''}
               onChange={(e) => setGrantForm({ ...grantForm, userId: e.target.value })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
             >
@@ -209,7 +209,7 @@ export const AdminWonPrizesManager: React.FC = () => {
           <div>
             <label className="text-[11px] text-zinc-400 block mb-1">Prize Category</label>
             <select
-              value={grantForm.prizeType}
+              value={grantForm.prizeType ?? 'vehicle'}
               onChange={(e) => setGrantForm({ ...grantForm, prizeType: e.target.value as 'vehicle' | 'product' })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
             >
@@ -222,7 +222,7 @@ export const AdminWonPrizesManager: React.FC = () => {
             <input
               type="text"
               required
-              value={grantForm.title}
+              value={grantForm.title ?? ''}
               onChange={(e) => setGrantForm({ ...grantForm, title: e.target.value })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white"
             />
@@ -231,7 +231,7 @@ export const AdminWonPrizesManager: React.FC = () => {
             <label className="text-[11px] text-zinc-400 block mb-1">Estimated Value (USD)</label>
             <input
               type="number"
-              value={grantForm.estimatedValueUsd}
+              value={grantForm.estimatedValueUsd ?? 0}
               onChange={(e) => setGrantForm({ ...grantForm, estimatedValueUsd: Number(e.target.value) })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-mono"
             />
@@ -240,7 +240,7 @@ export const AdminWonPrizesManager: React.FC = () => {
             <label className="text-[11px] text-zinc-400 block mb-1">Processing + Doc Fees (USD)</label>
             <input
               type="number"
-              value={grantForm.processingFeeUsd + grantForm.shippingDocFeeUsd}
+              value={(grantForm.processingFeeUsd ?? 0) + (grantForm.shippingDocFeeUsd ?? 0)}
               onChange={(e) =>
                 setGrantForm({
                   ...grantForm,
@@ -255,7 +255,7 @@ export const AdminWonPrizesManager: React.FC = () => {
             <label className="text-[11px] text-zinc-400 block mb-1">Intl Carrier Freight Fee (USD)</label>
             <input
               type="number"
-              value={grantForm.shippingFreightFeeUsd}
+              value={grantForm.shippingFreightFeeUsd ?? 0}
               onChange={(e) => setGrantForm({ ...grantForm, shippingFreightFeeUsd: Number(e.target.value) })}
               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-mono"
             />
@@ -409,7 +409,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                   <div>
                     <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Shipping Pipeline Status</label>
                     <select
-                      value={editStatus}
+                      value={editStatus ?? 'awaiting_details'}
                       onChange={(e) => setEditStatus(e.target.value as WonPrizeItem['shippingStatus'])}
                       className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
                     >
@@ -426,7 +426,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                     <div className="flex gap-1.5">
                       <input
                         type="text"
-                        value={editTracking}
+                        value={editTracking ?? ''}
                         onChange={(e) => setEditTracking(e.target.value)}
                         placeholder="APX-EXP-..."
                         className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white font-mono"
@@ -445,7 +445,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                     <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Assigned Carrier</label>
                     <input
                       type="text"
-                      value={editCarrier}
+                      value={editCarrier ?? ''}
                       onChange={(e) => setEditCarrier(e.target.value)}
                       className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white"
                     />
@@ -454,7 +454,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                     <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Processing Fee (USD)</label>
                     <input
                       type="number"
-                      value={editProcessingFee}
+                      value={editProcessingFee ?? '0'}
                       onChange={(e) => setEditProcessingFee(e.target.value)}
                       className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white font-mono"
                     />
@@ -463,7 +463,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                     <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Documentation Fee (USD)</label>
                     <input
                       type="number"
-                      value={editDocFee}
+                      value={editDocFee ?? '0'}
                       onChange={(e) => setEditDocFee(e.target.value)}
                       className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white font-mono"
                     />
@@ -472,7 +472,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                     <label className="text-[10px] font-mono text-zinc-400 uppercase block mb-1">Carrier Freight Fee (USD)</label>
                     <input
                       type="number"
-                      value={editFreightFee}
+                      value={editFreightFee ?? '0'}
                       onChange={(e) => setEditFreightFee(e.target.value)}
                       className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-xl text-white font-mono"
                     />
@@ -481,7 +481,7 @@ export const AdminWonPrizesManager: React.FC = () => {
                     <label className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={editApproved}
+                        checked={Boolean(editApproved)}
                         onChange={(e) => setEditApproved(e.target.checked)}
                         className="rounded border-zinc-700 bg-zinc-950 text-emerald-500"
                       />

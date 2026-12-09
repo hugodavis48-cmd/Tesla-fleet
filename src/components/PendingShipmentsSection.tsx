@@ -171,14 +171,21 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
   }, [wonPrizes, adminFilter, adminQuery]);
 
   const getAdminDraft = (prize: WonPrizeItem): AdminDraftState => {
-    if (adminDrafts[prize.id]) return adminDrafts[prize.id];
-    return {
-      trackingNumber: prize.trackingNumber || '',
-      carrierName: prize.carrierName || 'Apex Bonded Enclosed EV Carrier',
-      shippingStatus: prize.shippingStatus || 'awaiting_details',
+    const base: AdminDraftState = {
+      trackingNumber: prize.trackingNumber ?? '',
+      carrierName: prize.carrierName ?? 'Apex Bonded Enclosed EV Carrier',
+      shippingStatus: prize.shippingStatus ?? 'awaiting_details',
       paymentVerified: Boolean(prize.paymentVerifiedByAdmin),
-      notes: prize.notes || '',
+      notes: prize.notes ?? '',
     };
+    if (adminDrafts[prize.id]) {
+      return {
+        ...base,
+        ...adminDrafts[prize.id],
+        paymentVerified: Boolean(adminDrafts[prize.id].paymentVerified),
+      };
+    }
+    return base;
   };
 
   const updateAdminDraft = (prize: WonPrizeItem, patch: Partial<AdminDraftState>) => {
@@ -289,9 +296,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
   };
 
   const getForm = (prize: WonPrizeItem): NonNullable<WonPrizeItem['shippingAddress']> => {
-    if (formsByPrize[prize.id]) return formsByPrize[prize.id];
-    if (prize.shippingAddress) return prize.shippingAddress;
-    return {
+    const defaults: NonNullable<WonPrizeItem['shippingAddress']> = {
       fullName: currentUser?.name || '',
       country: 'United States',
       street: '',
@@ -302,6 +307,20 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
       phone: currentUser?.phone || '',
       deliveryMethod: prize.prizeType === 'vehicle' ? 'ocean_roro_intl' : 'air_freight_intl',
       deliveryNotes: '',
+    };
+    const existing = formsByPrize[prize.id] ?? prize.shippingAddress;
+    if (!existing) return defaults;
+    return {
+      fullName: existing.fullName ?? defaults.fullName,
+      country: existing.country ?? defaults.country,
+      street: existing.street ?? '',
+      apartmentOrSuite: existing.apartmentOrSuite ?? '',
+      city: existing.city ?? '',
+      state: existing.state ?? '',
+      zipCode: existing.zipCode ?? '',
+      phone: existing.phone ?? defaults.phone,
+      deliveryMethod: existing.deliveryMethod ?? defaults.deliveryMethod,
+      deliveryNotes: existing.deliveryNotes ?? '',
     };
   };
 
@@ -666,7 +685,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                         <div className="flex gap-1.5">
                           <input
                             type="text"
-                            value={draft.trackingNumber}
+                            value={draft.trackingNumber ?? ''}
                             onChange={(e) =>
                               updateAdminDraft(prize, { trackingNumber: e.target.value })
                             }
@@ -693,7 +712,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                         <label className="text-[11px] text-zinc-400 block mb-1">Carrier Name</label>
                         <input
                           type="text"
-                          value={draft.carrierName}
+                          value={draft.carrierName ?? ''}
                           onChange={(e) => updateAdminDraft(prize, { carrierName: e.target.value })}
                           placeholder="Apex Bonded Enclosed EV Carrier"
                           className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-xs focus:border-cyan-500 outline-none"
@@ -705,7 +724,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                           Shipment Status
                         </label>
                         <select
-                          value={draft.shippingStatus}
+                          value={draft.shippingStatus ?? 'awaiting_details'}
                           onChange={(e) =>
                             updateAdminDraft(prize, {
                               shippingStatus: e.target.value as WonPrizeItem['shippingStatus'],
@@ -728,7 +747,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                         </label>
                         <input
                           type="text"
-                          value={draft.notes}
+                          value={draft.notes ?? ''}
                           onChange={(e) => updateAdminDraft(prize, { notes: e.target.value })}
                           placeholder="Optional delivery or clearance note"
                           className="w-full px-3 py-2 bg-zinc-950 border border-zinc-800 rounded-lg text-white text-xs focus:border-cyan-500 outline-none"
@@ -741,7 +760,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                       <label className="inline-flex items-center gap-2 text-xs text-zinc-200 cursor-pointer select-none">
                         <input
                           type="checkbox"
-                          checked={draft.paymentVerified}
+                          checked={Boolean(draft.paymentVerified)}
                           onChange={(e) =>
                             updateAdminDraft(prize, { paymentVerified: e.target.checked })
                           }
@@ -1112,7 +1131,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                             <label className="text-[11px] text-zinc-400 block mb-1">Full Legal Name (Title &amp; Customs)*</label>
                             <input
                               type="text"
-                              value={form.fullName}
+                              value={form.fullName ?? ''}
                               onChange={(e) => updateFormField(prize, 'fullName', e.target.value)}
                               placeholder="Full Legal Name"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
@@ -1121,7 +1140,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                           <div>
                             <label className="text-[11px] text-zinc-400 block mb-1">Destination Country*</label>
                             <select
-                              value={form.country}
+                              value={form.country ?? 'United States'}
                               onChange={(e) => updateFormField(prize, 'country', e.target.value)}
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
                             >
@@ -1136,7 +1155,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                             <label className="text-[11px] text-zinc-400 block mb-1">Contact Phone (Carrier SMS)*</label>
                             <input
                               type="text"
-                              value={form.phone}
+                              value={form.phone ?? ''}
                               onChange={(e) => updateFormField(prize, 'phone', e.target.value)}
                               placeholder="+1 555-000-0000"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
@@ -1146,7 +1165,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                             <label className="text-[11px] text-zinc-400 block mb-1">Street Address*</label>
                             <input
                               type="text"
-                              value={form.street}
+                              value={form.street ?? ''}
                               onChange={(e) => updateFormField(prize, 'street', e.target.value)}
                               placeholder="Street number, road name, district"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
@@ -1156,7 +1175,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                             <label className="text-[11px] text-zinc-400 block mb-1">City*</label>
                             <input
                               type="text"
-                              value={form.city}
+                              value={form.city ?? ''}
                               onChange={(e) => updateFormField(prize, 'city', e.target.value)}
                               placeholder="City"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
@@ -1166,7 +1185,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                             <label className="text-[11px] text-zinc-400 block mb-1">State / Province</label>
                             <input
                               type="text"
-                              value={form.state}
+                              value={form.state ?? ''}
                               onChange={(e) => updateFormField(prize, 'state', e.target.value)}
                               placeholder="State / Province"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
@@ -1176,7 +1195,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                             <label className="text-[11px] text-zinc-400 block mb-1">Postal / ZIP Code*</label>
                             <input
                               type="text"
-                              value={form.zipCode}
+                              value={form.zipCode ?? ''}
                               onChange={(e) => updateFormField(prize, 'zipCode', e.target.value)}
                               placeholder="ZIP / Postal"
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
@@ -1185,7 +1204,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                           <div>
                             <label className="text-[11px] text-zinc-400 block mb-1">Delivery Method</label>
                             <select
-                              value={form.deliveryMethod}
+                              value={form.deliveryMethod ?? 'air_freight_intl'}
                               onChange={(e) => updateFormField(prize, 'deliveryMethod', e.target.value)}
                               className="w-full px-3 py-2 bg-zinc-900 border border-zinc-700 rounded-lg text-white focus:border-red-500 outline-none"
                             >

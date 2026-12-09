@@ -838,7 +838,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         </span>
                       </div>
                       <select
-                        value={selectedCurrencyCode}
+                        value={selectedCurrencyCode ?? 'USD'}
                         onChange={(e) => setSelectedCurrencyCode(e.target.value)}
                         aria-label="Select local display currency"
                         className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs text-white font-mono focus:outline-none focus:border-red-500 cursor-pointer"
@@ -1432,7 +1432,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           </span>
                         </div>
                         <select
-                          value={selectedCurrencyCode}
+                          value={selectedCurrencyCode ?? 'USD'}
                           onChange={(e) => setSelectedCurrencyCode(e.target.value)}
                           aria-label="Select display currency"
                           className={`w-full min-h-[44px] px-3 rounded-xl border text-xs font-mono focus:outline-none focus:border-red-500 cursor-pointer ${

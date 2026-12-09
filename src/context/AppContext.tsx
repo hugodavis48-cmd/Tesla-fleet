@@ -1693,6 +1693,15 @@ const buildInitialUserBalances = (users: User[]): Record<string, WalletBalances>
   return map;
 };
 
+function stripUndefined<T extends Record<string, any>>(obj: Partial<T> | null | undefined): Partial<T> {
+  if (!obj || typeof obj !== 'object') return {};
+  const clean: Record<string, any> = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (v !== undefined) clean[k] = v;
+  }
+  return clean as Partial<T>;
+}
+
 function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   if (!raw) return fallback;
   try {
@@ -1948,7 +1957,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [withdrawalSettings, setWithdrawalSettings] = useState<WithdrawalSettings>(() => {
     const saved = localStorage.getItem('apex_withdrawal_settings');
-    return safeJsonParse<WithdrawalSettings>(saved, DEFAULT_WITHDRAWAL_SETTINGS);
+    const parsed = safeJsonParse<Partial<WithdrawalSettings> | null>(saved, null);
+    return { ...DEFAULT_WITHDRAWAL_SETTINGS, ...stripUndefined(parsed) };
   });
 
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>(() => {
@@ -2027,7 +2037,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [smtpConfig, setSmtpConfig] = useState<SmtpConfig>(() => {
     const saved = localStorage.getItem('apex_smtp');
-    return safeJsonParse<SmtpConfig>(saved, DEFAULT_SMTP);
+    const parsed = safeJsonParse<Partial<SmtpConfig> | null>(saved, null);
+    return { ...DEFAULT_SMTP, ...stripUndefined(parsed) };
   });
 
   const [importedEmails, setImportedEmails] = useState<string[]>(() => {
@@ -2079,7 +2090,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
     const saved = localStorage.getItem('apex_site_settings');
     const parsed = safeJsonParse<Partial<SiteSettings> | null>(saved, null);
-    return parsed && typeof parsed === 'object' ? { ...DEFAULT_SITE_SETTINGS, ...parsed } : DEFAULT_SITE_SETTINGS;
+    return parsed && typeof parsed === 'object'
+      ? { ...DEFAULT_SITE_SETTINGS, ...stripUndefined(parsed) }
+      : DEFAULT_SITE_SETTINGS;
   });
 
   // Site CMS Pages state
@@ -2212,13 +2225,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Nationwide Shipping Settings
   const [nationwideShippingSettings, setNationwideShippingSettings] = useState<NationwideShippingSettings>(() => {
     const saved = localStorage.getItem('apex_shipping_settings');
-    return safeJsonParse<NationwideShippingSettings>(saved, DEFAULT_SHIPPING_SETTINGS);
+    const parsed = safeJsonParse<Partial<NationwideShippingSettings> | null>(saved, null);
+    return { ...DEFAULT_SHIPPING_SETTINGS, ...stripUndefined(parsed) };
   });
 
   // Vehicle Refund Policy Settings
   const [vehicleRefundPolicy, setVehicleRefundPolicy] = useState<VehicleRefundPolicySettings>(() => {
     const saved = localStorage.getItem('apex_refund_policy');
-    return safeJsonParse<VehicleRefundPolicySettings>(saved, DEFAULT_REFUND_POLICY);
+    const parsed = safeJsonParse<Partial<VehicleRefundPolicySettings> | null>(saved, null);
+    return { ...DEFAULT_REFUND_POLICY, ...stripUndefined(parsed) };
   });
 
   // Vehicle Orders
@@ -3224,7 +3239,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     const applyLoadedSections = (sections: Record<string, any>) => {
       if (sections.site_settings && typeof sections.site_settings === 'object') {
-        setSiteSettings((prev) => ({ ...prev, ...sections.site_settings }));
+        setSiteSettings((prev) => ({ ...DEFAULT_SITE_SETTINGS, ...prev, ...stripUndefined(sections.site_settings) }));
       }
       if (Array.isArray(sections.currencies) && sections.currencies.length > 0) {
         setCurrencies(sections.currencies);
@@ -3233,13 +3248,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setFeatureToggles((prev) => normalizeFeatureToggles(prev, sections.feature_toggles));
       }
       if (sections.withdrawal_settings && typeof sections.withdrawal_settings === 'object') {
-        setWithdrawalSettings((prev) => ({ ...prev, ...sections.withdrawal_settings }));
+        setWithdrawalSettings((prev) => ({
+          ...DEFAULT_WITHDRAWAL_SETTINGS,
+          ...prev,
+          ...stripUndefined(sections.withdrawal_settings),
+        }));
       }
       if (sections.shipping_settings && typeof sections.shipping_settings === 'object') {
-        setNationwideShippingSettings((prev) => ({ ...prev, ...sections.shipping_settings }));
+        setNationwideShippingSettings((prev) => ({
+          ...DEFAULT_SHIPPING_SETTINGS,
+          ...prev,
+          ...stripUndefined(sections.shipping_settings),
+        }));
       }
       if (sections.refund_policy && typeof sections.refund_policy === 'object') {
-        setVehicleRefundPolicy((prev) => ({ ...prev, ...sections.refund_policy }));
+        setVehicleRefundPolicy((prev) => ({
+          ...DEFAULT_REFUND_POLICY,
+          ...prev,
+          ...stripUndefined(sections.refund_policy),
+        }));
       }
       if (Array.isArray(sections.navigation_menus) && sections.navigation_menus.length > 0) {
         setNavigationMenus(mergeDefaultNavMenus(sections.navigation_menus));
@@ -3315,7 +3342,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSpinCostUsd(sections.spin_cost);
       }
       if (sections.smtp_config && typeof sections.smtp_config === 'object') {
-        setSmtpConfig((prev) => ({ ...prev, ...sections.smtp_config }));
+        setSmtpConfig((prev) => ({ ...DEFAULT_SMTP, ...prev, ...stripUndefined(sections.smtp_config) }));
       }
       if (Array.isArray(sections.won_prizes) && sections.won_prizes.length > 0) {
         setWonPrizes(sections.won_prizes.map(normalizeWonPrizeRecord));
@@ -3340,16 +3367,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       if (sections.auto_blog_config && typeof sections.auto_blog_config === 'object') {
         setAutoBlogConfig((prev) => ({
+          ...DEFAULT_AUTO_BLOG_CONFIG,
           ...prev,
-          ...(sections.auto_blog_config as Partial<AutoBlogConfig>),
+          ...stripUndefined(sections.auto_blog_config as Partial<AutoBlogConfig>),
         }));
       }
       if (Array.isArray(sections.auto_blog_logs)) {
         setAutoBlogLogs(sections.auto_blog_logs as AutoBlogRunLog[]);
       }
       if (sections.engagement_reward_config && typeof sections.engagement_reward_config === 'object') {
-        const cfg = sections.engagement_reward_config as Partial<EngagementRewardConfig>;
+        const cfg = stripUndefined(sections.engagement_reward_config as Partial<EngagementRewardConfig>);
         setEngagementRewardConfig((prev) => ({
+          ...DEFAULT_ENGAGEMENT_REWARD_CONFIG,
           ...prev,
           ...cfg,
           tierMultipliers: {
@@ -3370,7 +3399,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }));
       }
       if (sections.spin_system_config && typeof sections.spin_system_config === 'object') {
-        const sc = sections.spin_system_config as Partial<SpinSystemConfig>;
+        const sc = stripUndefined(sections.spin_system_config as Partial<SpinSystemConfig>);
         setSpinSystemConfig((prev) => ({
           ...prev,
           ...sc,
@@ -3382,7 +3411,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }));
       }
       if (sections.streak_config && typeof sections.streak_config === 'object') {
-        setDailyStreakConfig((prev) => ({ ...prev, ...(sections.streak_config as Partial<DailyStreakConfig>) }));
+        setDailyStreakConfig((prev) => ({
+          ...DEFAULT_DAILY_STREAK_CONFIG,
+          ...prev,
+          ...stripUndefined(sections.streak_config as Partial<DailyStreakConfig>),
+        }));
       }
       if (Array.isArray(sections.cron_jobs_config) && sections.cron_jobs_config.length > 0) {
         const loadedJobs = sections.cron_jobs_config as CronJobConfigItem[];
