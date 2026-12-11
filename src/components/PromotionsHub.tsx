@@ -374,52 +374,105 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                   transitionTimingFunction: 'cubic-bezier(0.15, 0.9, 0.25, 1)',
                 }}
               >
-                {/* SVG Wheel Pie Wedges */}
-                <svg viewBox="0 0 100 100" className="w-full h-full transform -rotate-90">
+                {/* SVG Wheel Pie Wedges + Centered Slice Labels */}
+                <svg viewBox="0 0 400 400" className="w-full h-full transform -rotate-90">
                   {wheelSlices.map((slice, i) => {
-                    const angle = 360 / wheelSlices.length;
+                    const count = Math.max(1, wheelSlices.length);
+                    const angle = 360 / count;
                     const startAngle = (i * angle * Math.PI) / 180;
                     const endAngle = ((i + 1) * angle * Math.PI) / 180;
-                    const x1 = 50 + 50 * Math.cos(startAngle);
-                    const y1 = 50 + 50 * Math.sin(startAngle);
-                    const x2 = 50 + 50 * Math.cos(endAngle);
-                    const y2 = 50 + 50 * Math.sin(endAngle);
+                    const largeArcFlag = angle > 180 ? 1 : 0;
+                    const x1 = 200 + 200 * Math.cos(startAngle);
+                    const y1 = 200 + 200 * Math.sin(startAngle);
+                    const x2 = 200 + 200 * Math.cos(endAngle);
+                    const y2 = 200 + 200 * Math.sin(endAngle);
+
+                    const midDeg = i * angle + angle / 2;
+                    const midRad = (midDeg * Math.PI) / 180;
+                    const labelRadius = 124;
+                    const tx = 200 + labelRadius * Math.cos(midRad);
+                    const ty = 200 + labelRadius * Math.sin(midRad);
+                    const textRotation = midDeg > 180 ? midDeg + 180 : midDeg;
+
+                    const rawText = (slice.text || slice.label || '').trim().toUpperCase();
+                    let lines: string[] = [rawText];
+                    if (rawText.length > 11 && rawText.includes(' ')) {
+                      const words = rawText.split(/\s+/);
+                      const midWord = Math.ceil(words.length / 2);
+                      const line1 = words.slice(0, midWord).join(' ');
+                      const line2 = words.slice(midWord).join(' ');
+                      lines = line2 ? [line1, line2] : [line1];
+                    }
+                    const longestLine = Math.max(...lines.map((l) => l.length));
+                    const fontSize =
+                      longestLine <= 9 ? 13 : longestLine <= 12 ? 11.5 : longestLine <= 15 ? 10 : 8.5;
 
                     return (
-                      <g key={i}>
-                        <path
-                          d={`M 50 50 L ${x1} ${y1} A 50 50 0 0 1 ${x2} ${y2} Z`}
-                          fill={slice.color}
-                          stroke="#18181b"
-                          strokeWidth="0.8"
-                        />
+                      <g key={slice.id || i}>
+                        {count === 1 ? (
+                          <circle
+                            cx={200}
+                            cy={200}
+                            r={200}
+                            fill={slice.color}
+                            stroke="#18181b"
+                            strokeWidth="2.5"
+                          />
+                        ) : (
+                          <path
+                            d={`M 200 200 L ${x1.toFixed(3)} ${y1.toFixed(3)} A 200 200 0 ${largeArcFlag} 1 ${x2.toFixed(3)} ${y2.toFixed(3)} Z`}
+                            fill={slice.color}
+                            stroke="#18181b"
+                            strokeWidth="2.5"
+                          />
+                        )}
+                        <g
+                          transform={`translate(${tx.toFixed(2)}, ${ty.toFixed(2)}) rotate(${textRotation.toFixed(2)})`}
+                          className="pointer-events-none select-none"
+                        >
+                          {lines.length === 1 ? (
+                            <text
+                              x={0}
+                              y={0}
+                              fill={slice.textColor || '#ffffff'}
+                              stroke="rgba(0,0,0,0.45)"
+                              strokeWidth="2.2"
+                              paintOrder="stroke"
+                              fontSize={fontSize}
+                              fontWeight="800"
+                              letterSpacing="0.4"
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                            >
+                              {lines[0]}
+                            </text>
+                          ) : (
+                            <text
+                              x={0}
+                              y={0}
+                              fill={slice.textColor || '#ffffff'}
+                              stroke="rgba(0,0,0,0.45)"
+                              strokeWidth="2.2"
+                              paintOrder="stroke"
+                              fontSize={fontSize}
+                              fontWeight="800"
+                              letterSpacing="0.3"
+                              textAnchor="middle"
+                              dominantBaseline="central"
+                            >
+                              <tspan x={0} y={-6.5}>
+                                {lines[0]}
+                              </tspan>
+                              <tspan x={0} y={6.5}>
+                                {lines[1]}
+                              </tspan>
+                            </text>
+                          )}
+                        </g>
                       </g>
                     );
                   })}
                 </svg>
-
-                {/* Text overlays around the wheel */}
-                {wheelSlices.map((slice, i) => {
-                  const angle = (360 / wheelSlices.length) * i + 360 / (wheelSlices.length * 2);
-                  return (
-                    <div
-                      key={i}
-                      className="absolute inset-0 flex items-center justify-end pr-4 pointer-events-none"
-                      style={{
-                        transform: `rotate(${angle}deg)`,
-                        transformOrigin: '50% 50%',
-                      }}
-                    >
-                      <span
-                        className="text-[9px] sm:text-[11px] font-heading font-black uppercase tracking-wider drop-shadow-md"
-                        style={{ color: slice.textColor || '#ffffff' }}
-                      >
-                        {slice.label}
-                      </span>
-
-                    </div>
-                  );
-                })}
               </div>
 
               {/* Center Hub Emblem */}
