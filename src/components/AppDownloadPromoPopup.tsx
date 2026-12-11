@@ -47,14 +47,19 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
     currentUser,
     appReleases,
     appPopupConfig,
+    appTaskProgress,
     trackAppDownload,
+    completeAppTaskStep,
     claimAppReward,
+    isCurrentUserBenefitsVerified,
+    openVerificationPrompt,
   } = useApp();
   const { isLight, isBlue } = useTheme();
 
   const [dismissed, setDismissed] = useState(false);
   const [visible, setVisible] = useState(false);
   const [hasDownloaded, setHasDownloaded] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [claiming, setClaiming] = useState(false);
 
   const clientOs = useMemo(() => detectClientPlatform(), []);
@@ -67,12 +72,21 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
     return candidates[0] || null;
   }, [appReleases, clientOs.platformKeys]);
 
+  const tp = matchedApp ? appTaskProgress[matchedApp.id] : undefined;
+  const emailVerifiedOk = tp ? tp.emailVerified : isCurrentUserBenefitsVerified;
+  const downloadedDone = Boolean(tp?.downloadedAt || hasDownloaded);
+  const launchVerifiedDone = Boolean(
+    tp?.launchVerifiedAt || (matchedApp && matchedApp.requireTaskCompletion === false)
+  );
+  const alreadyClaimed = Boolean(tp?.claimedAt);
+
   const audienceAllowed = useMemo(() => {
     if (!appPopupConfig.enabled) return false;
     if (currentUser?.role === 'admin') return false;
+    if (alreadyClaimed) return false;
     if (!currentUser) return Boolean(appPopupConfig.showForNewUsers ?? appPopupConfig.showToNewUsers ?? true);
     return Boolean(appPopupConfig.showForExistingUsers ?? appPopupConfig.showToExistingUsers ?? true);
-  }, [appPopupConfig, currentUser]);
+  }, [appPopupConfig, currentUser, alreadyClaimed]);
 
   useEffect(() => {
     if (dismissed || !audienceAllowed || !matchedApp) {
@@ -114,16 +128,39 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
     void trackAppDownload(matchedApp.id, clientOs.label);
   };
 
+  const handleVerifyStep = async () => {
+    if (!currentUser && onOpenAuth) {
+      handleClose();
+      onOpenAuth();
+      return;
+    }
+    if (!emailVerifiedOk) {
+      openVerificationPrompt('App Install Task Verification');
+      return;
+    }
+    setVerifying(true);
+    await completeAppTaskStep(matchedApp.id, 2, clientOs.label);
+    setVerifying(false);
+  };
+
   const handleClaimReward = async () => {
     if (!currentUser && onOpenAuth) {
       handleClose();
       onOpenAuth();
       return;
     }
+    if (!emailVerifiedOk) {
+      openVerificationPrompt('App Download & Engagement Rewards');
+      return;
+    }
+    if (downloadedDone && !launchVerifiedDone) {
+      await handleVerifyStep();
+      return;
+    }
     setClaiming(true);
     const res = await claimAppReward(
       matchedApp.id,
-      `Downloaded & executed ${matchedApp.title} on ${clientOs.label}`,
+      `Downloaded & verified ${matchedApp.title} on ${clientOs.label}`,
       clientOs.label
     );
     setClaiming(false);
@@ -160,6 +197,7 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
   const guideSummary = matchedApp.shortGuideText || matchedApp.guideText;
   const isFileDelivery = matchedApp.deliveryMode === 'file' || matchedApp.deliveryMode === 'file_upload';
   const spinsBonus = matchedApp.rewardSpins ?? matchedApp.rewardFreeSpins ?? 15;
+  const readyToClaim = Boolean(emailVerifiedOk && downloadedDone && launchVerifiedDone);
 
   return (
     <aside
@@ -191,8 +229,8 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
         </button>
       </div>
 
-      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-        <div className="space-y-1.5">
+      <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+        <div className="space-y-1">
           <h3 className="text-base font-heading font-extrabold leading-snug line-clamp-2">
             {appPopupConfig.headline || 'Download Official Apex Tesla App'}
           </h3>
@@ -206,6 +244,27 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
           </p>
         </div>
 
+        {/* Compact 3-Step Verification Progress */}
+        <div
+          className={`px-2.5 py-1.5 rounded-xl border text-[10px] font-mono flex items-center justify-between gap-1 ${
+            isLight || isBlue
+              ? 'bg-slate-50 border-slate-200 text-slate-700'
+              : 'bg-zinc-900/80 border-zinc-800 text-zinc-300'
+          }`}
+        >
+          <span className={emailVerifiedOk ? 'text-emerald-500 font-bold' : ''}>
+            {emailVerifiedOk ? '✓' : '1.'} OTP
+          </span>
+          <span className="opacity-40">·</span>
+          <span className={downloadedDone ? 'text-emerald-500 font-bold' : ''}>
+            {downloadedDone ? '✓' : '2.'} Download
+          </span>
+          <span className="opacity-40">·</span>
+          <span className={launchVerifiedDone ? 'text-emerald-500 font-bold' : ''}>
+            {launchVerifiedDone ? '✓' : '3.'} Verify
+          </span>
+        </div>
+
         <div
           className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
             isLight || isBlue
@@ -215,7 +274,7 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
         >
           <span className="font-semibold flex items-center gap-1.5">
             <Gift className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-            <span>Install Bonus</span>
+            <span>Task Reward</span>
           </span>
           <span className="font-mono font-extrabold flex items-center gap-1 tabular-nums">
             ${matchedApp.rewardUsd} + <Sparkles className="w-3 h-3 text-amber-400" />
@@ -242,24 +301,36 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
               ) : (
                 <ExternalLink className="w-3.5 h-3.5 shrink-0" />
               )}
-              <span>Download</span>
+              <span>{downloadedDone ? 'Downloaded' : 'Download'}</span>
             </a>
 
-            <button
-              type="button"
-              onClick={handleClaimReward}
-              disabled={claiming}
-              className={`min-h-[44px] py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
-                hasDownloaded
-                  ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white'
-                  : isLight || isBlue
-                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
-                  : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
-              }`}
-            >
-              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-              <span>{claiming ? 'Checking...' : `Claim +${spinsBonus}`}</span>
-            </button>
+            {downloadedDone && !launchVerifiedDone ? (
+              <button
+                type="button"
+                onClick={handleVerifyStep}
+                disabled={verifying}
+                className="min-h-[44px] py-2 px-3 rounded-xl border border-amber-500 bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+              >
+                <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                <span>{verifying ? 'Checking...' : 'Verify Steps'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleClaimReward}
+                disabled={claiming}
+                className={`min-h-[44px] py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                  readyToClaim
+                    ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white'
+                    : isLight || isBlue
+                    ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                    : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
+                }`}
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{claiming ? 'Checking...' : `Claim +${spinsBonus}`}</span>
+              </button>
+            )}
           </div>
 
           <div className="flex items-center justify-between gap-2 text-[10px]">
@@ -269,7 +340,7 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
               }`}
             >
               <ShieldCheck className="w-3 h-3 text-emerald-500 shrink-0" />
-              <span>Verified Build · Instant Credit</span>
+              <span>Complete Tasks to Unlock +{spinsBonus} Spins</span>
             </span>
             {onNavigateToDashboardApps && currentUser && (
               <button

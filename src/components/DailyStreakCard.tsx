@@ -160,7 +160,7 @@ export const DailyStreakCard: React.FC<DailyStreakCardProps> = ({ compact = fals
             Daily Streak Tracker &amp; Engagement Multipliers
           </h3>
           <p className="text-xs text-zinc-400 max-w-2xl">
-            Visit and check in on consecutive UTC days to unlock escalating engagement points, USD bonus cents, and milestone Free Spin credits.
+            Verify your email OTP and check in on consecutive UTC days to unlock escalating engagement points, USD bonus cents, and server-verified milestone Free Spin credits.
           </p>
         </div>
 

@@ -73,6 +73,8 @@ import {
   DEFAULT_APP_RELEASES,
   DEFAULT_APP_POPUP_CONFIG,
   DEFAULT_PARTNERS_CATALOG,
+  DEFAULT_PROMO_POPUP_CONFIG,
+  DEFAULT_PROMO_QUESTS,
 } from './src/data/mockData.ts';
 import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
@@ -113,6 +115,10 @@ import type {
   DigitalProduct,
   DigitalProductCategory,
   DigitalPurchaseRecord,
+  PromoQuestItem,
+  PromoQuestUserProgress,
+  PromoTaskStepRule,
+  AppTaskProgressRecord,
 } from './src/types/index.ts';
 import {
   DIGITAL_PRODUCT_CATEGORIES,
@@ -2396,8 +2402,31 @@ const serverEngagementClaims: Map<
     dateKey: string;
     claimedUsdToday: number;
     recentKeys: string[];
+    completedActionTypes?: string[];
   }
 > = new Map();
+
+interface ServerAppTaskRecord {
+  userId: string;
+  appId: string;
+  downloadedAt: string | null;
+  launchVerifiedAt: string | null;
+  completedStepIndexes: number[];
+  claimedAt: string | null;
+  detectedOs?: string;
+}
+
+interface ServerPromoQuestTaskRecord {
+  userId: string;
+  questId: string;
+  completedSteps: Record<string, string>;
+  claimedAt: string | null;
+  spinsAwarded?: number;
+  usdAwarded?: number;
+}
+
+const serverAppTaskProgressMap: Map<string, ServerAppTaskRecord> = new Map();
+const serverPromoTaskProgressMap: Map<string, ServerPromoQuestTaskRecord> = new Map();
 
 const broadcastEngine = new BroadcastEngine({
   persistState: (patch) => writeServerAdminState(patch),
@@ -2698,6 +2727,43 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
             dateKey: c.dateKey,
             claimedUsdToday: Number((Number(c.claimedUsdToday) || 0).toFixed(4)),
             recentKeys: Array.isArray(c.recentKeys) ? c.recentKeys.slice(0, 60) : [],
+            completedActionTypes: Array.isArray(c.completedActionTypes) ? c.completedActionTypes.slice(0, 20) : [],
+          });
+        }
+      }
+    }
+    if (raw.app_task_progress && typeof raw.app_task_progress === 'object') {
+      serverAppTaskProgressMap.clear();
+      for (const [k, rec] of Object.entries(raw.app_task_progress)) {
+        const r = rec as any;
+        if (r && r.userId && r.appId) {
+          serverAppTaskProgressMap.set(k, {
+            userId: String(r.userId),
+            appId: String(r.appId),
+            downloadedAt: r.downloadedAt ? String(r.downloadedAt) : null,
+            launchVerifiedAt: r.launchVerifiedAt ? String(r.launchVerifiedAt) : null,
+            completedStepIndexes: Array.isArray(r.completedStepIndexes)
+              ? r.completedStepIndexes.map((x: any) => Number(x)).filter((x: number) => Number.isInteger(x) && x >= 0)
+              : [],
+            claimedAt: r.claimedAt ? String(r.claimedAt) : null,
+            detectedOs: r.detectedOs ? String(r.detectedOs) : undefined,
+          });
+        }
+      }
+    }
+    if (raw.promo_task_progress && typeof raw.promo_task_progress === 'object') {
+      serverPromoTaskProgressMap.clear();
+      for (const [k, rec] of Object.entries(raw.promo_task_progress)) {
+        const r = rec as any;
+        if (r && r.userId && r.questId) {
+          serverPromoTaskProgressMap.set(k, {
+            userId: String(r.userId),
+            questId: String(r.questId),
+            completedSteps:
+              r.completedSteps && typeof r.completedSteps === 'object' ? { ...r.completedSteps } : {},
+            claimedAt: r.claimedAt ? String(r.claimedAt) : null,
+            spinsAwarded: typeof r.spinsAwarded === 'number' ? r.spinsAwarded : undefined,
+            usdAwarded: typeof r.usdAwarded === 'number' ? r.usdAwarded : undefined,
           });
         }
       }
@@ -2775,7 +2841,207 @@ function requireEmailVerifiedForBenefits(req: express.Request, res: express.Resp
   return false;
 }
 
-// Automatically credit 10 welcome free spins (+2 if referred) right on user signup
+// Resolve active promo popup & promo quests configuration with task-gating defaults
+function getResolvedPromoPopupConfig(): Record<string, any> {
+  const st = readServerAdminState();
+  const raw = st.promo_popup_config && typeof st.promo_popup_config === 'object'
+    ? (st.promo_popup_config as Record<string, any>)
+    : {};
+  const migrated = raw.taskGatingMigrated === true;
+  const requireTasks = migrated
+    ? raw.requireTaskCompletionForFreeSpins !== false
+    : raw.requireTaskCompletionForFreeSpins !== undefined
+    ? Boolean(raw.requireTaskCompletionForFreeSpins)
+    : true;
+  const storedQuests = Array.isArray(raw.promoQuests) && raw.promoQuests.length > 0
+    ? raw.promoQuests
+    : Array.isArray(st.promo_quests) && st.promo_quests.length > 0
+    ? st.promo_quests
+    : DEFAULT_PROMO_QUESTS.map((q) => ({ ...q, steps: q.steps.map((s) => ({ ...s })) }));
+
+  return {
+    ...DEFAULT_PROMO_POPUP_CONFIG,
+    ...raw,
+    requireTaskCompletionForFreeSpins: requireTasks,
+    autoClaimOnSignup: migrated ? Boolean(raw.autoClaimOnSignup) : false,
+    promoQuests: storedQuests,
+  };
+}
+
+function getStoredPromoQuests(): PromoQuestItem[] {
+  const cfg = getResolvedPromoPopupConfig();
+  const list = Array.isArray(cfg.promoQuests) ? cfg.promoQuests : DEFAULT_PROMO_QUESTS;
+  return (list as PromoQuestItem[]).slice().sort((a, b) => (Number(a.order) || 0) - (Number(b.order) || 0));
+}
+
+function getUserEngagementActionSignals(userId: string) {
+  const claim = serverEngagementClaims.get(userId);
+  const st = readServerAdminState();
+  const logs: any[] = Array.isArray(st.engagement_rewards) ? st.engagement_rewards : [];
+  const userLogs = logs.filter((l) => l && l.userId === userId && l.status !== 'revoked');
+  const actionTypes = new Set<string>(Array.isArray(claim?.completedActionTypes) ? claim!.completedActionTypes : []);
+  for (const key of claim?.recentKeys || []) {
+    const lower = String(key).toLowerCase();
+    if (lower.includes('read')) actionTypes.add('read_article');
+    if (lower.includes('share')) actionTypes.add('share_article');
+    if (lower.includes('dwell')) actionTypes.add('page_dwell');
+  }
+  for (const l of userLogs) {
+    if (l.actionType) actionTypes.add(String(l.actionType));
+  }
+  const hasRead = actionTypes.has('read_article') || actionTypes.has('page_dwell');
+  const hasShare = actionTypes.has('share_article') || actionTypes.has('social_share');
+  return { hasRead, hasShare };
+}
+
+function getUserAppDownloadSignals(userId: string) {
+  const st = readServerAdminState();
+  const logs: any[] = Array.isArray(st.app_download_logs) ? st.app_download_logs : [];
+  let hasDownloaded = false;
+  let hasLaunchVerified = false;
+  for (const rec of serverAppTaskProgressMap.values()) {
+    if (rec.userId === userId) {
+      if (rec.downloadedAt) hasDownloaded = true;
+      if (rec.launchVerifiedAt) hasLaunchVerified = true;
+    }
+  }
+  for (const l of logs) {
+    if (l && l.userId === userId) {
+      if (l.eventType === 'download' || l.eventType === 'open_link' || l.eventType === 'completed_reward') {
+        hasDownloaded = true;
+      }
+      if (l.eventType === 'completed_reward') {
+        hasLaunchVerified = true;
+      }
+    }
+  }
+  return { hasDownloaded, hasLaunchVerified };
+}
+
+function evaluatePromoStepForUser(
+  rule: PromoTaskStepRule,
+  questId: string,
+  stepId: string,
+  userId: string,
+  caller: any
+): { completed: boolean; autoVerified: boolean; completedAt?: string } {
+  const key = `${userId}::${questId}`;
+  const rec = serverPromoTaskProgressMap.get(key);
+  const manualTs = rec?.completedSteps?.[stepId];
+  const emailVerified = Boolean(caller && isUserEmailVerifiedForBenefits(caller));
+
+  switch (rule) {
+    case 'account_created':
+      return { completed: Boolean(userId), autoVerified: true };
+    case 'verify_email':
+      return { completed: emailVerified, autoVerified: true };
+    case 'app_downloaded': {
+      const { hasDownloaded } = getUserAppDownloadSignals(userId);
+      return { completed: hasDownloaded, autoVerified: true };
+    }
+    case 'app_launch_verified': {
+      const { hasLaunchVerified } = getUserAppDownloadSignals(userId);
+      return { completed: hasLaunchVerified, autoVerified: true };
+    }
+    case 'engagement_read': {
+      const { hasRead } = getUserEngagementActionSignals(userId);
+      return { completed: hasRead, autoVerified: true };
+    }
+    case 'engagement_share': {
+      const { hasShare } = getUserEngagementActionSignals(userId);
+      return { completed: hasShare, autoVerified: true };
+    }
+    case 'streak_checkin': {
+      const st = serverStreakStates[userId];
+      const ok = Boolean(st && ((st.totalCheckIns || 0) > 0 || (st.currentStreak || 0) > 0));
+      return { completed: ok, autoVerified: true };
+    }
+    case 'streak_3d': {
+      const st = serverStreakStates[userId];
+      const ok = Boolean(st && ((st.longestStreak || 0) >= 3 || (st.currentStreak || 0) >= 3));
+      return { completed: ok, autoVerified: true };
+    }
+    case 'promo_activation':
+    case 'manual_confirm':
+    default:
+      return {
+        completed: Boolean(manualTs),
+        autoVerified: false,
+        completedAt: manualTs || undefined,
+      };
+  }
+}
+
+function evaluatePromoQuestForUser(quest: PromoQuestItem, userId: string, caller: any): PromoQuestUserProgress {
+  const key = `${userId}::${quest.id}`;
+  const rec = serverPromoTaskProgressMap.get(key);
+  const emailVerified = Boolean(caller && isUserEmailVerifiedForBenefits(caller));
+  const stepResults: Record<string, { completed: boolean; autoVerified: boolean; completedAt?: string }> = {};
+  const completedStepIds: string[] = [];
+  const missingRequirements: string[] = [];
+
+  if (quest.requireEmailVerification !== false && !emailVerified) {
+    missingRequirements.push('Verify your email via 6-digit OTP code');
+  }
+
+  for (const step of quest.steps || []) {
+    const res = evaluatePromoStepForUser(step.rule, quest.id, step.id, userId, caller);
+    stepResults[step.id] = res;
+    if (res.completed) {
+      completedStepIds.push(step.id);
+    } else if (step.rule !== 'verify_email' || quest.requireEmailVerification === false) {
+      missingRequirements.push(step.label);
+    }
+  }
+
+  const totalStepsCount = (quest.steps || []).length;
+  const allStepsOk = quest.requireAllSteps === false
+    ? completedStepIds.length > 0 || totalStepsCount === 0
+    : completedStepIds.length >= totalStepsCount;
+  const emailOk = quest.requireEmailVerification === false || emailVerified;
+  const allRequiredCompleted = emailOk && allStepsOk;
+
+  const tracker = serverSpinSystemConfig.userTrackers?.[userId];
+  const welcomeAlreadyGranted = quest.id === 'quest-welcome-spins' && Boolean(tracker?.welcomeSpinsGranted);
+  const claimed = Boolean(rec?.claimedAt) || welcomeAlreadyGranted;
+
+  return {
+    questId: quest.id,
+    userId,
+    completedStepIds,
+    stepResults,
+    completedStepsCount: completedStepIds.length,
+    totalStepsCount,
+    allRequiredCompleted,
+    emailVerified,
+    canClaim: allRequiredCompleted && !claimed,
+    claimed,
+    claimedAt: rec?.claimedAt || (welcomeAlreadyGranted ? new Date().toISOString() : undefined),
+    spinsAwarded: rec?.spinsAwarded,
+    usdAwarded: rec?.usdAwarded,
+    missingRequirements,
+  };
+}
+
+function hasAnyCompletedQualifyingTask(userId: string, caller: any): boolean {
+  const { hasDownloaded, hasLaunchVerified } = getUserAppDownloadSignals(userId);
+  if (hasDownloaded && hasLaunchVerified) return true;
+  const { hasRead, hasShare } = getUserEngagementActionSignals(userId);
+  if (hasRead || hasShare) return true;
+  const streak = serverStreakStates[userId];
+  if (streak && (streak.totalCheckIns || 0) > 0) return true;
+  const tracker = serverSpinSystemConfig.userTrackers?.[userId];
+  if (tracker?.welcomeSpinsGranted) return true;
+  for (const rec of serverPromoTaskProgressMap.values()) {
+    if (rec.userId === userId && (rec.claimedAt || Object.keys(rec.completedSteps || {}).length > 0)) {
+      return true;
+    }
+  }
+  void caller;
+  return false;
+}
+
+// Track signup spins: when task completion is required (default), keep spins locked until required tasks are completed
 registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
   if (!userId) return;
   const trackers = serverSpinSystemConfig.userTrackers || {};
@@ -2790,10 +3056,38 @@ registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
   };
   if (existing.welcomeSpinsGranted) return;
 
-  const st = readServerAdminState();
-  const popupCfg = (st.promo_popup_config || {}) as Record<string, any>;
-  const baseWelcome = Math.max(10, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
+  const popupCfg = getResolvedPromoPopupConfig();
+  const baseWelcome = Math.max(0, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
   const spinsAdded = referredBy ? baseWelcome + 2 : baseWelcome;
+  const requireTasks = popupCfg.requireTaskCompletionForFreeSpins !== false;
+
+  if (requireTasks) {
+    serverSpinSystemConfig.userTrackers = {
+      ...trackers,
+      [userId]: {
+        ...existing,
+        welcomeSpinsGranted: false,
+        activeOfferSpinsRemaining: existing.activeOfferSpinsRemaining || 0,
+        lastReason: referredBy ? 'welcome_spins_pending_tasks_referral' : 'welcome_spins_pending_tasks',
+      },
+    };
+    serverUserNotifications.unshift({
+      id: `notif-signup-tasks-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: `Complete Onboarding Tasks to Unlock ${spinsAdded} Free Spins`,
+      message: `Welcome to Apex Tesla Hub! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock ${spinsAdded} Free Welcome Spins${referredBy ? ' (including +2 referral bonus)' : ''}.`,
+      type: 'info',
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      targetType: 'user',
+      targetUserId: userId,
+      targetUserEmail: email || '',
+      readBy: [],
+      actionUrl: 'promotions',
+      actionLabel: 'Complete Promo Tasks',
+    });
+    if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+    persistServerGameAndCronState();
+    return;
+  }
 
   serverSpinSystemConfig.userTrackers = {
     ...trackers,
@@ -2808,7 +3102,7 @@ registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
 
   serverUserNotifications.unshift({
     id: `notif-signup-spins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    title: `🎉 ${spinsAdded} Welcome Free Spins Credited!`,
+    title: `${spinsAdded} Welcome Free Spins Credited!`,
     message: `Welcome to Apex Tesla Hub! ${spinsAdded} free promotional spins${referredBy ? ' (including referral bonus)' : ''} are ready in Spin & Win. Wins credit directly to your vault.`,
     type: 'success',
     createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
@@ -2827,20 +3121,24 @@ registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
 registerWelcomeReferralHook((refInfo) => {
   if (!refInfo?.userId || !refInfo.referralCode) return;
   creditVerifiedFreeWinBalance(refInfo.userId, 25, serverWallets);
-  const st = readServerAdminState();
-  const popupCfg = (st.promo_popup_config || {}) as Record<string, any>;
-  const baseWelcome = Math.max(10, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
+  const popupCfg = getResolvedPromoPopupConfig();
+  const baseWelcome = Math.max(0, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
   const totalRefSpins = baseWelcome + 2;
+  const requireTasks = popupCfg.requireTaskCompletionForFreeSpins !== false;
   serverUserNotifications.unshift({
     id: `notif-ref-welcome-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: 'Welcome Referral Credit Activated',
-    message: `$25.00 referral service credit and ${totalRefSpins} bonus wheel spins have been added to your vault.`,
+    message: requireTasks
+      ? `$25.00 referral service credit is active in your vault! Complete your onboarding tasks in Promotions Hub to unlock ${totalRefSpins} bonus wheel spins.`
+      : `$25.00 referral service credit and ${totalRefSpins} bonus wheel spins have been added to your vault.`,
     type: 'success',
     createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     targetType: 'user',
     targetUserId: refInfo.userId,
     targetUserEmail: refInfo.email || '',
     readBy: [],
+    actionUrl: 'promotions',
+    actionLabel: requireTasks ? 'Complete Tasks' : 'View Vault',
   });
   persistServerGameAndCronState();
 });
@@ -2860,6 +3158,14 @@ function buildFullServerSnapshot(): Record<string, any> {
   for (const [uid, c] of serverEngagementClaims.entries()) {
     engagementClaimsObj[uid] = c;
   }
+  const appTaskProgressObj: Record<string, ServerAppTaskRecord> = {};
+  for (const [k, rec] of serverAppTaskProgressMap.entries()) {
+    appTaskProgressObj[k] = rec;
+  }
+  const promoTaskProgressObj: Record<string, ServerPromoQuestTaskRecord> = {};
+  for (const [k, rec] of serverPromoTaskProgressMap.entries()) {
+    promoTaskProgressObj[k] = rec;
+  }
   return {
     ...existing,
     ...broadcastEngine.getRawPersistedFields(),
@@ -2876,6 +3182,8 @@ function buildFullServerSnapshot(): Record<string, any> {
     serverWalletsFreeWin,
     spotHoldings: spotHoldingsObj,
     engagementClaims: engagementClaimsObj,
+    app_task_progress: appTaskProgressObj,
+    promo_task_progress: promoTaskProgressObj,
     investmentsList: Array.from(serverInvestments.values()).slice(0, 300),
     investmentActivities: serverInvestmentActivities.slice(0, 200),
     wonPrizesList: Array.from(serverWonPrizes.values()).slice(0, 100),
@@ -4135,6 +4443,277 @@ app.post('/api/promotions/spin-config', authenticateToken, requireAdmin, (req, r
   return res.json({ success: true, config: serverSpinSystemConfig });
 });
 
+app.get('/api/promotions/tasks', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const popupCfg = getResolvedPromoPopupConfig();
+  const allQuests = getStoredPromoQuests();
+  const visibleQuests = caller?.role === 'admin'
+    ? allQuests
+    : allQuests.filter((q) => q && q.isActive !== false);
+
+  const progressByQuestId: Record<string, PromoQuestUserProgress> = {};
+  if (caller?.id) {
+    for (const q of visibleQuests) {
+      progressByQuestId[q.id] = evaluatePromoQuestForUser(q, caller.id, caller);
+    }
+  }
+
+  return res.json({
+    success: true,
+    requireTaskCompletionForFreeSpins: popupCfg.requireTaskCompletionForFreeSpins !== false,
+    quests: visibleQuests,
+    progressByQuestId,
+  });
+});
+
+app.post('/api/promotions/tasks', authenticateToken, requireAdmin, (req, res) => {
+  const incoming = Array.isArray(req.body?.quests) ? req.body.quests : null;
+  if (!incoming) {
+    return res.status(400).json({ error: 'quests array is required.' });
+  }
+  const allowedCategories = new Set([
+    'welcome_spins',
+    'app_install',
+    'engagement',
+    'daily_streak',
+    'coupon_unlock',
+    'custom',
+  ]);
+  const allowedRules = new Set<PromoTaskStepRule>([
+    'account_created',
+    'verify_email',
+    'promo_activation',
+    'app_downloaded',
+    'app_launch_verified',
+    'engagement_read',
+    'engagement_share',
+    'streak_checkin',
+    'streak_3d',
+    'manual_confirm',
+  ]);
+  const cleanQuests: PromoQuestItem[] = incoming.slice(0, 30).map((q: any, idx: number) => {
+    const rawSteps = Array.isArray(q?.steps) ? q.steps : [];
+    const steps = rawSteps.slice(0, 10).map((s: any, sIdx: number) => ({
+      id: stripControlChars(s?.id || `step-${idx}-${sIdx}`, 80),
+      label: stripControlChars(s?.label || `Required step ${sIdx + 1}`, 180),
+      description: s?.description ? stripControlChars(s.description, 300) : undefined,
+      rule: allowedRules.has(s?.rule) ? (s.rule as PromoTaskStepRule) : 'manual_confirm',
+      targetTab: s?.targetTab ? stripControlChars(s.targetTab, 40) : 'promotions',
+      actionLabel: s?.actionLabel ? stripControlChars(s.actionLabel, 60) : undefined,
+    }));
+    return {
+      id: stripControlChars(q?.id || `quest-${Date.now().toString(36)}-${idx}`, 80),
+      title: stripControlChars(q?.title || 'Promotional Task Quest', 140),
+      subtitle: stripControlChars(q?.subtitle || '', 420),
+      category: allowedCategories.has(q?.category) ? q.category : 'custom',
+      badgeText: q?.badgeText ? stripControlChars(q.badgeText, 48) : undefined,
+      rewardSpins: Math.max(0, Math.min(100, Math.round(Number(q?.rewardSpins ?? 0)))),
+      rewardUsd: Math.max(0, Math.min(500, Number(Number(q?.rewardUsd ?? 0).toFixed(2)))),
+      requireEmailVerification: q?.requireEmailVerification !== false,
+      requireAllSteps: q?.requireAllSteps !== false,
+      isActive: q?.isActive !== false,
+      order: Number.isFinite(Number(q?.order)) ? Number(q.order) : idx + 1,
+      steps,
+      updatedAt: new Date().toISOString().slice(0, 10),
+    };
+  });
+
+  const existingPopupCfg = getResolvedPromoPopupConfig();
+  const nextPopupCfg = {
+    ...existingPopupCfg,
+    promoQuests: cleanQuests,
+    taskGatingMigrated: true,
+    updatedAt: new Date().toISOString().slice(0, 10),
+  };
+  writeServerAdminState({
+    promo_popup_config: nextPopupCfg,
+    promo_quests: cleanQuests,
+  });
+  return res.json({ success: true, quests: cleanQuests, config: nextPopupCfg });
+});
+
+app.post('/api/promotions/tasks/:questId/complete-step', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const userId = caller?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  const questId = String(req.params.questId || '').trim();
+  const stepId = String(req.body?.stepId || '').trim();
+
+  const quests = getStoredPromoQuests();
+  const quest = quests.find((q) => q.id === questId && q.isActive !== false);
+  if (!quest) {
+    return res.status(404).json({ error: 'Promo quest not found.' });
+  }
+  const step = (quest.steps || []).find((s) => s.id === stepId);
+  if (!step) {
+    return res.status(400).json({ error: 'Valid stepId is required.' });
+  }
+
+  if (
+    (step.rule === 'verify_email' || quest.requireEmailVerification !== false) &&
+    !isUserEmailVerifiedForBenefits(caller)
+  ) {
+    return res.status(403).json({
+      error: 'Email verification via 6-digit OTP is required before completing promo task steps.',
+      code: 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION',
+      requiresEmailVerification: true,
+    });
+  }
+
+  if (
+    step.rule !== 'promo_activation' &&
+    step.rule !== 'manual_confirm' &&
+    step.rule !== 'account_created'
+  ) {
+    const evalRes = evaluatePromoStepForUser(step.rule, quest.id, step.id, userId, caller);
+    if (!evalRes.completed) {
+      return res.status(400).json({
+        error: `Prerequisite not yet detected for "${step.label}". Complete the actual action (${step.actionLabel || step.rule}) first.`,
+        code: 'PREREQUISITE_ACTION_REQUIRED',
+        rule: step.rule,
+        targetTab: step.targetTab || 'promotions',
+      });
+    }
+  }
+
+  const key = `${userId}::${quest.id}`;
+  const cur: ServerPromoQuestTaskRecord = serverPromoTaskProgressMap.get(key) || {
+    userId,
+    questId: quest.id,
+    completedSteps: {},
+    claimedAt: null,
+  };
+  const nowIso = new Date().toISOString();
+  cur.completedSteps = {
+    ...cur.completedSteps,
+    [step.id]: cur.completedSteps[step.id] || nowIso,
+  };
+  serverPromoTaskProgressMap.set(key, cur);
+  persistServerGameAndCronState();
+
+  const progress = evaluatePromoQuestForUser(quest, userId, caller);
+  const progressByQuestId: Record<string, PromoQuestUserProgress> = {};
+  for (const q of quests.filter((x) => x.isActive !== false)) {
+    progressByQuestId[q.id] = evaluatePromoQuestForUser(q, userId, caller);
+  }
+  return res.json({ success: true, progress, progressByQuestId });
+});
+
+app.post('/api/promotions/tasks/:questId/claim', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const userId = caller?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+  const questId = String(req.params.questId || '').trim();
+
+  const quests = getStoredPromoQuests();
+  const quest = quests.find((q) => q.id === questId && q.isActive !== false);
+  if (!quest) {
+    return res.status(404).json({ error: 'Promo quest not found.' });
+  }
+  if (quest.requireEmailVerification !== false) {
+    if (!requireEmailVerifiedForBenefits(req, res, quest.title)) return;
+  }
+
+  const progress = evaluatePromoQuestForUser(quest, userId, caller);
+  if (progress.claimed) {
+    return res.status(409).json({
+      error: `Reward for "${quest.title}" has already been claimed on your account.`,
+      code: 'QUEST_ALREADY_CLAIMED',
+      alreadyClaimed: true,
+      progress,
+    });
+  }
+
+  if (!progress.allRequiredCompleted) {
+    return res.status(400).json({
+      error: `Complete all required tasks before unlocking "${quest.title}" (${progress.missingRequirements[0] || 'missing steps'}).`,
+      code: 'TASKS_INCOMPLETE',
+      missingRequirements: progress.missingRequirements,
+      progress,
+    });
+  }
+
+  const popupCfg = getResolvedPromoPopupConfig();
+  const referred = Boolean(caller?.referredBy);
+  let spinsAwarded = Math.max(0, Math.min(100, Math.round(Number(quest.rewardSpins || 0))));
+  if (quest.id === 'quest-welcome-spins') {
+    const configuredWelcome = Math.max(0, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? spinsAwarded)));
+    spinsAwarded = referred ? configuredWelcome + 2 : configuredWelcome;
+  }
+  const usdAwarded = Math.max(0, Math.min(500, Number(Number(quest.rewardUsd || 0).toFixed(2))));
+
+  const nowIso = new Date().toISOString();
+  const key = `${userId}::${quest.id}`;
+  const cur: ServerPromoQuestTaskRecord = serverPromoTaskProgressMap.get(key) || {
+    userId,
+    questId: quest.id,
+    completedSteps: {},
+    claimedAt: null,
+  };
+  cur.claimedAt = nowIso;
+  cur.spinsAwarded = spinsAwarded;
+  cur.usdAwarded = usdAwarded;
+  serverPromoTaskProgressMap.set(key, cur);
+
+  const trackers = serverSpinSystemConfig.userTrackers || {};
+  const existingTracker = trackers[userId] || {
+    paidSpinsCount: 0,
+    totalWinsCount: 0,
+    freeSpinOfferWinsUsed: 0,
+    freeSpinOffersRedeemed: 0,
+    activeOfferSpinsRemaining: 0,
+    redeemedCouponCodes: [],
+    welcomeSpinsGranted: false,
+  };
+  const nextTracker = {
+    ...existingTracker,
+    welcomeSpinsGranted: quest.id === 'quest-welcome-spins' ? true : existingTracker.welcomeSpinsGranted,
+    freeSpinOffersRedeemed:
+      spinsAwarded > 0 ? (existingTracker.freeSpinOffersRedeemed || 0) + 1 : existingTracker.freeSpinOffersRedeemed || 0,
+    activeOfferSpinsRemaining: (existingTracker.activeOfferSpinsRemaining || 0) + spinsAwarded,
+    lastReason: `quest_claimed:${quest.id}`,
+  };
+  serverSpinSystemConfig.userTrackers = { ...trackers, [userId]: nextTracker };
+
+  if (usdAwarded > 0) {
+    creditVerifiedFreeWinBalance(userId, usdAwarded, serverWallets);
+  }
+
+  serverUserNotifications.unshift({
+    id: `notif-quest-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: `Promo Quest Unlocked: +${spinsAwarded} Spins${usdAwarded > 0 ? ` & $${usdAwarded.toFixed(2)}` : ''}!`,
+    message: `Verified completion of "${quest.title}". ${spinsAwarded} free promotional spins${usdAwarded > 0 ? ` and $${usdAwarded.toFixed(2)} USD vault credit` : ''} are now active!`,
+    type: 'success',
+    createdAt: nowIso.replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: userId,
+    targetUserEmail: caller?.email || '',
+    readBy: [],
+    actionUrl: 'promotions',
+    actionLabel: 'Spin & Win Now',
+  });
+  if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+  persistServerGameAndCronState();
+
+  const updatedProgress = evaluatePromoQuestForUser(quest, userId, caller);
+  const progressByQuestId: Record<string, PromoQuestUserProgress> = {};
+  for (const q of quests.filter((x) => x.isActive !== false)) {
+    progressByQuestId[q.id] = evaluatePromoQuestForUser(q, userId, caller);
+  }
+
+  return res.json({
+    success: true,
+    spinsAwarded,
+    usdAwarded,
+    tracker: nextTracker,
+    wallet: getOrInitServerWallet(userId),
+    progress: updatedProgress,
+    progressByQuestId,
+    message: `Unlocked +${spinsAwarded} Free Spins${usdAwarded > 0 ? ` & +$${usdAwarded.toFixed(2)} USD` : ''} for completing "${quest.title}"!`,
+  });
+});
+
 app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) => {
   const caller = (req as any).user;
   const userId = caller?.id;
@@ -4160,11 +4739,38 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
     });
   }
 
-  const adminState = readServerAdminState();
-  const popupCfg = (adminState.promo_popup_config || {}) as Record<string, any>;
-  const autoClaimEnabled = popupCfg.autoClaimOnSignup !== false;
+  const popupCfg = getResolvedPromoPopupConfig();
+  const requireTasks = popupCfg.requireTaskCompletionForFreeSpins !== false;
+
+  if (requireTasks) {
+    if (!requireEmailVerifiedForBenefits(req, res, 'Welcome Free Spins')) return;
+    const welcomeQuest = getStoredPromoQuests().find((q) => q.id === 'quest-welcome-spins');
+    if (welcomeQuest) {
+      const progress = evaluatePromoQuestForUser(welcomeQuest, userId, caller);
+      if (!progress.allRequiredCompleted) {
+        return res.status(400).json({
+          error: `Complete all required onboarding tasks before unlocking Welcome Free Spins (${progress.missingRequirements[0] || 'tasks incomplete'}).`,
+          code: 'TASKS_INCOMPLETE',
+          missingRequirements: progress.missingRequirements,
+          progress,
+          tracker: existing,
+        });
+      }
+      const key = `${userId}::${welcomeQuest.id}`;
+      const rec = serverPromoTaskProgressMap.get(key) || {
+        userId,
+        questId: welcomeQuest.id,
+        completedSteps: {},
+        claimedAt: null,
+      };
+      rec.claimedAt = new Date().toISOString();
+      serverPromoTaskProgressMap.set(key, rec);
+    }
+  }
+
   const configuredWelcome = Math.max(0, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
   const referred = Boolean(caller?.referredBy || req.body?.isReferred);
+  const autoClaimEnabled = requireTasks ? true : popupCfg.autoClaimOnSignup !== false;
   const spinsAdded = autoClaimEnabled
     ? referred
       ? configuredWelcome + 2
@@ -4185,8 +4791,8 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
   if (spinsAdded > 0) {
     serverUserNotifications.unshift({
       id: `notif-welc-spins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      title: `🎉 ${spinsAdded} Free Welcome Spins Unlocked!`,
-      message: `Your account has been credited with ${spinsAdded} complimentary promotional spins! Open Promotions -> Spin & Win for a chance at $25,000 USD cash jackpots & Tesla vehicles.`,
+      title: `${spinsAdded} Free Welcome Spins Unlocked!`,
+      message: `Your account completed onboarding verification and has been credited with ${spinsAdded} complimentary promotional spins! Open Promotions -> Spin & Win for a chance at $25,000 USD cash jackpots & Tesla vehicles.`,
       type: 'success',
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
       targetType: 'user',
@@ -4204,6 +4810,7 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
 });
 
 app.post('/api/promotions/activate-coupon', authenticateToken, requireSelfOrAdmin, (req, res) => {
+  const caller = (req as any).user;
   const { userId, bonusSpins = 0, code } = req.body || {};
   if (!userId) return res.status(400).json({ error: 'userId is required' });
 
@@ -4261,6 +4868,18 @@ app.post('/api/promotions/activate-coupon', authenticateToken, requireSelfOrAdmi
 
   if (authoritativeSpins <= 0) {
     return res.status(400).json({ error: `Invalid or non-spin coupon "${cleanCode}".` });
+  }
+
+  const popupCfg = getResolvedPromoPopupConfig();
+  if (popupCfg.requireTaskCompletionForFreeSpins !== false) {
+    if (!requireEmailVerifiedForBenefits(req, res, 'Free-Spin Coupon Activation')) return;
+    if (!hasAnyCompletedQualifyingTask(userId, caller)) {
+      return res.status(400).json({
+        error: 'Complete at least 1 qualifying promo task (Welcome Promo Quest, App Download Verification, Daily Streak Check-In, or Verified EV Article Engagement) before activating free-spin coupons.',
+        code: 'COUPON_TASKS_INCOMPLETE',
+        tracker: existing,
+      });
+    }
   }
 
   const nextTracker = {
@@ -6409,12 +7028,14 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
     dateKey: todayKey,
     claimedUsdToday: 0,
     recentKeys: [],
+    completedActionTypes: [],
   };
   if (ledger.dateKey !== todayKey) {
     ledger.dateKey = todayKey;
     ledger.claimedUsdToday = 0;
     ledger.recentKeys = [];
   }
+  const completedTypes = new Set<string>(Array.isArray(ledger.completedActionTypes) ? ledger.completedActionTypes : []);
 
   const cleanActionKey = actionKey ? stripControlChars(actionKey, 120) : '';
   if (cleanActionKey && ledger.recentKeys.includes(cleanActionKey)) {
@@ -6445,6 +7066,8 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
   if (cleanActionKey) {
     ledger.recentKeys = [cleanActionKey, ...ledger.recentKeys].slice(0, 60);
   }
+  completedTypes.add(String(actionType));
+  ledger.completedActionTypes = Array.from(completedTypes);
   serverEngagementClaims.set(caller.id, ledger);
   const wallet = creditVerifiedFreeWinBalance(caller.id, awardedUsd, serverWallets);
   persistServerGameAndCronState();
@@ -7785,12 +8408,30 @@ app.get('/api/admin/state', (req, res) => {
     cloudflare_config: _cfc,
     cloudflareConfig: _cfc2,
     app_download_logs: _adl,
+    app_task_progress: rawAppTaskProgress,
+    promo_task_progress: rawPromoTaskProgress,
     digital_purchases: _dpurch,
     digitalPurchases: _dpurch2,
     digital_products: rawDigitalProducts,
     spinSystemConfig: rawSpinCfg,
     ...publicState
   } = state as Record<string, any>;
+  publicState.promo_popup_config = getResolvedPromoPopupConfig();
+  publicState.promo_quests = getStoredPromoQuests();
+  if (caller?.id && rawAppTaskProgress && typeof rawAppTaskProgress === 'object') {
+    const ownAppProgress: Record<string, any> = {};
+    for (const [k, v] of Object.entries(rawAppTaskProgress)) {
+      if (k.startsWith(`${caller.id}::`)) ownAppProgress[k] = v;
+    }
+    publicState.app_task_progress = ownAppProgress;
+  }
+  if (caller?.id && rawPromoTaskProgress && typeof rawPromoTaskProgress === 'object') {
+    const ownPromoProgress: Record<string, any> = {};
+    for (const [k, v] of Object.entries(rawPromoTaskProgress)) {
+      if (k.startsWith(`${caller.id}::`)) ownPromoProgress[k] = v;
+    }
+    publicState.promo_task_progress = ownPromoProgress;
+  }
   if (Array.isArray(rawDigitalProducts)) {
     publicState.digital_products = rawDigitalProducts.map((p: any) =>
       stripPrivateDigitalFields(p, { includePrivate: false, hasPurchased: false })
@@ -8302,12 +8943,19 @@ app.post('/api/ads/:adId/track', (req, res) => {
 });
 
 app.get('/api/promo-popup/config', (_req, res) => {
-  const st = readServerAdminState();
-  return res.json({ success: true, config: st.promo_popup_config || null });
+  return res.json({ success: true, config: getResolvedPromoPopupConfig() });
 });
 
 app.post('/api/promo-popup/config', authenticateToken, requireAdmin, (req, res) => {
   const raw = req.body?.config || req.body || {};
+  const existingCfg = getResolvedPromoPopupConfig();
+  const requireTasks =
+    typeof raw.requireTaskCompletionForFreeSpins === 'boolean'
+      ? raw.requireTaskCompletionForFreeSpins
+      : existingCfg.requireTaskCompletionForFreeSpins !== false;
+  const nextQuests = Array.isArray(raw.promoQuests) && raw.promoQuests.length > 0
+    ? raw.promoQuests
+    : existingCfg.promoQuests || DEFAULT_PROMO_QUESTS;
   const nextCfg = {
     enabled: raw.enabled !== false,
     autoShowForNewUsers: raw.autoShowForNewUsers !== false,
@@ -8315,23 +8963,29 @@ app.post('/api/promo-popup/config', authenticateToken, requireAdmin, (req, res) 
     delaySeconds: Math.max(0, Math.min(60, Number(raw.delaySeconds ?? 2))),
     cooldownHours: Math.max(0, Math.min(720, Number(raw.cooldownHours ?? 24))),
     welcomeFreeSpinsCount: Math.max(0, Math.min(100, Number(raw.welcomeFreeSpinsCount ?? 10))),
-    jackpotHeadline: String(raw.jackpotHeadline || '10 FREE SPINS + TESLA JACKPOT CHANCE').slice(0, 180),
-    title: String(raw.title || 'Claim 10 Free Welcome Spins on Sign Up').slice(0, 180),
+    jackpotHeadline: String(raw.jackpotHeadline || existingCfg.jackpotHeadline || 'COMPLETE TASKS -> UNLOCK 10 FREE SPINS').slice(0, 180),
+    title: String(raw.title || existingCfg.title || 'Complete Onboarding Tasks to Unlock 10 Free Spins').slice(0, 180),
     subtitle: String(raw.subtitle || '').slice(0, 800),
-    badgeText: String(raw.badgeText || 'WELCOME JACKPOT OFFER').slice(0, 80),
-    ctaButtonText: String(raw.ctaButtonText || 'Claim 10 Free Spins & Spin Now').slice(0, 80),
+    badgeText: String(raw.badgeText || existingCfg.badgeText || 'TASK-UNLOCKED JACKPOT').slice(0, 80),
+    ctaButtonText: String(raw.ctaButtonText || existingCfg.ctaButtonText || 'Complete Tasks & Unlock Spins').slice(0, 80),
     secondaryButtonText: String(raw.secondaryButtonText || 'Dismiss for Now').slice(0, 80),
     highlightPrizeLabel: String(raw.highlightPrizeLabel || '2026 Tesla Cybertruck / Model 3 + $25,000 Cash').slice(0, 140),
     highlightJackpotAmountUsd: Math.max(100, Math.min(500000, Number(raw.highlightJackpotAmountUsd ?? 25000))),
     requireSignupToSpin: raw.requireSignupToSpin !== false,
+    requireTaskCompletionForFreeSpins: requireTasks,
+    welcomeTaskChecklist: Array.isArray(raw.welcomeTaskChecklist)
+      ? raw.welcomeTaskChecklist.map((t: any) => stripControlChars(String(t || ''), 200)).filter(Boolean).slice(0, 8)
+      : existingCfg.welcomeTaskChecklist || DEFAULT_PROMO_POPUP_CONFIG.welcomeTaskChecklist,
+    promoQuests: nextQuests,
     showOnTabs: Array.isArray(raw.showOnTabs)
       ? raw.showOnTabs.map((t: any) => sanitizeMetaValue(t, 40)).filter(Boolean)
       : ['home', 'vehicles', 'stocks', 'investment', 'promotions', 'blog'],
-    autoClaimOnSignup: raw.autoClaimOnSignup !== false,
+    autoClaimOnSignup: requireTasks ? false : raw.autoClaimOnSignup !== false,
+    taskGatingMigrated: true,
     campaignExpiresAt: String(raw.campaignExpiresAt || '').slice(0, 40),
     updatedAt: new Date().toISOString().slice(0, 10),
   };
-  writeServerAdminState({ promo_popup_config: nextCfg });
+  writeServerAdminState({ promo_popup_config: nextCfg, promo_quests: nextQuests });
   return res.json({ success: true, config: nextCfg });
 });
 
@@ -9979,9 +10633,24 @@ app.post('/api/blog/backfill-internal-links', authenticateToken, requireAdmin, (
 // ============================================================================
 function getStoredAppsData() {
   const st = readServerAdminState();
-  const apps = Array.isArray(st.app_releases) && st.app_releases.length > 0
+  const defaultById = new Map(DEFAULT_APP_RELEASES.map((d) => [d.id, d]));
+  const rawApps = Array.isArray(st.app_releases) && st.app_releases.length > 0
     ? (st.app_releases as any[])
     : DEFAULT_APP_RELEASES.map((a) => ({ ...a }));
+  const apps = rawApps.map((a) => {
+    const def = defaultById.get(a?.id);
+    return {
+      ...a,
+      requireTaskCompletion: a?.requireTaskCompletion !== false,
+      actionSteps: Array.isArray(a?.actionSteps) && a.actionSteps.length > 0
+        ? a.actionSteps
+        : def?.actionSteps || [
+            'Verify email address with 6-digit OTP code',
+            'Download official app package for your device',
+            'Install, sign in & verify completion in Apps Vault',
+          ],
+    };
+  });
   const popupConfig = st.app_popup_config && typeof st.app_popup_config === 'object'
     ? (st.app_popup_config as Record<string, any>)
     : { ...DEFAULT_APP_POPUP_CONFIG };
@@ -9989,15 +10658,79 @@ function getStoredAppsData() {
   return { apps, popupConfig, logs };
 }
 
+function getUserAppTaskProgress(app: any, userId: string, caller: any, logsOverride?: any[]): AppTaskProgressRecord {
+  const logs = logsOverride || getStoredAppsData().logs;
+  const key = `${userId}::${app.id}`;
+  const rec = serverAppTaskProgressMap.get(key);
+  const logDownload = logs.find(
+    (l) => l.appId === app.id && l.userId === userId && (l.eventType === 'download' || l.eventType === 'open_link')
+  );
+  const logClaim = logs.find(
+    (l) => l.appId === app.id && l.userId === userId && l.eventType === 'completed_reward'
+  );
+  const emailVerified = Boolean(caller && isUserEmailVerifiedForBenefits(caller));
+  const downloadedAt = rec?.downloadedAt || logDownload?.timestamp || (logClaim ? logClaim.timestamp : null);
+  const launchVerifiedAt = rec?.launchVerifiedAt || (logClaim ? logClaim.timestamp : null);
+  const claimedAt = rec?.claimedAt || logClaim?.timestamp || null;
+  const requireTasks = app.requireTaskCompletion !== false;
+
+  const missingSteps: string[] = [];
+  if (!emailVerified) missingSteps.push('Verify email via 6-digit OTP code');
+  if (!downloadedAt) missingSteps.push('Download or launch official app package');
+  if (requireTasks && !launchVerifiedAt) missingSteps.push('Complete & verify app installation steps');
+
+  const completedStepIndexes = Array.isArray(rec?.completedStepIndexes) ? [...rec!.completedStepIndexes] : [];
+  if (emailVerified && !completedStepIndexes.includes(0)) completedStepIndexes.push(0);
+  if (downloadedAt && !completedStepIndexes.includes(1)) completedStepIndexes.push(1);
+  if (launchVerifiedAt && !completedStepIndexes.includes(2)) completedStepIndexes.push(2);
+  completedStepIndexes.sort((a, b) => a - b);
+
+  const allRequiredCompleted = missingSteps.length === 0;
+  return {
+    appId: String(app.id),
+    userId,
+    emailVerified,
+    downloadedAt,
+    launchVerifiedAt,
+    completedStepIndexes,
+    claimedAt,
+    allRequiredCompleted,
+    canClaim: allRequiredCompleted && !claimedAt,
+    missingSteps,
+  };
+}
+
+function buildUserAppTaskProgressMap(apps: any[], userId: string, caller: any, logsOverride?: any[]) {
+  const out: Record<string, AppTaskProgressRecord> = {};
+  for (const app of apps) {
+    if (app?.id) {
+      out[String(app.id)] = getUserAppTaskProgress(app, userId, caller, logsOverride);
+    }
+  }
+  return out;
+}
+
 app.get('/api/apps', (req, res) => {
   const caller = getAuthenticatedUser(req);
-  const { apps, popupConfig } = getStoredAppsData();
+  const { apps, popupConfig, logs } = getStoredAppsData();
   const isAdmin = caller?.role === 'admin';
   const visibleApps = isAdmin ? apps : apps.filter((a) => a && a.isActive !== false);
+  const myTaskProgress = caller?.id ? buildUserAppTaskProgressMap(visibleApps, caller.id, caller, logs) : {};
   return res.json({
     success: true,
     apps: visibleApps,
     popupConfig,
+    myTaskProgress,
+  });
+});
+
+app.get('/api/apps/task-progress', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const { apps, logs } = getStoredAppsData();
+  const visibleApps = caller?.role === 'admin' ? apps : apps.filter((a) => a && a.isActive !== false);
+  return res.json({
+    success: true,
+    myTaskProgress: buildUserAppTaskProgressMap(visibleApps, caller.id, caller, logs),
   });
 });
 
@@ -10107,6 +10840,7 @@ app.post('/api/apps', authenticateToken, requireAdmin, (req, res) => {
     rewardUsd: Math.max(0, Math.min(500, Number(body.rewardUsd ?? 10))),
     rewardSpins,
     rewardFreeSpins: rewardSpins,
+    requireTaskCompletion: body.requireTaskCompletion !== false,
     isActive: body.isActive !== false,
     showInPopup: body.showInPopup !== false,
     downloadsCount: 0,
@@ -10177,6 +10911,7 @@ app.put('/api/apps/:id', authenticateToken, requireAdmin, (req, res) => {
     rewardUsd: body.rewardUsd !== undefined ? Math.max(0, Math.min(500, Number(body.rewardUsd))) : existing.rewardUsd,
     rewardSpins: nextSpins,
     rewardFreeSpins: nextSpins,
+    requireTaskCompletion: typeof body.requireTaskCompletion === 'boolean' ? body.requireTaskCompletion : existing.requireTaskCompletion !== false,
     isActive: typeof body.isActive === 'boolean' ? body.isActive : existing.isActive,
     showInPopup: typeof body.showInPopup === 'boolean' ? body.showInPopup : existing.showInPopup,
     updatedAt: new Date().toISOString(),
@@ -10247,8 +10982,22 @@ app.post('/api/apps/popup-config', authenticateToken, requireAdmin, (req, res) =
 
 app.get('/api/apps/analytics', authenticateToken, requireAdmin, (_req, res) => {
   const { apps, logs, popupConfig } = getStoredAppsData();
-  const totalDownloads = apps.reduce((s, a) => s + (Number(a.downloadsCount) || 0), 0);
-  const totalCompletions = apps.reduce((s, a) => s + (Number(a.completionsCount) || 0), 0);
+  const enrichedApps = apps.map((a) => {
+    let tasksStartedCount = 0;
+    let tasksVerifiedCount = 0;
+    for (const rec of serverAppTaskProgressMap.values()) {
+      if (rec?.appId !== a.id) continue;
+      if (rec.downloadedAt) tasksStartedCount += 1;
+      if (rec.launchVerifiedAt) tasksVerifiedCount += 1;
+    }
+    return {
+      ...a,
+      tasksStartedCount,
+      tasksVerifiedCount,
+    };
+  });
+  const totalDownloads = enrichedApps.reduce((s, a) => s + (Number(a.downloadsCount) || 0), 0);
+  const totalCompletions = enrichedApps.reduce((s, a) => s + (Number(a.completionsCount) || 0), 0);
   const totalRewardUsdPaid = logs
     .filter((l) => l.eventType === 'completed_reward' || l.action === 'reward_claimed')
     .reduce((s, l) => s + (Number(l.usdAwarded ?? l.rewardUsd) || 0), 0);
@@ -10257,10 +11006,10 @@ app.get('/api/apps/analytics', authenticateToken, requireAdmin, (_req, res) => {
     .reduce((s, l) => s + (Number(l.spinsAwarded ?? l.rewardSpins) || 0), 0);
   return res.json({
     success: true,
-    apps,
+    apps: enrichedApps,
     summary: {
-      totalApps: apps.length,
-      activeApps: apps.filter((a) => a.isActive !== false).length,
+      totalApps: enrichedApps.length,
+      activeApps: enrichedApps.filter((a) => a.isActive !== false).length,
       totalDownloads,
       totalCompletions,
       totalRewardUsdPaid: Number(totalRewardUsdPaid.toFixed(2)),
@@ -10286,6 +11035,7 @@ app.get('/api/apps/:id/download', (req, res) => {
     ? 'ios'
     : 'pc';
 
+  const nowIso = new Date().toISOString();
   const nextApps = apps.map((a) =>
     a.id === id ? { ...a, downloadsCount: (Number(a.downloadsCount) || 0) + 1 } : a
   );
@@ -10300,12 +11050,31 @@ app.get('/api/apps/:id/download', (req, res) => {
     detectedOs,
     rewardUsd: 0,
     rewardSpins: 0,
-    timestamp: new Date().toISOString(),
+    timestamp: nowIso,
   };
+  if (caller?.id) {
+    const key = `${caller.id}::${target.id}`;
+    const existingTask: ServerAppTaskRecord = serverAppTaskProgressMap.get(key) || {
+      userId: caller.id,
+      appId: target.id,
+      downloadedAt: null,
+      launchVerifiedAt: null,
+      completedStepIndexes: [],
+      claimedAt: null,
+      detectedOs,
+    };
+    existingTask.downloadedAt = existingTask.downloadedAt || nowIso;
+    existingTask.detectedOs = detectedOs;
+    if (!existingTask.completedStepIndexes.includes(1)) {
+      existingTask.completedStepIndexes.push(1);
+    }
+    serverAppTaskProgressMap.set(key, existingTask);
+  }
   writeServerAdminState({
     app_releases: nextApps,
     app_download_logs: [logItem, ...logs].slice(0, 300),
   });
+  if (caller?.id) persistServerGameAndCronState();
 
   if (target.fileUrl && typeof target.fileUrl === 'string' && target.fileUrl.startsWith('/apps-files/')) {
     const fileBase = path.basename(target.fileUrl);
@@ -10334,6 +11103,7 @@ app.post('/api/apps/:id/track-download', (req, res) => {
   const caller = getAuthenticatedUser(req);
   const detectedOs = ['android', 'ios', 'pc'].includes(req.body?.detectedOs) ? req.body.detectedOs : 'pc';
   const eventType = req.body?.eventType === 'popup_view' ? 'popup_view' : 'download';
+  const nowIso = new Date().toISOString();
   const nextApps =
     eventType === 'download'
       ? apps.map((a) => (a.id === id ? { ...a, downloadsCount: (Number(a.downloadsCount) || 0) + 1 } : a))
@@ -10349,13 +11119,86 @@ app.post('/api/apps/:id/track-download', (req, res) => {
     detectedOs,
     rewardUsd: 0,
     rewardSpins: 0,
-    timestamp: new Date().toISOString(),
+    timestamp: nowIso,
   };
+  if (caller?.id && eventType !== 'popup_view') {
+    const key = `${caller.id}::${target.id}`;
+    const existingTask: ServerAppTaskRecord = serverAppTaskProgressMap.get(key) || {
+      userId: caller.id,
+      appId: target.id,
+      downloadedAt: null,
+      launchVerifiedAt: null,
+      completedStepIndexes: [],
+      claimedAt: null,
+      detectedOs,
+    };
+    existingTask.downloadedAt = existingTask.downloadedAt || nowIso;
+    existingTask.detectedOs = detectedOs;
+    if (!existingTask.completedStepIndexes.includes(1)) {
+      existingTask.completedStepIndexes.push(1);
+    }
+    serverAppTaskProgressMap.set(key, existingTask);
+  }
+  const nextLogs = [logItem, ...logs].slice(0, 300);
   writeServerAdminState({
     app_releases: nextApps,
-    app_download_logs: [logItem, ...logs].slice(0, 300),
+    app_download_logs: nextLogs,
   });
-  return res.json({ success: true, apps: nextApps });
+  if (caller?.id && eventType !== 'popup_view') persistServerGameAndCronState();
+  const taskProgress = caller?.id ? getUserAppTaskProgress(target, caller.id, caller, nextLogs) : null;
+  const myTaskProgress = caller?.id ? buildUserAppTaskProgressMap(nextApps, caller.id, caller, nextLogs) : {};
+  return res.json({ success: true, apps: nextApps, taskProgress, myTaskProgress });
+});
+
+app.post('/api/apps/:id/complete-step', publicWriteLimiter, authenticateToken, (req, res) => {
+  if (!requireEmailVerifiedForBenefits(req, res, 'App Task Verification')) return;
+  const caller = (req as any).user;
+  const id = String(req.params.id || '').trim();
+  const { apps, logs } = getStoredAppsData();
+  const target = apps.find((a) => a.id === id && a.isActive !== false);
+  if (!target) {
+    return res.status(404).json({ error: 'App release not found.' });
+  }
+  const key = `${caller.id}::${target.id}`;
+  const currentProgress = getUserAppTaskProgress(target, caller.id, caller, logs);
+  if (!currentProgress.downloadedAt) {
+    return res.status(400).json({
+      error: `Download or launch "${target.title}" first before verifying installation steps.`,
+      code: 'APP_DOWNLOAD_REQUIRED',
+      taskProgress: currentProgress,
+    });
+  }
+
+  const nowIso = new Date().toISOString();
+  const existingTask = serverAppTaskProgressMap.get(key) || {
+    userId: caller.id,
+    appId: target.id,
+    downloadedAt: currentProgress.downloadedAt,
+    launchVerifiedAt: null,
+    completedStepIndexes: [0, 1],
+    claimedAt: currentProgress.claimedAt,
+    detectedOs: String(req.body?.detectedOs || 'pc').slice(0, 40),
+  };
+  existingTask.downloadedAt = existingTask.downloadedAt || currentProgress.downloadedAt;
+  existingTask.launchVerifiedAt = existingTask.launchVerifiedAt || nowIso;
+  const totalSteps = Math.max(3, Array.isArray(target.actionSteps) ? target.actionSteps.length : 3);
+  const nextSteps = new Set<number>(existingTask.completedStepIndexes || []);
+  for (let i = 0; i < totalSteps; i++) nextSteps.add(i);
+  if (typeof req.body?.stepIndex === 'number' && req.body.stepIndex >= 0) {
+    nextSteps.add(Number(req.body.stepIndex));
+  }
+  existingTask.completedStepIndexes = Array.from(nextSteps).sort((a, b) => a - b);
+  serverAppTaskProgressMap.set(key, existingTask);
+  persistServerGameAndCronState();
+
+  const taskProgress = getUserAppTaskProgress(target, caller.id, caller, logs);
+  const myTaskProgress = buildUserAppTaskProgressMap(apps, caller.id, caller, logs);
+  return res.json({
+    success: true,
+    taskProgress,
+    myTaskProgress,
+    message: `All installation & launch tasks verified for "${target.title}". You may now claim your reward!`,
+  });
 });
 
 app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (req, res) => {
@@ -10375,6 +11218,19 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
     return res.status(409).json({
       error: `Reward for "${target.title}" has already been claimed on your account.`,
       alreadyClaimed: true,
+    });
+  }
+
+  const taskProgress = getUserAppTaskProgress(target, caller.id, caller, logs);
+  const requireTasks = target.requireTaskCompletion !== false;
+  if (!taskProgress.downloadedAt || (requireTasks && !taskProgress.launchVerifiedAt)) {
+    return res.status(400).json({
+      error: !taskProgress.downloadedAt
+        ? `Download "${target.title}" and verify all required installation tasks before claiming Free Spins and USD.`
+        : `Verify installation & launch steps for "${target.title}" before claiming Free Spins and USD.`,
+      code: 'APP_TASKS_INCOMPLETE',
+      missingSteps: taskProgress.missingSteps,
+      taskProgress,
     });
   }
 
@@ -10414,6 +11270,7 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
       : a
   );
   const detectedOs = String(req.body?.detectedOs || 'pc').slice(0, 40);
+  const nowIso = new Date().toISOString();
   const rewardLog = {
     id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
     appId: target.id,
@@ -10430,15 +11287,28 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
     usdAwarded: rewardUsd,
     spinsAwarded: rewardSpins,
     rewardClaimed: true,
-    timestamp: new Date().toISOString(),
+    timestamp: nowIso,
   };
+
+  const key = `${caller.id}::${target.id}`;
+  const curAppTask = serverAppTaskProgressMap.get(key) || {
+    userId: caller.id,
+    appId: target.id,
+    downloadedAt: taskProgress.downloadedAt,
+    launchVerifiedAt: taskProgress.launchVerifiedAt || nowIso,
+    completedStepIndexes: [0, 1, 2],
+    claimedAt: null,
+    detectedOs,
+  };
+  curAppTask.claimedAt = nowIso;
+  serverAppTaskProgressMap.set(key, curAppTask);
 
   serverUserNotifications.unshift({
     id: `notif-app-reward-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
-    title: `🎁 App Reward Unlocked: +${rewardSpins} Free Spins & $${rewardUsd.toFixed(2)}`,
-    message: `Completed "${target.title}" engagement! $${rewardUsd.toFixed(2)} USD credited to your vault and ${rewardSpins} free promotional spins activated.`,
+    title: `App Reward Unlocked: +${rewardSpins} Free Spins & $${rewardUsd.toFixed(2)}`,
+    message: `Completed "${target.title}" tasks! $${rewardUsd.toFixed(2)} USD credited to your vault and ${rewardSpins} free promotional spins activated.`,
     type: 'success',
-    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    createdAt: nowIso.replace('T', ' ').slice(0, 16),
     targetType: 'user',
     targetUserId: caller.id,
     targetUserEmail: caller.email || '',
@@ -10448,11 +11318,15 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
   });
   if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
 
+  const nextLogs = [rewardLog, ...logs].slice(0, 300);
   writeServerAdminState({
     app_releases: nextApps,
-    app_download_logs: [rewardLog, ...logs].slice(0, 300),
+    app_download_logs: nextLogs,
   });
   persistServerGameAndCronState();
+
+  const updatedProgress = getUserAppTaskProgress(target, caller.id, caller, nextLogs);
+  const myTaskProgress = buildUserAppTaskProgressMap(nextApps, caller.id, caller, nextLogs);
 
   return res.json({
     success: true,
@@ -10464,6 +11338,8 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
     tracker: nextTracker,
     wallet: getOrInitServerWallet(caller.id),
     apps: nextApps,
+    taskProgress: updatedProgress,
+    myTaskProgress,
   });
 });
 

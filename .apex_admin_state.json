@@ -175,7 +175,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-11T15:54:15.921Z",
+  "updatedAt": "2026-12-11T16:33:49.235Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -4367,12 +4367,13 @@
         "paidSpinsCount": 9,
         "totalWinsCount": 6,
         "freeSpinOfferWinsUsed": 0,
-        "freeSpinOffersRedeemed": 2,
-        "activeOfferSpinsRemaining": 15,
+        "freeSpinOffersRedeemed": 3,
+        "activeOfferSpinsRemaining": 20,
         "redeemedCouponCodes": [
-          "FREESPINS5"
+          "FREESPINS5",
+          "TESLA5FREE"
         ],
-        "lastReason": "app_reward_app-pc-desktop",
+        "lastReason": "coupon_activated:TESLA5FREE",
         "lastSpinAt": "2026-11-16T01:53:02.698Z",
         "lastResolvedLevel": "super_hard",
         "scratchPlaysCount": 1,
@@ -4405,6 +4406,46 @@
         "redeemedCouponCodes": [],
         "welcomeSpinsGranted": true,
         "lastReason": "welcome_referral_10_plus_spins"
+      },
+      "usr-1797006777117": {
+        "paidSpinsCount": 0,
+        "totalWinsCount": 0,
+        "freeSpinOfferWinsUsed": 0,
+        "freeSpinOffersRedeemed": 0,
+        "activeOfferSpinsRemaining": 0,
+        "redeemedCouponCodes": [],
+        "welcomeSpinsGranted": false,
+        "lastReason": "welcome_spins_pending_tasks"
+      },
+      "usr-1797006794790": {
+        "paidSpinsCount": 0,
+        "totalWinsCount": 0,
+        "freeSpinOfferWinsUsed": 0,
+        "freeSpinOffersRedeemed": 0,
+        "activeOfferSpinsRemaining": 0,
+        "redeemedCouponCodes": [],
+        "welcomeSpinsGranted": false,
+        "lastReason": "welcome_spins_pending_tasks"
+      },
+      "usr-1797006814104": {
+        "paidSpinsCount": 0,
+        "totalWinsCount": 0,
+        "freeSpinOfferWinsUsed": 0,
+        "freeSpinOffersRedeemed": 0,
+        "activeOfferSpinsRemaining": 0,
+        "redeemedCouponCodes": [],
+        "welcomeSpinsGranted": false,
+        "lastReason": "welcome_spins_pending_tasks"
+      },
+      "usr-1797006824764": {
+        "paidSpinsCount": 0,
+        "totalWinsCount": 0,
+        "freeSpinOfferWinsUsed": 0,
+        "freeSpinOffersRedeemed": 0,
+        "activeOfferSpinsRemaining": 0,
+        "redeemedCouponCodes": [],
+        "welcomeSpinsGranted": false,
+        "lastReason": "welcome_spins_pending_tasks"
       }
     }
   },
@@ -4425,8 +4466,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-11T15:54:15.920Z",
-      "runsCount": 188,
+      "lastRunAt": "2026-12-11T16:33:49.234Z",
+      "runsCount": 189,
       "lastSummary": "Accrued $0.00 ROI; 0 matured."
     },
     {
@@ -4435,9 +4476,9 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-11T15:44:28.867Z",
-      "runsCount": 64,
-      "lastSummary": "Audited 3 member streak ledger(s); auto-reset 1 lapsed streak(s) exceeding 48h."
+      "lastRunAt": "2026-12-11T16:33:19.234Z",
+      "runsCount": 66,
+      "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
       "id": "spin_criteria_audit",
@@ -4445,8 +4486,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-11T15:49:58.853Z",
-      "runsCount": 145,
+      "lastRunAt": "2026-12-11T16:28:56.816Z",
+      "runsCount": 148,
       "lastSummary": "Audited 7 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4455,8 +4496,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-11T15:44:28.896Z",
-      "runsCount": 61,
+      "lastRunAt": "2026-12-11T16:28:26.827Z",
+      "runsCount": 63,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4465,9 +4506,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-11T15:49:58.864Z",
-      "runsCount": 168,
-      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.56)."
+      "lastRunAt": "2026-12-11T16:28:56.825Z",
+      "runsCount": 171,
+      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($329.98)."
     },
     {
       "id": "email_broadcast_cron",
@@ -4475,8 +4516,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-11T15:53:28.856Z",
-      "runsCount": 45,
+      "lastRunAt": "2026-12-11T16:33:19.244Z",
+      "runsCount": 58,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4485,8 +4526,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-11T15:44:28.931Z",
-      "runsCount": 6,
+      "lastRunAt": "2026-12-11T16:33:19.256Z",
+      "runsCount": 8,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4505,8 +4546,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-11T15:49:58.874Z",
-      "runsCount": 12,
+      "lastRunAt": "2026-12-11T16:28:56.845Z",
+      "runsCount": 15,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4515,8 +4556,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-11T15:44:28.954Z",
-      "runsCount": 4,
+      "lastRunAt": "2026-12-11T16:17:56.906Z",
+      "runsCount": 5,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 44 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -4525,9 +4566,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-09T10:05:31.041Z",
-      "runsCount": 2,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 3 duplicate(s) skipped."
+      "lastRunAt": "2026-12-11T16:32:49.246Z",
+      "runsCount": 3,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 16 AI-ready queued, 0 failed, 7 duplicate(s) skipped."
     }
   ],
   "scratchTiers": [
@@ -10967,6 +11008,58 @@
   ],
   "userNotifications": [
     {
+      "id": "notif-signup-tasks-1797006824765-hgon",
+      "title": "Complete Onboarding Tasks to Unlock 10 Free Spins",
+      "message": "Welcome to Apex Tesla Hub! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock 10 Free Welcome Spins.",
+      "type": "info",
+      "createdAt": "2026-12-11 16:33",
+      "targetType": "user",
+      "targetUserId": "usr-1797006824764",
+      "targetUserEmail": "verify_1797006824707@example.com",
+      "readBy": [],
+      "actionUrl": "promotions",
+      "actionLabel": "Complete Promo Tasks"
+    },
+    {
+      "id": "notif-signup-tasks-1797006814104-9dnr",
+      "title": "Complete Onboarding Tasks to Unlock 10 Free Spins",
+      "message": "Welcome to Apex Tesla Hub! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock 10 Free Welcome Spins.",
+      "type": "info",
+      "createdAt": "2026-12-11 16:33",
+      "targetType": "user",
+      "targetUserId": "usr-1797006814104",
+      "targetUserEmail": "verify_1797006814022@example.com",
+      "readBy": [],
+      "actionUrl": "promotions",
+      "actionLabel": "Complete Promo Tasks"
+    },
+    {
+      "id": "notif-signup-tasks-1797006794791-nrve",
+      "title": "Complete Onboarding Tasks to Unlock 10 Free Spins",
+      "message": "Welcome to Apex Tesla Hub! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock 10 Free Welcome Spins.",
+      "type": "info",
+      "createdAt": "2026-12-11 16:33",
+      "targetType": "user",
+      "targetUserId": "usr-1797006794790",
+      "targetUserEmail": "verify_1797006794706@example.com",
+      "readBy": [],
+      "actionUrl": "promotions",
+      "actionLabel": "Complete Promo Tasks"
+    },
+    {
+      "id": "notif-signup-tasks-1797006777140-9ot6",
+      "title": "Complete Onboarding Tasks to Unlock 10 Free Spins",
+      "message": "Welcome to Apex Tesla Hub! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock 10 Free Welcome Spins.",
+      "type": "info",
+      "createdAt": "2026-12-11 16:32",
+      "targetType": "user",
+      "targetUserId": "usr-1797006777117",
+      "targetUserEmail": "verify_1797006777037@example.com",
+      "readBy": [],
+      "actionUrl": "promotions",
+      "actionLabel": "Complete Promo Tasks"
+    },
+    {
       "id": "notif-dp-1796811418139-ht1",
       "title": "🔓 Digital Download Unlocked (1 Item)",
       "message": "Payment of $79.00 USD confirmed (INV-DP-MXFZ4JDM). Your license key(s) & files are ready in Dashboard -> Digital Downloads.",
@@ -11687,7 +11780,8 @@
       "claimedUsdToday": 0.075,
       "recentKeys": [
         "read_article:blog-mwqdp57e-o263:"
-      ]
+      ],
+      "completedActionTypes": []
     }
   },
   "investment_activities": [
@@ -12112,6 +12206,97 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1797006799244-p39m",
+      "timestamp": "2026-12-11T16:33:19.244Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006716823-tgqo",
+      "timestamp": "2026-12-11T16:31:56.823Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006626829-f8hx",
+      "timestamp": "2026-12-11T16:30:26.829Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006536835-kneq",
+      "timestamp": "2026-12-11T16:28:56.836Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006446825-prb3",
+      "timestamp": "2026-12-11T16:27:26.825Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006356815-04yy",
+      "timestamp": "2026-12-11T16:25:56.815Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006296813-z296",
+      "timestamp": "2026-12-11T16:24:56.813Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006236811-tmxi",
+      "timestamp": "2026-12-11T16:23:56.811Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006176809-km55",
+      "timestamp": "2026-12-11T16:22:56.809Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006116808-cf70",
+      "timestamp": "2026-12-11T16:21:56.808Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797006056808-awuv",
+      "timestamp": "2026-12-11T16:20:56.808Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797005966817-ri3t",
+      "timestamp": "2026-12-11T16:19:26.817Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797005876873-hmt3",
+      "timestamp": "2026-12-11T16:17:56.873Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1797004408856-0vfo",
       "timestamp": "2026-12-11T15:53:28.856Z",
@@ -12540,12 +12725,476 @@
         "customHashtags": ""
       }
     },
-    "lastRunAt": "2026-12-09T10:07:46.100Z",
-    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 3 duplicate(s) skipped.",
-    "totalCyclesRun": 2,
+    "lastRunAt": "2026-12-11T16:33:48.660Z",
+    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 16 AI-ready queued, 0 failed, 7 duplicate(s) skipped.",
+    "totalCyclesRun": 3,
     "updatedAt": "2026-12-09T07:17:59.244Z"
   },
   "socialAutoShareRecords": [
+    {
+      "id": "shr-mxj7gv3d-5vcw",
+      "contentType": "blog",
+      "itemId": "blog-cyberbeast-enclosed-logistics",
+      "itemTitle": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-cyberbeast.jpg",
+      "contentHash": "2cc37dde6ff3462024d6e1ba998d0e83",
+      "dedupKey": "blog::blog-cyberbeast-enclosed-logistics::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "New EV Briefing: 2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\n\nFrom VIN allocation and torque verification to air-ride enclosed transport and our 7-day money-back escrow guarantee, review our full delivery protocol.\n\nRead the full briefing →\n#TeslaNews #EV #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-11T16:33:48.649Z",
+      "updatedAt": "2026-12-11T16:33:48.649Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gv32-2knb",
+      "contentType": "blog",
+      "itemId": "blog-cyberbeast-enclosed-logistics",
+      "itemTitle": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-cyberbeast.jpg",
+      "contentHash": "2cc37dde6ff3462024d6e1ba998d0e83",
+      "dedupKey": "blog::blog-cyberbeast-enclosed-logistics::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: 2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\n\nFrom VIN allocation and torque verification to air-ride enclosed transport and our 7-day money-back escrow guarantee, review our full delivery protocol.\n\nRead the full briefing →\n#TeslaNews #EV #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-11T16:33:48.638Z",
+      "updatedAt": "2026-12-11T16:33:48.638Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gv14-jhxp",
+      "contentType": "blog",
+      "itemId": "blog-cyberbeast-enclosed-logistics",
+      "itemTitle": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-cyberbeast.jpg",
+      "contentHash": "2cc37dde6ff3462024d6e1ba998d0e83",
+      "dedupKey": "blog::blog-cyberbeast-enclosed-logistics::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "Precision is not an option; it is our baseline. When you secure a 2026 Cyberbeast or Model S Plaid through Apex Tesla Hub, you are not just acquiring a vehicle—you are inheriting an engineering standard. \n\nWe have formalized our 40-Point Pre-Dispatch QA protocol to ensure your delivery arrives in absolute factory-perfect condition. From rigorous VIN allocation audits and high-precision torque verification to the deployment of air-ride enclosed transport, we eliminate the variables of standard logistics. \n\nEvery acquisition is backed by our 7-day money-back escrow guarantee, providing the executive-level security your investment demands. Review our full delivery protocol on the blog and experience the Apex difference in high-performance EV logistics.",
+      "hashtags": [
+        "#ApexTeslaHub",
+        "#TeslaPlaid",
+        "#Cyberbeast",
+        "#EVLogistics"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-11T16:33:48.568Z",
+      "updatedAt": "2026-12-11T16:33:48.568Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gu65-zzyk",
+      "contentType": "blog",
+      "itemId": "blog-cyberbeast-enclosed-logistics",
+      "itemTitle": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-cyberbeast.jpg",
+      "contentHash": "2cc37dde6ff3462024d6e1ba998d0e83",
+      "dedupKey": "blog::blog-cyberbeast-enclosed-logistics::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "Precision is the only standard at Apex Tesla Hub. When you secure a 2026 Cyberbeast or Model S Plaid through our network, you aren't just buying a vehicle—you are commissioning an engineering masterpiece. \n\nEvery unit undergoes our rigorous 40-point pre-dispatch QA, covering everything from VIN-specific software optimization and torque verification to thermal management systems validation. We handle the logistics with white-glove, air-ride enclosed transport to ensure your EV arrives in factory-perfect condition. \n\nWith our 7-day money-back escrow guarantee, your acquisition is protected from allocation to arrival. Experience the apex of luxury EV procurement. Read the full delivery protocol below.",
+      "hashtags": [
+        "#ApexTeslaHub",
+        "#TeslaPlaid",
+        "#Cyberbeast",
+        "#EVLogistics"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dcyberbeast-plaid-enclosed-nationwide-delivery-checklist%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=Precision%20is%20the%20only%20standard%20at%20Apex%20Tesla%20Hub.%20When%20you%20secure%20a%202026%20Cyberbeast%20or%20Model%20S%20Plaid%20through%20our%20network%2C%20you%20aren't%20just%20buying%20a%20vehicle%E2%80%94you%20are%20commissioning%20an%20engineering%20masterpiece.%20%0A%0AEvery%20unit%20undergoes%20our%20rigorous%2040-point%20pre-dispatch%20QA%2C%20covering%20everything%20from%20VIN-specific%20software%20optimization%20and%20torque%20verification%20to%20thermal%20management%20systems%20validation.%20We%20handle%20the%20logistics%20with%20white-glove%2C%20air-ride%20enclosed%20transport%20to%20ensure%20your%20EV%20arrives%20in%20factory-perfect%20condition.%20%0A%0AWith%20our%207-day%20money-back%20escrow%20guarantee%2C%20your%20acquisition%20is%20protected%20from%20allocation%20to%20arrival.%20Experience%20the%20apex%20of%20luxury%20EV%20procurement.%20Read%20the%20full%20delivery%20protocol%20below.%20%23ApexTeslaHub%20%23TeslaPlaid%20%23Cyberbeast%20%23EVLogistics",
+      "createdAt": "2026-12-11T16:33:47.453Z",
+      "updatedAt": "2026-12-11T16:33:47.453Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gtcp-jtem",
+      "contentType": "blog",
+      "itemId": "blog-cyberbeast-enclosed-logistics",
+      "itemTitle": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-cyberbeast.jpg",
+      "contentHash": "2cc37dde6ff3462024d6e1ba998d0e83",
+      "dedupKey": "blog::blog-cyberbeast-enclosed-logistics::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "Precision matters. From torque verification to air-ride enclosed transport, our 40-point pre-dispatch protocol ensures your Cyberbeast or Model S Plaid arrives in showroom condition. Experience the Apex standard in luxury EV delivery.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#Cyberbeast",
+        "#ModelSPlaid"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=Precision%20matters.%20From%20torque%20verification%20to%20air-ride%20enclosed%20transport%2C%20our%2040-point%20pre-dispatch%20protocol%20ensures%20your%20Cyberbeast%20or%20Model%20S%20Plaid%20arrives%20in%20showroom%20condition.%20Experience%20the%20Apex%20standard%20in%20luxury%20EV%20delivery.%20%23TeslaNews%20%23EV%20%23Cyberbeast%20%23ModelSPlaid&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dcyberbeast-plaid-enclosed-nationwide-delivery-checklist%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T16:33:46.393Z",
+      "updatedAt": "2026-12-11T16:33:46.393Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gslv-gv4a",
+      "contentType": "blog",
+      "itemId": "blog-cyberbeast-enclosed-logistics",
+      "itemTitle": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-cyberbeast.jpg",
+      "contentHash": "2cc37dde6ff3462024d6e1ba998d0e83",
+      "dedupKey": "blog::blog-cyberbeast-enclosed-logistics::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "Precision is not an option; it is our standard. At Apex Tesla Hub, your 2026 Cyberbeast or Model S Plaid undergoes an exhaustive 40-point pre-dispatch QA before it touches the road. From torque verification to paint-depth analysis, we ensure your vehicle meets factory-perfect specifications. We exclusively utilize air-ride enclosed transport to maintain showroom integrity during transit, backed by our signature 7-day money-back escrow guarantee. Experience the intersection of elite engineering and white-glove logistics. Review our full delivery protocol via the link below or message us directly at +1 (800) 555-APEX to secure your priority allocation.",
+      "hashtags": [
+        "#ApexTeslaHub",
+        "#TeslaDelivery",
+        "#Cyberbeast",
+        "#ModelSPlaid"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=Precision%20is%20not%20an%20option%3B%20it%20is%20our%20standard.%20At%20Apex%20Tesla%20Hub%2C%20your%202026%20Cyberbeast%20or%20Model%20S%20Plaid%20undergoes%20an%20exhaustive%2040-point%20pre-dispatch%20QA%20before%20it%20touches%20the%20road.%20From%20torque%20verification%20to%20paint-depth%20analysis%2C%20we%20ensure%20your%20vehicle%20meets%20factory-perfect%20specifications.%20We%20exclusively%20utilize%20air-ride%20enclosed%20transport%20to%20maintain%20showroom%20integrity%20during%20transit%2C%20backed%20by%20our%20signature%207-day%20money-back%20escrow%20guarantee.%20Experience%20the%20intersection%20of%20elite%20engineering%20and%20white-glove%20logistics.%20Review%20our%20full%20delivery%20protocol%20via%20the%20link%20below%20or%20message%20us%20directly%20at%20%2B1%20(800)%20555-APEX%20to%20secure%20your%20priority%20allocation.%20%23ApexTeslaHub%20%23TeslaDelivery%20%23Cyberbeast%20%23ModelSPlaid%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dcyberbeast-plaid-enclosed-nationwide-delivery-checklist%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T16:33:45.427Z",
+      "updatedAt": "2026-12-11T16:33:45.427Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gk56-l8po",
+      "contentType": "blog",
+      "itemId": "blog-tsla-fast-roi-crypto-settlement",
+      "itemTitle": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "94ad6eb70420d7478fa7a163d0b71149",
+      "dedupKey": "blog::blog-tsla-fast-roi-crypto-settlement::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "The convergence of TSLA liquidity and decentralized finance is no longer theoretical. At Apex Tesla Hub, we are analyzing the mechanics behind accelerated equity pools, where 7-to-30 day ROI cycles meet the efficiency of multi-chain crypto treasury rails. By leveraging instant Web3 wallet settlement, global investors are shifting how they capitalize on EV market volatility. We break down the infrastructure enabling these high-velocity capital flows and what it means for your portfolio strategy. Precision engineering meets financial architecture.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#TSLA",
+        "#Web3Finance"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-11T16:33:34.458Z",
+      "updatedAt": "2026-12-11T16:33:34.458Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gj5u-hic3",
+      "contentType": "blog",
+      "itemId": "blog-tsla-fast-roi-crypto-settlement",
+      "itemTitle": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "94ad6eb70420d7478fa7a163d0b71149",
+      "dedupKey": "blog::blog-tsla-fast-roi-crypto-settlement::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "The bridge between traditional equities and decentralized finance has officially been built. At Apex Tesla Hub, we are analyzing the integration of TSLA spot liquidity with multi-chain crypto treasury rails. \n\nFor the modern investor, this shifts the paradigm of asset management: \n\n• 7-to-30 day Fast-ROI cycles for agile capital deployment.\n• Instant Web3 wallet settlement to eliminate cross-border friction.\n• Direct exposure to NASDAQ: TSLA performance powered by blockchain efficiency.\n\nWe are moving beyond standard holding strategies. This is about optimizing your EV-focused portfolio with the speed and security of decentralized infrastructure. \n\nRead the full technical breakdown on our blog to understand how these liquidity pools are changing the game for global Tesla stakeholders.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#TSLA",
+        "#Web3Finance"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-11T16:33:33.186Z",
+      "updatedAt": "2026-12-11T16:33:33.186Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7ghde-802p",
+      "contentType": "blog",
+      "itemId": "blog-tsla-fast-roi-crypto-settlement",
+      "itemTitle": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "94ad6eb70420d7478fa7a163d0b71149",
+      "dedupKey": "blog::blog-tsla-fast-roi-crypto-settlement::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "The bridge between traditional equity markets and decentralized finance is no longer theoretical. At Apex Tesla Hub, we are pioneering the integration of NASDAQ: TSLA spot liquidity with high-velocity, 7-to-30 day ROI cycles. By leveraging multi-chain crypto treasury rails, we have eliminated the legacy settlement lag, enabling instant wallet-to-wallet value realization for global EV investors. This is not just speculation; it is the systematic optimization of Tesla-backed capital. We are moving beyond the ticker. Our latest analysis breaks down the architecture of these liquidity pools and how we are engineering sustainable cycles for our DAO members. Read the full breakdown below to understand the mechanics of our treasury rails.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#TSLA",
+        "#DeFi"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-11T16:33:30.866Z",
+      "updatedAt": "2026-12-11T16:33:30.866Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gels-pbor",
+      "contentType": "blog",
+      "itemId": "blog-tsla-fast-roi-crypto-settlement",
+      "itemTitle": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "94ad6eb70420d7478fa7a163d0b71149",
+      "dedupKey": "blog::blog-tsla-fast-roi-crypto-settlement::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "The convergence of TSLA equity liquidity and decentralized finance is no longer theoretical. At Apex Tesla Hub, we are pioneering a framework that bridges NASDAQ: TSLA spot positions with high-velocity 7-to-30 day ROI cycles. By leveraging multi-chain crypto treasury rails, our investors bypass traditional settlement friction, achieving near-instant liquidity for their EV-focused portfolios. This is not just trading; it is the sophisticated optimization of capital within the Tesla ecosystem. We have refined the mechanics of high-frequency equity growth to match the engineering precision of the vehicles themselves. Review our latest technical breakdown on the integration of Web3 settlement protocols with institutional-grade TSLA exposure.",
+      "hashtags": [
+        "#TeslaAlpha",
+        "#EVInvesting",
+        "#DeFiFinance",
+        "#TSLAEquity"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dtsla-fast-roi-and-multi-chain-crypto-settlement-2026%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=The%20convergence%20of%20TSLA%20equity%20liquidity%20and%20decentralized%20finance%20is%20no%20longer%20theoretical.%20At%20Apex%20Tesla%20Hub%2C%20we%20are%20pioneering%20a%20framework%20that%20bridges%20NASDAQ%3A%20TSLA%20spot%20positions%20with%20high-velocity%207-to-30%20day%20ROI%20cycles.%20By%20leveraging%20multi-chain%20crypto%20treasury%20rails%2C%20our%20investors%20bypass%20traditional%20settlement%20friction%2C%20achieving%20near-instant%20liquidity%20for%20their%20EV-focused%20portfolios.%20This%20is%20not%20just%20trading%3B%20it%20is%20the%20sophisticated%20optimization%20of%20capital%20within%20the%20Tesla%20ecosystem.%20We%20have%20refined%20the%20mechanics%20of%20high-frequency%20equity%20growth%20to%20match%20the%20engineering%20precision%20of%20the%20vehicles%20themselves.%20Review%20our%20latest%20technical%20breakdown%20on%20the%20integration%20of%20Web3%20settlement%20protocols%20with%20institutional-grade%20TSLA%20exposure.%20%23TeslaAlpha%20%23EVInvesting%20%23DeFiFinance%20%23TSLAEquity",
+      "createdAt": "2026-12-11T16:33:27.280Z",
+      "updatedAt": "2026-12-11T16:33:27.280Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gdfi-xmwc",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-ifhx",
+      "itemTitle": "New Tesla Roadster: Everything We Know",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=new-tesla-roadster-everything-we-know&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/ON3qR/s3/2020-tesla-roadster.jpg",
+      "contentHash": "dd23d8a08b4388ce3f0cf0f69bfc0292",
+      "dedupKey": "blog::blog-mwqdp57f-ifhx::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "The Tesla Roadster remains the most polarizing project in the EV sector. On paper, the engineering specs defy the laws of physics—0-60 in under a second and a top speed that challenges hypercar legends. But as we analyze the telemetry and production timelines, the gap between prototype and delivery continues to widen. We’re breaking down the architecture, the SpaceX package rumors, and the technical hurdles Tesla must clear to bring this machine to the road. Is it a masterclass in marketing or a future engineering revolution? Our latest deep dive separates the hype from the hardware.",
+      "hashtags": [
+        "#TeslaRoadster",
+        "#EVEngineering",
+        "#ApexTeslaHub",
+        "#FutureOfMobility"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-11T16:33:25.758Z",
+      "updatedAt": "2026-12-11T16:33:25.758Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gcqj-uaxq",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-ifhx",
+      "itemTitle": "New Tesla Roadster: Everything We Know",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=new-tesla-roadster-everything-we-know&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/ON3qR/s3/2020-tesla-roadster.jpg",
+      "contentHash": "dd23d8a08b4388ce3f0cf0f69bfc0292",
+      "dedupKey": "blog::blog-mwqdp57f-ifhx::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "The engineering specs for the new Tesla Roadster aren't just ambitious—they are rewriting the physics of the hypercar segment. With a projected 0-60 mph time of under one second and a SpaceX package that promises true flight-capable thruster integration, the anticipation is at an all-time high. But as the timeline shifts, the automotive world is left with one critical question: Can Tesla bridge the gap between prototype brilliance and mass-production reality? We’ve analyzed the latest diagnostics, hardware rumors, and production updates to determine if this machine is truly the future of performance or an engineering moonshot. Read our full breakdown on the Apex Tesla Hub blog to see what is fact, what is speculation, and why this remains the most anticipated EV in history.",
+      "hashtags": [
+        "#TeslaRoadster",
+        "#EVEngineering",
+        "#HypercarPerformance",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-11T16:33:24.859Z",
+      "updatedAt": "2026-12-11T16:33:24.859Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7gbkf-couj",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-ifhx",
+      "itemTitle": "New Tesla Roadster: Everything We Know",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=new-tesla-roadster-everything-we-know&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/ON3qR/s3/2020-tesla-roadster.jpg",
+      "contentHash": "dd23d8a08b4388ce3f0cf0f69bfc0292",
+      "dedupKey": "blog::blog-mwqdp57f-ifhx::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "The engineering specs for the next-gen Roadster aren't just ambitious—they’re pushing the limits of physics. From SpaceX cold-gas thrusters to sub-one-second 0-60 times, the performance envelope is unprecedented. But in the world of high-stakes EV manufacturing, the gap between prototype and production line is where legends are made. We’re breaking down the diagnostics, the timeline, and the reality of whether this machine will redefine the supercar era or remain the ultimate engineering showcase. Read our latest deep dive into the Roadster project.",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#EVEngineering",
+        "#ApexTesla"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-11T16:33:23.343Z",
+      "updatedAt": "2026-12-11T16:33:23.343Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7frwt-yyab",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-ifhx",
+      "itemTitle": "New Tesla Roadster: Everything We Know",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=new-tesla-roadster-everything-we-know&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/ON3qR/s3/2020-tesla-roadster.jpg",
+      "contentHash": "dd23d8a08b4388ce3f0cf0f69bfc0292",
+      "dedupKey": "blog::blog-mwqdp57f-ifhx::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "The engineering specs for the next-gen Tesla Roadster aren't just ambitious—they are physics-defying. From SpaceX cold-gas thrusters to sub-second 0-60 acceleration, we are looking at a machine that redefines the threshold of production-ready EVs. \n\nBut the industry remains skeptical. Is this a masterclass in marketing, or the ultimate engineering milestone? We’ve dissected the proprietary data, the manufacturing bottlenecks, and the structural design behind the prototype to determine what’s hype and what’s reality. \n\nGet the full technical breakdown on the Apex Tesla Hub blog. We are looking past the headlines to analyze the actual viability of Tesla’s most elusive project to date.",
+      "hashtags": [
+        "#TeslaRoadster",
+        "#EVEngineering",
+        "#TeslaAlpha",
+        "#FutureMobility"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dnew-tesla-roadster-everything-we-know%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=The%20engineering%20specs%20for%20the%20next-gen%20Tesla%20Roadster%20aren't%20just%20ambitious%E2%80%94they%20are%20physics-defying.%20From%20SpaceX%20cold-gas%20thrusters%20to%20sub-second%200-60%20acceleration%2C%20we%20are%20looking%20at%20a%20machine%20that%20redefines%20the%20threshold%20of%20production-ready%20EVs.%20%0A%0ABut%20the%20industry%20remains%20skeptical.%20Is%20this%20a%20masterclass%20in%20marketing%2C%20or%20the%20ultimate%20engineering%20milestone%3F%20We%E2%80%99ve%20dissected%20the%20proprietary%20data%2C%20the%20manufacturing%20bottlenecks%2C%20and%20the%20structural%20design%20behind%20the%20prototype%20to%20determine%20what%E2%80%99s%20hype%20and%20what%E2%80%99s%20reality.%20%0A%0AGet%20the%20full%20technical%20breakdown%20on%20the%20Apex%20Tesla%20Hub%20blog.%20We%20are%20looking%20past%20the%20headlines%20to%20analyze%20the%20actual%20viability%20of%20Tesla%E2%80%99s%20most%20elusive%20project%20to%20date.%20%23TeslaRoadster%20%23EVEngineering%20%23TeslaAlpha%20%23FutureMobility",
+      "createdAt": "2026-12-11T16:32:57.869Z",
+      "updatedAt": "2026-12-11T16:32:57.869Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7fqrp-gz1n",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-ifhx",
+      "itemTitle": "New Tesla Roadster: Everything We Know",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=new-tesla-roadster-everything-we-know&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/ON3qR/s3/2020-tesla-roadster.jpg",
+      "contentHash": "dd23d8a08b4388ce3f0cf0f69bfc0292",
+      "dedupKey": "blog::blog-mwqdp57f-ifhx::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "The Tesla Roadster isn't just a car; it’s a masterclass in physics-defying engineering. From SpaceX package rumors to record-shattering acceleration, we break down what’s reality and what’s hype in our latest deep dive.",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#EVEngineering",
+        "#FutureTech"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=The%20Tesla%20Roadster%20isn't%20just%20a%20car%3B%20it%E2%80%99s%20a%20masterclass%20in%20physics-defying%20engineering.%20From%20SpaceX%20package%20rumors%20to%20record-shattering%20acceleration%2C%20we%20break%20down%20what%E2%80%99s%20reality%20and%20what%E2%80%99s%20hype%20in%20our%20latest%20deep%20dive.%20%23Tesla%20%23Roadster%20%23EVEngineering%20%23FutureTech&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dnew-tesla-roadster-everything-we-know%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T16:32:56.389Z",
+      "updatedAt": "2026-12-11T16:32:56.389Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj7fpyo-d18e",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-ifhx",
+      "itemTitle": "New Tesla Roadster: Everything We Know",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=new-tesla-roadster-everything-we-know&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/ON3qR/s3/2020-tesla-roadster.jpg",
+      "contentHash": "dd23d8a08b4388ce3f0cf0f69bfc0292",
+      "dedupKey": "blog::blog-mwqdp57f-ifhx::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "The engineering specs for the upcoming Tesla Roadster defy conventional physics. From the SpaceX package thrusters to sub-two-second acceleration, it represents the pinnacle of current EV architecture. But as production timelines shift, the industry is left wondering: will this masterpiece reach the tarmac, or remain the ultimate engineering study? We’ve analyzed the latest diagnostics and development reports to separate the marketing from the mechanics. Get the full breakdown on the Apex Tesla Hub blog.",
+      "hashtags": [
+        "#TeslaRoadster",
+        "#EVEngineering",
+        "#ApexTeslaHub",
+        "#FutureOfMobility"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=The%20engineering%20specs%20for%20the%20upcoming%20Tesla%20Roadster%20defy%20conventional%20physics.%20From%20the%20SpaceX%20package%20thrusters%20to%20sub-two-second%20acceleration%2C%20it%20represents%20the%20pinnacle%20of%20current%20EV%20architecture.%20But%20as%20production%20timelines%20shift%2C%20the%20industry%20is%20left%20wondering%3A%20will%20this%20masterpiece%20reach%20the%20tarmac%2C%20or%20remain%20the%20ultimate%20engineering%20study%3F%20We%E2%80%99ve%20analyzed%20the%20latest%20diagnostics%20and%20development%20reports%20to%20separate%20the%20marketing%20from%20the%20mechanics.%20Get%20the%20full%20breakdown%20on%20the%20Apex%20Tesla%20Hub%20blog.%20%23TeslaRoadster%20%23EVEngineering%20%23ApexTeslaHub%20%23FutureOfMobility%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dnew-tesla-roadster-everything-we-know%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T16:32:55.344Z",
+      "updatedAt": "2026-12-11T16:32:55.344Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
     {
       "id": "shr-mxj5y8dh-z2w0",
       "contentType": "blog",
@@ -13824,6 +14473,118 @@
     }
   ],
   "socialAutoShareLogs": [
+    {
+      "id": "sashlog-mxj7gv3d-r7q6",
+      "timestamp": "2026-12-11T16:33:48.649Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gv32-dh3n",
+      "timestamp": "2026-12-11T16:33:48.638Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gv14-8c4g",
+      "timestamp": "2026-12-11T16:33:48.568Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gu65-nqnp",
+      "timestamp": "2026-12-11T16:33:47.453Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gtcp-2009",
+      "timestamp": "2026-12-11T16:33:46.393Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gslv-56tm",
+      "timestamp": "2026-12-11T16:33:45.427Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gk57-jz6o",
+      "timestamp": "2026-12-11T16:33:34.459Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gj5v-3ibw",
+      "timestamp": "2026-12-11T16:33:33.187Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7ghde-ucst",
+      "timestamp": "2026-12-11T16:33:30.866Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gels-6g0t",
+      "timestamp": "2026-12-11T16:33:27.280Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gdfi-jqg7",
+      "timestamp": "2026-12-11T16:33:25.758Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"New Tesla Roadster: Everything We Know\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gcqk-s8ts",
+      "timestamp": "2026-12-11T16:33:24.860Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"New Tesla Roadster: Everything We Know\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7gbkf-d4hs",
+      "timestamp": "2026-12-11T16:33:23.343Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"New Tesla Roadster: Everything We Know\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7frwt-xl32",
+      "timestamp": "2026-12-11T16:32:57.869Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"New Tesla Roadster: Everything We Know\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7fqrq-91zc",
+      "timestamp": "2026-12-11T16:32:56.390Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"New Tesla Roadster: Everything We Know\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj7fpyo-lclk",
+      "timestamp": "2026-12-11T16:32:55.344Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"New Tesla Roadster: Everything We Know\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
     {
       "id": "sashlog-mxj5y8dh-n2i8",
       "timestamp": "2026-12-11T15:51:19.781Z",
@@ -15675,7 +16436,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-09T12:46:22.750Z",
+    "lastVerifiedAt": "2026-12-11T16:17:56.907Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -15971,5 +16732,7 @@
       "isFeatured": true,
       "order": 8
     }
-  ]
+  ],
+  "app_task_progress": {},
+  "promo_task_progress": {}
 }

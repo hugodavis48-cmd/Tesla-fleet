@@ -125,8 +125,11 @@ import {
   AdManagerConfig,
   AdUnitItem,
   PromoPopupConfig,
+  PromoQuestItem,
+  PromoQuestUserProgress,
   AuthSecurityConfig,
   AppReleaseItem,
+  AppTaskProgressRecord,
   AppPopupConfig,
   AppDownloadAnalyticsLog,
   PartnerBrand,
@@ -188,6 +191,7 @@ import {
   DEFAULT_SITE_VERIFICATION_CONFIG,
   DEFAULT_AD_MANAGER_CONFIG,
   DEFAULT_PROMO_POPUP_CONFIG,
+  DEFAULT_PROMO_QUESTS,
   DEFAULT_AUTH_SECURITY_CONFIG,
   DEFAULT_APP_POPUP_CONFIG,
   DEFAULT_APP_RELEASES,
@@ -481,6 +485,30 @@ interface AppContextType {
   promoPopupConfig: PromoPopupConfig;
   updatePromoPopupConfig: (updates: Partial<PromoPopupConfig>) => Promise<boolean>;
   welcomeFreeSpinsCount: number;
+  promoQuests: PromoQuestItem[];
+  promoTaskProgress: Record<string, PromoQuestUserProgress>;
+  lockedTaskSpinsCount: number;
+  refreshPromoTasks: () => Promise<void>;
+  completePromoQuestStep: (
+    questId: string,
+    stepId: string
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    progress?: PromoQuestUserProgress;
+  }>;
+  claimPromoQuestReward: (
+    questId: string
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    spinsAwarded?: number;
+    usdAwarded?: number;
+    message?: string;
+  }>;
+  updatePromoQuests: (quests: PromoQuestItem[]) => Promise<boolean>;
   sitePages: SitePage[];
   createSitePage: (page: Omit<SitePage, 'id' | 'updatedAt'>) => void;
   updateSitePage: (id: string, updates: Partial<SitePage>) => void;
@@ -703,7 +731,7 @@ interface AppContextType {
   applyCoupon: (
     code: string,
     context?: 'products' | 'vehicles' | 'spins' | 'services'
-  ) => { success: boolean; message: string; discountAmount?: number; freeSpins?: number };
+  ) => { success: boolean; message: string; discountAmount?: number; freeSpins?: number; asyncPending?: boolean };
   removeCoupon: () => void;
   createCoupon: (coupon: Omit<Coupon, 'id' | 'timesUsed'>) => void;
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
@@ -1025,7 +1053,20 @@ interface AppContextType {
   deleteAppRelease: (id: string) => Promise<{ success: boolean; error?: string }>;
   saveAppPopupConfig: (updates: Partial<AppPopupConfig>) => Promise<{ success: boolean; error?: string }>;
   fetchAppAnalytics: () => Promise<void>;
+  appTaskProgress: Record<string, AppTaskProgressRecord>;
+  refreshAppTaskProgress: () => Promise<void>;
   trackAppDownload: (appId: string, detectedOs?: string) => Promise<void>;
+  completeAppTaskStep: (
+    appId: string,
+    stepIndex?: number,
+    detectedOs?: string
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    taskProgress?: AppTaskProgressRecord;
+    message?: string;
+  }>;
   claimAppReward: (
     appId: string,
     proofActionText?: string,
@@ -2403,7 +2444,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       : DEFAULT_AD_MANAGER_CONFIG;
   });
 
-  // Auto Welcome Promo Popup & 10 Free Spins Settings
+  // Auto Welcome Promo Popup & Task-Gated Free Spins Quests
   const [promoPopupConfig, setPromoPopupConfig] = useState<PromoPopupConfig>(() => {
     const saved = localStorage.getItem('apex_promo_popup_config_v1');
     const parsed = safeJsonParse<Partial<PromoPopupConfig> | null>(saved, null);
@@ -2411,6 +2452,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ? { ...DEFAULT_PROMO_POPUP_CONFIG, ...stripUndefined(parsed) }
       : DEFAULT_PROMO_POPUP_CONFIG;
   });
+  const [promoQuests, setPromoQuests] = useState<PromoQuestItem[]>(() => {
+    const saved = localStorage.getItem('apex_promo_quests_v1');
+    const parsed = safeJsonParse<PromoQuestItem[] | null>(saved, null);
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    return Array.isArray(promoPopupConfig.promoQuests) && promoPopupConfig.promoQuests.length > 0
+      ? promoPopupConfig.promoQuests
+      : DEFAULT_PROMO_QUESTS;
+  });
+  const [promoTaskProgress, setPromoTaskProgress] = useState<Record<string, PromoQuestUserProgress>>({});
 
   // Authentication, Lockout & Email Verification Policy Config
   const [authSecurityConfig, setAuthSecurityConfig] = useState<AuthSecurityConfig>(() => {
@@ -2441,6 +2491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const parsed = safeJsonParse<AppReleaseItem[] | null>(saved, null);
     return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_APP_RELEASES;
   });
+  const [appTaskProgress, setAppTaskProgress] = useState<Record<string, AppTaskProgressRecord>>({});
   const [appPopupConfig, setAppPopupConfig] = useState<AppPopupConfig>(() => {
     const saved = localStorage.getItem('apex_app_popup_config_v1');
     const parsed = safeJsonParse<Partial<AppPopupConfig> | null>(saved, null);
@@ -3364,6 +3415,77 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     void refreshDigitalMarketplace();
   }, [refreshDigitalMarketplace]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem('apex_promo_quests_v1', JSON.stringify(promoQuests));
+    } catch {
+      // ignore storage quota
+    }
+  }, [promoQuests]);
+
+  const refreshPromoTasks = useCallback(async () => {
+    try {
+      const tok = getMemorySessionToken();
+      const headers: Record<string, string> = tok ? { Authorization: `Bearer ${tok}` } : {};
+      const res = await fetch('/api/promotions/tasks', { credentials: 'include', headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.quests) && data.quests.length > 0) {
+        setPromoQuests(data.quests as PromoQuestItem[]);
+      }
+      if (data?.progressByQuestId && typeof data.progressByQuestId === 'object') {
+        setPromoTaskProgress(data.progressByQuestId as Record<string, PromoQuestUserProgress>);
+      } else if (!currentUser?.id) {
+        setPromoTaskProgress({});
+      }
+    } catch {
+      // ignore transient errors
+    }
+  }, [currentUser?.id]);
+
+  const refreshAppTaskProgress = useCallback(async () => {
+    try {
+      const tok = getMemorySessionToken();
+      const headers: Record<string, string> = tok ? { Authorization: `Bearer ${tok}` } : {};
+      if (tok && currentUser?.id) {
+        const res = await fetch('/api/apps/task-progress', { credentials: 'include', headers });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.myTaskProgress && typeof data.myTaskProgress === 'object') {
+            setAppTaskProgress(data.myTaskProgress as Record<string, AppTaskProgressRecord>);
+          }
+        }
+      } else {
+        setAppTaskProgress({});
+      }
+    } catch {
+      // ignore transient errors
+    }
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    void refreshPromoTasks();
+    void refreshAppTaskProgress();
+  }, [refreshPromoTasks, refreshAppTaskProgress, currentUser?.emailVerified]);
+
+  const lockedTaskSpinsCount = useMemo(() => {
+    const questSpins = promoQuests
+      .filter((q) => q.isActive !== false)
+      .reduce((sum, q) => {
+        const prog = promoTaskProgress[q.id];
+        if (prog?.claimed) return sum;
+        return sum + Math.max(0, Number(q.rewardSpins || 0));
+      }, 0);
+    const appSpins = appReleases
+      .filter((a) => a.isActive !== false)
+      .reduce((sum, a) => {
+        const prog = appTaskProgress[a.id];
+        if (prog?.claimedAt) return sum;
+        return sum + Math.max(0, Number(a.rewardSpins ?? a.rewardFreeSpins ?? 0));
+      }, 0);
+    return questSpins + appSpins;
+  }, [promoQuests, promoTaskProgress, appReleases, appTaskProgress]);
+
   // Live DOM <head> injector for Webmaster Site Verification Meta Tags & Google Analytics 4 (G-...) + Google AdSense / Ads Scripts
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -4107,6 +4229,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...prev,
           ...pp,
         }));
+        if (Array.isArray(pp.promoQuests) && pp.promoQuests.length > 0) {
+          setPromoQuests(pp.promoQuests);
+        }
+      }
+      if (Array.isArray(sections.promo_quests) && sections.promo_quests.length > 0) {
+        setPromoQuests(sections.promo_quests as PromoQuestItem[]);
       }
       if (sections.auth_security_config && typeof sections.auth_security_config === 'object') {
         const sec = stripUndefined(sections.auth_security_config as Partial<AuthSecurityConfig>);
@@ -5159,6 +5287,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .catch(() => {});
       }
 
+      // 9b. Live Promo Quests & App Task Progress sync
+      if (
+        isAll ||
+        scopeSet.has('site_state') ||
+        scopeSet.has('engagement') ||
+        scopeSet.has('streak') ||
+        scopeSet.has('users')
+      ) {
+        void refreshPromoTasks();
+        void refreshAppTaskProgress();
+      }
+
       // 10. Admin user verification & security policy sync
       if (isAdmin && scopeSet.has('users')) {
         fetch('/api/auth/admin/security-settings', { credentials: 'include', headers })
@@ -5702,11 +5842,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const isReferred = Boolean(meta?.isReferred);
     const cleanRef = meta?.cleanRef;
     const welcomeCredit = Number(meta?.welcomeCredit || 0);
-    const baseWelcome = promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const requireTasksForWelcome = promoPopupConfig.requireTaskCompletionForFreeSpins !== false;
+    const baseWelcome =
+      !requireTasksForWelcome && promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const unlockedTargetSpins = isReferred ? welcomeFreeSpinsCount + 2 : welcomeFreeSpinsCount;
     const initialSpins =
       typeof meta?.initialSpins === 'number'
-        ? meta.initialSpins
-        : isReferred
+        ? requireTasksForWelcome
+          ? 0
+          : meta.initialSpins
+        : isReferred && !requireTasksForWelcome
         ? baseWelcome + 2
         : baseWelcome;
     const displayName = meta?.userName || userObj.name;
@@ -5718,6 +5863,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.wallet) applyServerWallet(d.wallet, userObj.id);
+        if (typeof d?.activeOfferSpinsRemaining === 'number') {
+          setAvailableSpins(Math.max(0, Number(d.activeOfferSpinsRemaining)));
+        }
       })
       .catch(() => {});
 
@@ -5731,12 +5879,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
         status: 'completed',
         txHash: `0x${Math.random().toString(16).substring(2, 10)}...welc`,
-        description: `Welcome Referral Bonus from code ${cleanRef} (+$25 USD & ${initialSpins} Spins)`,
+        description: requireTasksForWelcome
+          ? `Welcome Referral Bonus from code ${cleanRef} (+$25 USD · complete onboarding tasks for ${unlockedTargetSpins} Spins)`
+          : `Welcome Referral Bonus from code ${cleanRef} (+$25 USD & ${initialSpins} Spins)`,
       };
       setTransactions((prev) => [newTx, ...prev]);
       showToast(
-        `Account verified with invite code ${cleanRef}! Received +$25 Service Credit and ${initialSpins} Free Wheel Spins!`,
+        requireTasksForWelcome
+          ? `Account verified with invite code ${cleanRef}! Received +$25 Credit. Complete onboarding tasks in Promotions Hub to unlock ${unlockedTargetSpins} Free Spins!`
+          : `Account verified with invite code ${cleanRef}! Received +$25 Service Credit and ${initialSpins} Free Wheel Spins!`,
         'success'
+      );
+    } else if (requireTasksForWelcome) {
+      showToast(
+        `Account verified for ${displayName}! Complete the 3 quick tasks in Promotions Hub to unlock ${unlockedTargetSpins} Free Welcome Spins.`,
+        'info'
       );
     } else if (initialSpins > 0) {
       showToast(
@@ -5748,19 +5905,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     setAvailableSpins(initialSpins);
-    fetch('/api/promotions/claim-welcome-spins', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenStr}` },
-      body: JSON.stringify({ isReferred }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((spData) => {
-        if (spData?.tracker) {
-          setAvailableSpins(Number(spData.tracker.activeOfferSpinsRemaining) || initialSpins);
-        }
+    if (!requireTasksForWelcome) {
+      fetch('/api/promotions/claim-welcome-spins', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenStr}` },
+        body: JSON.stringify({ isReferred }),
       })
-      .catch(() => {});
+        .then((r) => (r.ok ? r.json() : null))
+        .then((spData) => {
+          if (spData?.tracker) {
+            setAvailableSpins(Number(spData.tracker.activeOfferSpinsRemaining) || initialSpins);
+          }
+        })
+        .catch(() => {});
+    }
   };
 
   const register = async (
@@ -5781,8 +5940,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const isReferred = !!referralCodeInput?.trim();
     const cleanRef = referralCodeInput?.trim().toUpperCase();
     const welcomeCredit = isReferred ? 25 : 0;
-    const baseWelcome = promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
-    const initialSpins = isReferred ? baseWelcome + 2 : baseWelcome;
+    const requireTasksForWelcome = promoPopupConfig.requireTaskCompletionForFreeSpins !== false;
+    const baseWelcome =
+      !requireTasksForWelcome && promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const initialSpins = isReferred && !requireTasksForWelcome ? baseWelcome + 2 : baseWelcome;
 
     if (!password || password.length < 8) {
       const err = 'A password of at least 8 characters is required.';
@@ -6217,8 +6378,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanRef = referralCodeInput?.trim().toUpperCase();
     const isReferred = !!cleanRef;
     const welcomeCredit = isReferred ? 25 : 0;
-    const baseWelcome = promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
-    const initialSpins = isReferred ? baseWelcome + 2 : baseWelcome;
+    const requireTasksForWelcome = promoPopupConfig.requireTaskCompletionForFreeSpins !== false;
+    const baseWelcome =
+      !requireTasksForWelcome && promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
+    const initialSpins = isReferred && !requireTasksForWelcome ? baseWelcome + 2 : baseWelcome;
+    const unlockedTargetSpins = isReferred ? welcomeFreeSpinsCount + 2 : welcomeFreeSpinsCount;
 
     try {
       const credential = await signInWithPopup(auth, googleProvider);
@@ -6330,12 +6494,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
             status: 'completed',
             txHash: `0x${Math.random().toString(16).substring(2, 10)}...gglw`,
-            description: `Google Social Sign-Up Referral Bonus (${cleanRef}: +$25 USD & ${initialSpins} Spins)`,
+            description: requireTasksForWelcome
+              ? `Google Sign-Up Referral Bonus (${cleanRef}: +$25 USD · complete promo tasks for ${unlockedTargetSpins} Spins)`
+              : `Google Social Sign-Up Referral Bonus (${cleanRef}: +$25 USD & ${initialSpins} Spins)`,
           };
           setTransactions((prev) => [newTx, ...prev]);
           showToast(
-            `Google account created with code ${cleanRef}! +$25 Credit & ${initialSpins} Free Spins unlocked!`,
+            requireTasksForWelcome
+              ? `Google account created with code ${cleanRef}! +$25 Credit added. Complete Promo Quests to unlock ${unlockedTargetSpins} Free Spins!`
+              : `Google account created with code ${cleanRef}! +$25 Credit & ${initialSpins} Free Spins unlocked!`,
             'success'
+          );
+        } else if (requireTasksForWelcome) {
+          showToast(
+            `Welcome to Apex Tesla Hub, ${data.user.name}! Complete the quick Promo Quests to unlock ${unlockedTargetSpins} Free Welcome Spins.`,
+            'info'
           );
         } else if (initialSpins > 0) {
           showToast(
@@ -6346,18 +6519,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           showToast(`Welcome to Apex Tesla Hub, ${data.user.name}!`, 'success');
         }
         setAvailableSpins(initialSpins);
-        fetch('/api/promotions/claim-welcome-spins', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
-          body: JSON.stringify({ isReferred }),
-        })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((spData) => {
-            if (spData?.tracker) {
-              setAvailableSpins(Number(spData.tracker.activeOfferSpinsRemaining) || initialSpins);
-            }
+        if (!requireTasksForWelcome) {
+          fetch('/api/promotions/claim-welcome-spins', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.token}` },
+            body: JSON.stringify({ isReferred }),
           })
-          .catch(() => {});
+            .then((r) => (r.ok ? r.json() : null))
+            .then((spData) => {
+              if (spData?.tracker) {
+                setAvailableSpins(Number(spData.tracker.activeOfferSpinsRemaining) || initialSpins);
+              }
+            })
+            .catch(() => {});
+        }
       } else {
         showToast(data.message || `Signed in with Google as ${data.user.name}!`, 'success');
       }
@@ -11322,7 +11497,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const applyCoupon = (
     code: string,
     context?: 'products' | 'vehicles' | 'spins' | 'services'
-  ): { success: boolean; message: string; discountAmount?: number; freeSpins?: number } => {
+  ): { success: boolean; message: string; discountAmount?: number; freeSpins?: number; asyncPending?: boolean } => {
     if (!requireSignedIn('apply promotional coupon codes')) {
       return { success: false, message: 'Sign in required to apply coupon codes' };
     }
@@ -11349,7 +11524,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return { success: false, message: `Only valid for ${found.validFor}` };
     }
 
-    // Free spins (activated coupons switch next free spins to Super Hard with 1-win cap)
+    // Free spins: server-verified task completion gate before awarding spins
     if (found.discountType === 'free_spins') {
       const uid = currentUser?.id;
       const existingTracker = uid ? spinSystemConfig.userTrackers?.[uid] : undefined;
@@ -11358,73 +11533,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(msg, 'error');
         return { success: false, message: msg };
       }
+      if (
+        promoPopupConfig.requireTaskCompletionForFreeSpins !== false &&
+        !requireVerifiedBenefitsForAction('Free-Spin Coupon Activation')
+      ) {
+        return {
+          success: false,
+          message: 'Verify your email with a 20-minute OTP first to unlock free-spin coupons.',
+        };
+      }
       const addedSpins = found.discountValue || 5;
-      setAvailableSpins((prev) => prev + addedSpins);
       if (uid) {
         fetch('/api/promotions/activate-coupon', {
           method: 'POST',
+          credentials: 'include',
           headers: getAuthHeaders(),
           body: JSON.stringify({ userId: uid, bonusSpins: addedSpins, code: upper }),
         })
           .then(async (r) => {
             const payload = await r.json().catch(() => null);
             if (!r.ok) {
-              setAvailableSpins((prev) => Math.max(0, prev - addedSpins));
-              if (payload?.tracker) {
-                setSpinSystemConfig((prev) => ({
-                  ...prev,
-                  userTrackers: { ...prev.userTrackers, [uid]: payload.tracker },
-                }));
+              if (r.status === 403 && payload?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+                openVerificationPrompt('Free-Spin Coupon Activation', payload.error);
+              } else {
+                showToast(
+                  payload?.error || `Coupon "${upper}" requires completing at least 1 qualifying promo task first.`,
+                  'error'
+                );
               }
-              showToast(payload?.error || `Coupon "${upper}" could not be redeemed.`, 'error');
               return;
             }
+            const verifiedSpinsAdded = Number(payload?.spinsAdded ?? addedSpins);
             if (payload?.tracker) {
               setAvailableSpins(Math.max(0, Number(payload.tracker.activeOfferSpinsRemaining) || 0));
               setSpinSystemConfig((prev) => ({
                 ...prev,
                 userTrackers: { ...prev.userTrackers, [uid]: payload.tracker },
               }));
+            } else {
+              setAvailableSpins((prev) => prev + verifiedSpinsAdded);
             }
+            setCoupons((prev) => {
+              const next = prev.map((c) => (c.id === found.id ? { ...c, timesUsed: c.timesUsed + 1 } : c));
+              localStorage.setItem('apex_coupons', JSON.stringify(next));
+              return next;
+            });
+            showToast(
+              promoProfile.isNewUserForFreeSpin
+                ? `Activated ${verifiedSpinsAdded} Free Wheel Spins (${upper})! New member spins include Tesla vehicle & $25,000 jackpot eligibility.`
+                : `Activated ${verifiedSpinsAdded} Free Wheel Spins (${upper})!`,
+              'success'
+            );
           })
-          .catch(() => {});
-        setSpinSystemConfig((prev) => {
-          const cur = prev.userTrackers?.[uid] || {
-            paidSpinsCount: 0,
-            totalWinsCount: 0,
-            freeSpinOfferWinsUsed: 0,
-            freeSpinOffersRedeemed: 0,
-            activeOfferSpinsRemaining: 0,
-            redeemedCouponCodes: [],
-          };
-          const prevCodes = Array.isArray(cur.redeemedCouponCodes) ? cur.redeemedCouponCodes : [];
-          return {
-            ...prev,
-            userTrackers: {
-              ...prev.userTrackers,
-              [uid]: {
-                ...cur,
-                freeSpinOffersRedeemed: (cur.freeSpinOffersRedeemed || 0) + 1,
-                activeOfferSpinsRemaining: (cur.activeOfferSpinsRemaining || 0) + addedSpins,
-                redeemedCouponCodes: prevCodes.includes(upper) ? prevCodes : [...prevCodes, upper],
-                lastReason: `coupon_activated:${upper}`,
-              },
-            },
-          };
-        });
+          .catch(() => {
+            showToast('Network error verifying free-spin coupon eligibility.', 'error');
+          });
+        return {
+          success: true,
+          asyncPending: true,
+          message: `Verifying promo task eligibility for ${upper}...`,
+          freeSpins: addedSpins,
+        };
       }
-      setCoupons((prev) => {
-        const next = prev.map((c) => (c.id === found.id ? { ...c, timesUsed: c.timesUsed + 1 } : c));
-        localStorage.setItem('apex_coupons', JSON.stringify(next));
-        return next;
-      });
-      showToast(
-        promoProfile.isNewUserForFreeSpin
-          ? `🎁 Activated ${addedSpins} Free Wheel Spins (${upper})! New member spins include Tesla vehicle & $25,000 jackpot eligibility.`
-          : `🎁 Activated ${addedSpins} Free Wheel Spins (${upper})!`,
-        'success'
-      );
-      return { success: true, message: `Added ${addedSpins} free spins`, freeSpins: addedSpins };
+      return { success: false, message: 'Sign in required to activate free-spin coupons.' };
     }
 
     // Set as active coupon
@@ -12123,7 +12294,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     investment_activities: investmentActivities.slice(0, 120),
     site_verifications: siteVerifications,
     ad_manager_config: adManagerConfig,
-    promo_popup_config: promoPopupConfig,
+    promo_popup_config: { ...promoPopupConfig, promoQuests },
+    promo_quests: promoQuests,
     auth_security_config: authSecurityConfig,
     app_releases: appReleases,
     app_popup_config: appPopupConfig,
@@ -12370,6 +12542,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     siteVerifications,
     adManagerConfig,
     promoPopupConfig,
+    promoQuests,
     authSecurityConfig,
     appReleases,
     appPopupConfig,
@@ -12585,11 +12758,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }).catch(() => {});
   }, []);
 
-  // Auto Welcome Promo Popup & 10 Free Spins Settings CRUD
+  // Auto Welcome Promo Popup & Task-Gated Free Spins Quests CRUD
   const updatePromoPopupConfig = async (updates: Partial<PromoPopupConfig>): Promise<boolean> => {
+    const resolvedQuests = Array.isArray(updates.promoQuests) ? updates.promoQuests : promoQuests;
+    if (Array.isArray(updates.promoQuests)) {
+      setPromoQuests(updates.promoQuests);
+    }
     const nextCfg: PromoPopupConfig = {
       ...promoPopupConfig,
       ...updates,
+      promoQuests: resolvedQuests,
       welcomeFreeSpinsCount:
         updates.welcomeFreeSpinsCount !== undefined
           ? Math.max(0, Math.min(100, Number(updates.welcomeFreeSpinsCount) || 0))
@@ -12616,11 +12794,154 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
         });
       }
-      showToast('Promotional welcome popup & free spins settings updated across all pages!', 'success');
+      showToast('Promotional welcome popup & task-gating settings updated across all pages!', 'success');
       return res.ok;
     } catch {
       showToast('Promotional welcome popup settings saved locally.', 'info');
       return false;
+    }
+  };
+
+  const updatePromoQuests = async (nextQuests: PromoQuestItem[]): Promise<boolean> => {
+    setPromoQuests(nextQuests);
+    setPromoPopupConfig((prev) => ({
+      ...prev,
+      promoQuests: nextQuests,
+      updatedAt: new Date().toISOString().split('T')[0],
+    }));
+    try {
+      localStorage.setItem('apex_promo_quests_v1', JSON.stringify(nextQuests));
+    } catch {
+      // ignore storage quota
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
+    try {
+      const res = await fetch('/api/promotions/tasks', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ quests: nextQuests }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && Array.isArray(data?.quests)) {
+        setPromoQuests(data.quests as PromoQuestItem[]);
+      }
+      if (canAccessAdminFirestore()) {
+        void saveAdminSectionToFirestore('promo_popup_config', {
+          ...promoPopupConfig,
+          promoQuests: nextQuests,
+        }).catch(() => {});
+      }
+      if (res.ok) {
+        notifyLocalLiveSyncChannel(['site_state']);
+        showToast('Promo quests & free-spin task requirements published live!', 'success');
+        void refreshPromoTasks();
+      } else {
+        showToast(data?.error || 'Could not update promo quests on server.', 'error');
+      }
+      return res.ok;
+    } catch {
+      showToast('Saved promo quests locally.', 'info');
+      return false;
+    }
+  };
+
+  const completePromoQuestStep = async (
+    questId: string,
+    stepId: string
+  ): Promise<{
+    success: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    progress?: PromoQuestUserProgress;
+  }> => {
+    if (!requireSignedIn('verify promotional tasks')) {
+      return { success: false, error: 'Sign in required.' };
+    }
+    try {
+      const res = await fetch(`/api/promotions/tasks/${encodeURIComponent(questId)}/complete-step`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ stepId }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 403 && data?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+        openVerificationPrompt('Promo Task Verification', data.error);
+        return { success: false, requiresVerification: true, error: data.error };
+      }
+      if (!res.ok) {
+        const msg = data?.error || 'Complete the required platform action before verifying this step.';
+        showToast(msg, 'error');
+        return { success: false, error: msg };
+      }
+      if (data?.progressByQuestId && typeof data.progressByQuestId === 'object') {
+        setPromoTaskProgress(data.progressByQuestId as Record<string, PromoQuestUserProgress>);
+      }
+      showToast('Task step verified!', 'success');
+      return { success: true, progress: data?.progress };
+    } catch {
+      return { success: false, error: 'Network error verifying task step.' };
+    }
+  };
+
+  const claimPromoQuestReward = async (
+    questId: string
+  ): Promise<{
+    success: boolean;
+    error?: string;
+    requiresVerification?: boolean;
+    spinsAwarded?: number;
+    usdAwarded?: number;
+    message?: string;
+  }> => {
+    if (!requireSignedIn('claim promo quest rewards')) {
+      return { success: false, error: 'Sign in required.' };
+    }
+    try {
+      const res = await fetch(`/api/promotions/tasks/${encodeURIComponent(questId)}/claim`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.status === 403 && data?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+        openVerificationPrompt('Promo Quest Free Spins & Reward', data.error);
+        return { success: false, requiresVerification: true, error: data.error };
+      }
+      if (!res.ok) {
+        if (data?.progress) {
+          setPromoTaskProgress((prev) => ({ ...prev, [questId]: data.progress as PromoQuestUserProgress }));
+        }
+        const msg = data?.error || 'Complete all required promo tasks before claiming this reward.';
+        showToast(msg, 'error');
+        return { success: false, error: msg };
+      }
+      if (data?.wallet && currentUser?.id) {
+        applyServerWallet(data.wallet, currentUser.id);
+      }
+      if (data?.tracker && typeof data.tracker.activeOfferSpinsRemaining === 'number') {
+        setAvailableSpins(Math.max(0, Number(data.tracker.activeOfferSpinsRemaining)));
+      } else if (data?.spinsAwarded) {
+        setAvailableSpins((prev) => prev + Number(data.spinsAwarded || 0));
+      }
+      if (data?.progressByQuestId && typeof data.progressByQuestId === 'object') {
+        setPromoTaskProgress(data.progressByQuestId as Record<string, PromoQuestUserProgress>);
+      }
+      notifyLocalLiveSyncChannel(['site_state', 'wallet']);
+      showToast(
+        data?.message || `Unlocked +${data?.spinsAwarded || 0} Free Spins!`,
+        'success'
+      );
+      return {
+        success: true,
+        spinsAwarded: Number(data?.spinsAwarded || 0),
+        usdAwarded: Number(data?.usdAwarded || 0),
+        message: data?.message,
+      };
+    } catch {
+      return { success: false, error: 'Network error claiming promo quest reward.' };
     }
   };
 
@@ -14671,6 +14992,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         promoPopupConfig,
         updatePromoPopupConfig,
         welcomeFreeSpinsCount,
+        promoQuests,
+        promoTaskProgress,
+        lockedTaskSpinsCount,
+        refreshPromoTasks,
+        completePromoQuestStep,
+        claimPromoQuestReward,
+        updatePromoQuests,
         sitePages,
         createSitePage,
         updateSitePage,
@@ -15059,6 +15387,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             // ignore
           }
         },
+        appTaskProgress,
+        refreshAppTaskProgress,
         trackAppDownload: async (appId, detectedOs) => {
           try {
             const res = await fetch(`/api/apps/${encodeURIComponent(appId)}/track-download`, {
@@ -15071,8 +15401,61 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             if (res.ok && Array.isArray(data?.apps)) {
               setAppReleases(data.apps);
             }
+            if (res.ok && data?.myTaskProgress && typeof data.myTaskProgress === 'object') {
+              setAppTaskProgress(data.myTaskProgress as Record<string, AppTaskProgressRecord>);
+            }
+            void refreshPromoTasks();
           } catch {
             // non-fatal
+          }
+        },
+        completeAppTaskStep: async (appId, stepIndex = 2, detectedOs) => {
+          if (!requireSignedIn('verify app installation steps')) {
+            return { success: false, error: 'Please sign in first.' };
+          }
+          if (!requireVerifiedBenefitsForAction('App Task Verification')) {
+            return {
+              success: false,
+              requiresVerification: true,
+              error: 'Verify your email with a 20-minute OTP first before verifying app installation steps.',
+            };
+          }
+          try {
+            const res = await fetch(`/api/apps/${encodeURIComponent(appId)}/complete-step`, {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify({
+                stepIndex,
+                detectedOs: detectedOs || navigator.platform || 'Unknown',
+              }),
+            });
+            const data = await res.json().catch(() => null);
+            if (res.status === 403 && data?.code === 'EMAIL_VERIFICATION_REQUIRED_FOR_ACTION') {
+              openVerificationPrompt('App Task Verification', data.error);
+              return { success: false, requiresVerification: true, error: data.error };
+            }
+            if (!res.ok) {
+              if (data?.taskProgress) {
+                setAppTaskProgress((prev) => ({ ...prev, [appId]: data.taskProgress as AppTaskProgressRecord }));
+              }
+              const msg = data?.error || 'Download or launch the app first before verifying installation.';
+              showToast(msg, 'error');
+              return { success: false, error: msg };
+            }
+            if (data?.myTaskProgress && typeof data.myTaskProgress === 'object') {
+              setAppTaskProgress(data.myTaskProgress as Record<string, AppTaskProgressRecord>);
+            } else if (data?.taskProgress) {
+              setAppTaskProgress((prev) => ({ ...prev, [appId]: data.taskProgress as AppTaskProgressRecord }));
+            }
+            showToast(data?.message || 'App installation tasks verified! Ready to claim reward.', 'success');
+            return {
+              success: true,
+              taskProgress: data?.taskProgress,
+              message: data?.message,
+            };
+          } catch {
+            return { success: false, error: 'Network error verifying app tasks.' };
           }
         },
         claimAppReward: async (appId, proofActionText, detectedOs) => {
@@ -15102,6 +15485,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               return { success: false, requiresVerification: true, message: data.error };
             }
             if (!res.ok) {
+              if (data?.taskProgress) {
+                setAppTaskProgress((prev) => ({ ...prev, [appId]: data.taskProgress as AppTaskProgressRecord }));
+              }
               showToast(data?.error || 'Could not claim app reward.', 'error');
               return { success: false, message: data?.error };
             }
@@ -15112,6 +15498,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               setAvailableSpins((prev) => prev + Number(data.spinsAwarded || 0));
             }
             if (Array.isArray(data.apps)) setAppReleases(data.apps);
+            if (data.myTaskProgress && typeof data.myTaskProgress === 'object') {
+              setAppTaskProgress(data.myTaskProgress as Record<string, AppTaskProgressRecord>);
+            }
+            void refreshPromoTasks();
             showToast(
               data.message || `Claimed +$${data.usdAwarded || 0} & +${data.spinsAwarded || 15} Free Spins!`,
               'success'

@@ -1748,6 +1748,62 @@ export interface AdManagerConfig {
   updatedAt: string;
 }
 
+export type PromoTaskStepRule =
+  | 'account_created'
+  | 'verify_email'
+  | 'promo_activation'
+  | 'app_downloaded'
+  | 'app_launch_verified'
+  | 'engagement_read'
+  | 'engagement_share'
+  | 'streak_checkin'
+  | 'streak_3d'
+  | 'manual_confirm';
+
+export interface PromoQuestStep {
+  id: string;
+  label: string;
+  description?: string;
+  rule: PromoTaskStepRule;
+  targetTab?: string;
+  actionLabel?: string;
+  completed?: boolean;
+  completedAt?: string;
+}
+
+export interface PromoQuestItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: 'welcome_spins' | 'app_install' | 'engagement' | 'daily_streak' | 'coupon_unlock' | 'custom';
+  badgeText?: string;
+  rewardSpins: number;
+  rewardUsd: number;
+  requireEmailVerification: boolean;
+  requireAllSteps: boolean;
+  isActive: boolean;
+  order: number;
+  steps: PromoQuestStep[];
+  updatedAt?: string;
+}
+
+export interface PromoQuestUserProgress {
+  questId: string;
+  userId: string;
+  completedStepIds: string[];
+  stepResults: Record<string, { completed: boolean; autoVerified: boolean; completedAt?: string }>;
+  completedStepsCount: number;
+  totalStepsCount: number;
+  allRequiredCompleted: boolean;
+  emailVerified: boolean;
+  canClaim: boolean;
+  claimed: boolean;
+  claimedAt?: string;
+  spinsAwarded?: number;
+  usdAwarded?: number;
+  missingRequirements: string[];
+}
+
 export interface PromoPopupConfig {
   enabled: boolean;
   autoShowForNewUsers: boolean;
@@ -1764,6 +1820,9 @@ export interface PromoPopupConfig {
   highlightPrizeLabel: string;
   highlightJackpotAmountUsd: number;
   requireSignupToSpin: boolean;
+  requireTaskCompletionForFreeSpins?: boolean;
+  welcomeTaskChecklist?: string[];
+  promoQuests?: PromoQuestItem[];
   showOnTabs: string[];
   autoClaimOnSignup: boolean;
   campaignExpiresAt?: string;
@@ -1824,6 +1883,19 @@ export interface EngagementActivityRecord {
 export type AppPlatformType = 'android' | 'ios' | 'pc' | 'pc_exe' | 'web' | 'web_apk' | 'other';
 export type AppDeliveryMode = 'file' | 'url' | 'file_upload' | 'external_url' | 'both';
 
+export interface AppTaskProgressRecord {
+  appId: string;
+  userId: string;
+  emailVerified: boolean;
+  downloadedAt: string | null;
+  launchVerifiedAt: string | null;
+  completedStepIndexes: number[];
+  claimedAt: string | null;
+  allRequiredCompleted: boolean;
+  canClaim: boolean;
+  missingSteps: string[];
+}
+
 export interface AppReleaseItem {
   id: string;
   title: string;
@@ -1842,6 +1914,7 @@ export interface AppReleaseItem {
   requiredActionLabel: string;
   requiredActionsText?: string;
   requireLoginOrAction?: string;
+  requireTaskCompletion?: boolean;
   actionSteps?: string[];
   rewardUsd: number;
   rewardSpins: number;
@@ -1851,6 +1924,8 @@ export interface AppReleaseItem {
   downloadsCount: number;
   downloadCount?: number;
   completionsCount: number;
+  tasksStartedCount?: number;
+  tasksVerifiedCount?: number;
   totalUsdPaid?: number;
   totalSpinsGranted?: number;
   createdAt: string;

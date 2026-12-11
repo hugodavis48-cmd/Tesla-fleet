@@ -1,15 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { PromoPopupConfig } from '../types';
+import { PromoPopupConfig, PromoQuestItem, PromoTaskStepRule } from '../types';
 import {
   Sparkles,
-  Gift,
   CheckCircle2,
   Eye,
   Trophy,
   SlidersHorizontal,
   Clock,
   ExternalLink,
+  Plus,
+  Trash2,
+  ListChecks,
+  ShieldCheck,
 } from 'lucide-react';
 
 const POPUP_PAGE_TARGETS = [
@@ -25,19 +28,45 @@ const POPUP_PAGE_TARGETS = [
   { id: 'services', label: 'Service Bays' },
 ];
 
+const QUEST_CATEGORIES: { id: PromoQuestItem['category']; label: string }[] = [
+  { id: 'welcome_spins', label: 'Welcome Onboarding Spins' },
+  { id: 'app_install', label: 'App Install & Verification' },
+  { id: 'engagement', label: 'EV News Read & Share' },
+  { id: 'daily_streak', label: 'Daily Streak Milestone' },
+  { id: 'coupon_unlock', label: 'Coupon Task Gate' },
+  { id: 'custom', label: 'Custom Promo Quest' },
+];
+
+const STEP_RULES: { id: PromoTaskStepRule; label: string }[] = [
+  { id: 'account_created', label: 'Account Created / Signed In' },
+  { id: 'verify_email', label: 'Email Ownership OTP Verified' },
+  { id: 'promo_activation', label: 'Accept Promo Terms / Activate Pass' },
+  { id: 'app_downloaded', label: 'Download Any Official App Build' },
+  { id: 'app_launch_verified', label: 'Verify App Install & Sign-In' },
+  { id: 'engagement_read', label: 'Complete Paid EV Briefing Read' },
+  { id: 'engagement_share', label: 'Complete Verified Content Share' },
+  { id: 'streak_checkin', label: 'Complete UTC Daily Streak Check-In' },
+  { id: 'streak_3d', label: 'Reach 3-Day Consecutive Streak' },
+  { id: 'manual_confirm', label: 'Click-Confirm Action Step' },
+];
+
 export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) => void }> = ({
   onNavigateTab,
 }) => {
   const {
     promoPopupConfig,
     updatePromoPopupConfig,
+    promoQuests,
+    updatePromoQuests,
     spinSystemConfig,
     spinCostUsd,
     showToast,
   } = useApp();
 
   const [form, setForm] = useState<PromoPopupConfig>({ ...promoPopupConfig });
+  const [questsDraft, setQuestsDraft] = useState<PromoQuestItem[]>(promoQuests);
   const [isSavingPopup, setIsSavingPopup] = useState(false);
+  const [isSavingQuests, setIsSavingQuests] = useState(false);
 
   // Sync when backend/firestore updates (skip clobbering active focused input)
   useEffect(() => {
@@ -45,6 +74,12 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
     if (activeEl && activeEl.closest('[data-promo-popup-form="true"]')) return;
     setForm({ ...promoPopupConfig });
   }, [promoPopupConfig]);
+
+  useEffect(() => {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.closest('[data-promo-quests-form="true"]')) return;
+    setQuestsDraft(promoQuests);
+  }, [promoQuests]);
 
   const easyCount = spinSystemConfig.levels?.easy?.length || 0;
   const hardCount = spinSystemConfig.levels?.hard?.length || 0;
@@ -75,6 +110,65 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
     setIsSavingPopup(false);
   };
 
+  const handleAddQuest = () => {
+    const id = `quest-custom-${Date.now().toString(36)}`;
+    const newQuest: PromoQuestItem = {
+      id,
+      title: 'New Custom Promo Quest',
+      subtitle: 'Complete verified platform actions below to unlock bonus Free Spins.',
+      category: 'custom',
+      badgeText: 'CUSTOM QUEST',
+      rewardSpins: 3,
+      rewardUsd: 1,
+      requireEmailVerification: true,
+      requireAllSteps: true,
+      isActive: true,
+      order: questsDraft.length + 1,
+      steps: [
+        {
+          id: `${id}-otp`,
+          label: 'Verify email via 6-digit OTP code',
+          rule: 'verify_email',
+          targetTab: 'dashboard',
+          actionLabel: 'Verify OTP',
+        },
+        {
+          id: `${id}-action`,
+          label: 'Confirm promotional participation',
+          rule: 'manual_confirm',
+          targetTab: 'promotions',
+          actionLabel: 'Confirm Step',
+        },
+      ],
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setQuestsDraft((prev) => [...prev, newQuest]);
+  };
+
+  const handleUpdateQuest = (idx: number, updates: Partial<PromoQuestItem>) => {
+    setQuestsDraft((prev) =>
+      prev.map((q, i) => (i === idx ? { ...q, ...updates } : q))
+    );
+  };
+
+  const handleSaveAllQuests = async () => {
+    setIsSavingQuests(true);
+    await updatePromoQuests(
+      questsDraft.map((q, idx) => ({
+        ...q,
+        order: idx + 1,
+        rewardSpins: Math.max(0, Math.round(Number(q.rewardSpins) || 0)),
+        rewardUsd: Math.max(0, Number(q.rewardUsd) || 0),
+        updatedAt: new Date().toISOString().split('T')[0],
+      }))
+    );
+    setIsSavingQuests(false);
+  };
+
+  const checklistLines = Array.isArray(form.welcomeTaskChecklist)
+    ? form.welcomeTaskChecklist
+    : [];
+
   return (
     <div data-promo-popup-form="true" className="space-y-6 animate-in fade-in duration-200 text-xs min-w-0">
       {/* SECTION 1: WELCOME PROMO POP-UP SETTINGS + LIVE PREVIEW */}
@@ -88,10 +182,10 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
             <div>
               <h3 className="font-heading font-bold text-base text-white flex items-center gap-2">
                 <Sparkles className="w-4 h-4 text-amber-400" />
-                <span>Welcome Free Spins Pop-Up &amp; Auto-Reward Controls</span>
+                <span>Welcome Free Spins Pop-Up &amp; Task-Gating Controls</span>
               </h3>
               <p className="text-[11px] text-zinc-400 mt-0.5">
-                Configure the automated promotional pop-up alerting visitors to 10 free signup spins &amp; Tesla jackpot odds. Saves propagate live across every page immediately.
+                Configure promotional pop-up rules and enforce server-verified task completion before free spins unlock. Saves propagate live across every page immediately.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -122,8 +216,13 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
             {[
               { key: 'enabled' as const, label: 'Enable Promo Pop-up', hint: 'Master visibility switch' },
               { key: 'autoShowForGuests' as const, label: 'Auto-Show to Guests', hint: 'Visitors without active login' },
-              { key: 'autoShowForNewUsers' as const, label: 'Auto-Show New Users', hint: 'Signed-in accounts with free spins' },
-              { key: 'autoClaimOnSignup' as const, label: 'Auto-Credit on Signup', hint: 'Grant spins automatically on join' },
+              { key: 'autoShowForNewUsers' as const, label: 'Auto-Show New Users', hint: 'Signed-in accounts with locked or ready spins' },
+              {
+                key: 'requireTaskCompletionForFreeSpins' as const,
+                label: 'Require Tasks Before Free Spins',
+                hint: 'Blocks promo/coupon spins until tasks finish',
+              },
+              { key: 'autoClaimOnSignup' as const, label: 'Auto-Credit on Signup', hint: 'Only when task gate is disabled' },
               { key: 'requireSignupToSpin' as const, label: 'Require Signup to Spin', hint: 'Routes guests straight to signup' },
             ].map((item) => (
               <label
@@ -136,7 +235,11 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
                 </div>
                 <input
                   type="checkbox"
-                  checked={Boolean(form[item.key])}
+                  checked={
+                    item.key === 'requireTaskCompletionForFreeSpins'
+                      ? form.requireTaskCompletionForFreeSpins !== false
+                      : Boolean(form[item.key])
+                  }
                   onChange={(e) => setForm({ ...form, [item.key]: e.target.checked })}
                   className="w-4 h-4 mt-0.5 accent-amber-500 cursor-pointer shrink-0"
                 />
@@ -236,6 +339,26 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
                 className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 leading-relaxed"
               />
             </div>
+            <div className="sm:col-span-2">
+              <label className="text-zinc-300 font-semibold block mb-1">
+                Welcome Onboarding Task Checklist (one step per line)
+              </label>
+              <textarea
+                rows={3}
+                value={checklistLines.join('\n')}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    welcomeTaskChecklist: e.target.value
+                      .split('\n')
+                      .map((s) => s.trim())
+                      .filter(Boolean),
+                  })
+                }
+                placeholder="Create & sign in to your Apex Tesla Hub account&#10;Verify your email address via 6-digit OTP code&#10;Activate your Promo Pass inside Promotions Hub"
+                className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 leading-relaxed"
+              />
+            </div>
             <div>
               <label className="text-zinc-300 font-semibold block mb-1">Featured Prize Highlight Label</label>
               <input
@@ -322,23 +445,34 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
             <div className="px-3.5 py-2.5 border-b border-zinc-800 bg-gradient-to-r from-red-950 via-zinc-900 to-zinc-950 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200 truncate">
                 <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                {form.badgeText || 'WELCOME OFFER'}
+                {form.badgeText || 'TASK-UNLOCKED JACKPOT'}
               </span>
               <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-black text-[11px] shrink-0">
-                {form.welcomeFreeSpinsCount ?? 10} FREE SPINS
+                {form.welcomeFreeSpinsCount ?? 10} SPINS
               </span>
             </div>
 
-            <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
-              <div className="space-y-1.5">
+            <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+              <div className="space-y-1">
                 <p className="text-[10px] font-mono font-bold text-red-400 uppercase tracking-wider truncate">
                   {form.jackpotHeadline}
                 </p>
-                <h4 className="font-heading font-black text-lg text-white leading-snug line-clamp-2">
-                  {form.title || 'Claim 10 Free Spins'}
+                <h4 className="font-heading font-black text-base text-white leading-snug line-clamp-2">
+                  {form.title || 'Complete Tasks to Unlock 10 Spins'}
                 </h4>
                 <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">{form.subtitle}</p>
               </div>
+
+              {form.requireTaskCompletionForFreeSpins !== false && checklistLines.length > 0 && (
+                <div className="px-2.5 py-2 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-1 text-[11px] text-zinc-300">
+                  {checklistLines.slice(0, 3).map((line, i) => (
+                    <div key={i} className="flex items-center gap-1.5 truncate">
+                      <CheckCircle2 className="w-3 h-3 text-zinc-500 shrink-0" />
+                      <span className="truncate">{line}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               <div className="px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
@@ -357,7 +491,7 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
 
               <div className="space-y-1.5">
                 <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-heading font-bold text-center text-xs shadow-lg">
-                  {form.ctaButtonText || `Claim ${form.welcomeFreeSpinsCount} Free Spins`}
+                  {form.ctaButtonText || `Complete Tasks & Unlock ${form.welcomeFreeSpinsCount} Spins`}
                 </div>
                 <div className="text-center text-[11px] text-zinc-400 font-medium">
                   {form.secondaryButtonText || 'Dismiss'}
@@ -368,10 +502,280 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
 
           <div className="p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
             <span>
-              Signup Grant: <strong className="text-white">{form.welcomeFreeSpinsCount} Spins</strong> (+2 with Referral Code)
+              Unlock Mode:{' '}
+              <strong className="text-white">
+                {form.requireTaskCompletionForFreeSpins !== false
+                  ? 'Task-Gated (Server Verified)'
+                  : `Instant ${form.welcomeFreeSpinsCount} Spins`}
+              </strong>
             </span>
             <span className="font-mono text-emerald-400">Immediate Sync</span>
           </div>
+        </div>
+      </div>
+
+      {/* SECTION 2: PROMO QUESTS & SPIN TASK BUILDER */}
+      <div
+        data-promo-quests-form="true"
+        className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+          <div>
+            <h3 className="font-heading font-bold text-base text-white flex items-center gap-2">
+              <ListChecks className="w-4 h-4 text-emerald-400" />
+              <span>Promo Quests &amp; Mandatory Task Builder ({questsDraft.length})</span>
+            </h3>
+            <p className="text-[11px] text-zinc-400 mt-0.5">
+              Define multi-step server-enforced tasks that members must finish to unlock Free Spins and USD promo rewards across Promotions Hub and Dashboard.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleAddQuest}
+              className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5 text-emerald-400" />
+              <span>New Promo Quest</span>
+            </button>
+            <button
+              type="button"
+              disabled={isSavingQuests}
+              onClick={() => void handleSaveAllQuests()}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              <span>{isSavingQuests ? 'Saving Quests...' : 'Save All Promo Quests'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="space-y-4">
+          {questsDraft.map((quest, qIdx) => (
+            <div
+              key={quest.id}
+              className="p-4 sm:p-5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-[11px] text-amber-400 font-bold">
+                    #{qIdx + 1} · {quest.id}
+                  </span>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer ml-2">
+                    <input
+                      type="checkbox"
+                      checked={quest.isActive}
+                      onChange={(e) => handleUpdateQuest(qIdx, { isActive: e.target.checked })}
+                      className="accent-emerald-500"
+                    />
+                    <span>Active</span>
+                  </label>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-300 cursor-pointer ml-2">
+                    <input
+                      type="checkbox"
+                      checked={quest.requireEmailVerification}
+                      onChange={(e) => handleUpdateQuest(qIdx, { requireEmailVerification: e.target.checked })}
+                      className="accent-amber-500"
+                    />
+                    <span>Require Email OTP</span>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setQuestsDraft((prev) => prev.filter((_, i) => i !== qIdx))}
+                  className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-red-950/60 border border-zinc-800 text-red-400 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Delete</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
+                <div className="md:col-span-5">
+                  <label className="text-zinc-400 block mb-1">Quest Title</label>
+                  <input
+                    type="text"
+                    value={quest.title}
+                    onChange={(e) => handleUpdateQuest(qIdx, { title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-semibold"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="text-zinc-400 block mb-1">Category</label>
+                  <select
+                    value={quest.category}
+                    onChange={(e) =>
+                      handleUpdateQuest(qIdx, { category: e.target.value as PromoQuestItem['category'] })
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white"
+                  >
+                    {QUEST_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="text-zinc-400 block mb-1">Reward Spins</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={quest.rewardSpins}
+                    onChange={(e) => handleUpdateQuest(qIdx, { rewardSpins: Number(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-emerald-400 font-mono font-bold"
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="text-zinc-400 block mb-1">Reward USD ($)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.5"
+                    value={quest.rewardUsd}
+                    onChange={(e) => handleUpdateQuest(qIdx, { rewardUsd: Number(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-amber-400 font-mono font-bold"
+                  />
+                </div>
+                <div className="md:col-span-9">
+                  <label className="text-zinc-400 block mb-1">Quest Instructions / Subtitle</label>
+                  <input
+                    type="text"
+                    value={quest.subtitle}
+                    onChange={(e) => handleUpdateQuest(qIdx, { subtitle: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-zinc-200"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <label className="text-zinc-400 block mb-1">Eyebrow Label</label>
+                  <input
+                    type="text"
+                    value={quest.badgeText || ''}
+                    onChange={(e) => handleUpdateQuest(qIdx, { badgeText: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-amber-300 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Steps Builder */}
+              <div className="space-y-2 pt-2 border-t border-zinc-800/70">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono uppercase text-zinc-400">
+                    Required Verification Steps ({quest.steps.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleUpdateQuest(qIdx, {
+                        steps: [
+                          ...quest.steps,
+                          {
+                            id: `step-${Date.now().toString(36)}`,
+                            label: 'Complete required verification step',
+                            rule: 'manual_confirm',
+                            targetTab: 'promotions',
+                            actionLabel: 'Complete',
+                          },
+                        ],
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-cyan-300 cursor-pointer"
+                  >
+                    + Add Step
+                  </button>
+                </div>
+
+                <div className="space-y-2">
+                  {quest.steps.map((step, sIdx) => (
+                    <div
+                      key={step.id}
+                      className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-zinc-950 border border-zinc-800"
+                    >
+                      <div className="md:col-span-4">
+                        <input
+                          type="text"
+                          value={step.label}
+                          placeholder="Step description"
+                          onChange={(e) => {
+                            const nextSteps = quest.steps.map((s, idx) =>
+                              idx === sIdx ? { ...s, label: e.target.value } : s
+                            );
+                            handleUpdateQuest(qIdx, { steps: nextSteps });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-white"
+                        />
+                      </div>
+                      <div className="md:col-span-3">
+                        <select
+                          value={step.rule}
+                          onChange={(e) => {
+                            const nextSteps = quest.steps.map((s, idx) =>
+                              idx === sIdx ? { ...s, rule: e.target.value as PromoTaskStepRule } : s
+                            );
+                            handleUpdateQuest(qIdx, { steps: nextSteps });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-cyan-300 font-mono text-[11px]"
+                        >
+                          {STEP_RULES.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="md:col-span-2">
+                        <select
+                          value={step.targetTab || 'promotions'}
+                          onChange={(e) => {
+                            const nextSteps = quest.steps.map((s, idx) =>
+                              idx === sIdx ? { ...s, targetTab: e.target.value } : s
+                            );
+                            handleUpdateQuest(qIdx, { steps: nextSteps });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-[11px]"
+                        >
+                          <option value="promotions">promotions</option>
+                          <option value="dashboard">dashboard</option>
+                          <option value="blog">blog</option>
+                          <option value="coupons">coupons</option>
+                          <option value="marketplace">marketplace</option>
+                        </select>
+                      </div>
+                      <div className="md:col-span-2">
+                        <input
+                          type="text"
+                          value={step.actionLabel || ''}
+                          placeholder="Button text"
+                          onChange={(e) => {
+                            const nextSteps = quest.steps.map((s, idx) =>
+                              idx === sIdx ? { ...s, actionLabel: e.target.value } : s
+                            );
+                            handleUpdateQuest(qIdx, { steps: nextSteps });
+                          }}
+                          className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-amber-300 text-[11px]"
+                        />
+                      </div>
+                      <div className="md:col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const nextSteps = quest.steps.filter((_, idx) => idx !== sIdx);
+                            handleUpdateQuest(qIdx, { steps: nextSteps });
+                          }}
+                          className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/60 text-red-400 cursor-pointer"
+                          title="Remove step"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

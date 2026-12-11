@@ -50,6 +50,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     pendingVerificationEmail,
     setPendingVerificationEmail,
     welcomeFreeSpinsCount,
+    promoPopupConfig,
   } = useApp();
 
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
@@ -665,7 +666,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   {mode === 'login'
                     ? 'Access Personalized Dashboard'
                     : mode === 'register'
-                    ? referralCode
+                    ? promoPopupConfig.requireTaskCompletionForFreeSpins !== false
+                      ? referralCode
+                        ? `Create Account (+$25 & Unlock Tasks · ${welcomeFreeSpinsCount + 2} Spins)`
+                        : `Create Account & Unlock Tasks (${welcomeFreeSpinsCount} Spins)`
+                      : referralCode
                       ? `Create Account & Claim $25 + ${welcomeFreeSpinsCount + 2} Spins`
                       : `Create Account & Claim ${welcomeFreeSpinsCount} Free Spins`
                     : mode === 'verify_email'

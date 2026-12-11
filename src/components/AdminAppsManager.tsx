@@ -54,6 +54,12 @@ const emptyForm = () => ({
   fileSizeBytes: 0,
   shortGuideText: '',
   requiredActionsText: 'Download and install the app, open it, sign in with your Apex Tesla Hub account, and tap Claim Reward.',
+  requireTaskCompletion: true,
+  actionStepsText: [
+    'Verify member email with 6-digit OTP code',
+    'Download & install official package',
+    'Open app, sign in & verify installation',
+  ].join('\n'),
   rewardUsd: 5,
   rewardSpins: 15,
   isActive: true,
@@ -144,11 +150,16 @@ export const AdminAppsManager: React.FC = () => {
     setSaving(true);
     const guideText = form.shortGuideText.trim();
     const requiredActionLabel = form.requiredActionsText.trim();
+    const actionSteps = form.actionStepsText
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const { actionStepsText: _omitStepsText, ...restForm } = form;
     const payload: Omit<
       AppReleaseItem,
       'id' | 'downloadsCount' | 'completionsCount' | 'totalUsdPaid' | 'totalSpinsGranted' | 'createdAt' | 'updatedAt'
     > = {
-      ...form,
+      ...restForm,
       name: form.title.trim(),
       description: guideText,
       guideText,
@@ -156,6 +167,8 @@ export const AdminAppsManager: React.FC = () => {
       requiredActionLabel,
       requiredActionsText: requiredActionLabel,
       requireLoginOrAction: requiredActionLabel,
+      requireTaskCompletion: form.requireTaskCompletion !== false,
+      actionSteps,
       rewardUsd: Math.max(0, Number(form.rewardUsd) || 0),
       rewardSpins: Math.max(0, Math.round(Number(form.rewardSpins) ?? 15)),
       rewardFreeSpins: Math.max(0, Math.round(Number(form.rewardSpins) ?? 15)),
@@ -186,6 +199,15 @@ export const AdminAppsManager: React.FC = () => {
       fileSizeBytes: Number(app.fileSizeBytes || 0),
       shortGuideText: app.shortGuideText || app.guideText || '',
       requiredActionsText: app.requiredActionsText || app.requiredActionLabel || app.requireLoginOrAction || '',
+      requireTaskCompletion: app.requireTaskCompletion !== false,
+      actionStepsText:
+        Array.isArray(app.actionSteps) && app.actionSteps.length > 0
+          ? app.actionSteps.join('\n')
+          : [
+              'Verify member email with 6-digit OTP code',
+              'Download & install official package',
+              'Open app, sign in & verify installation',
+            ].join('\n'),
       rewardUsd: Number(app.rewardUsd || 0),
       rewardSpins: Number(app.rewardSpins ?? app.rewardFreeSpins ?? 15),
       isActive: Boolean(app.isActive),
@@ -520,6 +542,14 @@ export const AdminAppsManager: React.FC = () => {
                 />
                 <span>Eligible for OS Auto-Popup</span>
               </label>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.requireTaskCompletion}
+                  onChange={(e) => setForm((f) => ({ ...f, requireTaskCompletion: e.target.checked }))}
+                />
+                <span>Require Task Completion Before Claim</span>
+              </label>
             </div>
           </div>
         </div>
@@ -528,7 +558,7 @@ export const AdminAppsManager: React.FC = () => {
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-zinc-300">Short User Guide Text</label>
             <textarea
-              rows={2}
+              rows={3}
               value={form.shortGuideText}
               onChange={(e) => setForm((f) => ({ ...f, shortGuideText: e.target.value }))}
               placeholder="Explain what this app does and quick installation notes..."
@@ -536,11 +566,13 @@ export const AdminAppsManager: React.FC = () => {
             />
           </div>
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-zinc-300">Required Actions for 15 Free Spins &amp; Reward</label>
+            <label className="text-xs font-semibold text-zinc-300">
+              Required Checklist Steps (one step per line, 3–5 steps)
+            </label>
             <textarea
-              rows={2}
-              value={form.requiredActionsText}
-              onChange={(e) => setForm((f) => ({ ...f, requiredActionsText: e.target.value }))}
+              rows={3}
+              value={form.actionStepsText}
+              onChange={(e) => setForm((f) => ({ ...f, actionStepsText: e.target.value }))}
               className="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
             />
           </div>
@@ -619,14 +651,20 @@ export const AdminAppsManager: React.FC = () => {
 
               <p className="text-xs text-zinc-400 leading-relaxed">{app.shortGuideText || app.guideText}</p>
 
-              <div className="grid grid-cols-4 gap-2 text-center text-[11px] bg-zinc-900/70 p-2.5 rounded-xl border border-zinc-800/80">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-[11px] bg-zinc-900/70 p-2.5 rounded-xl border border-zinc-800/80 tabular-nums">
                 <div>
                   <span className="text-zinc-500 block text-[10px]">Downloads</span>
                   <span className="font-mono font-bold text-white">{app.downloadsCount ?? app.downloadCount ?? 0}</span>
                 </div>
                 <div>
-                  <span className="text-zinc-500 block text-[10px]">Completed</span>
-                  <span className="font-mono font-bold text-sky-400">{app.completionsCount || 0}</span>
+                  <span className="text-zinc-500 block text-[10px]">Tasks Started</span>
+                  <span className="font-mono font-bold text-amber-300">{app.tasksStartedCount ?? 0}</span>
+                </div>
+                <div>
+                  <span className="text-zinc-500 block text-[10px]">Verified / Claimed</span>
+                  <span className="font-mono font-bold text-sky-400">
+                    {app.tasksVerifiedCount ?? app.completionsCount ?? 0} / {app.completionsCount || 0}
+                  </span>
                 </div>
                 <div>
                   <span className="text-zinc-500 block text-[10px]">Reward</span>
@@ -635,9 +673,9 @@ export const AdminAppsManager: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-zinc-500 block text-[10px]">Status</span>
+                  <span className="text-zinc-500 block text-[10px]">Task Gate</span>
                   <span className={`font-bold ${app.isActive ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                    {app.isActive ? 'Live' : 'Hidden'}
+                    {app.isActive ? (app.requireTaskCompletion !== false ? 'Task-Gated' : 'Live') : 'Hidden'}
                   </span>
                 </div>
               </div>

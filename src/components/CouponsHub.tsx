@@ -34,7 +34,8 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
   onNavigateToServices,
   onOpenCart,
 }) => {
-  const { coupons, claimCoupon, applyCoupon, activeCoupon, currentUser, showToast } = useApp();
+  const { coupons, claimCoupon, applyCoupon, activeCoupon, currentUser, showToast, promoPopupConfig } = useApp();
+  const freeSpinsTaskGateOn = promoPopupConfig.requireTaskCompletionForFreeSpins !== false;
 
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -90,7 +91,7 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
       return;
     }
     const res = applyCoupon(coupon.code, coupon.validFor === 'all' ? undefined : (coupon.validFor as any));
-    if (res.success) {
+    if (res.success && !res.asyncPending) {
       if (coupon.validFor === 'spins' && onNavigateToPromotions) {
         onNavigateToPromotions();
       } else if (coupon.validFor === 'products' && onOpenCart) {
@@ -182,6 +183,29 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
             />
           </div>
         </div>
+
+        {/* Free Spin Task-Gate Notice */}
+        {freeSpinsTaskGateOn && (activeCategory === 'all' || activeCategory === 'spins') && (
+          <div className="p-4 rounded-2xl bg-zinc-900/80 border border-amber-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <ShieldCheck className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-zinc-300 leading-relaxed">
+                <strong className="text-white block">Free-Spin Coupon Prerequisite</strong>
+                Free-spin vouchers unlock after verifying your email OTP and completing at least one Promo Quest, App Download task, Daily Streak check-in, or EV Briefing engagement reward.
+              </div>
+            </div>
+            {onNavigateToPromotions && (
+              <button
+                type="button"
+                onClick={onNavigateToPromotions}
+                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5 shrink-0 cursor-pointer transition self-start sm:self-auto"
+              >
+                <span>Open Promo Quests</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Coupons Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -286,7 +310,11 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
                   ) : coupon.discountType === 'free_spins' ? (
                     <>
                       <Gift className="w-4 h-4" />
-                      <span>Claim 5 Free Spins</span>
+                      <span>
+                        {freeSpinsTaskGateOn
+                          ? `Complete Task & Claim ${coupon.discountValue} Spins`
+                          : `Claim ${coupon.discountValue} Free Spins`}
+                      </span>
                     </>
                   ) : (
                     <>
