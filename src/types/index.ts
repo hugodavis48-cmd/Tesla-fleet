@@ -993,6 +993,7 @@ export interface FeatureToggles {
   enableWrapsPage?: boolean;
   enableRentalsPage?: boolean;
   enablePromotionsPage?: boolean;
+  enableQuestsPage?: boolean;
   enableCouponsPage?: boolean;
   enableShopPage?: boolean;
   enableReferralsPage?: boolean;

@@ -2545,27 +2545,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       'menu-certificates',
       'menu-social',
     ]);
-    let next = menus.map((m) => {
-      if (m.id === 'menu-shop' && (m.label === 'Store' || m.label === 'Shop')) {
-        return { ...m, label: 'Marketplace', order: m.order || 2, iconName: m.iconName || 'ShoppingBag' };
-      }
-      if (m.id === 'menu-certificates') {
-        return { ...m, label: 'Apex Certified Fleet Warranty', location: 'dropdown' as const };
-      }
-      if (CONTACT_GROUP_IDS.has(m.id)) {
-        return { ...m, location: 'dropdown' as const };
-      }
-      return m;
-    });
+    let next = menus
+      // Remove legacy duplicate dropdown banner entry when navbar banner link exists
+      .filter((m) => m.id !== 'menu-drop-banners')
+      .map((m) => {
+        if (m.id === 'menu-shop' && (m.label === 'Store' || m.label === 'Shop')) {
+          return { ...m, label: 'Marketplace', order: m.order || 2, iconName: m.iconName || 'Store' };
+        }
+        if (m.id === 'menu-certificates') {
+          return { ...m, label: 'Operating Licenses & Certificates', location: 'dropdown' as const };
+        }
+        if (m.id === 'menu-f-certificates') {
+          return { ...m, label: 'Operating Licenses & Certificates', location: 'footer_legal' as const };
+        }
+        if (CONTACT_GROUP_IDS.has(m.id)) {
+          return { ...m, location: 'dropdown' as const };
+        }
+        return m;
+      });
 
     const requiredIds = [
       'menu-shop',
+      'menu-quests',
+      'menu-banners',
       'menu-blog',
       'menu-contact',
       'menu-about',
       'menu-partners',
       'menu-certificates',
       'menu-social',
+      'menu-f-quests',
       'menu-f-about',
       'menu-f-blog',
     ];
@@ -2575,11 +2584,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (def) next = [...next, def];
       }
     }
-    return next;
+
+    // Deduplicate strictly by id, and prevent duplicate targetTab entries inside navbar/dropdown/footer_legal
+    const seenIds = new Set<string>();
+    const seenHeaderTabs = new Set<string>();
+    const seenLegalTabs = new Set<string>();
+    return next.filter((m) => {
+      if (seenIds.has(m.id)) return false;
+      seenIds.add(m.id);
+      if (m.location === 'navbar' || m.location === 'dropdown') {
+        if (seenHeaderTabs.has(m.targetTab)) return false;
+        seenHeaderTabs.add(m.targetTab);
+      } else if (m.location === 'footer_legal') {
+        if (seenLegalTabs.has(m.targetTab)) return false;
+        seenLegalTabs.add(m.targetTab);
+      }
+      return true;
+    });
   };
 
   const mergeDefaultSitemap = (entries: SitemapEntry[]): SitemapEntry[] => {
     let next = [...entries];
+    if (!next.some((e) => e.path === 'quests')) {
+      const questsEntry = INITIAL_SITEMAP_ENTRIES.find((e) => e.path === 'quests');
+      if (questsEntry) next = [...next, questsEntry];
+    }
     if (!next.some((e) => e.path === 'about')) {
       const aboutEntry = INITIAL_SITEMAP_ENTRIES.find((e) => e.path === 'about');
       if (aboutEntry) next = [...next, aboutEntry];

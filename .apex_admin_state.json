@@ -69,6 +69,13 @@
         "metaDescription": "Spin to win a Tesla Model 3, Cybertruck Cyberbeast, crypto rewards, or scratch verified foils up to $8,000 USD max payout.",
         "keywords": "Spin and Win Tesla, Tesla Scratch Cards, Win Cybertruck, Provably Fair EV Promotions"
       },
+      "quests": {
+        "pageKey": "quests",
+        "pageLabel": "Quest Center & Free Spin Tasks",
+        "metaTitle": "Quest Center — Complete Tasks to Unlock Free Spins & Bonuses | Apex Tesla Hub",
+        "metaDescription": "Complete server-verified onboarding, companion app, daily streak, and EV article engagement tasks to unlock free bonus spins and cash jackpots.",
+        "keywords": "Apex Quest Center, Unlock Free Spins, Tesla Promo Tasks, Daily Streak Spins"
+      },
       "shop": {
         "pageKey": "shop",
         "pageLabel": "Hardware & Parts Store",
@@ -175,7 +182,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-11T16:33:49.235Z",
+  "updatedAt": "2026-12-11T16:53:48.917Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -264,6 +271,17 @@
       "changeFreq": "daily",
       "isActive": true,
       "lastMod": "2026-11-12"
+    },
+    {
+      "id": "sm-quests",
+      "path": "quests",
+      "title": "Quest Center & Free Spin Tasks",
+      "description": "Server-verified onboarding, companion app, streak, and engagement tasks to unlock bonus spins.",
+      "category": "Promotions",
+      "priority": 0.85,
+      "changeFreq": "daily",
+      "isActive": true,
+      "lastMod": "2026-12-11"
     },
     {
       "id": "sm-banners",
@@ -501,6 +519,7 @@
     "enableWrapsPage": true,
     "enableRentalsPage": true,
     "enablePromotionsPage": true,
+    "enableQuestsPage": true,
     "enableCouponsPage": true,
     "enableShopPage": true,
     "enableReferralsPage": true,
@@ -516,7 +535,7 @@
     "enableLiveTickerBar": true,
     "enableShowcaseDeck": true,
     "enableHomePromotionsSection": true,
-    "enableHomeFaqSection": true,
+    "enableHomeFaqSection": false,
     "enableNewsletterSignup": true,
     "enableAiChatbot": true,
     "enableCryptoDeposits": true,
@@ -575,14 +594,14 @@
       "isSystem": true
     },
     {
-      "id": "menu-stocks",
-      "label": "TSLA Stocks",
-      "targetTab": "stocks",
+      "id": "menu-shop",
+      "label": "Marketplace",
+      "targetTab": "shop",
       "location": "navbar",
       "order": 2,
       "highlight": true,
       "isVisible": true,
-      "iconName": "Activity",
+      "iconName": "Store",
       "isSystem": true
     },
     {
@@ -598,23 +617,11 @@
       "isSystem": true
     },
     {
-      "id": "menu-coupons",
-      "label": "Coupons",
-      "targetTab": "coupons",
-      "location": "navbar",
-      "order": 4,
-      "highlight": true,
-      "badge": "HOT",
-      "isVisible": true,
-      "iconName": "Tag",
-      "isSystem": true
-    },
-    {
       "id": "menu-services",
       "label": "Service",
       "targetTab": "services",
       "location": "navbar",
-      "order": 5,
+      "order": 4,
       "isVisible": true,
       "iconName": "Wrench",
       "isSystem": true
@@ -624,7 +631,7 @@
       "label": "Wraps",
       "targetTab": "wraps",
       "location": "navbar",
-      "order": 6,
+      "order": 5,
       "isVisible": true,
       "iconName": "Palette",
       "isSystem": true
@@ -634,9 +641,20 @@
       "label": "Rentals",
       "targetTab": "rentals",
       "location": "navbar",
-      "order": 7,
+      "order": 6,
       "isVisible": true,
       "iconName": "Car",
+      "isSystem": true
+    },
+    {
+      "id": "menu-stocks",
+      "label": "TSLA Stocks",
+      "targetTab": "stocks",
+      "location": "navbar",
+      "order": 7,
+      "highlight": true,
+      "isVisible": true,
+      "iconName": "Activity",
       "isSystem": true
     },
     {
@@ -650,13 +668,36 @@
       "isSystem": true
     },
     {
+      "id": "menu-quests",
+      "label": "Quest Center",
+      "targetTab": "quests",
+      "location": "navbar",
+      "order": 9,
+      "badge": "FREE SPINS",
+      "isVisible": true,
+      "iconName": "ListChecks",
+      "isSystem": true
+    },
+    {
       "id": "menu-promotions",
       "label": "Spin & Win",
       "targetTab": "promotions",
       "location": "navbar",
-      "order": 9,
+      "order": 10,
       "isVisible": true,
       "iconName": "Gift",
+      "isSystem": true
+    },
+    {
+      "id": "menu-coupons",
+      "label": "Coupons",
+      "targetTab": "coupons",
+      "location": "navbar",
+      "order": 11,
+      "highlight": true,
+      "badge": "HOT",
+      "isVisible": true,
+      "iconName": "Tag",
       "isSystem": true
     },
     {
@@ -664,39 +705,33 @@
       "label": "Referrals",
       "targetTab": "referrals",
       "location": "navbar",
-      "order": 10,
-      "badge": "+$100",
+      "order": 12,
+      "badge": "$25-$200",
       "isVisible": true,
       "iconName": "Users",
       "isSystem": true
     },
     {
-      "id": "menu-social",
-      "label": "Social",
-      "targetTab": "social",
-      "location": "dropdown",
-      "order": 11,
+      "id": "menu-banners",
+      "label": "Promo Banners",
+      "targetTab": "banners",
+      "location": "navbar",
+      "order": 13,
+      "badge": "AD KIT",
       "isVisible": true,
-      "iconName": "Share2",
+      "iconName": "Megaphone",
       "isSystem": true
     },
     {
-      "id": "menu-shop",
-      "label": "Marketplace",
-      "targetTab": "shop",
+      "id": "menu-blog",
+      "label": "News & Blog",
+      "targetTab": "blog",
       "location": "navbar",
-      "order": 12,
+      "order": 14,
+      "highlight": true,
+      "badge": "EARN ¢",
       "isVisible": true,
-      "isSystem": true,
-      "iconName": "ShoppingBag"
-    },
-    {
-      "id": "menu-about",
-      "label": "About",
-      "targetTab": "about",
-      "location": "dropdown",
-      "order": 13,
-      "isVisible": true,
+      "iconName": "Newspaper",
       "isSystem": true
     },
     {
@@ -704,7 +739,7 @@
       "label": "FAQ",
       "targetTab": "faq",
       "location": "navbar",
-      "order": 14,
+      "order": 15,
       "isVisible": true,
       "isSystem": true
     },
@@ -713,19 +748,47 @@
       "label": "Contact",
       "targetTab": "contact",
       "location": "navbar",
-      "order": 15,
+      "order": 16,
       "isVisible": true,
       "isSystem": true
     },
     {
-      "id": "menu-drop-banners",
-      "label": "Promo Marketing Banners",
-      "targetTab": "banners",
+      "id": "menu-about",
+      "label": "About Us",
+      "targetTab": "about",
       "location": "dropdown",
       "order": 1,
-      "badge": "AD KIT",
       "isVisible": true,
-      "iconName": "Megaphone",
+      "isSystem": true
+    },
+    {
+      "id": "menu-partners",
+      "label": "Partners",
+      "targetTab": "partners",
+      "location": "dropdown",
+      "order": 2,
+      "badge": "PRO",
+      "isVisible": true,
+      "iconName": "Handshake",
+      "isSystem": true
+    },
+    {
+      "id": "menu-certificates",
+      "label": "Operating Licenses & Certificates",
+      "targetTab": "certificates",
+      "location": "dropdown",
+      "order": 3,
+      "isVisible": true,
+      "isSystem": true
+    },
+    {
+      "id": "menu-social",
+      "label": "Social Channels",
+      "targetTab": "social",
+      "location": "dropdown",
+      "order": 4,
+      "isVisible": true,
+      "iconName": "Share2",
       "isSystem": true
     },
     {
@@ -762,7 +825,7 @@
     },
     {
       "id": "menu-f-yoke",
-      "label": "Yoke Steering Retrofits",
+      "label": "Marketplace & Storefront",
       "targetTab": "shop",
       "location": "footer_services",
       "order": 5,
@@ -809,12 +872,32 @@
       "isVisible": true
     },
     {
+      "id": "menu-f-quests",
+      "label": "Quest Center & Free Spins",
+      "targetTab": "quests",
+      "location": "footer_legal",
+      "order": 1,
+      "badge": "QUESTS",
+      "highlight": true,
+      "isVisible": true
+    },
+    {
       "id": "menu-f-coupons",
       "label": "Coupons & Deals",
       "targetTab": "coupons",
       "location": "footer_legal",
-      "order": 1,
+      "order": 2,
       "badge": "HOT",
+      "highlight": true,
+      "isVisible": true
+    },
+    {
+      "id": "menu-f-blog",
+      "label": "EV Engineering Blog & News",
+      "targetTab": "blog",
+      "location": "footer_legal",
+      "order": 3,
+      "badge": "EARN ¢",
       "highlight": true,
       "isVisible": true
     },
@@ -823,7 +906,7 @@
       "label": "Track Delivery & Orders",
       "targetTab": "tracking",
       "location": "footer_legal",
-      "order": 2,
+      "order": 4,
       "isVisible": true
     },
     {
@@ -831,15 +914,15 @@
       "label": "Spin & Win Wheel (Live)",
       "targetTab": "promotions",
       "location": "footer_legal",
-      "order": 3,
+      "order": 5,
       "isVisible": true
     },
     {
       "id": "menu-f-refer",
-      "label": "Invite & Earn ($100)",
+      "label": "Invite & Earn ($25–$200)",
       "targetTab": "referrals",
       "location": "footer_legal",
-      "order": 4,
+      "order": 6,
       "isVisible": true
     },
     {
@@ -847,7 +930,7 @@
       "label": "Promo Marketing Banners",
       "targetTab": "banners",
       "location": "footer_legal",
-      "order": 5,
+      "order": 7,
       "isVisible": true
     },
     {
@@ -855,7 +938,7 @@
       "label": "Social Channels & Share",
       "targetTab": "social",
       "location": "footer_legal",
-      "order": 6,
+      "order": 8,
       "isVisible": true
     },
     {
@@ -863,32 +946,7 @@
       "label": "Platform FAQ",
       "targetTab": "faq",
       "location": "footer_legal",
-      "order": 7,
-      "isVisible": true
-    },
-    {
-      "id": "menu-f-certificates",
-      "label": "Business & License Certificates",
-      "targetTab": "certificates",
-      "location": "footer_legal",
-      "order": 8,
-      "isVisible": true
-    },
-    {
-      "id": "menu-f-sitemap",
-      "label": "Site Map",
-      "targetTab": "sitemap",
-      "location": "footer_legal",
       "order": 9,
-      "isVisible": true
-    },
-    {
-      "id": "menu-f-rss",
-      "label": "RSS Feeds & Live XML",
-      "targetTab": "rss",
-      "location": "footer_legal",
-      "order": 10,
-      "badge": "XML",
       "isVisible": true
     },
     {
@@ -896,50 +954,33 @@
       "label": "About Apex Tesla Hub",
       "targetTab": "about",
       "location": "footer_legal",
-      "order": 8,
+      "order": 10,
       "isVisible": true
     },
     {
-      "id": "menu-blog",
-      "label": "News & Blog",
-      "targetTab": "blog",
-      "location": "navbar",
-      "order": 12,
-      "highlight": true,
-      "badge": "EARN ¢",
-      "isVisible": true,
-      "iconName": "Newspaper",
-      "isSystem": true
-    },
-    {
-      "id": "menu-f-blog",
-      "label": "EV Engineering Blog & News",
-      "targetTab": "blog",
-      "location": "footer_legal",
-      "order": 2,
-      "badge": "EARN ¢",
-      "highlight": true,
-      "isVisible": true
-    },
-    {
-      "id": "menu-partners",
-      "label": "Partners",
-      "targetTab": "partners",
-      "location": "dropdown",
-      "order": 2,
-      "badge": "PRO",
-      "isVisible": true,
-      "iconName": "Handshake",
-      "isSystem": true
-    },
-    {
-      "id": "menu-certificates",
-      "label": "Apex Certified Fleet Warranty",
+      "id": "menu-f-certificates",
+      "label": "Operating Licenses & Certificates",
       "targetTab": "certificates",
-      "location": "dropdown",
-      "order": 3,
-      "isVisible": true,
-      "isSystem": true
+      "location": "footer_legal",
+      "order": 11,
+      "isVisible": true
+    },
+    {
+      "id": "menu-f-sitemap",
+      "label": "Site Map",
+      "targetTab": "sitemap",
+      "location": "footer_legal",
+      "order": 12,
+      "isVisible": true
+    },
+    {
+      "id": "menu-f-rss",
+      "label": "RSS Feeds & Live XML",
+      "targetTab": "rss",
+      "location": "footer_legal",
+      "order": 13,
+      "badge": "XML",
+      "isVisible": true
     }
   ],
   "site_pages": [
@@ -4466,8 +4507,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-11T16:33:49.234Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-11T16:53:18.908Z",
+      "runsCount": 192,
       "lastSummary": "Accrued $0.00 ROI; 0 matured."
     },
     {
@@ -4476,8 +4517,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-11T16:33:19.234Z",
-      "runsCount": 66,
+      "lastRunAt": "2026-12-11T16:49:18.910Z",
+      "runsCount": 67,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4486,9 +4527,9 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-11T16:28:56.816Z",
-      "runsCount": 148,
-      "lastSummary": "Audited 7 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
+      "lastRunAt": "2026-12-11T16:49:18.917Z",
+      "runsCount": 149,
+      "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
       "id": "won_prize_logistics",
@@ -4496,8 +4537,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-11T16:28:26.827Z",
-      "runsCount": 63,
+      "lastRunAt": "2026-12-11T16:49:18.924Z",
+      "runsCount": 64,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4506,9 +4547,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-11T16:28:56.825Z",
-      "runsCount": 171,
-      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($329.98)."
+      "lastRunAt": "2026-12-11T16:49:18.930Z",
+      "runsCount": 172,
+      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($330.92)."
     },
     {
       "id": "email_broadcast_cron",
@@ -4516,8 +4557,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-11T16:33:19.244Z",
-      "runsCount": 58,
+      "lastRunAt": "2026-12-11T16:53:48.908Z",
+      "runsCount": 63,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4526,8 +4567,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-11T16:33:19.256Z",
-      "runsCount": 8,
+      "lastRunAt": "2026-12-11T16:49:18.942Z",
+      "runsCount": 9,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4536,9 +4577,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-11T15:44:28.932Z",
-      "runsCount": 4,
-      "lastSummary": "Fetched 3 InsideEVs Tesla article(s) → saved as drafts for Admin Review (3 Gemini SEO-rewritten, 0 AI artwork generated)."
+      "lastRunAt": "2026-12-11T16:49:18.943Z",
+      "runsCount": 5,
+      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -4546,8 +4587,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-11T16:28:56.845Z",
-      "runsCount": 15,
+      "lastRunAt": "2026-12-11T16:49:18.955Z",
+      "runsCount": 16,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4556,8 +4597,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-11T16:17:56.906Z",
-      "runsCount": 5,
+      "lastRunAt": "2026-12-11T16:49:18.961Z",
+      "runsCount": 6,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 44 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -11257,11 +11298,22 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-11T15:48:09.741Z",
-    "lastSyncStatus": "Fetched 3 InsideEVs Tesla article(s) → saved as drafts for Admin Review (3 Gemini SEO-rewritten, 0 AI artwork generated).",
+    "lastSyncAt": "2026-12-11T16:49:19.478Z",
+    "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
     "totalSyncedCount": 45
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxj80tbq",
+      "timestamp": "2026-12-11T16:49:19.478Z",
+      "status": "success",
+      "fetchedCount": 25,
+      "importedCount": 0,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "message": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
+      "importedTitles": []
+    },
     {
       "id": "ablog-mxj5u5ql",
       "timestamp": "2026-12-11T15:48:09.741Z",
@@ -12206,6 +12258,41 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1797008028909-rb1q",
+      "timestamp": "2026-12-11T16:53:48.909Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797007968907-31kq",
+      "timestamp": "2026-12-11T16:52:48.907Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797007908905-cn00",
+      "timestamp": "2026-12-11T16:51:48.905Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797007848904-64gz",
+      "timestamp": "2026-12-11T16:50:48.904Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797007758936-boru",
+      "timestamp": "2026-12-11T16:49:18.936Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1797006799244-p39m",
       "timestamp": "2026-12-11T16:33:19.244Z",
@@ -16436,7 +16523,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-11T16:17:56.907Z",
+    "lastVerifiedAt": "2026-12-11T16:49:18.961Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {

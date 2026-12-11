@@ -21,6 +21,7 @@ const POPUP_PAGE_TARGETS = [
   { id: 'stocks', label: 'TSLA Stocks' },
   { id: 'investment', label: 'Fleet Staking' },
   { id: 'promotions', label: 'Promotions & Spins' },
+  { id: 'quests', label: 'Quest Center' },
   { id: 'blog', label: 'Blogs & News' },
   { id: 'coupons', label: 'Coupons' },
   { id: 'referrals', label: 'Referrals' },

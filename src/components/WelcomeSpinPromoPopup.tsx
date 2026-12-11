@@ -147,8 +147,10 @@ export const WelcomeSpinPromoPopup: React.FC<WelcomeSpinPromoPopupProps> = ({
     handleDismiss();
     if (!currentUser && promoPopupConfig.requireSignupToSpin !== false) {
       onOpenRegister();
-    } else {
+    } else if (currentUser && availableSpins > 0) {
       onNavigate('promotions');
+    } else {
+      onNavigate(taskGated && !welcomeClaimed ? 'quests' : 'promotions');
     }
   };
 

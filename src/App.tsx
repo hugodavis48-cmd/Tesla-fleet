@@ -17,6 +17,7 @@ import { CustomStudio } from './components/CustomStudio';
 import { RentalFleet } from './components/RentalFleet';
 import { InvestmentHub } from './components/InvestmentHub';
 import { PromotionsHub } from './components/PromotionsHub';
+import { QuestCenterPage } from './components/QuestCenterPage';
 import { ProductShop } from './components/ProductShop';
 import { Dashboard } from './components/Dashboard';
 import { AdminDashboard } from './components/AdminDashboard';
@@ -63,6 +64,7 @@ const KNOWN_ROUTE_TABS = new Set([
   'investment',
   'partners',
   'promotions',
+  'quests',
   'coupons',
   'tracking',
   'referrals',
@@ -274,6 +276,7 @@ const MainAppContent: React.FC = () => {
     'investment',
     'partners',
     'promotions',
+    'quests',
     'coupons',
     'tracking',
     'referrals',
@@ -451,9 +454,6 @@ const MainAppContent: React.FC = () => {
               featureToggles.enablePromotionsPage !== false && (
                 <PromotionsHub onOpenDeposit={openDepositModalGated} />
               )}
-
-            {/* FAQ Section */}
-            {featureToggles.enableHomeFaqSection !== false && <FaqSection />}
           </div>
         )}
 
@@ -526,6 +526,19 @@ const MainAppContent: React.FC = () => {
             <AdSlotBanner placement="promotions" currentTab="promotions" className="pt-4" />
             <PromotionsHub onOpenDeposit={openDepositModalGated} />
           </>
+        )}
+
+        {activeTab === 'quests' && (
+          <QuestCenterPage
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAuth={() => {
+              setAuthModalInitialMode('register');
+              setIsAuthModalOpen(true);
+            }}
+          />
         )}
 
         {activeTab === 'coupons' && (

@@ -2220,6 +2220,7 @@ export const DEFAULT_FEATURE_TOGGLES: FeatureToggles = {
   enableWrapsPage: true,
   enableRentalsPage: true,
   enablePromotionsPage: true,
+  enableQuestsPage: true,
   enableCouponsPage: true,
   enableShopPage: true,
   enableReferralsPage: true,
@@ -2237,7 +2238,7 @@ export const DEFAULT_FEATURE_TOGGLES: FeatureToggles = {
   enableLiveTickerBar: true,
   enableShowcaseDeck: true,
   enableHomePromotionsSection: true,
-  enableHomeFaqSection: true,
+  enableHomeFaqSection: false,
   enableNewsletterSignup: true,
   enableAiChatbot: true,
   enableCryptoDeposits: true,
@@ -2857,27 +2858,28 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 };
 
 export const INITIAL_NAVIGATION_MENUS: NavigationMenuItem[] = [
-  // Primary Desktop Navbar (Marketplace & Contact serve as rich dropdown triggers)
+  // Primary Desktop Navbar (grouped cleanly in Header dropdowns; zero duplicates)
   { id: 'menu-home', label: 'Home', targetTab: 'home', location: 'navbar', order: 1, isVisible: true, isSystem: true },
-  { id: 'menu-shop', label: 'Marketplace', targetTab: 'shop', location: 'navbar', order: 2, highlight: true, isVisible: true, iconName: 'ShoppingBag', isSystem: true },
-  { id: 'menu-stocks', label: 'TSLA Stocks', targetTab: 'stocks', location: 'navbar', order: 3, highlight: true, isVisible: true, iconName: 'Activity', isSystem: true },
-  { id: 'menu-vehicles', label: 'Buy Tesla', targetTab: 'vehicles', location: 'navbar', order: 4, highlight: true, badge: 'HOT', isVisible: true, iconName: 'Car', isSystem: true },
-  { id: 'menu-services', label: 'Service', targetTab: 'services', location: 'navbar', order: 5, isVisible: true, iconName: 'Wrench', isSystem: true },
-  { id: 'menu-wraps', label: 'Wraps', targetTab: 'wraps', location: 'navbar', order: 6, isVisible: true, iconName: 'Palette', isSystem: true },
-  { id: 'menu-rentals', label: 'Rentals', targetTab: 'rentals', location: 'navbar', order: 7, isVisible: true, iconName: 'Car', isSystem: true },
+  { id: 'menu-shop', label: 'Marketplace', targetTab: 'shop', location: 'navbar', order: 2, highlight: true, isVisible: true, iconName: 'Store', isSystem: true },
+  { id: 'menu-vehicles', label: 'Buy Tesla', targetTab: 'vehicles', location: 'navbar', order: 3, highlight: true, badge: 'HOT', isVisible: true, iconName: 'Car', isSystem: true },
+  { id: 'menu-services', label: 'Service', targetTab: 'services', location: 'navbar', order: 4, isVisible: true, iconName: 'Wrench', isSystem: true },
+  { id: 'menu-wraps', label: 'Wraps', targetTab: 'wraps', location: 'navbar', order: 5, isVisible: true, iconName: 'Palette', isSystem: true },
+  { id: 'menu-rentals', label: 'Rentals', targetTab: 'rentals', location: 'navbar', order: 6, isVisible: true, iconName: 'Car', isSystem: true },
+  { id: 'menu-stocks', label: 'TSLA Stocks', targetTab: 'stocks', location: 'navbar', order: 7, highlight: true, isVisible: true, iconName: 'Activity', isSystem: true },
   { id: 'menu-investment', label: 'Fleet Yield', targetTab: 'investment', location: 'navbar', order: 8, isVisible: true, iconName: 'TrendingUp', isSystem: true },
-  { id: 'menu-promotions', label: 'Spin & Win', targetTab: 'promotions', location: 'navbar', order: 9, isVisible: true, iconName: 'Gift', isSystem: true },
-  { id: 'menu-coupons', label: 'Coupons', targetTab: 'coupons', location: 'navbar', order: 10, highlight: true, badge: 'HOT', isVisible: true, iconName: 'Tag', isSystem: true },
-  { id: 'menu-referrals', label: 'Referrals', targetTab: 'referrals', location: 'navbar', order: 11, badge: '$25-$200', isVisible: true, iconName: 'Users', isSystem: true },
-  { id: 'menu-blog', label: 'News & Blog', targetTab: 'blog', location: 'navbar', order: 12, highlight: true, badge: 'EARN ¢', isVisible: true, iconName: 'Newspaper', isSystem: true },
-  { id: 'menu-faq', label: 'FAQ', targetTab: 'faq', location: 'navbar', order: 13, isVisible: true, isSystem: true },
-  { id: 'menu-banners', label: 'Promo Banners', targetTab: 'banners', location: 'navbar', order: 14, badge: 'AD KIT', isVisible: true, iconName: 'Megaphone', isSystem: true },
-  { id: 'menu-contact', label: 'Contact', targetTab: 'contact', location: 'navbar', order: 15, isVisible: true, isSystem: true },
+  { id: 'menu-quests', label: 'Quest Center', targetTab: 'quests', location: 'navbar', order: 9, badge: 'FREE SPINS', isVisible: true, iconName: 'ListChecks', isSystem: true },
+  { id: 'menu-promotions', label: 'Spin & Win', targetTab: 'promotions', location: 'navbar', order: 10, isVisible: true, iconName: 'Gift', isSystem: true },
+  { id: 'menu-coupons', label: 'Coupons', targetTab: 'coupons', location: 'navbar', order: 11, highlight: true, badge: 'HOT', isVisible: true, iconName: 'Tag', isSystem: true },
+  { id: 'menu-referrals', label: 'Referrals', targetTab: 'referrals', location: 'navbar', order: 12, badge: '$25-$200', isVisible: true, iconName: 'Users', isSystem: true },
+  { id: 'menu-banners', label: 'Promo Banners', targetTab: 'banners', location: 'navbar', order: 13, badge: 'AD KIT', isVisible: true, iconName: 'Megaphone', isSystem: true },
+  { id: 'menu-blog', label: 'News & Blog', targetTab: 'blog', location: 'navbar', order: 14, highlight: true, badge: 'EARN ¢', isVisible: true, iconName: 'Newspaper', isSystem: true },
+  { id: 'menu-faq', label: 'FAQ', targetTab: 'faq', location: 'navbar', order: 15, isVisible: true, isSystem: true },
+  { id: 'menu-contact', label: 'Contact', targetTab: 'contact', location: 'navbar', order: 16, isVisible: true, isSystem: true },
 
-  // Grouped Contact Dropdown Items (accessible under 'Contact' dropdown on header)
+  // Grouped Contact & Company Dropdown Items (accessible under 'Contact' dropdown on header)
   { id: 'menu-about', label: 'About Us', targetTab: 'about', location: 'dropdown', order: 1, isVisible: true, isSystem: true },
   { id: 'menu-partners', label: 'Partners', targetTab: 'partners', location: 'dropdown', order: 2, badge: 'PRO', isVisible: true, iconName: 'Handshake', isSystem: true },
-  { id: 'menu-certificates', label: 'Apex Certified Fleet Warranty', targetTab: 'certificates', location: 'dropdown', order: 3, isVisible: true, isSystem: true },
+  { id: 'menu-certificates', label: 'Operating Licenses & Certificates', targetTab: 'certificates', location: 'dropdown', order: 3, isVisible: true, isSystem: true },
   { id: 'menu-social', label: 'Social Channels', targetTab: 'social', location: 'dropdown', order: 4, isVisible: true, iconName: 'Share2', isSystem: true },
 
   // Footer Services Column
@@ -2895,18 +2897,19 @@ export const INITIAL_NAVIGATION_MENUS: NavigationMenuItem[] = [
   { id: 'menu-f-stocks', label: 'TSLA Stocks & Fast ROI', targetTab: 'stocks', location: 'footer_fleet', order: 5, isVisible: true },
 
   // Footer Promotions & Trust Column
-  { id: 'menu-f-coupons', label: 'Coupons & Deals', targetTab: 'coupons', location: 'footer_legal', order: 1, badge: 'HOT', highlight: true, isVisible: true },
-  { id: 'menu-f-blog', label: 'EV Engineering Blog & News', targetTab: 'blog', location: 'footer_legal', order: 2, badge: 'EARN ¢', highlight: true, isVisible: true },
-  { id: 'menu-f-tracking', label: 'Track Delivery & Orders', targetTab: 'tracking', location: 'footer_legal', order: 3, isVisible: true },
-  { id: 'menu-f-spin', label: 'Spin & Win Wheel (Live)', targetTab: 'promotions', location: 'footer_legal', order: 4, isVisible: true },
-  { id: 'menu-f-refer', label: 'Invite & Earn ($25–$200)', targetTab: 'referrals', location: 'footer_legal', order: 5, isVisible: true },
-  { id: 'menu-f-banners', label: 'Promo Marketing Banners', targetTab: 'banners', location: 'footer_legal', order: 6, isVisible: true },
-  { id: 'menu-f-social', label: 'Social Channels & Share', targetTab: 'social', location: 'footer_legal', order: 7, isVisible: true },
-  { id: 'menu-f-faq', label: 'Platform FAQ', targetTab: 'faq', location: 'footer_legal', order: 8, isVisible: true },
-  { id: 'menu-f-about', label: 'About Apex Tesla Hub', targetTab: 'about', location: 'footer_legal', order: 9, isVisible: true },
-  { id: 'menu-f-certificates', label: 'Apex Certified Fleet Warranty', targetTab: 'certificates', location: 'footer_legal', order: 10, isVisible: true },
-  { id: 'menu-f-sitemap', label: 'Site Map', targetTab: 'sitemap', location: 'footer_legal', order: 11, isVisible: true },
-  { id: 'menu-f-rss', label: 'RSS Feeds & Live XML', targetTab: 'rss', location: 'footer_legal', order: 12, badge: 'XML', isVisible: true },
+  { id: 'menu-f-quests', label: 'Quest Center & Free Spins', targetTab: 'quests', location: 'footer_legal', order: 1, badge: 'QUESTS', highlight: true, isVisible: true },
+  { id: 'menu-f-coupons', label: 'Coupons & Deals', targetTab: 'coupons', location: 'footer_legal', order: 2, badge: 'HOT', highlight: true, isVisible: true },
+  { id: 'menu-f-blog', label: 'EV Engineering Blog & News', targetTab: 'blog', location: 'footer_legal', order: 3, badge: 'EARN ¢', highlight: true, isVisible: true },
+  { id: 'menu-f-tracking', label: 'Track Delivery & Orders', targetTab: 'tracking', location: 'footer_legal', order: 4, isVisible: true },
+  { id: 'menu-f-spin', label: 'Spin & Win Wheel (Live)', targetTab: 'promotions', location: 'footer_legal', order: 5, isVisible: true },
+  { id: 'menu-f-refer', label: 'Invite & Earn ($25–$200)', targetTab: 'referrals', location: 'footer_legal', order: 6, isVisible: true },
+  { id: 'menu-f-banners', label: 'Promo Marketing Banners', targetTab: 'banners', location: 'footer_legal', order: 7, isVisible: true },
+  { id: 'menu-f-social', label: 'Social Channels & Share', targetTab: 'social', location: 'footer_legal', order: 8, isVisible: true },
+  { id: 'menu-f-faq', label: 'Platform FAQ', targetTab: 'faq', location: 'footer_legal', order: 9, isVisible: true },
+  { id: 'menu-f-about', label: 'About Apex Tesla Hub', targetTab: 'about', location: 'footer_legal', order: 10, isVisible: true },
+  { id: 'menu-f-certificates', label: 'Operating Licenses & Certificates', targetTab: 'certificates', location: 'footer_legal', order: 11, isVisible: true },
+  { id: 'menu-f-sitemap', label: 'Site Map', targetTab: 'sitemap', location: 'footer_legal', order: 12, isVisible: true },
+  { id: 'menu-f-rss', label: 'RSS Feeds & Live XML', targetTab: 'rss', location: 'footer_legal', order: 13, badge: 'XML', isVisible: true },
 ];
 
 export const DEFAULT_SEO_CONFIG: SeoMetadataConfig = {
@@ -2980,6 +2983,13 @@ export const DEFAULT_SEO_CONFIG: SeoMetadataConfig = {
       metaTitle: 'Provably Fair Spin Wheel & $8,000 Scratch Cards | Apex Tesla Hub',
       metaDescription: 'Spin to win a Tesla Model 3, Cybertruck Cyberbeast, crypto rewards, or scratch verified foils up to $8,000 USD max payout.',
       keywords: 'Spin and Win Tesla, Tesla Scratch Cards, Win Cybertruck, Provably Fair EV Promotions',
+    },
+    quests: {
+      pageKey: 'quests',
+      pageLabel: 'Quest Center & Free Spin Tasks',
+      metaTitle: 'Quest Center — Complete Tasks to Unlock Free Spins & Bonuses | Apex Tesla Hub',
+      metaDescription: 'Complete server-verified onboarding, companion app, daily streak, and EV article engagement tasks to unlock free bonus spins and cash jackpots.',
+      keywords: 'Apex Quest Center, Unlock Free Spins, Tesla Promo Tasks, Daily Streak Spins',
     },
     shop: {
       pageKey: 'shop',
@@ -3097,6 +3107,7 @@ export const INITIAL_SITEMAP_ENTRIES: SitemapEntry[] = [
   { id: 'sm-wraps', path: 'wraps', title: 'Custom 3M Wrap Studio & Ceramic PPF', description: 'Clean-room vinyl color wraps, Stealth Black PPF, and forged aero styling studio.', category: 'Service', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { id: 'sm-rentals', path: 'rentals', title: 'Exotic Tesla Rental Fleet', description: 'Rent Cybertruck Cyberbeast, Model S Plaid, and Roadster Founders with unlimited Supercharging.', category: 'Showroom', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { id: 'sm-promotions', path: 'promotions', title: 'Spin & Win + $8,000 Scratch Cards', description: 'Provably fair Spin Wheel (Model 3 & Cybertruck prizes) and Max Scratch Cards.', category: 'Promotions', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
+  { id: 'sm-quests', path: 'quests', title: 'Quest Center & Free Spin Tasks', description: 'Server-verified onboarding, companion app, streak, and engagement tasks to unlock bonus spins.', category: 'Promotions', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-12-11' },
   { id: 'sm-banners', path: 'banners', title: '3D/HD Promotional Banners & Short Videos', description: 'Interactive multi-slide 3D/HD promo banners & AI/studio short video ambassador kit.', category: 'Promotions', priority: 0.8, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
   { id: 'sm-shop', path: 'shop', title: 'Tesla Hardware, Forged Rims & Aero Store', description: 'Shop Monoblock forged wheels, Carbon-Ceramic brakes, Yoke wheels, and Wall Connectors.', category: 'Showroom', priority: 0.8, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-10' },
   { id: 'sm-coupons', path: 'coupons', title: 'Coupons & VIP Discount Vouchers', description: 'Claim active promo codes for wraps, factory EVs, enclosed shipping & free spins.', category: 'Promotions', priority: 0.75, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-10' },

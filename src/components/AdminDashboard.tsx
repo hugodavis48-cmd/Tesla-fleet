@@ -7620,6 +7620,7 @@ export const AdminDashboard: React.FC = () => {
                       enableWrapsPage: true,
                       enableRentalsPage: true,
                       enablePromotionsPage: true,
+                      enableQuestsPage: true,
                       enableCouponsPage: true,
                       enableShopPage: true,
                       enableReferralsPage: true,
@@ -7691,6 +7692,11 @@ export const AdminDashboard: React.FC = () => {
                   key: 'enablePromotionsPage' as const,
                   label: 'Spin & Win + Scratch Cards (/promotions)',
                   desc: 'Lucky spin wheel & scratch foil jackpot promotional games.',
+                },
+                {
+                  key: 'enableQuestsPage' as const,
+                  label: 'Quest Center & Free Spin Tasks (/quests)',
+                  desc: 'Dedicated Quest Center page for task-unlocked spins & verification steps.',
                 },
                 {
                   key: 'enableCouponsPage' as const,
@@ -7809,8 +7815,8 @@ export const AdminDashboard: React.FC = () => {
                 },
                 {
                   key: 'enableHomeFaqSection' as const,
-                  label: 'Home FAQ Knowledge Slider',
-                  desc: 'Embedded interactive FAQ deck at the bottom of the Home page.',
+                  label: 'Legacy Home FAQ Embed Flag',
+                  desc: 'FAQ has its own dedicated /faq page; keep off so the Home page remains clean.',
                 },
                 {
                   key: 'enableNewsletterSignup' as const,
@@ -7828,7 +7834,10 @@ export const AdminDashboard: React.FC = () => {
                   desc: 'Enables BTC, USDT, XRP, BNB & fiat deposit channels.',
                 },
               ].map((mod) => {
-                const isEnabled = featureToggles[mod.key] !== false;
+                const isEnabled =
+                  mod.key === 'enableHomeFaqSection'
+                    ? featureToggles.enableHomeFaqSection === true
+                    : featureToggles[mod.key] !== false;
                 return (
                   <div
                     key={mod.key}
@@ -11001,14 +11010,20 @@ export const AdminDashboard: React.FC = () => {
                       'wraps',
                       'rentals',
                       'investment',
+                      'quests',
                       'promotions',
                       'banners',
                       'referrals',
+                      'blog',
+                      'partners',
+                      'certificates',
                       'social',
                       'shop',
                       'about',
                       'faq',
                       'contact',
+                      'sitemap',
+                      'rss',
                       'tracking',
                       'dashboard',
                       ...sitePages.filter((p) => !p.isSystem).map((p) => p.slug),
@@ -11051,16 +11066,21 @@ export const AdminDashboard: React.FC = () => {
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   >
                     <option value="">None</option>
+                    <option value="Store">Store</option>
                     <option value="Car">Car</option>
                     <option value="Activity">Activity</option>
                     <option value="Tag">Tag</option>
                     <option value="Wrench">Wrench</option>
                     <option value="Palette">Palette</option>
                     <option value="TrendingUp">TrendingUp</option>
+                    <option value="ListChecks">ListChecks</option>
                     <option value="Gift">Gift</option>
                     <option value="Users">Users</option>
                     <option value="Share2">Share2</option>
                     <option value="Megaphone">Megaphone</option>
+                    <option value="Newspaper">Newspaper</option>
+                    <option value="Handshake">Handshake</option>
+                    <option value="HelpCircle">HelpCircle</option>
                   </select>
                 </div>
               </div>

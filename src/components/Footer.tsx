@@ -53,28 +53,80 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
   };
 
   const footerSocials = socialLinks.filter((s) => s.enabled && s.showInFooter);
-  const serviceMenus = navigationMenus
-    .filter((m) => m.location === 'footer_services' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
-    .sort((a, b) => a.order - b.order);
-  const fleetMenus = navigationMenus
-    .filter((m) => m.location === 'footer_fleet' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
-    .sort((a, b) => a.order - b.order);
-  const legalMenus = navigationMenus
-    .filter((m) => m.location === 'footer_legal' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
-    .sort((a, b) => a.order - b.order);
+
+  const dedupeByTabAndLabel = (items: typeof navigationMenus) => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      const key = `${item.targetTab}::${item.label.trim().toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+
+  const dedupeStrictlyByTab = (items: typeof navigationMenus) => {
+    const seen = new Set<string>();
+    return items.filter((item) => {
+      if (seen.has(item.targetTab)) return false;
+      seen.add(item.targetTab);
+      return true;
+    });
+  };
+
+  const serviceMenus = dedupeByTabAndLabel(
+    navigationMenus
+      .filter((m) => m.location === 'footer_services' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
+      .sort((a, b) => a.order - b.order)
+  );
+  const fleetMenus = dedupeByTabAndLabel(
+    navigationMenus
+      .filter((m) => m.location === 'footer_fleet' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
+      .sort((a, b) => a.order - b.order)
+  );
+  const legalMenus = dedupeStrictlyByTab(
+    navigationMenus
+      .filter(
+        (m) =>
+          m.location === 'footer_legal' &&
+          m.isVisible &&
+          m.targetTab !== 'sitemap' &&
+          m.targetTab !== 'rss' &&
+          isTabEnabled(m.targetTab, featureToggles)
+      )
+      .sort((a, b) => a.order - b.order)
+  );
+  const showQuestsItem =
+    !legalMenus.some((m) => m.targetTab === 'quests') && isTabEnabled('quests', featureToggles);
   const hasCertificatesMenuItem = legalMenus.some((m) => m.targetTab === 'certificates');
   const showCertificatesItem = !hasCertificatesMenuItem && featureToggles.enableCertificatesPage !== false;
   const showSitemapRssItems = featureToggles.enableSitemapRssPages !== false;
   const showCryptoGatewayItem = featureToggles.enableCryptoDeposits !== false && siteSettings.enableCryptoDeposits !== false;
+
+  const existingFooterTabs = new Set<string>([
+    ...serviceMenus.map((m) => m.targetTab),
+    ...fleetMenus.map((m) => m.targetTab),
+    ...legalMenus.map((m) => m.targetTab),
+    'sitemap',
+    'rss',
+    'certificates',
+    'quests',
+  ]);
+  const seenCustomFooterSlugs = new Set<string>();
   const customFooterPages = sitePages
     .filter(
       (p) =>
         !p.isSystem &&
         (p.isPublished ?? p.published) &&
         (p.displayLocation === 'footer' || p.displayLocation === 'both') &&
+        !existingFooterTabs.has(p.slug) &&
         isTabEnabled(p.slug, featureToggles)
     )
-    .sort((a, b) => a.order - b.order);
+    .sort((a, b) => a.order - b.order)
+    .filter((p) => {
+      if (seenCustomFooterSlugs.has(p.slug)) return false;
+      seenCustomFooterSlugs.add(p.slug);
+      return true;
+    });
 
   const brandParts = siteSettings.siteName.includes('//')
     ? siteSettings.siteName.split('//').map((s) => s.trim())
@@ -345,6 +397,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                 <span className="flex items-center gap-2 shrink-0 text-[11px] text-zinc-400 tabular-nums">
                   <span>
                     {legalMenus.length +
+                      (showQuestsItem ? 1 : 0) +
                       customFooterPages.length +
                       2 +
                       (showCertificatesItem ? 1 : 0) +
@@ -365,6 +418,21 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                   aria-label="Promotions and Trust links"
                   className="mt-1.5 rounded-xl bg-zinc-950 border border-zinc-800 shadow-2xl p-1.5 space-y-0.5 z-30 max-h-80 overflow-y-auto"
                 >
+                  {showQuestsItem && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenCategoryDropdown(null);
+                        onNavigate('quests');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-lg text-left text-xs text-yellow-400 hover:text-yellow-300 font-semibold hover:bg-zinc-900 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <span className="truncate">Quest Center &amp; Free Spins</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                    </button>
+                  )}
+
                   {legalMenus.map((item) => (
                     <button
                       key={item.id}
@@ -446,7 +514,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                     >
                       <span className="flex items-center gap-2 truncate">
                         <Award className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span className="truncate">Business &amp; License Certificates</span>
+                        <span className="truncate">Operating Licenses &amp; Certificates</span>
                       </span>
                       <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                     </button>

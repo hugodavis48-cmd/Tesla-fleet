@@ -47,6 +47,8 @@ import {
   ShieldCheck,
   Info,
   Phone,
+  ListChecks,
+  HelpCircle,
 } from 'lucide-react';
 import { MARKETPLACE_CATEGORIES, type MarketplaceCategoryKey } from '../data/marketplaceCatalog';
 
@@ -59,6 +61,8 @@ interface NavbarProps {
   onOpenCart: () => void;
   onOpenTracking?: () => void;
 }
+
+type HeaderDropdownKind = 'marketplace' | 'fleet' | 'markets' | 'rewards' | 'contact';
 
 export const Navbar: React.FC<NavbarProps> = ({
   activeTab,
@@ -96,18 +100,14 @@ export const Navbar: React.FC<NavbarProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [openHeaderDropdown, setOpenHeaderDropdown] = useState<{
-    kind: 'marketplace' | 'contact';
+    kind: HeaderDropdownKind;
     left: number;
     top: number;
     width: number;
   } | null>(null);
-  const [mobileMarketplaceExpanded, setMobileMarketplaceExpanded] = useState(true);
-  const [mobileContactExpanded, setMobileContactExpanded] = useState(true);
-  const desktopNavRef = useRef<HTMLElement>(null);
+  const [mobileExpandedGroup, setMobileExpandedGroup] = useState<HeaderDropdownKind | null>('marketplace');
   const mobileBarRef = useRef<HTMLDivElement>(null);
 
-  const [canSlideDesktopLeft, setCanSlideDesktopLeft] = useState(false);
-  const [canSlideDesktopRight, setCanSlideDesktopRight] = useState(true);
   const [canSlideMobileBarLeft, setCanSlideMobileBarLeft] = useState(false);
   const [canSlideMobileBarRight, setCanSlideMobileBarRight] = useState(true);
 
@@ -125,6 +125,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     Wrench,
     Palette,
     TrendingUp,
+    ListChecks,
     Gift,
     Users,
     Share2,
@@ -133,138 +134,292 @@ export const Navbar: React.FC<NavbarProps> = ({
     Handshake,
     ShoppingBag,
     Store,
+    HelpCircle,
+    Info,
+    Phone,
+    ShieldCheck,
   };
 
-  // Destinations grouped under the 'Contact' dropdown (never scattered as separate flat header tabs)
-  const CONTACT_GROUP_TABS = new Set(['about', 'partners', 'certificates', 'social', 'warranty-policy']);
+  // Canonical grouped route sets so zero tabs ever duplicate across header groups or flat links
+  const FLEET_GROUP_TABS = new Set(['vehicles', 'services', 'wraps', 'rentals']);
+  const MARKETS_GROUP_TABS = new Set(['stocks', 'investment']);
+  const REWARDS_GROUP_TABS = new Set(['quests', 'promotions', 'coupons', 'referrals', 'banners']);
+  const CONTACT_GROUP_TABS = new Set(['contact', 'about', 'partners', 'certificates', 'social', 'warranty-policy']);
+  const STANDALONE_HEADER_TABS = new Set(['home', 'shop', 'marketplace', 'blog', 'faq', 'admin', 'dashboard', 'tracking', 'sitemap', 'rss']);
 
-  const primaryMenuLinks = navigationMenus
-    .filter((m) => m.location === 'navbar' && m.isVisible)
-    .filter((m) => isTabEnabled(m.targetTab, featureToggles))
+  // Index Admin-configured header/dropdown menus by targetTab so visibility & labels stay admin-controlled
+  const headerNavMetaByTab = new Map<string, (typeof navigationMenus)[number]>();
+  navigationMenus
+    .filter((m) => m.location === 'navbar' || m.location === 'dropdown')
     .sort((a, b) => a.order - b.order)
-    .map((m) => ({
-      id: m.targetTab,
-      label:
-        m.targetTab === 'shop' && (m.label === 'Store' || m.label === 'Shop')
-          ? 'Marketplace'
-          : m.isSystem
-          ? t(`nav.${m.targetTab}`, m.label)
-          : m.label,
-      icon: m.iconName ? iconMap[m.iconName] : m.targetTab === 'shop' ? Store : undefined,
-      highlight: m.highlight,
-      badge: m.badge,
-      stockPill: m.targetTab === 'stocks' ? `$${tslaQuote.price.toFixed(1)}` : undefined,
-    }));
-
-  const dropdownMenuLinks = navigationMenus
-    .filter((m) => m.location === 'dropdown' && m.isVisible)
-    .filter((m) => isTabEnabled(m.targetTab, featureToggles))
-    .sort((a, b) => a.order - b.order);
-
-  const mobileOnlyLinks = navigationMenus
-    .filter((m) => m.location === 'mobile_only' && m.isVisible)
-    .filter((m) => isTabEnabled(m.targetTab, featureToggles))
-    .sort((a, b) => a.order - b.order);
-
-  const customNavbarPages = sitePages
-    .filter((p) => !p.isSystem && (p.isPublished ?? p.published) && p.displayLocation !== 'hidden')
-    .filter((p) => isTabEnabled(p.slug, featureToggles))
-    .filter((p) => !primaryMenuLinks.some((m) => m.id === p.slug))
-    .filter((p) => !CONTACT_GROUP_TABS.has(p.slug))
-    .sort((a, b) => a.order - b.order)
-    .map((p) => ({
-      id: p.slug,
-      label: p.title,
-      icon: undefined as React.ComponentType<{ className?: string }> | undefined,
-      highlight: false,
-      badge: undefined as string | undefined,
-      stockPill: undefined as string | undefined,
-    }));
-
-  // Non-grouped dropdown links (exclude items grouped inside the Contact dropdown)
-  const extraDropdownAsNav = dropdownMenuLinks
-    .filter((m) => !CONTACT_GROUP_TABS.has(m.targetTab))
-    .filter((m) => !primaryMenuLinks.some((p) => p.id === m.targetTab))
-    .map((m) => ({
-      id: m.targetTab,
-      label: m.label,
-      icon: m.iconName ? iconMap[m.iconName] : Megaphone,
-      highlight: m.highlight,
-      badge: m.badge,
-      stockPill: undefined as string | undefined,
-    }));
-
-  // Deduplicate navigation destinations and ensure 'Marketplace' and 'Contact' remain clean dropdown triggers
-  const seenNavIds = new Set<string>();
-  const rawCombinedNav = [...primaryMenuLinks, ...extraDropdownAsNav, ...customNavbarPages];
-  if (!rawCombinedNav.some((l) => l.id === 'shop' || l.id === 'marketplace')) {
-    rawCombinedNav.splice(1, 0, {
-      id: 'shop',
-      label: 'Marketplace',
-      icon: Store,
-      highlight: true,
-      badge: undefined,
-      stockPill: undefined,
+    .forEach((m) => {
+      if (!headerNavMetaByTab.has(m.targetTab)) {
+        headerNavMetaByTab.set(m.targetTab, m);
+      }
     });
-  }
-  if (!rawCombinedNav.some((l) => l.id === 'contact')) {
-    rawCombinedNav.push({
-      id: 'contact',
-      label: 'Contact',
-      icon: Phone,
-      highlight: false,
-      badge: undefined,
-      stockPill: undefined,
-    });
-  }
 
-  const navLinks = rawCombinedNav.filter((link) => {
-    if (link.id === 'admin' || link.id === 'marketplace') return false;
-    if (CONTACT_GROUP_TABS.has(link.id)) return false;
-    if (!currentUser && link.id === 'dashboard') return false;
-    if (!isTabEnabled(link.id, featureToggles)) return false;
-    if (seenNavIds.has(link.id)) return false;
-    seenNavIds.add(link.id);
+  const isRouteVisible = (tab: string): boolean => {
+    if (!isTabEnabled(tab, featureToggles)) return false;
+    const configured = headerNavMetaByTab.get(tab);
+    if (configured && configured.isVisible === false) return false;
     return true;
-  });
+  };
 
-  const deduplicatedMobileOnlyLinks = mobileOnlyLinks.filter(
-    (m) => !seenNavIds.has(m.targetTab) && !CONTACT_GROUP_TABS.has(m.targetTab) && m.targetTab !== 'admin'
-  );
+  // Organized Dropdown Group Items
+  const fleetDropdownItems = [
+    {
+      id: 'vehicles',
+      label: headerNavMetaByTab.get('vehicles')?.label || 'Buy Tesla Showroom',
+      subtitle: '2026 Cybertruck, Model S Plaid, Roadster & Model 3/Y',
+      Icon: Car,
+      badge: headerNavMetaByTab.get('vehicles')?.badge,
+    },
+    {
+      id: 'services',
+      label: headerNavMetaByTab.get('services')?.label || 'Service & Mobile Ranger',
+      subtitle: 'HV battery diagnostics, brakes & doorstep dispatch',
+      Icon: Wrench,
+    },
+    {
+      id: 'wraps',
+      label: headerNavMetaByTab.get('wraps')?.label || 'Custom Wrap Studio',
+      subtitle: 'Cleanroom 3M 2080 vinyl wraps, Stealth PPF & aero',
+      Icon: Palette,
+    },
+    {
+      id: 'rentals',
+      label: headerNavMetaByTab.get('rentals')?.label || 'Exotic Rental Fleet',
+      subtitle: 'Daily & weekly Cyberbeast, Plaid & Roadster hire',
+      Icon: Zap,
+    },
+  ].filter((item) => isRouteVisible(item.id));
 
-  // Dynamic items inside the Contact header dropdown
+  const marketsDropdownItems = [
+    {
+      id: 'stocks',
+      label: headerNavMetaByTab.get('stocks')?.label || 'TSLA Stocks & Fast ROI',
+      subtitle: 'Spot NASDAQ: TSLA & 7–30 day accelerated ROI plans',
+      Icon: Activity,
+      badge: `$${tslaQuote.price.toFixed(1)}`,
+    },
+    {
+      id: 'investment',
+      label: headerNavMetaByTab.get('investment')?.label || 'Fleet & Supercharger Staking',
+      subtitle: '14.8%–22.6% APY autonomous Robotaxi & V4 nodes',
+      Icon: TrendingUp,
+    },
+  ].filter((item) => isRouteVisible(item.id));
+
+  const rewardsDropdownItems = [
+    {
+      id: 'quests',
+      label: headerNavMetaByTab.get('quests')?.label || 'Quest Center & Free Spins',
+      subtitle: 'Complete verified onboarding, app & streak tasks',
+      Icon: ListChecks,
+      badge: headerNavMetaByTab.get('quests')?.badge || 'FREE SPINS',
+    },
+    {
+      id: 'promotions',
+      label: headerNavMetaByTab.get('promotions')?.label || 'Spin & Win + Scratch Cards',
+      subtitle: 'Provably fair Tesla wheel & $50,000 scratch jackpots',
+      Icon: Gift,
+    },
+    {
+      id: 'coupons',
+      label: headerNavMetaByTab.get('coupons')?.label || 'Coupons & Vouchers',
+      subtitle: 'Checkout discounts, free shipping & bonus spins',
+      Icon: Tag,
+      badge: headerNavMetaByTab.get('coupons')?.badge,
+    },
+    {
+      id: 'referrals',
+      label: headerNavMetaByTab.get('referrals')?.label || 'Refer & Earn ($25–$200)',
+      subtitle: 'Tiered referral vault rewards & extra wheel spins',
+      Icon: Users,
+    },
+    {
+      id: 'banners',
+      label: headerNavMetaByTab.get('banners')?.label || '3D Promo Banners & Videos',
+      subtitle: 'Shareable 4K ambassador banners & spotlight reels',
+      Icon: Megaphone,
+    },
+  ].filter((item) => isRouteVisible(item.id));
+
   const contactDropdownItems = [
     {
       id: 'contact',
-      label: 'Contact & Concierge',
-      subtitle: 'Direct support, service hours & HQ map',
+      label: headerNavMetaByTab.get('contact')?.label || 'Contact & Concierge',
+      subtitle: 'Direct support, service hours & HQ hubs',
       Icon: Phone,
     },
     {
       id: 'about',
-      label: 'About Us',
+      label: headerNavMetaByTab.get('about')?.label || 'About Us',
       subtitle: 'Engineering bays, proof of reserves & custody',
       Icon: Info,
     },
     {
       id: 'partners',
-      label: 'Partners',
+      label: headerNavMetaByTab.get('partners')?.label || 'Strategic Partners',
       subtitle: 'OEM, Megawatt energy & fleet alliances',
       Icon: Handshake,
     },
     {
       id: 'certificates',
-      label: 'Apex Certified Fleet Warranty',
-      subtitle: 'Warranty terms, EV licenses & HV credentials',
+      label: 'Operating Licenses & Certificates',
+      subtitle: 'EV dealer permits, business filings & HV safety credentials',
       Icon: ShieldCheck,
     },
     {
       id: 'social',
-      label: 'Social Channels',
+      label: headerNavMetaByTab.get('social')?.label || 'Social Channels',
       subtitle: 'X, YouTube, Instagram, Telegram & VIP updates',
       Icon: Share2,
     },
-  ].filter((item) => isTabEnabled(item.id, featureToggles));
+  ].filter((item) => isRouteVisible(item.id));
+
+  // Custom CMS pages explicitly assigned to navbar (never duplicating built-in grouped routes)
+  const isAlreadyGroupedOrBuiltin = (slug: string) =>
+    FLEET_GROUP_TABS.has(slug) ||
+    MARKETS_GROUP_TABS.has(slug) ||
+    REWARDS_GROUP_TABS.has(slug) ||
+    CONTACT_GROUP_TABS.has(slug) ||
+    STANDALONE_HEADER_TABS.has(slug);
+
+  const seenCustomSlugs = new Set<string>();
+  const customNavbarPages = [
+    ...sitePages
+      .filter(
+        (p) =>
+          !p.isSystem &&
+          (p.isPublished ?? p.published) &&
+          (p.displayLocation === 'navbar' || p.displayLocation === 'both') &&
+          !isAlreadyGroupedOrBuiltin(p.slug) &&
+          isTabEnabled(p.slug, featureToggles)
+      )
+      .sort((a, b) => a.order - b.order)
+      .map((p) => ({
+        id: p.slug,
+        label: p.title,
+        icon: undefined as React.ComponentType<{ className?: string }> | undefined,
+      })),
+    ...navigationMenus
+      .filter(
+        (m) =>
+          (m.location === 'navbar' || m.location === 'dropdown') &&
+          m.isVisible &&
+          !isAlreadyGroupedOrBuiltin(m.targetTab) &&
+          isTabEnabled(m.targetTab, featureToggles)
+      )
+      .sort((a, b) => a.order - b.order)
+      .map((m) => ({
+        id: m.targetTab,
+        label: m.label,
+        icon: m.iconName ? iconMap[m.iconName] : undefined,
+      })),
+  ].filter((item) => {
+    if (seenCustomSlugs.has(item.id)) return false;
+    seenCustomSlugs.add(item.id);
+    return true;
+  });
+
+  // Top-level organized header items (8 clean non-overlapping categories + any custom CMS pages)
+  type TopNavItem = {
+    id: string;
+    label: string;
+    icon?: React.ComponentType<{ className?: string }>;
+    dropdownKind?: HeaderDropdownKind;
+    badge?: string;
+    highlight?: boolean;
+  };
+
+  const navLinks: TopNavItem[] = [
+    ...(isRouteVisible('home')
+      ? [{ id: 'home', label: t('nav.home', 'Home') }]
+      : []),
+    ...(isRouteVisible('shop')
+      ? [
+          {
+            id: 'shop',
+            label: 'Marketplace',
+            icon: Store,
+            dropdownKind: 'marketplace' as const,
+            highlight: true,
+          },
+        ]
+      : []),
+    ...(fleetDropdownItems.length > 0
+      ? [
+          {
+            id: 'vehicles',
+            label: 'Vehicles & Service',
+            icon: Car,
+            dropdownKind: 'fleet' as const,
+          },
+        ]
+      : []),
+    ...(marketsDropdownItems.length > 0
+      ? [
+          {
+            id: 'stocks',
+            label: 'Markets & Yield',
+            icon: TrendingUp,
+            dropdownKind: 'markets' as const,
+            badge: isRouteVisible('stocks') ? `$${tslaQuote.price.toFixed(1)}` : undefined,
+          },
+        ]
+      : []),
+    ...(rewardsDropdownItems.length > 0
+      ? [
+          {
+            id: 'quests',
+            label: 'Rewards & Quests',
+            icon: Gift,
+            dropdownKind: 'rewards' as const,
+          },
+        ]
+      : []),
+    ...(isRouteVisible('blog')
+      ? [
+          {
+            id: 'blog',
+            label: headerNavMetaByTab.get('blog')?.label || 'News & Blog',
+            icon: Newspaper,
+          },
+        ]
+      : []),
+    ...(isRouteVisible('faq')
+      ? [
+          {
+            id: 'faq',
+            label: headerNavMetaByTab.get('faq')?.label || 'FAQ',
+            icon: HelpCircle,
+          },
+        ]
+      : []),
+    ...customNavbarPages.map((p) => ({
+      id: p.id,
+      label: p.label,
+      icon: p.icon,
+    })),
+    ...(contactDropdownItems.length > 0
+      ? [
+          {
+            id: 'contact',
+            label: 'Contact',
+            icon: Phone,
+            dropdownKind: 'contact' as const,
+          },
+        ]
+      : []),
+  ];
+
+  // Mobile-only CMS links not already present in any header group
+  const deduplicatedMobileOnlyLinks = navigationMenus
+    .filter((m) => m.location === 'mobile_only' && m.isVisible)
+    .filter((m) => isTabEnabled(m.targetTab, featureToggles))
+    .filter((m) => !isAlreadyGroupedOrBuiltin(m.targetTab) && !seenCustomSlugs.has(m.targetTab))
+    .sort((a, b) => a.order - b.order);
 
   const marketplaceCategoryIcons: Record<MarketplaceCategoryKey, React.ComponentType<{ className?: string }>> = {
     all: Store,
@@ -321,13 +476,13 @@ export const Navbar: React.FC<NavbarProps> = ({
     }
   };
 
-  const toggleHeaderDropdown = (kind: 'marketplace' | 'contact', buttonEl: HTMLButtonElement) => {
+  const toggleHeaderDropdown = (kind: HeaderDropdownKind, buttonEl: HTMLButtonElement) => {
     if (openHeaderDropdown?.kind === kind) {
       setOpenHeaderDropdown(null);
       return;
     }
     const rect = buttonEl.getBoundingClientRect();
-    const desiredWidth = kind === 'marketplace' ? 320 : 300;
+    const desiredWidth = kind === 'marketplace' || kind === 'rewards' ? 320 : 300;
     const clampedLeft =
       typeof window !== 'undefined'
         ? Math.max(12, Math.min(rect.left, window.innerWidth - desiredWidth - 12))
@@ -340,12 +495,16 @@ export const Navbar: React.FC<NavbarProps> = ({
     });
   };
 
+  const isGroupActive = (kind?: HeaderDropdownKind, linkId?: string): boolean => {
+    if (kind === 'marketplace') return activeTab === 'shop' || activeTab === 'marketplace';
+    if (kind === 'fleet') return FLEET_GROUP_TABS.has(activeTab);
+    if (kind === 'markets') return MARKETS_GROUP_TABS.has(activeTab);
+    if (kind === 'rewards') return REWARDS_GROUP_TABS.has(activeTab);
+    if (kind === 'contact') return CONTACT_GROUP_TABS.has(activeTab);
+    return activeTab === linkId;
+  };
+
   const updateSlideButtons = useCallback(() => {
-    const desk = desktopNavRef.current;
-    if (desk) {
-      setCanSlideDesktopLeft(desk.scrollLeft > 4);
-      setCanSlideDesktopRight(desk.scrollLeft + desk.clientWidth < desk.scrollWidth - 4);
-    }
     const mob = mobileBarRef.current;
     if (mob) {
       setCanSlideMobileBarLeft(mob.scrollLeft > 4);
@@ -488,7 +647,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <header className="sticky top-0 z-40 bg-zinc-950/85 backdrop-blur-xl border-b border-zinc-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-3 xl:gap-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 xl:h-20 flex items-center justify-between gap-3 xl:gap-4">
         {/* Brand Logo */}
         <button
           onClick={() => handleNavClick('home')}
@@ -526,125 +685,64 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </button>
 
-        {/* Slidable Desktop Navigation Track */}
-        <div className="hidden xl:flex flex-1 min-w-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={() => slideContainer(desktopNavRef, 'left')}
-            disabled={!canSlideDesktopLeft}
-            aria-label="Slide pages left"
-            className={`p-1.5 rounded-lg border transition shrink-0 cursor-pointer ${
-              canSlideDesktopLeft
-                ? 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:text-white hover:border-red-500/50'
-                : 'bg-zinc-950 border-zinc-800/60 text-zinc-600 opacity-50 cursor-default'
-            }`}
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
+        {/* Organized Desktop Navigation (Clean Dropdown Categories + Zero Duplicates) */}
+        <nav
+          aria-label="Primary navigation"
+          className="hidden xl:flex flex-1 min-w-0 items-center justify-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1"
+        >
+          {navLinks.map((link) => {
+            const hasDropdown = Boolean(link.dropdownKind);
+            const active = isGroupActive(link.dropdownKind, link.id);
+            const dropdownOpenForThis = Boolean(
+              link.dropdownKind && openHeaderDropdown?.kind === link.dropdownKind
+            );
 
-          <nav
-            ref={desktopNavRef}
-            onScroll={updateSlideButtons}
-            className="flex-1 min-w-0 flex items-center gap-1 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1"
-          >
-            {navLinks.map((link) => {
-              const isMarketplaceTrigger = link.id === 'shop';
-              const isContactTrigger = link.id === 'contact';
-              const isContactGroupActive =
-                activeTab === 'contact' || CONTACT_GROUP_TABS.has(activeTab);
-              const isMarketplaceGroupActive =
-                activeTab === 'shop' || activeTab === 'marketplace';
-              const active = isMarketplaceTrigger
-                ? isMarketplaceGroupActive
-                : isContactTrigger
-                ? isContactGroupActive
-                : activeTab === link.id;
-              const dropdownOpenForThis =
-                (isMarketplaceTrigger && openHeaderDropdown?.kind === 'marketplace') ||
-                (isContactTrigger && openHeaderDropdown?.kind === 'contact');
-
-              return (
-                <button
-                  key={link.id}
-                  type="button"
-                  data-header-dropdown-trigger={
-                    isMarketplaceTrigger ? 'marketplace' : isContactTrigger ? 'contact' : undefined
+            return (
+              <button
+                key={link.id}
+                type="button"
+                data-header-dropdown-trigger={link.dropdownKind || undefined}
+                aria-expanded={hasDropdown ? dropdownOpenForThis : undefined}
+                aria-haspopup={hasDropdown ? 'menu' : undefined}
+                onClick={(e) => {
+                  if (link.dropdownKind) {
+                    toggleHeaderDropdown(link.dropdownKind, e.currentTarget);
+                    return;
                   }
-                  aria-expanded={
-                    isMarketplaceTrigger || isContactTrigger ? dropdownOpenForThis : undefined
-                  }
-                  aria-haspopup={isMarketplaceTrigger || isContactTrigger ? 'menu' : undefined}
-                  onClick={(e) => {
-                    centerNavButtonHorizontally(e.currentTarget);
-                    if (isMarketplaceTrigger) {
-                      toggleHeaderDropdown('marketplace', e.currentTarget);
-                      return;
-                    }
-                    if (isContactTrigger) {
-                      toggleHeaderDropdown('contact', e.currentTarget);
-                      return;
-                    }
-                    handleNavClick(link.id);
-                  }}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer ${
-                    active || dropdownOpenForThis
-                      ? 'text-white bg-red-600/20 border border-red-500/40'
-                      : link.highlight
-                      ? 'text-yellow-400 hover:text-yellow-300 hover:bg-yellow-500/10'
-                      : link.badge
-                      ? 'text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10'
-                      : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
-                  }`}
-                >
-                  {link.icon && (
-                    <link.icon
-                      className={`w-3.5 h-3.5 ${
-                        link.highlight ? 'text-yellow-400' : link.badge ? 'text-emerald-400' : ''
-                      }`}
-                    />
-                  )}
-                  <span>{isMarketplaceTrigger ? 'Marketplace' : link.label}</span>
-                  {(link as any).stockPill && (
-                    <span className="text-[10px] font-mono font-bold px-1.5 py-0.2 rounded bg-zinc-900 border border-emerald-500/40 text-emerald-400">
-                      {(link as any).stockPill}
-                    </span>
-                  )}
-                  {link.highlight && !(link as any).stockPill && !isMarketplaceTrigger && (
-                    <span className="text-[9px] px-1 py-0.2 bg-red-600 text-white rounded font-bold uppercase">
-                      HOT
-                    </span>
-                  )}
-                  {link.badge && (
-                    <span className="text-[9px] px-1 py-0.2 bg-emerald-600 text-white rounded font-bold">
-                      {link.badge}
-                    </span>
-                  )}
-                  {(isMarketplaceTrigger || isContactTrigger) && (
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 opacity-80 transition-transform ${
-                        dropdownOpenForThis ? 'rotate-180' : ''
-                      }`}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-
-          <button
-            type="button"
-            onClick={() => slideContainer(desktopNavRef, 'right')}
-            disabled={!canSlideDesktopRight}
-            aria-label="Slide pages right"
-            className={`p-1.5 rounded-lg border transition shrink-0 cursor-pointer ${
-              canSlideDesktopRight
-                ? 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:text-white hover:border-red-500/50'
-                : 'bg-zinc-950 border-zinc-800/60 text-zinc-600 opacity-50 cursor-default'
-            }`}
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
+                  handleNavClick(link.id);
+                }}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold tracking-wide transition flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer ${
+                  active || dropdownOpenForThis
+                    ? 'text-white bg-red-600/20 border border-red-500/40'
+                    : link.highlight
+                    ? 'text-amber-300 hover:text-amber-200 hover:bg-amber-500/10'
+                    : 'text-zinc-300 hover:text-white hover:bg-zinc-900'
+                }`}
+              >
+                {link.icon && (
+                  <link.icon
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      active ? 'text-red-400' : link.highlight ? 'text-amber-400' : 'text-zinc-400'
+                    }`}
+                  />
+                )}
+                <span>{link.label}</span>
+                {link.badge && (
+                  <span className="text-[10px] font-mono font-bold text-emerald-400 tabular-nums">
+                    {link.badge}
+                  </span>
+                )}
+                {hasDropdown && (
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 opacity-75 transition-transform ${
+                      dropdownOpenForThis ? 'rotate-180' : ''
+                    }`}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
 
         {/* Right Action Utilities */}
         <div className="flex items-center gap-2.5 shrink-0">
@@ -725,7 +823,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                 {(totalCartCount > 0 || unreadNotificationsCount > 0) && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                     {totalCartCount + unreadNotificationsCount}
                   </span>
                 )}
@@ -740,7 +838,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>Menu</span>
                 <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
                 {(totalCartCount > 0 || unreadNotificationsCount > 0) && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center animate-pulse">
+                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold flex items-center justify-center tabular-nums">
                     {totalCartCount + unreadNotificationsCount}
                   </span>
                 )}
@@ -814,7 +912,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <span className="font-medium">Shopping Cart</span>
                         </div>
                         {totalCartCount > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold animate-pulse">
+                          <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums">
                             {totalCartCount} items
                           </span>
                         ) : (
@@ -834,7 +932,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <span className="font-medium">Notifications &amp; Alerts</span>
                         </div>
                         {unreadNotificationsCount > 0 ? (
-                          <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold animate-pulse">
+                          <span className="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-bold tabular-nums">
                             {unreadNotificationsCount} new
                           </span>
                         ) : (
@@ -1090,28 +1188,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {navLinks.map((link) => {
-            const isMarketplaceTrigger = link.id === 'shop';
-            const isContactTrigger = link.id === 'contact';
-            const active = isMarketplaceTrigger
-              ? activeTab === 'shop' || activeTab === 'marketplace'
-              : isContactTrigger
-              ? activeTab === 'contact' || CONTACT_GROUP_TABS.has(activeTab)
-              : activeTab === link.id;
+            const hasDropdown = Boolean(link.dropdownKind);
+            const active = isGroupActive(link.dropdownKind, link.id);
             return (
               <button
                 key={`mob-rail-${link.id}`}
                 type="button"
-                data-header-dropdown-trigger={
-                  isMarketplaceTrigger ? 'marketplace' : isContactTrigger ? 'contact' : undefined
-                }
+                data-header-dropdown-trigger={link.dropdownKind || undefined}
                 onClick={(e) => {
                   centerNavButtonHorizontally(e.currentTarget);
-                  if (isMarketplaceTrigger) {
-                    toggleHeaderDropdown('marketplace', e.currentTarget);
-                    return;
-                  }
-                  if (isContactTrigger) {
-                    toggleHeaderDropdown('contact', e.currentTarget);
+                  if (link.dropdownKind) {
+                    toggleHeaderDropdown(link.dropdownKind, e.currentTarget);
                     return;
                   }
                   handleNavClick(link.id);
@@ -1120,15 +1207,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                   active
                     ? 'text-white bg-red-600/25 border-red-500/50'
                     : link.highlight
-                    ? 'text-yellow-400 border-yellow-500/20 bg-zinc-900/70'
+                    ? 'text-amber-300 border-amber-500/25 bg-zinc-900/70'
                     : 'text-zinc-300 border-zinc-800 bg-zinc-900/60 hover:text-white'
                 }`}
               >
-                {link.icon && <link.icon className="w-3 h-3" />}
-                <span>{isMarketplaceTrigger ? 'Marketplace' : link.label}</span>
-                {(isMarketplaceTrigger || isContactTrigger) && (
-                  <ChevronDown className="w-3 h-3 opacity-80" />
-                )}
+                {link.icon && <link.icon className="w-3 h-3 shrink-0" />}
+                <span>{link.label}</span>
+                {hasDropdown && <ChevronDown className="w-3 h-3 opacity-80" />}
               </button>
             );
           })}
@@ -1409,160 +1494,21 @@ export const Navbar: React.FC<NavbarProps> = ({
                       </div>
                     )}
 
-                    {/* Primary Destinations Directory */}
+                    {/* Primary Destinations Directory (Organized & Zero Duplicate Links) */}
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between px-1">
                         <span className="text-xs font-semibold text-zinc-400">
                           Explore Platform
                         </span>
                         <span className="text-xs text-zinc-500 tabular-nums">
-                          {navLinks.length + deduplicatedMobileOnlyLinks.length} destinations
+                          {navLinks.length} sections
                         </span>
                       </div>
 
-                      {/* Marketplace & Storefront Dropdown Accordion */}
-                      <div
-                        className={`rounded-2xl border overflow-hidden ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/60 border-zinc-800'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setMobileMarketplaceExpanded((v) => !v)}
-                          aria-expanded={mobileMarketplaceExpanded}
-                          className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
-                        >
-                          <span className="flex items-center gap-3">
-                            <span className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
-                              <Store className="w-4 h-4" />
-                            </span>
-                            <span>
-                              <span
-                                className={`font-heading font-bold text-sm block ${
-                                  isLight ? 'text-slate-900' : 'text-white'
-                                }`}
-                              >
-                                Marketplace &amp; Storefront
-                              </span>
-                              <span className="text-[11px] text-zinc-400 block">
-                                Digital Vault, Parts, Vehicles, Services &amp; Yield
-                              </span>
-                            </span>
-                          </span>
-                          <ChevronDown
-                            className={`w-4 h-4 text-zinc-400 transition-transform ${
-                              mobileMarketplaceExpanded ? 'rotate-180' : ''
-                            }`}
-                          />
-                        </button>
-                        {mobileMarketplaceExpanded && (
-                          <div
-                            className={`px-3 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t ${
-                              isLight ? 'border-slate-200' : 'border-zinc-800/80'
-                            }`}
-                          >
-                            {MARKETPLACE_CATEGORIES.map((cat) => {
-                              const CatIcon = marketplaceCategoryIcons[cat.key] || Store;
-                              return (
-                                <button
-                                  key={`mob-mkt-${cat.key}`}
-                                  type="button"
-                                  onClick={() => handleMarketplaceCategorySelect(cat.key)}
-                                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
-                                    isLight
-                                      ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
-                                      : 'bg-zinc-950/70 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
-                                  }`}
-                                >
-                                  <span className="flex items-center gap-2.5 min-w-0">
-                                    <CatIcon className="w-4 h-4 text-red-500 shrink-0" />
-                                    <span className="text-xs font-semibold truncate">{cat.label}</span>
-                                  </span>
-                                  <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Contact, About, Partners & Fleet Warranty Accordion */}
-                      <div
-                        className={`rounded-2xl border overflow-hidden ${
-                          isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/60 border-zinc-800'
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setMobileContactExpanded((v) => !v)}
-                          aria-expanded={mobileContactExpanded}
-                          className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
-                        >
-                          <span className="flex items-center gap-3">
-                            <span
-                              className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
-                                isLight
-                                  ? 'bg-white border-slate-200 text-red-600'
-                                  : 'bg-zinc-950 border-zinc-800 text-red-400'
-                              }`}
-                            >
-                              <Phone className="w-4 h-4" />
-                            </span>
-                            <span>
-                              <span
-                                className={`font-heading font-bold text-sm block ${
-                                  isLight ? 'text-slate-900' : 'text-white'
-                                }`}
-                              >
-                                Contact, About &amp; Fleet Warranty
-                              </span>
-                              <span className="text-[11px] text-zinc-400 block">
-                                About Us, Partners, Warranty &amp; Social Channels
-                              </span>
-                            </span>
-                          </span>
-                          <ChevronDown
-                            className={`w-4 h-4 text-zinc-400 transition-transform ${
-                              mobileContactExpanded ? 'rotate-180' : ''
-                            }`}
-                          />
-                        </button>
-                        {mobileContactExpanded && (
-                          <div
-                            className={`px-3 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t ${
-                              isLight ? 'border-slate-200' : 'border-zinc-800/80'
-                            }`}
-                          >
-                            {contactDropdownItems.map((item) => {
-                              const active = activeTab === item.id;
-                              return (
-                                <button
-                                  key={`mob-contact-${item.id}`}
-                                  type="button"
-                                  onClick={() => handleNavClick(item.id)}
-                                  className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
-                                    active
-                                      ? 'bg-red-600/20 border-red-500/60 text-white'
-                                      : isLight
-                                      ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
-                                      : 'bg-zinc-950/70 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
-                                  }`}
-                                >
-                                  <span className="flex items-center gap-2.5 min-w-0">
-                                    <item.Icon className="w-4 h-4 text-red-400 shrink-0" />
-                                    <span className="text-xs font-semibold truncate">{item.label}</span>
-                                  </span>
-                                  <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <nav aria-label="Full-screen mobile navigation links" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {/* Standalone Quick Destinations (Home, News & Blog, FAQ, Custom Pages) */}
+                      <nav aria-label="Primary quick links" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {navLinks
-                          .filter((l) => l.id !== 'shop' && l.id !== 'contact')
+                          .filter((l) => !l.dropdownKind)
                           .map((link) => {
                             const active = activeTab === link.id;
                             return (
@@ -1570,7 +1516,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                                 key={`fs-nav-${link.id}`}
                                 type="button"
                                 onClick={() => handleNavClick(link.id)}
-                                className={`min-h-[52px] px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-3 transition cursor-pointer ${
+                                className={`min-h-[48px] px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-3 transition cursor-pointer ${
                                   active
                                     ? 'bg-red-600/20 border-red-500/60 text-white'
                                     : isLight
@@ -1580,7 +1526,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               >
                                 <span className="flex items-center gap-3 min-w-0">
                                   <span
-                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                                       active
                                         ? 'bg-red-600 text-white'
                                         : isLight
@@ -1590,20 +1536,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                                   >
                                     {link.icon ? <link.icon className="w-4 h-4" /> : <Zap className="w-4 h-4" />}
                                   </span>
-                                  <span className="min-w-0">
-                                    <span className="font-heading font-semibold text-sm block truncate">
-                                      {link.label}
-                                    </span>
-                                    {(link as any).stockPill && (
-                                      <span className="text-[11px] font-mono text-emerald-400">
-                                        TSLA {(link as any).stockPill}
-                                      </span>
-                                    )}
-                                    {link.badge && (
-                                      <span className="text-[11px] font-mono text-emerald-400">
-                                        {link.badge}
-                                      </span>
-                                    )}
+                                  <span className="font-heading font-semibold text-sm truncate">
+                                    {link.label}
                                   </span>
                                 </span>
                                 <ChevronRight className="w-4 h-4 text-zinc-500 shrink-0" />
@@ -1619,7 +1553,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               key={`fs-mob-${m.id}`}
                               type="button"
                               onClick={() => handleNavClick(m.targetTab)}
-                              className={`min-h-[52px] px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-3 transition cursor-pointer ${
+                              className={`min-h-[48px] px-3.5 py-2.5 rounded-xl text-left border flex items-center justify-between gap-3 transition cursor-pointer ${
                                 active
                                   ? 'bg-red-600/20 border-red-500/60 text-white'
                                   : isLight
@@ -1629,7 +1563,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             >
                               <span className="flex items-center gap-3 min-w-0">
                                 <span
-                                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                                     isLight
                                       ? 'bg-white border border-slate-200 text-amber-600'
                                       : 'bg-zinc-950 border border-zinc-800 text-amber-400'
@@ -1646,6 +1580,199 @@ export const Navbar: React.FC<NavbarProps> = ({
                           );
                         })}
                       </nav>
+
+                      {/* Marketplace & Storefront Accordion */}
+                      {isRouteVisible('shop') && (
+                        <div
+                          className={`rounded-2xl border overflow-hidden ${
+                            isLight ? 'bg-slate-50 border-slate-200' : 'bg-zinc-900/60 border-zinc-800'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMobileExpandedGroup((prev) =>
+                                prev === 'marketplace' ? null : 'marketplace'
+                              )
+                            }
+                            aria-expanded={mobileExpandedGroup === 'marketplace'}
+                            className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+                          >
+                            <span className="flex items-center gap-3">
+                              <span className="w-9 h-9 rounded-lg bg-red-600 text-white flex items-center justify-center shrink-0">
+                                <Store className="w-4 h-4" />
+                              </span>
+                              <span>
+                                <span
+                                  className={`font-heading font-bold text-sm block ${
+                                    isLight ? 'text-slate-900' : 'text-white'
+                                  }`}
+                                >
+                                  Marketplace &amp; Storefront
+                                </span>
+                                <span className="text-[11px] text-zinc-400 block">
+                                  Digital Kits, Hardware, Vehicles, Services &amp; Yield
+                                </span>
+                              </span>
+                            </span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-zinc-400 transition-transform ${
+                                mobileExpandedGroup === 'marketplace' ? 'rotate-180' : ''
+                              }`}
+                            />
+                          </button>
+                          {mobileExpandedGroup === 'marketplace' && (
+                            <div
+                              className={`px-3 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t ${
+                                isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                              }`}
+                            >
+                              {MARKETPLACE_CATEGORIES.map((cat) => {
+                                const CatIcon = marketplaceCategoryIcons[cat.key] || Store;
+                                return (
+                                  <button
+                                    key={`mob-mkt-${cat.key}`}
+                                    type="button"
+                                    onClick={() => handleMarketplaceCategorySelect(cat.key)}
+                                    className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                                      isLight
+                                        ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
+                                        : 'bg-zinc-950/70 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
+                                    }`}
+                                  >
+                                    <span className="flex items-center gap-2.5 min-w-0">
+                                      <CatIcon className="w-4 h-4 text-red-500 shrink-0" />
+                                      <span className="text-xs font-semibold truncate">{cat.label}</span>
+                                    </span>
+                                    <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Grouped Mobile Category Accordions (Vehicles & Service, Markets & Yield, Rewards & Quests, Contact) */}
+                      {(
+                        [
+                          {
+                            kind: 'fleet' as const,
+                            title: 'Vehicles & Service',
+                            subtitle: 'Buy Tesla, Service Bays, Wraps & Exotic Rentals',
+                            Icon: Car,
+                            items: fleetDropdownItems,
+                          },
+                          {
+                            kind: 'markets' as const,
+                            title: 'Markets & Yield',
+                            subtitle: `TSLA Stocks ($${tslaQuote.price.toFixed(1)}) & Fleet Staking`,
+                            Icon: TrendingUp,
+                            items: marketsDropdownItems,
+                          },
+                          {
+                            kind: 'rewards' as const,
+                            title: 'Rewards & Quests',
+                            subtitle: 'Quest Center, Spin & Win, Coupons & Referrals',
+                            Icon: Gift,
+                            items: rewardsDropdownItems,
+                          },
+                          {
+                            kind: 'contact' as const,
+                            title: 'Contact, About & Licenses',
+                            subtitle: 'Concierge, About Us, Partners, Licenses & Social',
+                            Icon: Phone,
+                            items: contactDropdownItems,
+                          },
+                        ] as const
+                      )
+                        .filter((grp) => grp.items.length > 0)
+                        .map((grp) => {
+                          const expanded = mobileExpandedGroup === grp.kind;
+                          return (
+                            <div
+                              key={`mob-grp-${grp.kind}`}
+                              className={`rounded-2xl border overflow-hidden ${
+                                isLight
+                                  ? 'bg-slate-50 border-slate-200'
+                                  : 'bg-zinc-900/60 border-zinc-800'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMobileExpandedGroup((prev) =>
+                                    prev === grp.kind ? null : grp.kind
+                                  )
+                                }
+                                aria-expanded={expanded}
+                                className="w-full min-h-[50px] px-4 py-3 flex items-center justify-between text-left cursor-pointer"
+                              >
+                                <span className="flex items-center gap-3">
+                                  <span
+                                    className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+                                      isLight
+                                        ? 'bg-white border-slate-200 text-red-600'
+                                        : 'bg-zinc-950 border-zinc-800 text-red-400'
+                                    }`}
+                                  >
+                                    <grp.Icon className="w-4 h-4" />
+                                  </span>
+                                  <span>
+                                    <span
+                                      className={`font-heading font-bold text-sm block ${
+                                        isLight ? 'text-slate-900' : 'text-white'
+                                      }`}
+                                    >
+                                      {grp.title}
+                                    </span>
+                                    <span className="text-[11px] text-zinc-400 block">
+                                      {grp.subtitle}
+                                    </span>
+                                  </span>
+                                </span>
+                                <ChevronDown
+                                  className={`w-4 h-4 text-zinc-400 transition-transform ${
+                                    expanded ? 'rotate-180' : ''
+                                  }`}
+                                />
+                              </button>
+                              {expanded && (
+                                <div
+                                  className={`px-3 pb-3 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-1.5 border-t ${
+                                    isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                                  }`}
+                                >
+                                  {grp.items.map((item) => {
+                                    const active = activeTab === item.id;
+                                    return (
+                                      <button
+                                        key={`mob-item-${grp.kind}-${item.id}`}
+                                        type="button"
+                                        onClick={() => handleNavClick(item.id)}
+                                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition cursor-pointer ${
+                                          active
+                                            ? 'bg-red-600/20 border-red-500/60 text-white'
+                                            : isLight
+                                            ? 'bg-white hover:bg-slate-100 border-slate-200 text-slate-800'
+                                            : 'bg-zinc-950/70 hover:bg-zinc-900 border-zinc-800 text-zinc-200'
+                                        }`}
+                                      >
+                                        <span className="flex items-center gap-2.5 min-w-0">
+                                          <item.Icon className="w-4 h-4 text-red-400 shrink-0" />
+                                          <span className="text-xs font-semibold truncate">
+                                            {item.label}
+                                          </span>
+                                        </span>
+                                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                     </div>
 
                     {/* Display Preferences shortcut (single canonical Preferences menu lives in the top-right Account/Settings dropdown) */}
@@ -1817,59 +1944,108 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="p-2">
-                <div
-                  className={`px-3 py-2 mb-1 border-b ${
-                    isLight ? 'border-slate-200' : 'border-zinc-800/80'
-                  }`}
-                >
-                  <p className="text-xs font-bold tracking-tight">Contact, Company &amp; Trust</p>
-                  <p className="text-[11px] text-zinc-400">
-                    Support, company credentials, partners &amp; social channels
-                  </p>
-                </div>
-                <div className="space-y-1 max-h-[65vh] overflow-y-auto">
-                  {contactDropdownItems.map((item) => {
-                    const isItemActive = activeTab === item.id;
-                    return (
-                      <button
-                        key={`hdr-contact-${item.id}`}
-                        type="button"
-                        role="menuitem"
-                        onClick={() => handleNavClick(item.id)}
-                        className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
-                          isItemActive
-                            ? 'bg-red-600/15 border border-red-500/30 text-white'
-                            : isLight
-                            ? 'hover:bg-slate-100 text-slate-900'
-                            : 'hover:bg-zinc-900 text-zinc-100'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span
-                            className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+              (() => {
+                const dropdownMeta: Record<
+                  Exclude<HeaderDropdownKind, 'marketplace'>,
+                  {
+                    title: string;
+                    subtitle: string;
+                    items: Array<{
+                      id: string;
+                      label: string;
+                      subtitle: string;
+                      Icon: React.ComponentType<{ className?: string }>;
+                      badge?: string;
+                    }>;
+                  }
+                > = {
+                  fleet: {
+                    title: 'Vehicles & Service',
+                    subtitle: 'Factory EV sales, service bays, wraps & exotic rentals',
+                    items: fleetDropdownItems,
+                  },
+                  markets: {
+                    title: 'Markets & Yield',
+                    subtitle: 'TSLA Spot & Fast-ROI shares plus autonomous fleet staking',
+                    items: marketsDropdownItems,
+                  },
+                  rewards: {
+                    title: 'Rewards & Quests',
+                    subtitle: 'Complete quest steps, spin the wheel, claim coupons & refer',
+                    items: rewardsDropdownItems,
+                  },
+                  contact: {
+                    title: 'Contact, Company & Trust',
+                    subtitle: 'Support, company credentials, partners & social channels',
+                    items: contactDropdownItems,
+                  },
+                };
+                const currentGroup =
+                  dropdownMeta[openHeaderDropdown.kind as Exclude<HeaderDropdownKind, 'marketplace'>];
+                if (!currentGroup) return null;
+                return (
+                  <div className="p-2">
+                    <div
+                      className={`px-3 py-2 mb-1 border-b ${
+                        isLight ? 'border-slate-200' : 'border-zinc-800/80'
+                      }`}
+                    >
+                      <p className="text-xs font-bold tracking-tight">{currentGroup.title}</p>
+                      <p className="text-[11px] text-zinc-400">{currentGroup.subtitle}</p>
+                    </div>
+                    <div className="space-y-1 max-h-[65vh] overflow-y-auto">
+                      {currentGroup.items.map((item) => {
+                        const isItemActive = activeTab === item.id;
+                        return (
+                          <button
+                            key={`hdr-${openHeaderDropdown.kind}-${item.id}`}
+                            type="button"
+                            role="menuitem"
+                            onClick={() => handleNavClick(item.id)}
+                            className={`w-full px-3 py-2.5 rounded-xl text-left flex items-center justify-between gap-2.5 transition cursor-pointer ${
                               isItemActive
-                                ? 'bg-red-600 text-white'
+                                ? 'bg-red-600/15 border border-red-500/30 text-white'
                                 : isLight
-                                ? 'bg-slate-100 text-red-600'
-                                : 'bg-zinc-900 border border-zinc-800 text-red-400'
+                                ? 'hover:bg-slate-100 text-slate-900'
+                                : 'hover:bg-zinc-900 text-zinc-100'
                             }`}
                           >
-                            <item.Icon className="w-4 h-4" />
-                          </span>
-                          <div className="min-w-0">
-                            <span className="text-xs font-semibold block truncate">{item.label}</span>
-                            <span className="text-[11px] text-zinc-400 block truncate">
-                              {item.subtitle}
-                            </span>
-                          </div>
-                        </div>
-                        <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                                  isItemActive
+                                    ? 'bg-red-600 text-white'
+                                    : isLight
+                                    ? 'bg-slate-100 text-red-600'
+                                    : 'bg-zinc-900 border border-zinc-800 text-red-400'
+                                }`}
+                              >
+                                <item.Icon className="w-4 h-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-semibold block truncate">
+                                    {item.label}
+                                  </span>
+                                  {item.badge && (
+                                    <span className="text-[10px] font-mono font-bold text-emerald-400 shrink-0">
+                                      {item.badge}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="text-[11px] text-zinc-400 block truncate">
+                                  {item.subtitle}
+                                </span>
+                              </div>
+                            </div>
+                            <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()
             )}
           </div>,
           document.body
