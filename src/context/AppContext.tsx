@@ -2875,6 +2875,76 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const currentUserRoleRef = useRef<UserRole>(currentUser?.role || 'customer');
   const firebaseAdminAuthorizedRef = useRef<boolean>(false);
 
+  const authSecurityConfigRef = useRef<AuthSecurityConfig>(authSecurityConfig);
+  const featureTogglesRef = useRef<FeatureToggles>(featureToggles);
+  const withdrawalSettingsRef = useRef<WithdrawalSettings>(withdrawalSettings);
+  const siteSettingsRef = useRef<SiteSettings>(siteSettings);
+  const adManagerConfigRef = useRef<AdManagerConfig>(adManagerConfig);
+  const promoPopupConfigRef = useRef<PromoPopupConfig>(promoPopupConfig);
+  const promoQuestsRef = useRef<PromoQuestItem[]>(promoQuests);
+  const spinSystemConfigRef = useRef<SpinSystemConfig>(spinSystemConfig);
+  const siteVerificationsRef = useRef<SiteVerificationConfig>(siteVerifications);
+  const manualDepositMethodsRef = useRef<ManualDepositMethod[]>(manualDepositMethods);
+  const socialLinksRef = useRef<SocialLinkConfig[]>(socialLinks);
+  const couponsRef = useRef<Coupon[]>(coupons);
+  const wheelRewardsRef = useRef<WheelReward[]>(wheelRewards);
+  const appPopupConfigRef = useRef<AppPopupConfig>(appPopupConfig);
+  const recentLocalMutationAtRef = useRef<Record<string, number>>({});
+  const isUpdatingAuthSecurityRef = useRef<boolean>(false);
+  const lastSyncedSectionJsonRef = useRef<Record<string, string>>({});
+
+  const markLocalMutation = useCallback((section: string) => {
+    recentLocalMutationAtRef.current[section] = Date.now();
+  }, []);
+
+  const isRecentlyMutatedLocally = useCallback((section: string, windowMs = 2800): boolean => {
+    const ts = recentLocalMutationAtRef.current[section] || 0;
+    return ts > 0 && Date.now() - ts < windowMs;
+  }, []);
+
+  useEffect(() => {
+    authSecurityConfigRef.current = authSecurityConfig;
+  }, [authSecurityConfig]);
+  useEffect(() => {
+    featureTogglesRef.current = featureToggles;
+  }, [featureToggles]);
+  useEffect(() => {
+    withdrawalSettingsRef.current = withdrawalSettings;
+  }, [withdrawalSettings]);
+  useEffect(() => {
+    siteSettingsRef.current = siteSettings;
+  }, [siteSettings]);
+  useEffect(() => {
+    adManagerConfigRef.current = adManagerConfig;
+  }, [adManagerConfig]);
+  useEffect(() => {
+    promoPopupConfigRef.current = promoPopupConfig;
+  }, [promoPopupConfig]);
+  useEffect(() => {
+    promoQuestsRef.current = promoQuests;
+  }, [promoQuests]);
+  useEffect(() => {
+    spinSystemConfigRef.current = spinSystemConfig;
+  }, [spinSystemConfig]);
+  useEffect(() => {
+    siteVerificationsRef.current = siteVerifications;
+  }, [siteVerifications]);
+  useEffect(() => {
+    manualDepositMethodsRef.current = manualDepositMethods;
+  }, [manualDepositMethods]);
+  useEffect(() => {
+    socialLinksRef.current = socialLinks;
+  }, [socialLinks]);
+  useEffect(() => {
+    couponsRef.current = coupons;
+  }, [coupons]);
+  useEffect(() => {
+    wheelRewardsRef.current = wheelRewards;
+  }, [wheelRewards]);
+  useEffect(() => {
+    appPopupConfigRef.current = appPopupConfig;
+  }, [appPopupConfig]);
+
   useEffect(() => {
     currentUserRoleRef.current = currentUser?.role || 'customer';
   }, [currentUser?.role]);
@@ -3038,6 +3108,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return DEFAULT_ENGAGEMENT_REWARD_CONFIG;
   });
+
+  const engagementRewardConfigRef = useRef<EngagementRewardConfig>(engagementRewardConfig);
+  useEffect(() => {
+    engagementRewardConfigRef.current = engagementRewardConfig;
+  }, [engagementRewardConfig]);
 
   const [engagementRewardLogs, setEngagementRewardLogs] = useState<EngagementRewardEvent[]>(() => {
     const saved = localStorage.getItem('apex_engagement_reward_logs_v1');
@@ -3985,7 +4060,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [seoSettings, sitemapEntries, rssFeedItems, currentUser?.role]);
 
-  const applyLoadedSectionsRef = useRef<((sections: Record<string, any>) => void) | null>(null);
+  const applyLoadedSectionsRef = useRef<((sections: Record<string, any>, opts?: { fromFirestore?: boolean }) => void) | null>(null);
   const liveSyncVersionRef = useRef<number>(0);
 
   const notifyLocalLiveSyncChannel = useCallback((scopes: string[]) => {
@@ -4002,42 +4077,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Monitor Firebase Auth state & hydrate remote Firestore + server state on boot
   useEffect(() => {
-    const applyLoadedSections = (sections: Record<string, any>) => {
-      if (sections.site_settings && typeof sections.site_settings === 'object') {
-        setSiteSettings((prev) => ({ ...DEFAULT_SITE_SETTINGS, ...prev, ...stripUndefined(sections.site_settings) }));
+    const applyLoadedSections = (
+      sections: Record<string, any>,
+      opts?: { fromFirestore?: boolean }
+    ) => {
+      if (!sections || typeof sections !== 'object') return;
+      if (
+        sections.site_settings &&
+        typeof sections.site_settings === 'object' &&
+        !isRecentlyMutatedLocally('site_settings')
+      ) {
+        setSiteSettings((prev) => {
+          const next = { ...DEFAULT_SITE_SETTINGS, ...prev, ...stripUndefined(sections.site_settings) };
+          siteSettingsRef.current = next;
+          return next;
+        });
       }
-      if (Array.isArray(sections.currencies) && sections.currencies.length > 0) {
+      if (Array.isArray(sections.currencies) && sections.currencies.length > 0 && !isRecentlyMutatedLocally('currencies')) {
         setCurrencies(sections.currencies);
       }
-      if (sections.feature_toggles && typeof sections.feature_toggles === 'object') {
-        setFeatureToggles((prev) => normalizeFeatureToggles(prev, sections.feature_toggles));
+      if (
+        sections.feature_toggles &&
+        typeof sections.feature_toggles === 'object' &&
+        !isRecentlyMutatedLocally('feature_toggles')
+      ) {
+        setFeatureToggles((prev) => {
+          const next = normalizeFeatureToggles(prev, sections.feature_toggles);
+          featureTogglesRef.current = next;
+          return next;
+        });
       }
-      if (sections.withdrawal_settings && typeof sections.withdrawal_settings === 'object') {
-        setWithdrawalSettings((prev) =>
-          normalizeWithdrawalSettings(prev, sections.withdrawal_settings as Partial<WithdrawalSettings>)
-        );
+      if (
+        sections.withdrawal_settings &&
+        typeof sections.withdrawal_settings === 'object' &&
+        !isRecentlyMutatedLocally('withdrawal_settings')
+      ) {
+        setWithdrawalSettings((prev) => {
+          const next = normalizeWithdrawalSettings(prev, sections.withdrawal_settings as Partial<WithdrawalSettings>);
+          withdrawalSettingsRef.current = next;
+          return next;
+        });
       }
-      if (sections.shipping_settings && typeof sections.shipping_settings === 'object') {
+      if (
+        sections.shipping_settings &&
+        typeof sections.shipping_settings === 'object' &&
+        !isRecentlyMutatedLocally('shipping_settings')
+      ) {
         setNationwideShippingSettings((prev) => ({
           ...DEFAULT_SHIPPING_SETTINGS,
           ...prev,
           ...stripUndefined(sections.shipping_settings),
         }));
       }
-      if (sections.refund_policy && typeof sections.refund_policy === 'object') {
+      if (
+        sections.refund_policy &&
+        typeof sections.refund_policy === 'object' &&
+        !isRecentlyMutatedLocally('refund_policy')
+      ) {
         setVehicleRefundPolicy((prev) => ({
           ...DEFAULT_REFUND_POLICY,
           ...prev,
           ...stripUndefined(sections.refund_policy),
         }));
       }
-      if (Array.isArray(sections.navigation_menus) && sections.navigation_menus.length > 0) {
+      if (
+        Array.isArray(sections.navigation_menus) &&
+        sections.navigation_menus.length > 0 &&
+        !isRecentlyMutatedLocally('navigation_menus')
+      ) {
         setNavigationMenus(mergeDefaultNavMenus(sections.navigation_menus));
       }
-      if (Array.isArray(sections.site_pages) && sections.site_pages.length > 0) {
+      if (Array.isArray(sections.site_pages) && sections.site_pages.length > 0 && !isRecentlyMutatedLocally('site_pages')) {
         setSitePages(sections.site_pages);
       }
-      if (Array.isArray(sections.faqs) && sections.faqs.length > 0) {
+      if (Array.isArray(sections.faqs) && sections.faqs.length > 0 && !isRecentlyMutatedLocally('faqs')) {
         setFaqsList((sections.faqs as FaqItem[]).filter((f) => !isPolicyFaq(f)));
       }
       const rawSitemap = Array.isArray(sections.sitemap_entries)
@@ -4045,7 +4158,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : Array.isArray(sections.sitemapEntries)
         ? sections.sitemapEntries
         : null;
-      if (rawSitemap && rawSitemap.length > 0) {
+      if (rawSitemap && rawSitemap.length > 0 && !isRecentlyMutatedLocally('sitemap_entries')) {
         setSitemapEntries(mergeDefaultSitemap(rawSitemap));
       }
       const rawRss = Array.isArray(sections.rss_items)
@@ -4053,16 +4166,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : Array.isArray(sections.rssFeedItems)
         ? sections.rssFeedItems
         : null;
-      if (rawRss && rawRss.length > 0) {
+      if (rawRss && rawRss.length > 0 && !isRecentlyMutatedLocally('rss_items')) {
         setRssFeedItems(rawRss);
       }
-      if (Array.isArray(sections.promo_banners) && sections.promo_banners.length > 0) {
+      if (Array.isArray(sections.promo_banners) && sections.promo_banners.length > 0 && !isRecentlyMutatedLocally('promo_banners')) {
         setMarketingBanners(sections.promo_banners);
       }
-      if (Array.isArray(sections.promo_videos) && sections.promo_videos.length > 0) {
+      if (Array.isArray(sections.promo_videos) && sections.promo_videos.length > 0 && !isRecentlyMutatedLocally('promo_videos')) {
         setPromoVideos(sections.promo_videos);
       }
-      if (Array.isArray(sections.products) && sections.products.length > 0) {
+      if (Array.isArray(sections.products) && sections.products.length > 0 && !isRecentlyMutatedLocally('products')) {
         setProductsList(
           (sections.products as ProductItem[]).map((p) => ({
             ...p,
@@ -4070,7 +4183,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }))
         );
       }
-      if (Array.isArray(sections.tesla_cars) && sections.tesla_cars.length > 0) {
+      if (Array.isArray(sections.tesla_cars) && sections.tesla_cars.length > 0 && !isRecentlyMutatedLocally('tesla_cars')) {
         setTeslaCarListings(
           (sections.tesla_cars as TeslaCarListing[]).map((car) => ({
             ...car,
@@ -4081,7 +4194,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }))
         );
       }
-      if (Array.isArray(sections.investment_pools) && sections.investment_pools.length > 0) {
+      if (Array.isArray(sections.investment_pools) && sections.investment_pools.length > 0 && !isRecentlyMutatedLocally('investment_pools')) {
         setInvestmentPools(
           (sections.investment_pools as InvestmentPool[]).map((pool) => ({
             ...pool,
@@ -4089,13 +4202,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }))
         );
       }
-      if (Array.isArray(sections.stock_plans) && sections.stock_plans.length > 0) {
+      if (Array.isArray(sections.stock_plans) && sections.stock_plans.length > 0 && !isRecentlyMutatedLocally('stock_plans')) {
         setFeaturedStockPlans(sections.stock_plans);
       }
-      if (Array.isArray(sections.coupons) && sections.coupons.length > 0) {
+      if (Array.isArray(sections.coupons) && sections.coupons.length > 0 && !isRecentlyMutatedLocally('coupons')) {
         setCoupons(sections.coupons);
       }
-      if (Array.isArray(sections.wheel_rewards) && sections.wheel_rewards.length > 0) {
+      if (Array.isArray(sections.wheel_rewards) && sections.wheel_rewards.length > 0 && !isRecentlyMutatedLocally('wheel_rewards')) {
         setWheelRewards(sections.wheel_rewards);
       }
       const rawScratchTiers = Array.isArray(sections.scratch_tiers)
@@ -4103,14 +4216,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : Array.isArray(sections.scratchTiers)
         ? sections.scratchTiers
         : null;
-      if (rawScratchTiers && rawScratchTiers.length > 0) {
+      if (rawScratchTiers && rawScratchTiers.length > 0 && !isRecentlyMutatedLocally('scratch_tiers')) {
         const incoming = rawScratchTiers as ScratchCardTier[];
         const hasTryAgainRarity = incoming.some((t) =>
           t.possiblePrizes?.some((p) => p.isTryAgain && Number(p.weight) >= 100)
         );
         setScratchCardTiers(hasTryAgainRarity ? incoming : SCRATCH_CARD_TIERS);
       }
-      if (Array.isArray(sections.manual_deposits) && sections.manual_deposits.length > 0) {
+      if (Array.isArray(sections.manual_deposits) && sections.manual_deposits.length > 0 && !isRecentlyMutatedLocally('manual_deposits')) {
         const incoming = sections.manual_deposits as ManualDepositMethod[];
         setManualDepositMethods(incoming);
         try {
@@ -4120,13 +4233,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           // ignore storage error
         }
       }
-      if (Array.isArray(sections.social_links) && sections.social_links.length > 0) {
+      if (Array.isArray(sections.social_links) && sections.social_links.length > 0 && !isRecentlyMutatedLocally('social_links')) {
         setSocialLinks(sections.social_links);
       }
-      if (typeof sections.spin_cost === 'number' && sections.spin_cost > 0) {
+      if (typeof sections.spin_cost === 'number' && sections.spin_cost > 0 && !isRecentlyMutatedLocally('spin_system_config')) {
         setSpinCostUsd(sections.spin_cost);
       }
-      if (sections.smtp_config && typeof sections.smtp_config === 'object') {
+      if (sections.smtp_config && typeof sections.smtp_config === 'object' && !isRecentlyMutatedLocally('smtp_config')) {
         setSmtpConfig((prev) => ({ ...DEFAULT_SMTP, ...prev, ...stripUndefined(sections.smtp_config) }));
       }
       const rawWonPrizes = Array.isArray(sections.won_prizes)
@@ -4137,7 +4250,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (rawWonPrizes && rawWonPrizes.length > 0) {
         setWonPrizes(rawWonPrizes.map(normalizeWonPrizeRecord));
       }
-      if (Array.isArray(sections.business_certificates) && sections.business_certificates.length > 0) {
+      if (Array.isArray(sections.business_certificates) && sections.business_certificates.length > 0 && !isRecentlyMutatedLocally('business_certificates')) {
         const remoteCerts = sections.business_certificates as BusinessCertificate[];
         const deletedRaw = localStorage.getItem('apex_deleted_cert_ids_v1');
         const deletedIds = new Set<string>(safeJsonParse<string[]>(deletedRaw, []));
@@ -4149,13 +4262,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           [...remoteCerts, ...missingDefaults].sort((a, b) => a.order - b.order)
         );
       }
-      if (Array.isArray(sections.blog_posts) && sections.blog_posts.length > 0) {
+      if (Array.isArray(sections.blog_posts) && sections.blog_posts.length > 0 && !isRecentlyMutatedLocally('blog_posts')) {
         setBlogPosts(sections.blog_posts);
       }
       if (Array.isArray(sections.blog_comments)) {
         setBlogComments(sections.blog_comments);
       }
-      if (sections.auto_blog_config && typeof sections.auto_blog_config === 'object') {
+      if (sections.auto_blog_config && typeof sections.auto_blog_config === 'object' && !isRecentlyMutatedLocally('auto_blog_config')) {
         setAutoBlogConfig((prev) => ({
           ...DEFAULT_AUTO_BLOG_CONFIG,
           ...prev,
@@ -4165,7 +4278,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.auto_blog_logs)) {
         setAutoBlogLogs(sections.auto_blog_logs as AutoBlogRunLog[]);
       }
-      if (sections.engagement_reward_config && typeof sections.engagement_reward_config === 'object') {
+      if (sections.engagement_reward_config && typeof sections.engagement_reward_config === 'object' && !isRecentlyMutatedLocally('engagement_reward_config')) {
         const cfg = stripUndefined(sections.engagement_reward_config as Partial<EngagementRewardConfig>);
         setEngagementRewardConfig((prev) => ({
           ...DEFAULT_ENGAGEMENT_REWARD_CONFIG,
@@ -4194,19 +4307,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : sections.spinSystemConfig && typeof sections.spinSystemConfig === 'object'
           ? sections.spinSystemConfig
           : null;
-      if (rawSpinCfg) {
+      if (rawSpinCfg && !isRecentlyMutatedLocally('spin_system_config')) {
         const sc = stripUndefined(rawSpinCfg as Partial<SpinSystemConfig>);
-        setSpinSystemConfig((prev) => ({
-          ...prev,
-          ...sc,
-          minSpinCostUsd: Math.max(150, Number(sc.minSpinCostUsd ?? prev.minSpinCostUsd) || 150),
-          maxCashWinUsd: Math.min(25000, Math.max(1000, Number(sc.maxCashWinUsd ?? prev.maxCashWinUsd) || 25000)),
-          levels: { ...prev.levels, ...(sc.levels || {}) },
-          userLevelOverrides: { ...prev.userLevelOverrides, ...(sc.userLevelOverrides || {}) },
-          userTrackers: { ...prev.userTrackers, ...(sc.userTrackers || {}) },
-        }));
+        setSpinSystemConfig((prev) => {
+          const next = {
+            ...prev,
+            ...sc,
+            minSpinCostUsd: Math.max(150, Number(sc.minSpinCostUsd ?? prev.minSpinCostUsd) || 150),
+            maxCashWinUsd: Math.min(25000, Math.max(1000, Number(sc.maxCashWinUsd ?? prev.maxCashWinUsd) || 25000)),
+            levels: { ...prev.levels, ...(sc.levels || {}) },
+            userLevelOverrides: { ...prev.userLevelOverrides, ...(sc.userLevelOverrides || {}) },
+            userTrackers: { ...prev.userTrackers, ...(sc.userTrackers || {}) },
+          };
+          spinSystemConfigRef.current = next;
+          return next;
+        });
       }
-      if (sections.streak_config && typeof sections.streak_config === 'object') {
+      if (sections.streak_config && typeof sections.streak_config === 'object' && !isRecentlyMutatedLocally('streak_config')) {
         setDailyStreakConfig((prev) => ({
           ...DEFAULT_DAILY_STREAK_CONFIG,
           ...prev,
@@ -4218,7 +4335,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : Array.isArray(sections.cronJobs)
         ? sections.cronJobs
         : null;
-      if (rawCronJobs && rawCronJobs.length > 0) {
+      if (rawCronJobs && rawCronJobs.length > 0 && !isRecentlyMutatedLocally('cron_jobs_config')) {
         const loadedJobs = rawCronJobs as CronJobConfigItem[];
         const existingIds = new Set(loadedJobs.map((j) => j.id));
         const missingDefaults = DEFAULT_CRON_JOBS_CONFIG.filter((d) => !existingIds.has(d.id));
@@ -4227,51 +4344,83 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.investment_activities) && sections.investment_activities.length > 0) {
         mergeInvestmentActivities(sections.investment_activities as InvestmentActivityItem[]);
       }
-      if (typeof sections.spin_cost === 'number' && sections.spin_cost >= 150) {
+      if (typeof sections.spin_cost === 'number' && sections.spin_cost >= 150 && !isRecentlyMutatedLocally('spin_system_config')) {
         setSpinCostUsd(Math.max(150, sections.spin_cost));
       }
       if (Array.isArray(sections.engagement_rewards)) {
         setEngagementRewardLogs(sections.engagement_rewards);
       }
-      if (sections.site_verifications && typeof sections.site_verifications === 'object') {
+      if (sections.site_verifications && typeof sections.site_verifications === 'object' && !isRecentlyMutatedLocally('site_verifications')) {
         const sv = stripUndefined(sections.site_verifications as Partial<SiteVerificationConfig>);
-        setSiteVerifications((prev) => ({
-          ...DEFAULT_SITE_VERIFICATION_CONFIG,
-          ...prev,
-          ...sv,
-          entries: Array.isArray(sv.entries) && sv.entries.length > 0 ? sv.entries : prev.entries,
-        }));
+        setSiteVerifications((prev) => {
+          const next = {
+            ...DEFAULT_SITE_VERIFICATION_CONFIG,
+            ...prev,
+            ...sv,
+            entries: Array.isArray(sv.entries) && sv.entries.length > 0 ? sv.entries : prev.entries,
+          };
+          siteVerificationsRef.current = next;
+          return next;
+        });
       }
-      if (sections.ad_manager_config && typeof sections.ad_manager_config === 'object') {
+      if (sections.ad_manager_config && typeof sections.ad_manager_config === 'object' && !isRecentlyMutatedLocally('ad_manager_config')) {
         const am = stripUndefined(sections.ad_manager_config as Partial<AdManagerConfig>);
-        setAdManagerConfig((prev) => ({
-          ...DEFAULT_AD_MANAGER_CONFIG,
-          ...prev,
-          ...am,
-          adUnits: Array.isArray(am.adUnits) ? am.adUnits : prev.adUnits,
-        }));
+        setAdManagerConfig((prev) => {
+          const next = {
+            ...DEFAULT_AD_MANAGER_CONFIG,
+            ...prev,
+            ...am,
+            adUnits: Array.isArray(am.adUnits) ? am.adUnits : prev.adUnits,
+          };
+          adManagerConfigRef.current = next;
+          return next;
+        });
       }
-      if (sections.promo_popup_config && typeof sections.promo_popup_config === 'object') {
+      if (sections.promo_popup_config && typeof sections.promo_popup_config === 'object' && !isRecentlyMutatedLocally('promo_popup_config')) {
         const pp = stripUndefined(sections.promo_popup_config as Partial<PromoPopupConfig>);
-        setPromoPopupConfig((prev) => ({
-          ...DEFAULT_PROMO_POPUP_CONFIG,
-          ...prev,
-          ...pp,
-        }));
+        setPromoPopupConfig((prev) => {
+          const next = {
+            ...DEFAULT_PROMO_POPUP_CONFIG,
+            ...prev,
+            ...pp,
+          };
+          promoPopupConfigRef.current = next;
+          return next;
+        });
         if (Array.isArray(pp.promoQuests) && pp.promoQuests.length > 0) {
           setPromoQuests(pp.promoQuests);
+          promoQuestsRef.current = pp.promoQuests;
         }
       }
-      if (Array.isArray(sections.promo_quests) && sections.promo_quests.length > 0) {
+      if (Array.isArray(sections.promo_quests) && sections.promo_quests.length > 0 && !isRecentlyMutatedLocally('promo_popup_config')) {
         setPromoQuests(sections.promo_quests as PromoQuestItem[]);
+        promoQuestsRef.current = sections.promo_quests as PromoQuestItem[];
       }
-      if (sections.auth_security_config && typeof sections.auth_security_config === 'object') {
+      if (
+        sections.auth_security_config &&
+        typeof sections.auth_security_config === 'object' &&
+        !isUpdatingAuthSecurityRef.current &&
+        !isRecentlyMutatedLocally('auth_security_config', 3000)
+      ) {
         const sec = stripUndefined(sections.auth_security_config as Partial<AuthSecurityConfig>);
-        setAuthSecurityConfig((prev) => ({
-          ...DEFAULT_AUTH_SECURITY_CONFIG,
-          ...prev,
-          ...sec,
-        }));
+        const currentTs = authSecurityConfigRef.current.updatedAt
+          ? Date.parse(String(authSecurityConfigRef.current.updatedAt))
+          : 0;
+        const incomingTs = sec.updatedAt ? Date.parse(String(sec.updatedAt)) : 0;
+        const shouldApplyPolicy = opts?.fromFirestore
+          ? Number.isFinite(incomingTs) && incomingTs > currentTs
+          : !currentTs || !Number.isFinite(currentTs) || !Number.isFinite(incomingTs) || incomingTs >= currentTs;
+        if (shouldApplyPolicy) {
+          setAuthSecurityConfig((prev) => {
+            const next = {
+              ...DEFAULT_AUTH_SECURITY_CONFIG,
+              ...prev,
+              ...sec,
+            };
+            authSecurityConfigRef.current = next;
+            return next;
+          });
+        }
       }
       if (Array.isArray(sections.app_releases) && sections.app_releases.length > 0) {
         setAppReleases(sections.app_releases as AppReleaseItem[]);
@@ -4289,7 +4438,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.partners_catalog) && sections.partners_catalog.length > 0) {
         setPartnersCatalog(sections.partners_catalog as PartnerBrand[]);
       }
-      if (Array.isArray(sections.rental_fleet) && sections.rental_fleet.length > 0) {
+      if (Array.isArray(sections.rental_fleet) && sections.rental_fleet.length > 0 && !isRecentlyMutatedLocally('rental_fleet')) {
         setRentalFleetList(sections.rental_fleet as RentalVehicle[]);
       }
       if (Array.isArray(sections.reviews) && sections.reviews.length > 0) {
@@ -4312,15 +4461,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const hydrateAll = async () => {
       try {
         // Hydrate live public auth security policy
-        const secRes = await fetch('/api/auth/security-policy');
+        const secRes = await fetch('/api/auth/security-policy', { cache: 'no-store' });
         if (secRes.ok) {
           const secData = await secRes.json();
-          if (secData?.policy) {
-            setAuthSecurityConfig((prev) => ({
+          if (secData?.policy && !isUpdatingAuthSecurityRef.current) {
+            const nextPolicy = {
               ...DEFAULT_AUTH_SECURITY_CONFIG,
-              ...prev,
+              ...authSecurityConfigRef.current,
               ...stripUndefined(secData.policy as Partial<AuthSecurityConfig>),
-            }));
+            };
+            authSecurityConfigRef.current = nextPolicy;
+            setAuthSecurityConfig(nextPolicy);
           }
         }
       } catch {
@@ -4328,7 +4479,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       try {
         // 1. Hydrate from local Express backend state mirror
-        const res = await fetch('/api/admin/state', { headers: getAuthHeaders(false) });
+        const res = await fetch('/api/admin/state', { credentials: 'include', cache: 'no-store', headers: getAuthHeaders(false) });
         if (res.ok) {
           const data = await res.json();
           if (typeof data?.geminiConfigured === 'boolean') {
@@ -4396,7 +4547,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             },
           }));
         }
-        applyLoadedSections(fbSections);
+        applyLoadedSections(fbSections, { fromFirestore: true });
         if (fbProducts.length > 0) {
           setProductsList(fbProducts);
         }
@@ -4443,7 +4594,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       firebaseAdminAuthorizedRef.current = isFbAdmin;
       const allowAdminCloud = isFbAdmin && currentUserRoleRef.current === 'admin';
 
-      void loadAdminSectionsFromFirestore(allowAdminCloud).then(applyLoadedSections).catch(() => {});
+      void loadAdminSectionsFromFirestore(allowAdminCloud)
+        .then((fbSecs) => applyLoadedSections(fbSecs, { fromFirestore: true }))
+        .catch(() => {});
 
       if (isFbAdmin) {
         void loadNewsletterSubscribersFromFirestore()
@@ -4967,12 +5120,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const fetchAdmins = async () => {
-    if (!sessionToken || currentUser?.role !== 'admin') return;
+    if (currentUserRoleRef.current !== 'admin') return;
     try {
       const res = await fetch('/api/auth/admins', {
-        headers: {
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        credentials: 'include',
+        headers: getAuthHeaders(false),
       });
       if (res.ok) {
         const data = await res.json();
@@ -4986,8 +5138,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   useEffect(() => {
-    if (currentUser?.role === 'admin' && sessionToken) {
-      fetchAdmins();
+    if (currentUser?.role === 'admin') {
+      void fetchAdmins();
     } else {
       setAdminsList([]);
     }
@@ -5115,8 +5267,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // 1. Public & CMS site state (works for guests, users, and admins)
-      if (isAll || scopeSet.has('site_state') || scopeSet.has('blog') || scopeSet.has('engagement')) {
-        fetch('/api/admin/state', { credentials: 'include', headers })
+      if (
+        isAll ||
+        scopeSet.has('site_state') ||
+        scopeSet.has('blog') ||
+        scopeSet.has('engagement') ||
+        scopeSet.has('security_policy') ||
+        scopeSet.has('withdrawals')
+      ) {
+        fetch('/api/admin/state', { credentials: 'include', cache: 'no-store', headers })
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (isDisposed || !data?.state) return;
@@ -5160,6 +5319,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .catch(() => {});
       }
 
+      // 1b. Public auth security policy live sync for ALL visitors (guests, customers, sub-admins, admins)
+      if (isAll || scopeSet.has('security_policy') || scopeSet.has('users') || scopeSet.has('site_state')) {
+        if (!isUpdatingAuthSecurityRef.current && !isRecentlyMutatedLocally('auth_security_config', 2800)) {
+          fetch('/api/auth/security-policy', { cache: 'no-store' })
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+              if (isDisposed || !data?.policy) return;
+              if (isUpdatingAuthSecurityRef.current || isRecentlyMutatedLocally('auth_security_config', 2800)) return;
+              const incoming = stripUndefined(data.policy as Partial<AuthSecurityConfig>);
+              const currentTs = authSecurityConfigRef.current.updatedAt
+                ? Date.parse(String(authSecurityConfigRef.current.updatedAt))
+                : 0;
+              const incomingTs = incoming.updatedAt ? Date.parse(String(incoming.updatedAt)) : 0;
+              if (!currentTs || !Number.isFinite(currentTs) || !Number.isFinite(incomingTs) || incomingTs >= currentTs) {
+                setAuthSecurityConfig((prev) => {
+                  const next = {
+                    ...DEFAULT_AUTH_SECURITY_CONFIG,
+                    ...prev,
+                    ...incoming,
+                  };
+                  authSecurityConfigRef.current = next;
+                  return next;
+                });
+              }
+            })
+            .catch(() => {});
+        }
+      }
+
       // 2. Public investment activity feed
       if (isAll || scopeSet.has('investments')) {
         fetch('/api/investments/activities', { credentials: 'include', headers })
@@ -5177,7 +5365,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         void refreshDigitalMarketplace();
       }
 
-      if (!uid || !tok) return;
+      if (!uid) return;
+
+      // 2c. Live authenticated session user sync (privileges, emailVerified, waive status, tier, status)
+      if (isAll || scopeSet.has('users') || scopeSet.has('security_policy')) {
+        fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (isDisposed || !data?.user) return;
+            setCurrentUser((prev) => {
+              if (!prev) return data.user;
+              if (prev.id !== data.user.id && prev.email.toLowerCase() !== String(data.user.email || '').toLowerCase()) {
+                return prev;
+              }
+              return { ...prev, ...data.user };
+            });
+          })
+          .catch(() => {});
+      }
 
       // 3. Authenticated deposits sync
       if (isAll || scopeSet.has('deposits')) {
@@ -5329,22 +5534,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       // 10. Admin user verification & security policy sync
-      if (isAdmin && scopeSet.has('users')) {
-        fetch('/api/auth/admin/security-settings', { credentials: 'include', headers })
+      if (isAdmin && (isAll || scopeSet.has('users') || scopeSet.has('security_policy'))) {
+        void fetchAdmins();
+        fetch('/api/auth/admin/security-settings', { credentials: 'include', cache: 'no-store', headers })
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (isDisposed || !data) return;
-            if (data.policy) {
-              setAuthSecurityConfig((prev) => ({
-                ...DEFAULT_AUTH_SECURITY_CONFIG,
-                ...prev,
-                ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
-              }));
+            if (data.policy && !isUpdatingAuthSecurityRef.current && !isRecentlyMutatedLocally('auth_security_config', 2800)) {
+              setAuthSecurityConfig((prev) => {
+                const next = {
+                  ...DEFAULT_AUTH_SECURITY_CONFIG,
+                  ...prev,
+                  ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
+                };
+                authSecurityConfigRef.current = next;
+                return next;
+              });
             }
             if (data.usersVerificationMap && typeof data.usersVerificationMap === 'object') {
               const vmap = data.usersVerificationMap as Record<
                 string,
-                { emailVerified: boolean; verificationSource?: string; accountStatus?: string }
+                {
+                  emailVerified: boolean;
+                  emailVerificationWaivedByAdmin?: boolean;
+                  verificationSource?: string;
+                  accountStatus?: string;
+                }
               >;
               setAllUsers((prev) =>
                 prev.map((u) => {
@@ -5353,11 +5568,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   return {
                     ...u,
                     emailVerified: match.emailVerified,
+                    ...(typeof match.emailVerificationWaivedByAdmin === 'boolean'
+                      ? { emailVerificationWaivedByAdmin: match.emailVerificationWaivedByAdmin }
+                      : {}),
                     verificationSource: (match.verificationSource as User['verificationSource']) || u.verificationSource,
                     accountStatus: (match.accountStatus as User['accountStatus']) || u.accountStatus,
                   };
                 })
               );
+              setCurrentUser((prev) => {
+                if (!prev) return prev;
+                const match = vmap[prev.id] || vmap[prev.email.toLowerCase()];
+                if (!match) return prev;
+                return {
+                  ...prev,
+                  emailVerified: match.emailVerified,
+                  ...(typeof match.emailVerificationWaivedByAdmin === 'boolean'
+                    ? { emailVerificationWaivedByAdmin: match.emailVerificationWaivedByAdmin }
+                    : {}),
+                  verificationSource: (match.verificationSource as User['verificationSource']) || prev.verificationSource,
+                  accountStatus: (match.accountStatus as User['accountStatus']) || prev.accountStatus,
+                };
+              });
             }
           })
           .catch(() => {});
@@ -5703,16 +5935,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     location?: string;
     phone?: string;
   }): Promise<{ success: boolean; error?: string }> => {
-    if (!sessionToken || currentUser?.role !== 'admin') {
+    if (currentUserRoleRef.current !== 'admin') {
       return { success: false, error: 'Admin session required.' };
     }
     try {
       const res = await fetch('/api/auth/admins', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        credentials: 'include',
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -5723,6 +5953,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (data.admin) {
         setAdminsList((prev) => [data.admin, ...prev]);
       }
+      notifyLocalLiveSyncChannel(['users']);
       showToast(data.message || 'New administrator account created!', 'success');
       return { success: true };
     } catch {
@@ -5742,16 +5973,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     location?: string;
     phone?: string;
   }): Promise<{ success: boolean; error?: string }> => {
-    if (!sessionToken || currentUser?.role !== 'admin') {
+    if (currentUserRoleRef.current !== 'admin') {
       return { success: false, error: 'Admin session required.' };
     }
     try {
       const res = await fetch('/api/auth/admins/upgrade', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        credentials: 'include',
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -5786,6 +6015,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setCurrentUser(data.admin);
         }
       }
+      notifyLocalLiveSyncChannel(['users']);
       showToast(data.message || `${payload.name || payload.email} promoted to Administrator!`, 'success');
       return { success: true };
     } catch {
@@ -5799,16 +6029,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     adminId: string,
     payload: { adminRoleLabel?: string; adminPrivileges: AdminPrivilege[] }
   ): Promise<{ success: boolean; error?: string }> => {
-    if (!sessionToken || currentUser?.role !== 'admin') {
+    if (currentUserRoleRef.current !== 'admin') {
       return { success: false, error: 'Admin session required.' };
     }
     try {
       const res = await fetch(`/api/auth/admins/${encodeURIComponent(adminId)}/privileges`, {
         method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        credentials: 'include',
+        headers: getAuthHeaders(),
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -5822,6 +6050,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setCurrentUser(data.admin);
         }
       }
+      notifyLocalLiveSyncChannel(['users']);
       showToast(data.message || 'Administrator privileges updated!', 'success');
       return { success: true };
     } catch {
@@ -5832,15 +6061,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteAdminAccount = async (adminId: string): Promise<{ success: boolean; error?: string }> => {
-    if (!sessionToken || currentUser?.role !== 'admin') {
+    if (currentUserRoleRef.current !== 'admin') {
       return { success: false, error: 'Admin session required.' };
     }
     try {
       const res = await fetch(`/api/auth/admins/${encodeURIComponent(adminId)}`, {
         method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${sessionToken}`,
-        },
+        credentials: 'include',
+        headers: getAuthHeaders(false),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -5848,6 +6076,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: data.error || 'Failed to delete admin.' };
       }
       setAdminsList((prev) => prev.filter((a) => a.id !== adminId));
+      notifyLocalLiveSyncChannel(['users']);
       showToast(data.message || 'Administrator access revoked.', 'info');
       return { success: true };
     } catch {
@@ -6174,25 +6403,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const adminFetchSecurityOverview = async () => {
-    if (!sessionToken || currentUser?.role !== 'admin') return null;
+    if (currentUserRoleRef.current !== 'admin') return null;
     try {
       const res = await fetch('/api/auth/admin/security-settings', {
         credentials: 'include',
+        cache: 'no-store',
         headers: getAuthHeaders(false),
       });
       if (!res.ok) return null;
       const data = await res.json();
-      if (data?.policy) {
-        setAuthSecurityConfig((prev) => ({
-          ...DEFAULT_AUTH_SECURITY_CONFIG,
-          ...prev,
-          ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
-        }));
+      if (data?.policy && !isUpdatingAuthSecurityRef.current && !isRecentlyMutatedLocally('auth_security_config', 2500)) {
+        setAuthSecurityConfig((prev) => {
+          const next = {
+            ...DEFAULT_AUTH_SECURITY_CONFIG,
+            ...prev,
+            ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
+          };
+          authSecurityConfigRef.current = next;
+          return next;
+        });
       }
       if (data?.usersVerificationMap && typeof data.usersVerificationMap === 'object') {
         const vmap = data.usersVerificationMap as Record<
           string,
-          { emailVerified: boolean; verificationSource?: string; accountStatus?: string }
+          {
+            emailVerified: boolean;
+            emailVerificationWaivedByAdmin?: boolean;
+            verificationSource?: string;
+            accountStatus?: string;
+          }
         >;
         setAllUsers((prev) =>
           prev.map((u) => {
@@ -6201,11 +6440,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             return {
               ...u,
               emailVerified: match.emailVerified,
+              ...(typeof match.emailVerificationWaivedByAdmin === 'boolean'
+                ? { emailVerificationWaivedByAdmin: match.emailVerificationWaivedByAdmin }
+                : {}),
               verificationSource: (match.verificationSource as User['verificationSource']) || u.verificationSource,
               accountStatus: (match.accountStatus as User['accountStatus']) || u.accountStatus,
             };
           })
         );
+        setCurrentUser((prev) => {
+          if (!prev) return prev;
+          const match = vmap[prev.id] || vmap[prev.email.toLowerCase()];
+          if (!match) return prev;
+          return {
+            ...prev,
+            emailVerified: match.emailVerified,
+            ...(typeof match.emailVerificationWaivedByAdmin === 'boolean'
+              ? { emailVerificationWaivedByAdmin: match.emailVerificationWaivedByAdmin }
+              : {}),
+            verificationSource: (match.verificationSource as User['verificationSource']) || prev.verificationSource,
+            accountStatus: (match.accountStatus as User['accountStatus']) || prev.accountStatus,
+          };
+        });
       }
       return data;
     } catch {
@@ -6216,16 +6472,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const adminUpdateAuthSecurityConfig = async (
     updates: Partial<AuthSecurityConfig>
   ): Promise<{ success: boolean; error?: string }> => {
+    const prevSnapshot = authSecurityConfigRef.current;
     const nextPolicy: AuthSecurityConfig = {
-      ...authSecurityConfig,
+      ...prevSnapshot,
       ...updates,
       updatedAt: new Date().toISOString(),
     };
-    setAuthSecurityConfig(nextPolicy);
-    void saveAdminSectionToFirestore('auth_security_config', nextPolicy).catch(() => {});
-    if (!sessionToken || currentUser?.role !== 'admin') {
-      return { success: true };
+    if (currentUserRoleRef.current !== 'admin') {
+      showToast('Administrator session required to update security policy.', 'error');
+      return { success: false, error: 'Administrator session required.' };
     }
+    isUpdatingAuthSecurityRef.current = true;
+    markLocalMutation('auth_security_config');
+    authSecurityConfigRef.current = nextPolicy;
+    setAuthSecurityConfig(nextPolicy);
     try {
       const res = await fetch('/api/auth/admin/security-settings', {
         method: 'PUT',
@@ -6233,21 +6493,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify(nextPolicy),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = data.error || 'Failed to persist security settings on server.';
+        authSecurityConfigRef.current = prevSnapshot;
+        setAuthSecurityConfig(prevSnapshot);
+        try {
+          localStorage.setItem('apex_auth_security_config_v1', JSON.stringify(prevSnapshot));
+        } catch {
+          // ignore storage error
+        }
+        const err = data?.error || 'Failed to persist security settings on server.';
         showToast(err, 'error');
         return { success: false, error: err };
       }
-      if (data?.policy) {
-        setAuthSecurityConfig(data.policy);
-        void saveAdminSectionToFirestore('auth_security_config', data.policy).catch(() => {});
+      const savedPolicy: AuthSecurityConfig = data?.policy
+        ? {
+            ...DEFAULT_AUTH_SECURITY_CONFIG,
+            ...nextPolicy,
+            ...stripUndefined(data.policy as Partial<AuthSecurityConfig>),
+          }
+        : nextPolicy;
+      markLocalMutation('auth_security_config');
+      authSecurityConfigRef.current = savedPolicy;
+      setAuthSecurityConfig(savedPolicy);
+      try {
+        localStorage.setItem('apex_auth_security_config_v1', JSON.stringify(savedPolicy));
+      } catch {
+        // ignore storage error
       }
-      showToast(data.message || 'Authentication & email verification policy saved!', 'success');
+      notifyLocalLiveSyncChannel(['security_policy', 'users', 'site_state']);
+      if (canAccessAdminFirestore()) {
+        void saveAdminSectionToFirestore('auth_security_config', savedPolicy).catch(() => {});
+      }
+      showToast(data?.message || 'Authentication & email verification policy saved!', 'success');
       return { success: true };
     } catch {
-      showToast('Updated locally (server unreachable).', 'info');
-      return { success: false, error: 'Network error' };
+      authSecurityConfigRef.current = prevSnapshot;
+      setAuthSecurityConfig(prevSnapshot);
+      try {
+        localStorage.setItem('apex_auth_security_config_v1', JSON.stringify(prevSnapshot));
+      } catch {
+        // ignore storage error
+      }
+      const err = 'Network error saving security settings.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    } finally {
+      isUpdatingAuthSecurityRef.current = false;
     }
   };
 
@@ -6259,6 +6551,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const targetUser = allUsers.find((u) => u.id === userId);
     const email = userHint?.email || targetUser?.email;
     const name = userHint?.name || targetUser?.name;
+
+    if (currentUserRoleRef.current !== 'admin') {
+      showToast('Administrator session required.', 'error');
+      return { success: false, error: 'Administrator session required.' };
+    }
+
+    const prevUsersSnapshot = allUsers;
+    const prevCurrentUserSnapshot = currentUser;
 
     setAllUsers((prev) =>
       prev.map((u) =>
@@ -6272,7 +6572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : u
       )
     );
-    if (currentUser?.id === userId) {
+    if (currentUser?.id === userId || (email && currentUser?.email?.toLowerCase() === email.toLowerCase())) {
       setCurrentUser((prev) =>
         prev
           ? {
@@ -6285,19 +6585,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
     }
 
-    if (canAccessAdminFirestore() && targetUser) {
-      void saveManagedUserToFirestore({
-        ...targetUser,
-        emailVerified,
-        verificationSource: 'admin_manual',
-      });
-    }
-
-    if (!sessionToken || currentUser?.role !== 'admin') {
-      showToast(`Email verification ${emailVerified ? 'enabled' : 'revoked'} locally.`, 'info');
-      return { success: true };
-    }
-
     try {
       const res = await fetch(`/api/auth/admin/users/${encodeURIComponent(userId)}/email-verification`, {
         method: 'PATCH',
@@ -6305,19 +6592,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify({ emailVerified, email, name }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const err = data.error || 'Failed to update user verification status.';
+        setAllUsers(prevUsersSnapshot);
+        setCurrentUser(prevCurrentUserSnapshot);
+        const err = data?.error || 'Failed to update user verification status.';
         showToast(err, 'error');
         return { success: false, error: err };
       }
+      if (canAccessAdminFirestore() && targetUser) {
+        void saveManagedUserToFirestore({
+          ...targetUser,
+          emailVerified,
+          verificationSource: 'admin_manual',
+        });
+      }
+      notifyLocalLiveSyncChannel(['users', 'security_policy', 'site_state']);
       showToast(
         data.message || `${name || email} email marked as ${emailVerified ? 'Verified' : 'Unverified'}.`,
         'success'
       );
       return { success: true };
     } catch {
-      return { success: false, error: 'Network error toggling email verification.' };
+      setAllUsers(prevUsersSnapshot);
+      setCurrentUser(prevCurrentUserSnapshot);
+      const err = 'Network error toggling email verification.';
+      showToast(err, 'error');
+      return { success: false, error: err };
     }
   };
 
@@ -6325,7 +6626,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     email?: string;
     clearAll?: boolean;
   }): Promise<{ success: boolean; message?: string; error?: string }> => {
-    if (!sessionToken || currentUser?.role !== 'admin') {
+    if (currentUserRoleRef.current !== 'admin') {
+      showToast('Administrator session required.', 'error');
       return { success: false, error: 'Admin session required.' };
     }
     try {
@@ -6335,15 +6637,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify(opts),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(data.error || 'Failed to clear lockouts.', 'error');
-        return { success: false, error: data.error };
+        const err = data?.error || 'Failed to clear lockouts.';
+        showToast(err, 'error');
+        return { success: false, error: err };
       }
+      notifyLocalLiveSyncChannel(['users', 'security_policy']);
       showToast(data.message || 'Password & OTP lockouts cleared.', 'success');
       return { success: true, message: data.message };
     } catch {
-      return { success: false, error: 'Network error clearing lockouts.' };
+      const err = 'Network error clearing lockouts.';
+      showToast(err, 'error');
+      return { success: false, error: err };
     }
   };
 
@@ -6356,7 +6662,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const email = userHint?.email || targetUser?.email;
     const name = userHint?.name || targetUser?.name;
 
-    if (!sessionToken || currentUser?.role !== 'admin') {
+    if (currentUserRoleRef.current !== 'admin') {
+      showToast('Administrator session required.', 'error');
       return { success: false, error: 'Administrator session required.' };
     }
     try {
@@ -6366,10 +6673,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify({ action, email, name }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        showToast(data.error || 'Override action failed.', 'error');
-        return { success: false, error: data.error };
+        const err = data?.error || 'Override action failed.';
+        showToast(err, 'error');
+        return { success: false, error: err };
       }
       const nextVerified = action === 'verify_now' ? true : action === 'revoke_verification' ? false : undefined;
       const nextWaived = action === 'waive_only' ? true : action === 'revoke_verification' ? false : undefined;
@@ -6380,24 +6688,40 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...u,
             ...(nextVerified !== undefined ? { emailVerified: nextVerified } : {}),
             ...(nextWaived !== undefined ? { emailVerificationWaivedByAdmin: nextWaived } : {}),
-            verificationOverrideByAdminEmail: currentUser.email,
+            verificationOverrideByAdminEmail: currentUser?.email || 'admin',
             verificationSource: 'admin_manual',
           };
         })
       );
+      if (currentUser && (currentUser.id === userId || (email && currentUser.email.toLowerCase() === email.toLowerCase()))) {
+        setCurrentUser((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...(nextVerified !== undefined ? { emailVerified: nextVerified } : {}),
+                ...(nextWaived !== undefined ? { emailVerificationWaivedByAdmin: nextWaived } : {}),
+                verificationOverrideByAdminEmail: currentUser.email,
+                verificationSource: 'admin_manual',
+              }
+            : null
+        );
+      }
       if (canAccessAdminFirestore() && targetUser) {
         void saveManagedUserToFirestore({
           ...targetUser,
           ...(nextVerified !== undefined ? { emailVerified: nextVerified } : {}),
           ...(nextWaived !== undefined ? { emailVerificationWaivedByAdmin: nextWaived } : {}),
-          verificationOverrideByAdminEmail: currentUser.email,
+          verificationOverrideByAdminEmail: currentUser?.email || 'admin',
           verificationSource: 'admin_manual',
         });
       }
+      notifyLocalLiveSyncChannel(['users', 'security_policy', 'site_state']);
       showToast(data.message || 'Verification override updated.', 'success');
       return { success: true, message: data.message };
     } catch {
-      return { success: false, error: 'Network error applying verification override.' };
+      const err = 'Network error applying verification override.';
+      showToast(err, 'error');
+      return { success: false, error: err };
     }
   };
 
@@ -7810,17 +8134,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Multi-Job Cron Config, Single-Job Execution & Per-Job Toggle
   const updateCronJobsConfig = async (jobs: CronJobConfigItem[]) => {
+    const prevSnapshot = cronJobsConfig;
+    markLocalMutation('cron_jobs_config');
     setCronJobsConfig(jobs);
     try {
-      await fetch('/api/cron/config', {
+      const res = await fetch('/api/cron/config', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ jobs }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCronJobsConfig(prevSnapshot);
+        showToast(data?.error || 'Failed to save cron job settings.', 'error');
+        return;
+      }
+      notifyLocalLiveSyncChannel(['site_state']);
+      showToast('Automated cron schedules & rules saved.', 'success');
     } catch {
-      // local state preserved
+      setCronJobsConfig(prevSnapshot);
+      showToast('Network error saving cron schedules.', 'error');
     }
-    showToast('Automated cron schedules & rules saved.', 'success');
   };
 
   const runCronJobById = async (jobId: CronJobId): Promise<{ success: boolean; summary: string }> => {
@@ -7943,30 +8278,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Global Site Settings Handler
   const updateSiteSettings = (updates: Partial<SiteSettings>) => {
+    const prevSite = siteSettingsRef.current;
     const nextCost =
-      typeof updates.spinCostUsd === 'number' ? Math.max(150, updates.spinCostUsd) : siteSettings.spinCostUsd;
-    const nextSite: SiteSettings = { ...siteSettings, ...updates, spinCostUsd: nextCost };
+      typeof updates.spinCostUsd === 'number' ? Math.max(150, updates.spinCostUsd) : prevSite.spinCostUsd;
+    const nextSite: SiteSettings = { ...prevSite, ...updates, spinCostUsd: nextCost };
+    siteSettingsRef.current = nextSite;
     setSiteSettings(nextSite);
-    persistAdminSectionImmediately('site_settings', nextSite, 'apex_site_settings');
+    persistAdminSectionImmediately('site_settings', nextSite, 'apex_site_settings', [], {
+      prevSnapshot: prevSite,
+      onRollback: () => {
+        siteSettingsRef.current = prevSite;
+        setSiteSettings(prevSite);
+      },
+      successToast: 'Site settings saved and reflected site-wide.',
+    });
 
     if (typeof updates.spinCostUsd === 'number') {
+      const prevSpin = spinSystemConfigRef.current;
+      const nextSpin = { ...prevSpin, minSpinCostUsd: nextCost };
       setSpinCostUsd(nextCost);
-      setSpinSystemConfig((sp) => {
-        const nextSpin = { ...sp, minSpinCostUsd: nextCost };
-        persistAdminSectionImmediately('spin_system_config', nextSpin, 'apex_spin_system_config_v1');
-        return nextSpin;
+      spinSystemConfigRef.current = nextSpin;
+      setSpinSystemConfig(nextSpin);
+      persistAdminSectionImmediately('spin_system_config', nextSpin, 'apex_spin_system_config_v1', [], {
+        prevSnapshot: prevSpin,
+        onRollback: () => {
+          spinSystemConfigRef.current = prevSpin;
+          setSpinSystemConfig(prevSpin);
+        },
       });
     }
     if (typeof updates.enableCryptoDeposits === 'boolean') {
-      setFeatureToggles((tPrev) => {
-        const nextToggles = normalizeFeatureToggles(tPrev, {
-          enableCryptoDeposits: updates.enableCryptoDeposits,
-        });
-        persistAdminSectionImmediately('feature_toggles', nextToggles, 'apex_feature_toggles');
-        return nextToggles;
+      const prevToggles = featureTogglesRef.current;
+      const nextToggles = normalizeFeatureToggles(prevToggles, {
+        enableCryptoDeposits: updates.enableCryptoDeposits,
+      });
+      featureTogglesRef.current = nextToggles;
+      setFeatureToggles(nextToggles);
+      persistAdminSectionImmediately('feature_toggles', nextToggles, 'apex_feature_toggles', [], {
+        prevSnapshot: prevToggles,
+        onRollback: () => {
+          featureTogglesRef.current = prevToggles;
+          setFeatureToggles(prevToggles);
+        },
       });
     }
-    showToast('Site settings saved and reflected site-wide.', 'success');
   };
 
   // Site CMS Pages Handlers
@@ -8084,8 +8439,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     section: string,
     value: unknown,
     localKey?: string,
-    extraScopes: string[] = []
+    extraScopes: string[] = [],
+    options?: {
+      prevSnapshot?: unknown;
+      onRollback?: () => void;
+      successToast?: string;
+    }
   ) => {
+    markLocalMutation(section);
     if (localKey) {
       try {
         localStorage.setItem(localKey, JSON.stringify(value));
@@ -8093,86 +8454,150 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // ignore storage quota
       }
     }
-    notifyLocalLiveSyncChannel(['site_state', ...extraScopes]);
+    try {
+      lastSyncedSectionJsonRef.current[section] = JSON.stringify(value);
+    } catch {
+      // ignore serialize error
+    }
     fetch('/api/admin/state', {
       method: 'POST',
       credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({ section, value }),
     })
-      .then((res) => {
-        if (res.ok) notifyLocalLiveSyncChannel(['site_state', ...extraScopes]);
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          options?.onRollback?.();
+          if (localKey && options?.prevSnapshot !== undefined) {
+            try {
+              localStorage.setItem(localKey, JSON.stringify(options.prevSnapshot));
+              lastSyncedSectionJsonRef.current[section] = JSON.stringify(options.prevSnapshot);
+            } catch {
+              // ignore
+            }
+          }
+          showToast(data?.error || 'Failed to save changes on server.', 'error');
+          return;
+        }
+        if (typeof data?.stateVersion === 'number') {
+          liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.stateVersion);
+        }
+        notifyLocalLiveSyncChannel(['site_state', ...extraScopes]);
+        if (canAccessAdminFirestore()) {
+          void saveAdminSectionToFirestore(section, value);
+        }
+        if (options?.successToast) {
+          showToast(options.successToast, 'success');
+        }
       })
-      .catch(() => {});
-    if (canAccessAdminFirestore()) {
-      void saveAdminSectionToFirestore(section, value);
-    }
+      .catch(() => {
+        options?.onRollback?.();
+        if (localKey && options?.prevSnapshot !== undefined) {
+          try {
+            localStorage.setItem(localKey, JSON.stringify(options.prevSnapshot));
+          } catch {
+            // ignore
+          }
+        }
+        showToast('Network error saving settings to server.', 'error');
+      });
   };
 
   // Manual Deposit Methods Handlers
   const addManualDepositMethod = (methodData: Omit<ManualDepositMethod, 'id'>) => {
+    const prevSnapshot = manualDepositMethodsRef.current;
     const newMethod: ManualDepositMethod = {
       ...methodData,
       id: `dep-${Date.now()}`,
       isActive: methodData.enabled ?? methodData.isActive ?? true,
       enabled: methodData.enabled ?? methodData.isActive ?? true,
     };
-    setManualDepositMethods((prev) => {
-      const next = [...prev, newMethod];
-      persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits']);
-      return next;
+    const next = [...prevSnapshot, newMethod];
+    manualDepositMethodsRef.current = next;
+    setManualDepositMethods(next);
+    persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits'], {
+      prevSnapshot,
+      onRollback: () => {
+        manualDepositMethodsRef.current = prevSnapshot;
+        setManualDepositMethods(prevSnapshot);
+      },
+      successToast: `Deposit method "${methodData.title || methodData.name}" created and synced live!`,
     });
-    showToast(`Deposit method "${methodData.title || methodData.name}" created and synced live!`, 'success');
   };
 
   const updateManualDepositMethod = (id: string, updates: Partial<ManualDepositMethod>) => {
-    setManualDepositMethods((prev) => {
-      const next = prev.map((m) => {
-        if (m.id !== id) return m;
-        const merged = { ...m, ...updates };
-        if (typeof updates.enabled === 'boolean' && updates.isActive === undefined) {
-          merged.isActive = updates.enabled;
-        } else if (typeof updates.isActive === 'boolean' && updates.enabled === undefined) {
-          merged.enabled = updates.isActive;
-        }
-        return merged;
-      });
-      persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits']);
-      return next;
+    const prevSnapshot = manualDepositMethodsRef.current;
+    const next = prevSnapshot.map((m) => {
+      if (m.id !== id) return m;
+      const merged = { ...m, ...updates };
+      if (typeof updates.enabled === 'boolean' && updates.isActive === undefined) {
+        merged.isActive = updates.enabled;
+      } else if (typeof updates.isActive === 'boolean' && updates.enabled === undefined) {
+        merged.enabled = updates.isActive;
+      }
+      return merged;
     });
-    showToast('Deposit channel updated & synced live across all pages.', 'success');
+    manualDepositMethodsRef.current = next;
+    setManualDepositMethods(next);
+    persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits'], {
+      prevSnapshot,
+      onRollback: () => {
+        manualDepositMethodsRef.current = prevSnapshot;
+        setManualDepositMethods(prevSnapshot);
+      },
+      successToast: 'Deposit channel updated & synced live across all pages.',
+    });
   };
 
   const deleteManualDepositMethod = (id: string) => {
-    setManualDepositMethods((prev) => {
-      const next = prev.filter((m) => m.id !== id);
-      persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits']);
-      return next;
+    const prevSnapshot = manualDepositMethodsRef.current;
+    const next = prevSnapshot.filter((m) => m.id !== id);
+    manualDepositMethodsRef.current = next;
+    setManualDepositMethods(next);
+    persistAdminSectionImmediately('manual_deposits', next, 'apex_manual_deposits', ['deposits'], {
+      prevSnapshot,
+      onRollback: () => {
+        manualDepositMethodsRef.current = prevSnapshot;
+        setManualDepositMethods(prevSnapshot);
+      },
+      successToast: 'Deposit method deleted & synced live.',
     });
-    showToast('Deposit method deleted & synced live.', 'info');
   };
 
   // Social Links Handlers
   const updateSocialLink = (id: string, updates: Partial<SocialLinkConfig>) => {
-    setSocialLinks((prev) => {
-      const next = prev.map((s) => (s.id === id ? { ...s, ...updates } : s));
-      persistAdminSectionImmediately('social_links', next, 'apex_social_links');
-      return next;
+    const prevSnapshot = socialLinksRef.current;
+    const next = prevSnapshot.map((s) => (s.id === id ? { ...s, ...updates } : s));
+    socialLinksRef.current = next;
+    setSocialLinks(next);
+    persistAdminSectionImmediately('social_links', next, 'apex_social_links', [], {
+      prevSnapshot,
+      onRollback: () => {
+        socialLinksRef.current = prevSnapshot;
+        setSocialLinks(prevSnapshot);
+      },
+      successToast: 'Social channel settings saved.',
     });
-    showToast('Social channel settings saved.', 'success');
   };
 
   const addSocialLink = (link: Omit<SocialLinkConfig, 'id'> & { id?: string }) => {
+    const prevSnapshot = socialLinksRef.current;
     const nextItem: SocialLinkConfig = {
       ...link,
       id: link.id || `soc-${Date.now().toString(36)}`,
     };
-    setSocialLinks((prev) => {
-      const next = [...prev, nextItem];
-      persistAdminSectionImmediately('social_links', next, 'apex_social_links');
-      return next;
+    const next = [...prevSnapshot, nextItem];
+    socialLinksRef.current = next;
+    setSocialLinks(next);
+    persistAdminSectionImmediately('social_links', next, 'apex_social_links', [], {
+      prevSnapshot,
+      onRollback: () => {
+        socialLinksRef.current = prevSnapshot;
+        setSocialLinks(prevSnapshot);
+      },
+      successToast: `Added social handle "${nextItem.label}".`,
     });
-    showToast(`Added social handle "${nextItem.label}".`, 'success');
   };
 
   // Investment Pools & Plans CMS Handlers
@@ -10136,12 +10561,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateWithdrawalSettings = (settingsUpdates: Partial<WithdrawalSettings>) => {
-    setWithdrawalSettings((prev) => {
-      const next = normalizeWithdrawalSettings(prev, settingsUpdates);
-      persistAdminSectionImmediately('withdrawal_settings', next, 'apex_withdrawal_settings', ['withdrawals']);
-      return next;
+    const prevSnapshot = withdrawalSettingsRef.current;
+    const next = normalizeWithdrawalSettings(prevSnapshot, settingsUpdates);
+    withdrawalSettingsRef.current = next;
+    setWithdrawalSettings(next);
+    persistAdminSectionImmediately('withdrawal_settings', next, 'apex_withdrawal_settings', ['withdrawals'], {
+      prevSnapshot,
+      onRollback: () => {
+        withdrawalSettingsRef.current = prevSnapshot;
+        setWithdrawalSettings(prevSnapshot);
+      },
+      successToast: 'Withdrawal settings updated successfully!',
     });
-    showToast('Withdrawal settings updated successfully!', 'success');
   };
 
   const requestWithdrawal = async (
@@ -10370,72 +10801,123 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // SPINS & WHEEL REWARDS CMS (MULTI-LEVEL)
   // ==========================================
 
-  const syncSpinConfigToServer = (cfg: SpinSystemConfig) => {
+  const syncSpinConfigToServer = (
+    cfg: SpinSystemConfig,
+    prevSnapshot?: SpinSystemConfig,
+    onRollback?: () => void,
+    successToast?: string
+  ) => {
+    markLocalMutation('spin_system_config');
     try {
       localStorage.setItem('apex_spin_system_config_v1', JSON.stringify(cfg));
+      lastSyncedSectionJsonRef.current.spin_system_config = JSON.stringify(cfg);
     } catch {
       // ignore storage error
     }
-    notifyLocalLiveSyncChannel(['site_state']);
     fetch('/api/promotions/spin-config', {
       method: 'POST',
       credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({ config: cfg }),
     })
-      .then((res) => {
-        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          onRollback?.();
+          if (prevSnapshot) {
+            try {
+              localStorage.setItem('apex_spin_system_config_v1', JSON.stringify(prevSnapshot));
+              lastSyncedSectionJsonRef.current.spin_system_config = JSON.stringify(prevSnapshot);
+            } catch {
+              // ignore
+            }
+          }
+          showToast(data?.error || 'Failed to save Spin & Win settings.', 'error');
+          return;
+        }
+        notifyLocalLiveSyncChannel(['site_state']);
+        if (canAccessAdminFirestore()) {
+          void saveAdminSectionToFirestore('spin_system_config', cfg);
+        }
+        if (successToast) {
+          showToast(successToast, 'success');
+        }
       })
-      .catch(() => {});
-    if (canAccessAdminFirestore()) {
-      void saveAdminSectionToFirestore('spin_system_config', cfg);
-    }
+      .catch(() => {
+        onRollback?.();
+        if (prevSnapshot) {
+          try {
+            localStorage.setItem('apex_spin_system_config_v1', JSON.stringify(prevSnapshot));
+          } catch {
+            // ignore
+          }
+        }
+        showToast('Network error saving Spin & Win settings.', 'error');
+      });
   };
 
   const updateSpinCost = (costUsd: number) => {
     const cleanCost = Math.max(150, costUsd);
+    const prevSnapshot = spinSystemConfigRef.current;
+    const prevCost = spinCostUsd;
+    const next = { ...prevSnapshot, minSpinCostUsd: cleanCost };
     setSpinCostUsd(cleanCost);
-    setSpinSystemConfig((prev) => {
-      const next = { ...prev, minSpinCostUsd: cleanCost };
-      syncSpinConfigToServer(next);
-      return next;
-    });
-    showToast(`Wheel spin minimum cost updated to $${cleanCost} USD!`, 'success');
+    spinSystemConfigRef.current = next;
+    setSpinSystemConfig(next);
+    syncSpinConfigToServer(
+      next,
+      prevSnapshot,
+      () => {
+        setSpinCostUsd(prevCost);
+        spinSystemConfigRef.current = prevSnapshot;
+        setSpinSystemConfig(prevSnapshot);
+      },
+      `Wheel spin minimum cost updated to $${cleanCost} USD!`
+    );
   };
 
   const updateSpinSystemConfig = (updates: Partial<SpinSystemConfig>) => {
-    setSpinSystemConfig((prev) => {
-      const nextCost =
-        typeof updates.minSpinCostUsd === 'number'
-          ? Math.max(150, updates.minSpinCostUsd)
-          : prev.minSpinCostUsd;
-      const nextMaxSpinCost =
-        typeof updates.maxSpinCostUsd === 'number'
-          ? Math.max(nextCost + 100, Math.min(2500, updates.maxSpinCostUsd))
-          : prev.maxSpinCostUsd || 2500;
-      const nextMinStakeCap =
-        typeof updates.minStakeCashCapUsd === 'number'
-          ? Math.min(2000, Math.max(500, updates.minStakeCashCapUsd))
-          : prev.minStakeCashCapUsd || 2000;
-      const nextMaxCash =
-        typeof updates.maxCashWinUsd === 'number'
-          ? Math.min(25000, Math.max(500, updates.maxCashWinUsd))
-          : prev.maxCashWinUsd;
-      const next: SpinSystemConfig = {
-        ...prev,
-        ...updates,
-        minSpinCostUsd: nextCost,
-        maxSpinCostUsd: nextMaxSpinCost,
-        minStakeCashCapUsd: nextMinStakeCap,
-        maxCashWinUsd: nextMaxCash,
-      };
-      if (typeof updates.minSpinCostUsd === 'number') {
-        setSpinCostUsd(nextCost);
-      }
-      syncSpinConfigToServer(next);
-      return next;
-    });
-    showToast('Spin & Win difficulty rules & stake caps saved.', 'success');
+    const prevSnapshot = spinSystemConfigRef.current;
+    const prevCost = spinCostUsd;
+    const nextCost =
+      typeof updates.minSpinCostUsd === 'number'
+        ? Math.max(150, updates.minSpinCostUsd)
+        : prevSnapshot.minSpinCostUsd;
+    const nextMaxSpinCost =
+      typeof updates.maxSpinCostUsd === 'number'
+        ? Math.max(nextCost + 100, Math.min(2500, updates.maxSpinCostUsd))
+        : prevSnapshot.maxSpinCostUsd || 2500;
+    const nextMinStakeCap =
+      typeof updates.minStakeCashCapUsd === 'number'
+        ? Math.min(2000, Math.max(500, updates.minStakeCashCapUsd))
+        : prevSnapshot.minStakeCashCapUsd || 2000;
+    const nextMaxCash =
+      typeof updates.maxCashWinUsd === 'number'
+        ? Math.min(25000, Math.max(500, updates.maxCashWinUsd))
+        : prevSnapshot.maxCashWinUsd;
+    const next: SpinSystemConfig = {
+      ...prevSnapshot,
+      ...updates,
+      minSpinCostUsd: nextCost,
+      maxSpinCostUsd: nextMaxSpinCost,
+      minStakeCashCapUsd: nextMinStakeCap,
+      maxCashWinUsd: nextMaxCash,
+    };
+    if (typeof updates.minSpinCostUsd === 'number') {
+      setSpinCostUsd(nextCost);
+    }
+    spinSystemConfigRef.current = next;
+    setSpinSystemConfig(next);
+    syncSpinConfigToServer(
+      next,
+      prevSnapshot,
+      () => {
+        setSpinCostUsd(prevCost);
+        spinSystemConfigRef.current = prevSnapshot;
+        setSpinSystemConfig(prevSnapshot);
+      },
+      'Spin & Win difficulty rules & stake caps saved.'
+    );
   };
 
   const updateWheelSliceForLevel = (
@@ -10443,39 +10925,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     sliceId: string,
     updates: Partial<WheelReward>
   ) => {
-    setSpinSystemConfig((prev) => {
-      const levelList = prev.levels[level] || [];
-      const updatedList = levelList.map((r) => {
-        if (r.id !== sliceId) return r;
-        const maxWinCap = level === 'easy' ? 25000 : level === 'hard' ? 15000 : 8000;
-        const rawVal = updates.valueUsd ?? updates.value ?? r.valueUsd ?? r.value ?? 0;
-        const mergedVal =
-          (updates.type || r.type) === 'car'
-            ? rawVal
-            : (updates.type || r.type) === 'try_again'
-            ? 0
-            : Math.min(maxWinCap, Math.max(0, rawVal));
-        const mergedWeight = updates.weight ?? updates.probabilityWeight ?? r.weight ?? r.probabilityWeight ?? 1;
-        return {
-          ...r,
-          ...updates,
-          valueUsd: mergedVal,
-          value: mergedVal,
-          weight: mergedWeight,
-          probabilityWeight: mergedWeight,
-        };
-      });
-      const next: SpinSystemConfig = {
-        ...prev,
-        levels: { ...prev.levels, [level]: updatedList },
+    const prevSnapshot = spinSystemConfigRef.current;
+    const levelList = prevSnapshot.levels[level] || [];
+    const updatedList = levelList.map((r) => {
+      if (r.id !== sliceId) return r;
+      const maxWinCap = level === 'easy' ? 25000 : level === 'hard' ? 15000 : 8000;
+      const rawVal = updates.valueUsd ?? updates.value ?? r.valueUsd ?? r.value ?? 0;
+      const mergedVal =
+        (updates.type || r.type) === 'car'
+          ? rawVal
+          : (updates.type || r.type) === 'try_again'
+          ? 0
+          : Math.min(maxWinCap, Math.max(0, rawVal));
+      const mergedWeight = updates.weight ?? updates.probabilityWeight ?? r.weight ?? r.probabilityWeight ?? 1;
+      return {
+        ...r,
+        ...updates,
+        valueUsd: mergedVal,
+        value: mergedVal,
+        weight: mergedWeight,
+        probabilityWeight: mergedWeight,
       };
-      syncSpinConfigToServer(next);
-      return next;
     });
-    showToast(`Updated slice in ${level.replace('_', ' ').toUpperCase()} tier.`, 'success');
+    const next: SpinSystemConfig = {
+      ...prevSnapshot,
+      levels: { ...prevSnapshot.levels, [level]: updatedList },
+    };
+    spinSystemConfigRef.current = next;
+    setSpinSystemConfig(next);
+    syncSpinConfigToServer(
+      next,
+      prevSnapshot,
+      () => {
+        spinSystemConfigRef.current = prevSnapshot;
+        setSpinSystemConfig(prevSnapshot);
+      },
+      `Updated slice in ${level.replace('_', ' ').toUpperCase()} tier.`
+    );
   };
 
   const addWheelSliceForLevel = (level: SpinDifficultyLevel, reward: Omit<WheelReward, 'id'>) => {
+    const prevSnapshot = spinSystemConfigRef.current;
     const maxWinCap = level === 'easy' ? 25000 : level === 'hard' ? 15000 : 8000;
     const rawVal = reward.valueUsd ?? reward.value ?? 0;
     const val = reward.type === 'car' ? rawVal : reward.type === 'try_again' ? 0 : Math.min(maxWinCap, Math.max(0, rawVal));
@@ -10488,83 +10978,118 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       probabilityWeight: wt,
       id: `${level}-${Date.now()}`,
     };
-    setSpinSystemConfig((prev) => {
-      const next: SpinSystemConfig = {
-        ...prev,
-        levels: {
-          ...prev.levels,
-          [level]: [...(prev.levels[level] || []), newSlice],
-        },
-      };
-      syncSpinConfigToServer(next);
-      return next;
-    });
-    showToast(`Added slice "${newSlice.label}" to ${level.replace('_', ' ').toUpperCase()}.`, 'success');
+    const next: SpinSystemConfig = {
+      ...prevSnapshot,
+      levels: {
+        ...prevSnapshot.levels,
+        [level]: [...(prevSnapshot.levels[level] || []), newSlice],
+      },
+    };
+    spinSystemConfigRef.current = next;
+    setSpinSystemConfig(next);
+    syncSpinConfigToServer(
+      next,
+      prevSnapshot,
+      () => {
+        spinSystemConfigRef.current = prevSnapshot;
+        setSpinSystemConfig(prevSnapshot);
+      },
+      `Added slice "${newSlice.label}" to ${level.replace('_', ' ').toUpperCase()}.`
+    );
   };
 
   const deleteWheelSliceForLevel = (level: SpinDifficultyLevel, sliceId: string) => {
-    const current = spinSystemConfig.levels[level] || [];
+    const prevSnapshot = spinSystemConfigRef.current;
+    const current = prevSnapshot.levels[level] || [];
     if (current.length <= 4) {
       showToast('Each spin level requires at least 4 slices.', 'error');
       return;
     }
-    setSpinSystemConfig((prev) => {
-      const next: SpinSystemConfig = {
-        ...prev,
-        levels: {
-          ...prev.levels,
-          [level]: (prev.levels[level] || []).filter((s) => s.id !== sliceId),
-        },
-      };
-      syncSpinConfigToServer(next);
-      return next;
-    });
-    showToast('Wheel slice removed.', 'info');
+    const next: SpinSystemConfig = {
+      ...prevSnapshot,
+      levels: {
+        ...prevSnapshot.levels,
+        [level]: current.filter((s) => s.id !== sliceId),
+      },
+    };
+    spinSystemConfigRef.current = next;
+    setSpinSystemConfig(next);
+    syncSpinConfigToServer(
+      next,
+      prevSnapshot,
+      () => {
+        spinSystemConfigRef.current = prevSnapshot;
+        setSpinSystemConfig(prevSnapshot);
+      },
+      'Wheel slice removed.'
+    );
   };
 
   const setUserSpinLevelOverride = (userId: string, mode: SpinAdminMode) => {
-    setSpinSystemConfig((prev) => {
-      const next: SpinSystemConfig = {
-        ...prev,
-        userLevelOverrides: {
-          ...prev.userLevelOverrides,
-          [userId]: mode,
-        },
-      };
-      syncSpinConfigToServer(next);
-      return next;
-    });
-    showToast(`User spin override set to ${mode.toUpperCase().replace('_', ' ')}.`, 'success');
+    const prevSnapshot = spinSystemConfigRef.current;
+    const next: SpinSystemConfig = {
+      ...prevSnapshot,
+      userLevelOverrides: {
+        ...prevSnapshot.userLevelOverrides,
+        [userId]: mode,
+      },
+    };
+    spinSystemConfigRef.current = next;
+    setSpinSystemConfig(next);
+    syncSpinConfigToServer(
+      next,
+      prevSnapshot,
+      () => {
+        spinSystemConfigRef.current = prevSnapshot;
+        setSpinSystemConfig(prevSnapshot);
+      },
+      `User spin override set to ${mode.toUpperCase().replace('_', ' ')}.`
+    );
   };
 
   const updateWheelRewards = (rewards: WheelReward[]) => {
+    const prevSnapshot = wheelRewardsRef.current;
+    wheelRewardsRef.current = rewards;
     setWheelRewards(rewards);
-    persistAdminSectionImmediately('wheel_rewards', rewards, 'apex_wheel_rewards');
-    showToast('Wheel prizes and weights updated successfully!', 'success');
+    persistAdminSectionImmediately('wheel_rewards', rewards, 'apex_wheel_rewards', [], {
+      prevSnapshot,
+      onRollback: () => {
+        wheelRewardsRef.current = prevSnapshot;
+        setWheelRewards(prevSnapshot);
+      },
+      successToast: 'Wheel prizes and weights updated successfully!',
+    });
   };
 
   const updateWheelReward = (id: string, updates: Partial<WheelReward>) => {
-    setWheelRewards((prev) => {
-      const next = prev.map((r) => {
-        if (r.id !== id) return r;
-        const mergedVal = updates.valueUsd ?? updates.value ?? r.valueUsd ?? r.value ?? 0;
-        const mergedWeight = updates.weight ?? updates.probabilityWeight ?? r.weight ?? r.probabilityWeight ?? 1;
-        return {
-          ...r,
-          ...updates,
-          valueUsd: mergedVal,
-          value: mergedVal,
-          weight: mergedWeight,
-          probabilityWeight: mergedWeight,
-        };
-      });
-      persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards');
-      return next;
+    const prevSnapshot = wheelRewardsRef.current;
+    const next = prevSnapshot.map((r) => {
+      if (r.id !== id) return r;
+      const mergedVal = updates.valueUsd ?? updates.value ?? r.valueUsd ?? r.value ?? 0;
+      const mergedWeight = updates.weight ?? updates.probabilityWeight ?? r.weight ?? r.probabilityWeight ?? 1;
+      return {
+        ...r,
+        ...updates,
+        valueUsd: mergedVal,
+        value: mergedVal,
+        weight: mergedWeight,
+        probabilityWeight: mergedWeight,
+      };
     });
-    showToast('Wheel reward slice updated.', 'success');
+    wheelRewardsRef.current = next;
+    setWheelRewards(next);
+    persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards', [], {
+      prevSnapshot,
+      onRollback: () => {
+        wheelRewardsRef.current = prevSnapshot;
+        setWheelRewards(prevSnapshot);
+      },
+      successToast: 'Wheel reward slice updated.',
+    });
   };
 
   const addWheelReward = (reward: Omit<WheelReward, 'id'>) => {
+    const prevSnapshot = wheelRewardsRef.current;
     const val = reward.valueUsd ?? reward.value ?? 0;
     const wt = reward.weight ?? reward.probabilityWeight ?? 10;
     const newSlice: WheelReward = {
@@ -10575,38 +11100,59 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       probabilityWeight: wt,
       id: `w-${Date.now()}`,
     };
-    setWheelRewards((prev) => {
-      const next = [...prev, newSlice];
-      persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards');
-      return next;
+    const next = [...prevSnapshot, newSlice];
+    wheelRewardsRef.current = next;
+    setWheelRewards(next);
+    persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards', [], {
+      prevSnapshot,
+      onRollback: () => {
+        wheelRewardsRef.current = prevSnapshot;
+        setWheelRewards(prevSnapshot);
+      },
+      successToast: `Added new wheel prize: ${newSlice.label}!`,
     });
-    showToast(`Added new wheel prize: ${newSlice.label}!`, 'success');
   };
 
   const deleteWheelReward = (id: string) => {
-    if (wheelRewards.length <= 4) {
+    const prevSnapshot = wheelRewardsRef.current;
+    if (prevSnapshot.length <= 4) {
       showToast('Wheel requires at least 4 prize slices.', 'error');
       return;
     }
-    setWheelRewards((prev) => {
-      const next = prev.filter((r) => r.id !== id);
-      persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards');
-      return next;
+    const next = prevSnapshot.filter((r) => r.id !== id);
+    wheelRewardsRef.current = next;
+    setWheelRewards(next);
+    persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards', [], {
+      prevSnapshot,
+      onRollback: () => {
+        wheelRewardsRef.current = prevSnapshot;
+        setWheelRewards(prevSnapshot);
+      },
+      successToast: 'Wheel prize slice removed.',
     });
-    showToast('Wheel prize slice removed.', 'info');
   };
 
   // ==========================================
   // GLOBAL PLATFORM FEATURE TOGGLES
   // ==========================================
 
-  const persistFeatureTogglesNow = (nextToggles: FeatureToggles) => {
+  const persistFeatureTogglesNow = (
+    nextToggles: FeatureToggles,
+    prevSnapshot?: FeatureToggles,
+    onRollback?: () => void,
+    successToast?: string
+  ) => {
+    markLocalMutation('feature_toggles');
     try {
       localStorage.setItem('apex_feature_toggles', JSON.stringify(nextToggles));
     } catch {
       // ignore storage quota
     }
-    notifyLocalLiveSyncChannel(['site_state']);
+    try {
+      lastSyncedSectionJsonRef.current.feature_toggles = JSON.stringify(nextToggles);
+    } catch {
+      // ignore
+    }
     fetch('/api/admin/state', {
       method: 'POST',
       credentials: 'include',
@@ -10617,37 +11163,91 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         },
       }),
     })
-      .then((res) => {
-        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          onRollback?.();
+          if (prevSnapshot) {
+            try {
+              localStorage.setItem('apex_feature_toggles', JSON.stringify(prevSnapshot));
+              lastSyncedSectionJsonRef.current.feature_toggles = JSON.stringify(prevSnapshot);
+            } catch {
+              // ignore
+            }
+          }
+          showToast(data?.error || 'Failed to save platform toggles.', 'error');
+          return;
+        }
+        if (typeof data?.stateVersion === 'number') {
+          liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.stateVersion);
+        }
+        notifyLocalLiveSyncChannel(['site_state']);
+        if (canAccessAdminFirestore()) {
+          void saveAdminSectionToFirestore('feature_toggles', nextToggles);
+        }
+        if (successToast) {
+          showToast(successToast, 'success');
+        }
       })
-      .catch(() => {});
-
-    if (canAccessAdminFirestore()) {
-      void saveAdminSectionToFirestore('feature_toggles', nextToggles);
-    }
+      .catch(() => {
+        onRollback?.();
+        if (prevSnapshot) {
+          try {
+            localStorage.setItem('apex_feature_toggles', JSON.stringify(prevSnapshot));
+          } catch {
+            // ignore
+          }
+        }
+        showToast('Network error saving platform toggles.', 'error');
+      });
   };
 
   const updateFeatureToggles = (toggleUpdates: Partial<FeatureToggles>) => {
-    setFeatureToggles((prev) => {
-      const next = normalizeFeatureToggles(prev, toggleUpdates);
-      persistFeatureTogglesNow(next);
-      return next;
-    });
+    const prevSnapshot = featureTogglesRef.current;
+    const prevSiteSnapshot = siteSettingsRef.current;
+    const next = normalizeFeatureToggles(prevSnapshot, toggleUpdates);
+    featureTogglesRef.current = next;
+    setFeatureToggles(next);
     if (typeof toggleUpdates.enableCryptoDeposits === 'boolean') {
-      setSiteSettings((prev) => ({
-        ...prev,
-        enableCryptoDeposits: Boolean(toggleUpdates.enableCryptoDeposits),
-      }));
+      const nextSite = { ...prevSiteSnapshot, enableCryptoDeposits: Boolean(toggleUpdates.enableCryptoDeposits) };
+      siteSettingsRef.current = nextSite;
+      setSiteSettings(nextSite);
     }
-    showToast('Platform display & feature switches updated live!', 'success');
+    persistFeatureTogglesNow(
+      next,
+      prevSnapshot,
+      () => {
+        featureTogglesRef.current = prevSnapshot;
+        setFeatureToggles(prevSnapshot);
+        if (typeof toggleUpdates.enableCryptoDeposits === 'boolean') {
+          siteSettingsRef.current = prevSiteSnapshot;
+          setSiteSettings(prevSiteSnapshot);
+        }
+      },
+      'Platform display & feature switches updated live!'
+    );
   };
 
   const resetFeatureToggles = () => {
+    const prevSnapshot = featureTogglesRef.current;
+    const prevSiteSnapshot = siteSettingsRef.current;
     const fresh = normalizeFeatureToggles(DEFAULT_FEATURE_TOGGLES, DEFAULT_FEATURE_TOGGLES);
+    featureTogglesRef.current = fresh;
     setFeatureToggles(fresh);
-    persistFeatureTogglesNow(fresh);
-    setSiteSettings((prev) => ({ ...prev, enableCryptoDeposits: true }));
-    showToast('All platform page displays and features reset to ON.', 'success');
+    const nextSite = { ...prevSiteSnapshot, enableCryptoDeposits: true };
+    siteSettingsRef.current = nextSite;
+    setSiteSettings(nextSite);
+    persistFeatureTogglesNow(
+      fresh,
+      prevSnapshot,
+      () => {
+        featureTogglesRef.current = prevSnapshot;
+        setFeatureToggles(prevSnapshot);
+        siteSettingsRef.current = prevSiteSnapshot;
+        setSiteSettings(prevSiteSnapshot);
+      },
+      'All platform page displays and features reset to ON.'
+    );
   };
 
 
@@ -11652,45 +12252,73 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const createCoupon = (couponData: Omit<Coupon, 'id' | 'timesUsed'>) => {
+    const prevSnapshot = couponsRef.current;
     const newCoupon: Coupon = {
       ...couponData,
       id: `coup-${Date.now().toString(36)}`,
       code: couponData.code.trim().toUpperCase(),
       timesUsed: 0,
     };
-    setCoupons((prev) => {
-      const next = [newCoupon, ...prev];
-      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
-      return next;
+    const next = [newCoupon, ...prevSnapshot];
+    couponsRef.current = next;
+    setCoupons(next);
+    persistAdminSectionImmediately('coupons', next, 'apex_coupons', [], {
+      prevSnapshot,
+      onRollback: () => {
+        couponsRef.current = prevSnapshot;
+        setCoupons(prevSnapshot);
+      },
+      successToast: `Created new promo coupon "${newCoupon.code}".`,
     });
-    showToast(`Created new promo coupon "${newCoupon.code}".`, 'success');
   };
 
   const updateCoupon = (id: string, updates: Partial<Coupon>) => {
-    setCoupons((prev) => {
-      const next = prev.map((c) =>
-        c.id === id ? { ...c, ...updates, code: updates.code ? updates.code.toUpperCase() : c.code } : c
-      );
-      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
-      return next;
+    const prevSnapshot = couponsRef.current;
+    const next = prevSnapshot.map((c) =>
+      c.id === id ? { ...c, ...updates, code: updates.code ? updates.code.toUpperCase() : c.code } : c
+    );
+    couponsRef.current = next;
+    setCoupons(next);
+    persistAdminSectionImmediately('coupons', next, 'apex_coupons', [], {
+      prevSnapshot,
+      onRollback: () => {
+        couponsRef.current = prevSnapshot;
+        setCoupons(prevSnapshot);
+      },
+      successToast: 'Coupon updated successfully.',
     });
-    showToast('Coupon updated successfully.', 'success');
   };
 
   const deleteCoupon = (id: string) => {
-    setCoupons((prev) => {
-      const next = prev.filter((c) => c.id !== id);
-      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
-      return next;
+    const prevSnapshot = couponsRef.current;
+    const next = prevSnapshot.filter((c) => c.id !== id);
+    couponsRef.current = next;
+    setCoupons(next);
+    persistAdminSectionImmediately('coupons', next, 'apex_coupons', [], {
+      prevSnapshot,
+      onRollback: () => {
+        couponsRef.current = prevSnapshot;
+        setCoupons(prevSnapshot);
+      },
+      successToast: 'Coupon deleted.',
     });
-    showToast('Coupon deleted.', 'info');
   };
 
   const toggleCouponActive = (id: string) => {
-    setCoupons((prev) => {
-      const next = prev.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c));
-      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
-      return next;
+    const prevSnapshot = couponsRef.current;
+    const target = prevSnapshot.find((c) => c.id === id);
+    const next = prevSnapshot.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c));
+    couponsRef.current = next;
+    setCoupons(next);
+    persistAdminSectionImmediately('coupons', next, 'apex_coupons', [], {
+      prevSnapshot,
+      onRollback: () => {
+        couponsRef.current = prevSnapshot;
+        setCoupons(prevSnapshot);
+      },
+      successToast: target
+        ? `Coupon ${target.code} ${!target.isActive ? 'activated' : 'paused'}.`
+        : 'Coupon status updated.',
     });
   };
 
@@ -12325,7 +12953,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ad_manager_config: adManagerConfig,
     promo_popup_config: { ...promoPopupConfig, promoQuests },
     promo_quests: promoQuests,
-    auth_security_config: authSecurityConfig,
     app_releases: appReleases,
     app_popup_config: appPopupConfig,
     partners_catalog: partnersCatalog,
@@ -12341,6 +12968,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('apex_business_certificates_v1', JSON.stringify(targetList));
       const res = await fetch('/api/admin/state', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ section: 'business_certificates', value: targetList }),
       });
@@ -12449,27 +13077,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const syncAllAdminSettingsToFirestore = async (
-    quiet = false
+    quiet = false,
+    onlyChanged = false
   ): Promise<{ syncedCount: number; totalCount: number; needsAuth: boolean }> => {
-    const sections = collectAdminSectionsMap();
-    const entries = Object.entries(sections);
+    const allSections: Record<string, unknown> = {
+      ...collectAdminSectionsMap(),
+      rental_fleet: rentalFleetList,
+      reviews,
+      seoSettings,
+    };
 
-    // Always mirror to Express /api/admin/state and notify open tabs
+    const sectionsToPush: Record<string, unknown> = {};
+    if (onlyChanged) {
+      const prevMap = lastSyncedSectionJsonRef.current;
+      const isBaselineEmpty = Object.keys(prevMap).length === 0;
+      for (const [k, v] of Object.entries(allSections)) {
+        try {
+          const serialized = JSON.stringify(v);
+          if (isBaselineEmpty) {
+            prevMap[k] = serialized;
+          } else if (prevMap[k] !== serialized) {
+            sectionsToPush[k] = v;
+            prevMap[k] = serialized;
+          }
+        } catch {
+          // ignore non-serializable slice
+        }
+      }
+      if (isBaselineEmpty || Object.keys(sectionsToPush).length === 0) {
+        return { syncedCount: 0, totalCount: 0, needsAuth: false };
+      }
+    } else {
+      Object.assign(sectionsToPush, allSections);
+      for (const [k, v] of Object.entries(allSections)) {
+        try {
+          lastSyncedSectionJsonRef.current[k] = JSON.stringify(v);
+        } catch {
+          // ignore
+        }
+      }
+    }
+
+    const entries = Object.entries(sectionsToPush);
+
+    // Mirror changed sections to Express /api/admin/state and notify open tabs
     fetch('/api/admin/state', {
       method: 'POST',
       credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({
-        sections: {
-          ...sections,
-          rental_fleet: rentalFleetList,
-          reviews,
-          seoSettings,
-        },
+        sections: sectionsToPush,
       }),
     })
-      .then((res) => {
-        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      .then(async (res) => {
+        if (res.ok) {
+          const data = await res.json().catch(() => ({}));
+          if (typeof data?.stateVersion === 'number') {
+            liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.stateVersion);
+          }
+          notifyLocalLiveSyncChannel(['site_state']);
+        }
       })
       .catch(() => {});
 
@@ -12488,15 +13155,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setIsSyncingFirestore(true);
     let syncedCount = 0;
     try {
-      const seoRes = await saveSeoGlobalToFirestore(seoSettings);
-      if (seoRes.synced) syncedCount += 1;
+      if (!onlyChanged || sectionsToPush.seoSettings) {
+        const seoRes = await saveSeoGlobalToFirestore(seoSettings);
+        if (seoRes.synced) syncedCount += 1;
 
-      if (seoSettings.pageMeta) {
-        await Promise.all(
-          Object.values(seoSettings.pageMeta).map(async (pm) => {
-            await savePageSeoToFirestore(pm);
-          })
-        );
+        if (seoSettings.pageMeta) {
+          await Promise.all(
+            Object.values(seoSettings.pageMeta).map(async (pm) => {
+              await savePageSeoToFirestore(pm);
+            })
+          );
+        }
       }
 
       await Promise.all([
@@ -12504,9 +13173,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const r = await saveAdminSectionToFirestore(sectionId, payload);
           if (r.synced) syncedCount += 1;
         }),
-        ...productsList.map((prod) => saveProductToFirestore(prod)),
-        ...marketingBanners.map((banner) => saveMarketingBannerToFirestore(banner)),
-        ...allUsers.map((usr) => saveManagedUserToFirestore(usr)),
+        ...(onlyChanged ? [] : productsList.map((prod) => saveProductToFirestore(prod))),
+        ...(onlyChanged ? [] : marketingBanners.map((banner) => saveMarketingBannerToFirestore(banner))),
+        ...(onlyChanged ? [] : allUsers.map((usr) => saveManagedUserToFirestore(usr))),
       ]);
 
       setLastFirestoreSyncAt(new Date().toLocaleTimeString());
@@ -12522,11 +13191,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Automatically persist Admin-modified platform configuration slices to server & Firestore (debounced)
+  // Automatically persist only changed Admin-modified slices to server & Firestore (debounced)
   useEffect(() => {
     if (isHydratingRemoteRef.current || currentUser?.role !== 'admin') return;
     const timer = setTimeout(() => {
-      void syncAllAdminSettingsToFirestore(true);
+      void syncAllAdminSettingsToFirestore(true, true);
     }, 350);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -12572,7 +13241,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     adManagerConfig,
     promoPopupConfig,
     promoQuests,
-    authSecurityConfig,
     appReleases,
     appPopupConfig,
     partnersCatalog,
@@ -12681,13 +13349,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Google Ads & Third-Party Ads Manager CRUD
-  const persistAdManagerNow = async (nextCfg: AdManagerConfig): Promise<boolean> => {
+  const persistAdManagerNow = async (
+    nextCfg: AdManagerConfig,
+    prevCfg?: AdManagerConfig
+  ): Promise<{ ok: boolean; error?: string }> => {
+    markLocalMutation('ad_manager_config');
     try {
       localStorage.setItem('apex_ad_manager_config_v1', JSON.stringify(nextCfg));
     } catch {
       // ignore storage quota
     }
-    notifyLocalLiveSyncChannel(['site_state']);
     try {
       const res = await fetch('/api/ads/config', {
         method: 'POST',
@@ -12695,33 +13366,57 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify({ config: nextCfg }),
       });
-      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (prevCfg) {
+          adManagerConfigRef.current = prevCfg;
+          setAdManagerConfig(prevCfg);
+          try {
+            localStorage.setItem('apex_ad_manager_config_v1', JSON.stringify(prevCfg));
+          } catch {
+            // ignore
+          }
+        }
+        return { ok: false, error: data?.error || 'Failed to save Ad Manager configuration.' };
+      }
+      notifyLocalLiveSyncChannel(['site_state']);
       if (canAccessAdminFirestore()) {
         void saveAdminSectionToFirestore('ad_manager_config', nextCfg).then((r) => {
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
         });
       }
-      return res.ok;
+      return { ok: true };
     } catch {
-      return false;
+      if (prevCfg) {
+        adManagerConfigRef.current = prevCfg;
+        setAdManagerConfig(prevCfg);
+      }
+      return { ok: false, error: 'Network error saving Ad Manager configuration.' };
     }
   };
 
   const updateAdManagerConfig = async (updates: Partial<AdManagerConfig>): Promise<boolean> => {
+    const prevCfg = adManagerConfigRef.current;
     const nextCfg: AdManagerConfig = {
-      ...adManagerConfig,
+      ...prevCfg,
       ...updates,
       updatedAt: new Date().toISOString().split('T')[0],
     };
+    adManagerConfigRef.current = nextCfg;
     setAdManagerConfig(nextCfg);
-    const ok = await persistAdManagerNow(nextCfg);
+    const res = await persistAdManagerNow(nextCfg, prevCfg);
+    if (!res.ok) {
+      showToast(res.error || 'Failed to save ad configuration.', 'error');
+      return false;
+    }
     showToast('Ad configuration & placement controls saved and updated live!', 'success');
-    return ok;
+    return true;
   };
 
   const addAdUnit = async (
     unitData: Omit<AdUnitItem, 'id' | 'impressionsCount' | 'clicksCount' | 'createdAt' | 'updatedAt'>
   ) => {
+    const prevCfg = adManagerConfigRef.current;
     const today = new Date().toISOString().split('T')[0];
     const created: AdUnitItem = {
       ...unitData,
@@ -12732,37 +13427,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updatedAt: today,
     };
     const nextCfg: AdManagerConfig = {
-      ...adManagerConfig,
-      adUnits: [created, ...adManagerConfig.adUnits],
+      ...prevCfg,
+      adUnits: [created, ...prevCfg.adUnits],
       updatedAt: today,
     };
+    adManagerConfigRef.current = nextCfg;
     setAdManagerConfig(nextCfg);
-    await persistAdManagerNow(nextCfg);
+    const res = await persistAdManagerNow(nextCfg, prevCfg);
+    if (!res.ok) {
+      showToast(res.error || 'Failed to create ad unit.', 'error');
+      return;
+    }
     showToast(`Ad unit "${created.name}" created and synced!`, 'success');
   };
 
   const updateAdUnit = async (id: string, updates: Partial<AdUnitItem>) => {
+    const prevCfg = adManagerConfigRef.current;
     const today = new Date().toISOString().split('T')[0];
     const nextCfg: AdManagerConfig = {
-      ...adManagerConfig,
-      adUnits: adManagerConfig.adUnits.map((u) =>
+      ...prevCfg,
+      adUnits: prevCfg.adUnits.map((u) =>
         u.id === id ? { ...u, ...updates, updatedAt: today } : u
       ),
       updatedAt: today,
     };
+    adManagerConfigRef.current = nextCfg;
     setAdManagerConfig(nextCfg);
-    await persistAdManagerNow(nextCfg);
+    const res = await persistAdManagerNow(nextCfg, prevCfg);
+    if (!res.ok) {
+      showToast(res.error || 'Failed to update ad unit.', 'error');
+      return;
+    }
     showToast('Ad unit updated and published immediately!', 'success');
   };
 
   const deleteAdUnit = async (id: string) => {
+    const prevCfg = adManagerConfigRef.current;
     const nextCfg: AdManagerConfig = {
-      ...adManagerConfig,
-      adUnits: adManagerConfig.adUnits.filter((u) => u.id !== id),
+      ...prevCfg,
+      adUnits: prevCfg.adUnits.filter((u) => u.id !== id),
       updatedAt: new Date().toISOString().split('T')[0],
     };
+    adManagerConfigRef.current = nextCfg;
     setAdManagerConfig(nextCfg);
-    await persistAdManagerNow(nextCfg);
+    const res = await persistAdManagerNow(nextCfg, prevCfg);
+    if (!res.ok) {
+      showToast(res.error || 'Failed to delete ad unit.', 'error');
+      return;
+    }
     showToast('Ad unit deleted.', 'info');
   };
 
@@ -12789,27 +13501,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Auto Welcome Promo Popup & Task-Gated Free Spins Quests CRUD
   const updatePromoPopupConfig = async (updates: Partial<PromoPopupConfig>): Promise<boolean> => {
-    const resolvedQuests = Array.isArray(updates.promoQuests) ? updates.promoQuests : promoQuests;
+    const prevCfg = promoPopupConfigRef.current;
+    const prevQuests = promoQuestsRef.current;
+    const resolvedQuests = Array.isArray(updates.promoQuests) ? updates.promoQuests : prevQuests;
     if (Array.isArray(updates.promoQuests)) {
+      promoQuestsRef.current = updates.promoQuests;
       setPromoQuests(updates.promoQuests);
     }
     const nextCfg: PromoPopupConfig = {
-      ...promoPopupConfig,
+      ...prevCfg,
       ...updates,
       promoQuests: resolvedQuests,
       welcomeFreeSpinsCount:
         updates.welcomeFreeSpinsCount !== undefined
           ? Math.max(0, Math.min(100, Number(updates.welcomeFreeSpinsCount) || 0))
-          : promoPopupConfig.welcomeFreeSpinsCount,
+          : prevCfg.welcomeFreeSpinsCount,
       updatedAt: new Date().toISOString().split('T')[0],
     };
+    markLocalMutation('promo_popup_config');
+    promoPopupConfigRef.current = nextCfg;
     setPromoPopupConfig(nextCfg);
     try {
       localStorage.setItem('apex_promo_popup_config_v1', JSON.stringify(nextCfg));
     } catch {
       // ignore storage quota
     }
-    notifyLocalLiveSyncChannel(['site_state']);
     try {
       const res = await fetch('/api/promo-popup/config', {
         method: 'POST',
@@ -12817,16 +13533,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify({ config: nextCfg }),
       });
-      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        promoPopupConfigRef.current = prevCfg;
+        setPromoPopupConfig(prevCfg);
+        promoQuestsRef.current = prevQuests;
+        setPromoQuests(prevQuests);
+        try {
+          localStorage.setItem('apex_promo_popup_config_v1', JSON.stringify(prevCfg));
+        } catch {
+          // ignore
+        }
+        showToast(data?.error || 'Failed to save promotional popup settings.', 'error');
+        return false;
+      }
+      notifyLocalLiveSyncChannel(['site_state']);
       if (canAccessAdminFirestore()) {
         void saveAdminSectionToFirestore('promo_popup_config', nextCfg).then((r) => {
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
         });
       }
       showToast('Promotional welcome popup & task-gating settings updated across all pages!', 'success');
-      return res.ok;
+      return true;
     } catch {
-      showToast('Promotional welcome popup settings saved locally.', 'info');
+      promoPopupConfigRef.current = prevCfg;
+      setPromoPopupConfig(prevCfg);
+      promoQuestsRef.current = prevQuests;
+      setPromoQuests(prevQuests);
+      showToast('Network error saving promotional popup settings.', 'error');
       return false;
     }
   };
@@ -14159,12 +14893,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateAutoBlogConfig = async (updates: Partial<AutoBlogConfig>): Promise<boolean> => {
+    const prevSnapshot = autoBlogConfig;
     const merged: AutoBlogConfig = {
       ...autoBlogConfig,
       ...updates,
     };
+    markLocalMutation('auto_blog_config');
     setAutoBlogConfig(merged);
-    notifyLocalLiveSyncChannel(['blog', 'site_state']);
     try {
       const res = await fetch('/api/blog/auto-config', {
         method: 'POST',
@@ -14172,8 +14907,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: getAuthHeaders(),
         body: JSON.stringify(merged),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
         if (typeof data?.geminiConfigured === 'boolean') {
           setGeminiConfigured(data.geminiConfigured);
         }
@@ -14184,11 +14919,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast('Auto-Blog & InsideEVs pipeline settings saved!', 'success');
         return true;
       }
+      setAutoBlogConfig(prevSnapshot);
+      showToast(data?.error || 'Failed to save Auto-Blog settings.', 'error');
+      return false;
     } catch {
-      // non-fatal local update
+      setAutoBlogConfig(prevSnapshot);
+      showToast('Network error saving Auto-Blog settings.', 'error');
+      return false;
     }
-    showToast('Auto-Blog settings updated locally.', 'info');
-    return false;
   };
 
   const fetchInsideEvsArticles = async (forceRefresh = false): Promise<InsideEvsArticleCandidate[]> => {
@@ -14530,41 +15268,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateEngagementRewardConfig = (updates: Partial<EngagementRewardConfig>) => {
-    setEngagementRewardConfig((prev) => {
-      const normalizedTiers = Array.isArray(updates.tierLevels)
-        ? updates.tierLevels.map((lvl) => ({
-            ...lvl,
-            referralRewardUsd: Math.min(200, Math.max(25, Number(lvl.referralRewardUsd) || 25)),
-          }))
-        : prev.tierLevels || DEFAULT_ENGAGEMENT_REWARD_CONFIG.tierLevels;
+    const prevSnapshot = engagementRewardConfigRef.current;
+    const normalizedTiers = Array.isArray(updates.tierLevels)
+      ? updates.tierLevels.map((lvl) => ({
+          ...lvl,
+          referralRewardUsd: Math.min(200, Math.max(25, Number(lvl.referralRewardUsd) || 25)),
+        }))
+      : prevSnapshot.tierLevels || DEFAULT_ENGAGEMENT_REWARD_CONFIG.tierLevels;
 
-      const derivedMultipliers = {
-        ...prev.tierMultipliers,
-        ...(updates.tierMultipliers || {}),
-      };
-      normalizedTiers?.forEach((lvl) => {
-        derivedMultipliers[lvl.mappedUserTier] = Number(lvl.multiplier) || 1;
-      });
-
-      const next: EngagementRewardConfig = {
-        ...prev,
-        ...updates,
-        tierLevels: normalizedTiers,
-        tierMultipliers: derivedMultipliers,
-      };
-
-      localStorage.setItem('apex_engagement_reward_config_v1', JSON.stringify(next));
-      fetch('/api/admin/state', {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ sections: { engagement_reward_config: next } }),
-      }).catch(() => {});
-      if (canAccessAdminFirestore()) {
-        void saveAdminSectionToFirestore('engagement_reward_config', next);
-      }
-      return next;
+    const derivedMultipliers = {
+      ...prevSnapshot.tierMultipliers,
+      ...(updates.tierMultipliers || {}),
+    };
+    normalizedTiers?.forEach((lvl) => {
+      derivedMultipliers[lvl.mappedUserTier] = Number(lvl.multiplier) || 1;
     });
-    showToast('Engagement reward rates, tier thresholds & referral rewards ($25–$200) saved!', 'success');
+
+    const next: EngagementRewardConfig = {
+      ...prevSnapshot,
+      ...updates,
+      tierLevels: normalizedTiers,
+      tierMultipliers: derivedMultipliers,
+    };
+
+    engagementRewardConfigRef.current = next;
+    setEngagementRewardConfig(next);
+    persistAdminSectionImmediately(
+      'engagement_reward_config',
+      next,
+      'apex_engagement_reward_config_v1',
+      ['blog', 'engagement'],
+      {
+        prevSnapshot,
+        onRollback: () => {
+          engagementRewardConfigRef.current = prevSnapshot;
+          setEngagementRewardConfig(prevSnapshot);
+        },
+        successToast: 'Engagement reward rates, tier thresholds & referral rewards ($25–$200) saved!',
+      }
+    );
   };
 
   const grantManualEngagementReward = (userId: string, cents: number, reason: string): boolean => {
@@ -14797,6 +15539,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateDailyStreakConfig = async (updates: Partial<DailyStreakConfig>) => {
+    const prevSnapshot = dailyStreakConfig;
     const merged: DailyStreakConfig = {
       ...dailyStreakConfig,
       ...updates,
@@ -14804,17 +15547,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       resetAfterHours: Math.max(24, Number(updates.resetAfterHours ?? dailyStreakConfig.resetAfterHours) || 48),
       maxStreakMultiplier: Math.max(1, Number(updates.maxStreakMultiplier ?? dailyStreakConfig.maxStreakMultiplier) || 2.5),
     };
+    markLocalMutation('streak_config');
     setDailyStreakConfig(merged);
     try {
-      await fetch('/api/streak/config', {
+      const res = await fetch('/api/streak/config', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ config: merged }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setDailyStreakConfig(prevSnapshot);
+        showToast(data?.error || 'Failed to save Daily Streak settings.', 'error');
+        return;
+      }
+      notifyLocalLiveSyncChannel(['streak', 'site_state']);
+      showToast('Daily Streak configuration & bonus rates saved!', 'success');
     } catch {
-      // local state saved
+      setDailyStreakConfig(prevSnapshot);
+      showToast('Network error saving Daily Streak configuration.', 'error');
     }
-    showToast('Daily Streak configuration & bonus rates saved!', 'success');
   };
 
   const adminUpdateUserStreak = async (
@@ -15368,14 +16121,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           }
         },
         saveAppPopupConfig: async (updates) => {
-          const next = { ...appPopupConfig, ...updates, updatedAt: new Date().toISOString() };
+          const prevSnapshot = appPopupConfigRef.current;
+          const next = { ...prevSnapshot, ...updates, updatedAt: new Date().toISOString() };
+          markLocalMutation('app_popup_config');
+          appPopupConfigRef.current = next;
           setAppPopupConfig(next);
           try {
             localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(next));
           } catch {
             // ignore
           }
-          notifyLocalLiveSyncChannel(['site_state']);
           try {
             const res = await fetch('/api/apps/popup-config', {
               method: 'POST',
@@ -15384,7 +16139,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               body: JSON.stringify(next),
             });
             const data = await res.json().catch(() => ({}));
-            if (res.ok && data?.config) {
+            if (!res.ok) {
+              appPopupConfigRef.current = prevSnapshot;
+              setAppPopupConfig(prevSnapshot);
+              try {
+                localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(prevSnapshot));
+              } catch {
+                // ignore
+              }
+              showToast(data?.error || 'Failed to save App Popup settings.', 'error');
+              return { success: false, error: data?.error || 'Failed to save App Popup settings.' };
+            }
+            if (data?.config) {
+              appPopupConfigRef.current = data.config;
               setAppPopupConfig(data.config);
               try {
                 localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(data.config));
@@ -15392,10 +16159,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 // ignore
               }
             }
-            if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+            notifyLocalLiveSyncChannel(['site_state']);
             showToast('Device-aware App Popup settings saved!', 'success');
-            return { success: res.ok };
+            return { success: true };
           } catch {
+            appPopupConfigRef.current = prevSnapshot;
+            setAppPopupConfig(prevSnapshot);
+            try {
+              localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(prevSnapshot));
+            } catch {
+              // ignore
+            }
+            showToast('Network error saving popup config.', 'error');
             return { success: false, error: 'Network error saving popup config.' };
           }
         },

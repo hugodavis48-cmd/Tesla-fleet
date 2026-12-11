@@ -786,6 +786,31 @@ export const AdminDashboard: React.FC = () => {
   const [pendingDeleteUserId, setPendingDeleteUserId] = useState<string | null>(null);
   const [lockedAccountsList, setLockedAccountsList] = useState<Array<{ key: string; retryAfterSec: number }>>([]);
   const [lockedIpCount, setLockedIpCount] = useState(0);
+  const [savingAuthPolicyKey, setSavingAuthPolicyKey] = useState<string | null>(null);
+  const focusedSecurityFieldRef = useRef<string | null>(null);
+  const [securityPolicyDrafts, setSecurityPolicyDrafts] = useState<{
+    maxPasswordAttempts: string;
+    lockoutMinutes: string;
+    verificationCodeTtlMinutes: string;
+    sessionTimeoutMinutes: string;
+    sessionIdleTimeoutMinutes: string;
+  }>({
+    maxPasswordAttempts: String(authSecurityConfig.maxPasswordAttempts ?? 5),
+    lockoutMinutes: String(authSecurityConfig.lockoutMinutes ?? 15),
+    verificationCodeTtlMinutes: String(authSecurityConfig.verificationCodeTtlMinutes ?? 20),
+    sessionTimeoutMinutes: String(authSecurityConfig.sessionTimeoutMinutes ?? 1440),
+    sessionIdleTimeoutMinutes: String(authSecurityConfig.sessionIdleTimeoutMinutes ?? 120),
+  });
+  const focusedWithdrawalFieldRef = useRef<string | null>(null);
+  const [withdrawalNumDrafts, setWithdrawalNumDrafts] = useState<{
+    minimumDepositRequiredUsd: string;
+    minimumWithdrawalUsd: string;
+    feePercentage: string;
+  }>({
+    minimumDepositRequiredUsd: String(withdrawalSettings.minimumDepositRequiredUsd ?? 200),
+    minimumWithdrawalUsd: String(withdrawalSettings.minimumWithdrawalUsd ?? 50),
+    feePercentage: String(withdrawalSettings.feePercentage ?? 0),
+  });
   const [userForm, setUserForm] = useState<{
     name: string;
     email: string;
@@ -821,15 +846,102 @@ export const AdminDashboard: React.FC = () => {
   });
 
   useEffect(() => {
-    if (activeAdminTab === 'users_kyc' && sessionToken) {
+    setSecurityPolicyDrafts((prev) => ({
+      maxPasswordAttempts:
+        focusedSecurityFieldRef.current === 'maxPasswordAttempts'
+          ? prev.maxPasswordAttempts
+          : String(authSecurityConfig.maxPasswordAttempts ?? 5),
+      lockoutMinutes:
+        focusedSecurityFieldRef.current === 'lockoutMinutes'
+          ? prev.lockoutMinutes
+          : String(authSecurityConfig.lockoutMinutes ?? 15),
+      verificationCodeTtlMinutes:
+        focusedSecurityFieldRef.current === 'verificationCodeTtlMinutes'
+          ? prev.verificationCodeTtlMinutes
+          : String(authSecurityConfig.verificationCodeTtlMinutes ?? 20),
+      sessionTimeoutMinutes:
+        focusedSecurityFieldRef.current === 'sessionTimeoutMinutes'
+          ? prev.sessionTimeoutMinutes
+          : String(authSecurityConfig.sessionTimeoutMinutes ?? 1440),
+      sessionIdleTimeoutMinutes:
+        focusedSecurityFieldRef.current === 'sessionIdleTimeoutMinutes'
+          ? prev.sessionIdleTimeoutMinutes
+          : String(authSecurityConfig.sessionIdleTimeoutMinutes ?? 120),
+    }));
+  }, [authSecurityConfig]);
+
+  useEffect(() => {
+    setWithdrawalNumDrafts((prev) => ({
+      minimumDepositRequiredUsd:
+        focusedWithdrawalFieldRef.current === 'minimumDepositRequiredUsd'
+          ? prev.minimumDepositRequiredUsd
+          : String(withdrawalSettings.minimumDepositRequiredUsd ?? 200),
+      minimumWithdrawalUsd:
+        focusedWithdrawalFieldRef.current === 'minimumWithdrawalUsd'
+          ? prev.minimumWithdrawalUsd
+          : String(withdrawalSettings.minimumWithdrawalUsd ?? 50),
+      feePercentage:
+        focusedWithdrawalFieldRef.current === 'feePercentage'
+          ? prev.feePercentage
+          : String(withdrawalSettings.feePercentage ?? 0),
+    }));
+  }, [withdrawalSettings]);
+
+  const commitSecurityNumericField = async (
+    field:
+      | 'maxPasswordAttempts'
+      | 'lockoutMinutes'
+      | 'verificationCodeTtlMinutes'
+      | 'sessionTimeoutMinutes'
+      | 'sessionIdleTimeoutMinutes',
+    min: number,
+    max: number,
+    fallback: number
+  ) => {
+    focusedSecurityFieldRef.current = null;
+    const rawNum = Number(securityPolicyDrafts[field]);
+    const clamped = Number.isFinite(rawNum) && securityPolicyDrafts[field].trim() !== ''
+      ? Math.max(min, Math.min(max, Math.round(rawNum)))
+      : fallback;
+    setSecurityPolicyDrafts((prev) => ({ ...prev, [field]: String(clamped) }));
+    const currentVal = Number(authSecurityConfig[field] ?? fallback);
+    if (clamped !== currentVal) {
+      setSavingAuthPolicyKey(field);
+      try {
+        await adminUpdateAuthSecurityConfig({ [field]: clamped });
+      } finally {
+        setSavingAuthPolicyKey(null);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (activeAdminTab !== 'users_kyc' || currentUser?.role !== 'admin') return;
+    const loadOverview = () => {
       void adminFetchSecurityOverview().then((ov) => {
         if (ov) {
           setLockedAccountsList(Array.isArray(ov.lockedAccounts) ? ov.lockedAccounts : []);
           setLockedIpCount(Number(ov.lockedIpCount) || 0);
         }
       });
-    }
-  }, [activeAdminTab, sessionToken]);
+    };
+    loadOverview();
+    const onLiveSync = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ scopes?: string[] }>).detail;
+      const scopes = Array.isArray(detail?.scopes) ? detail.scopes : [];
+      if (
+        scopes.includes('all') ||
+        scopes.includes('users') ||
+        scopes.includes('security_policy')
+      ) {
+        loadOverview();
+      }
+    };
+    window.addEventListener('apex:live-sync', onLiveSync);
+    return () => {
+      window.removeEventListener('apex:live-sync', onLiveSync);
+    };
+  }, [activeAdminTab, currentUser?.role, sessionToken]);
 
   // Investment Management state
   const [investmentFilterStatus, setInvestmentFilterStatus] = useState<'all' | 'running' | 'completed' | 'paused'>('all');
@@ -1037,11 +1149,11 @@ export const AdminDashboard: React.FC = () => {
 
   const fetchMailerFailuresSummary = async () => {
     const tok = sessionToken || getMemorySessionToken();
-    if (!tok) return;
+    if (!tok && currentUser?.role !== 'admin') return;
     try {
       const res = await fetch('/api/mailer/failures-summary', {
         credentials: 'include',
-        headers: { Authorization: `Bearer ${tok}` },
+        headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
       });
       if (res.ok) {
         const data = await res.json();
@@ -1063,11 +1175,11 @@ export const AdminDashboard: React.FC = () => {
 
   const fetchSmtpChannelsStatus = async () => {
     const tok = sessionToken || getMemorySessionToken();
-    if (!tok) return;
+    if (!tok && currentUser?.role !== 'admin') return;
     try {
       const res = await fetch('/api/mailer/channels-status', {
         credentials: 'include',
-        headers: { Authorization: `Bearer ${tok}` },
+        headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
       });
       if (res.ok) {
         const data = await res.json();
@@ -1426,11 +1538,13 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const fetchMongoDbStatus = async () => {
-    if (!sessionToken) return;
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok && currentUser?.role !== 'admin') return;
     setIsLoadingMongoStatus(true);
     try {
       const res = await fetch('/api/admin/database/status', {
-        headers: { Authorization: `Bearer ${sessionToken}` },
+        credentials: 'include',
+        headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
       });
       if (res.ok) {
         const data = await res.json();
@@ -1444,20 +1558,22 @@ export const AdminDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (activeAdminTab === 'site_editor' && siteCmsSubTab === 'global_settings' && sessionToken) {
+    if (activeAdminTab === 'site_editor' && siteCmsSubTab === 'global_settings' && currentUser?.role === 'admin') {
       void fetchMongoDbStatus();
     }
-  }, [activeAdminTab, siteCmsSubTab, sessionToken]);
+  }, [activeAdminTab, siteCmsSubTab, currentUser?.role, sessionToken]);
 
   const handleSyncMongoDatabase = async () => {
-    if (!sessionToken) return;
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok && currentUser?.role !== 'admin') return;
     setIsSyncingMongo(true);
     try {
       const res = await fetch('/api/admin/database/sync', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${sessionToken}`,
+          ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
         },
       });
       const data = await res.json();
@@ -1478,11 +1594,13 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleExportMongoDatabase = async () => {
-    if (!sessionToken) return;
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok && currentUser?.role !== 'admin') return;
     setIsExportingMongo(true);
     try {
       const res = await fetch('/api/admin/database/export', {
-        headers: { Authorization: `Bearer ${sessionToken}` },
+        credentials: 'include',
+        headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
       });
       if (!res.ok) {
         showToast('Failed to export database records.', 'error');
@@ -1553,7 +1671,6 @@ export const AdminDashboard: React.FC = () => {
   const handleSaveSiteSettings = (e: React.FormEvent) => {
     e.preventDefault();
     updateSiteSettings(siteSettingsForm);
-    updateSpinCost(siteSettingsForm.spinCostUsd);
     setLocalSpinCost(siteSettingsForm.spinCostUsd);
   };
 
@@ -1974,6 +2091,11 @@ export const AdminDashboard: React.FC = () => {
                 <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
                   <ShieldCheck className="w-4 h-4 text-emerald-400" />
                   <span>Authentication, Brute-Force Lockout &amp; Email Verification Policy</span>
+                  {savingAuthPolicyKey && (
+                    <span className="ml-1 px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono text-emerald-300">
+                      Saving…
+                    </span>
+                  )}
                 </h4>
                 <p className="text-[11px] text-zinc-400">
                   Toggle 6-digit email verification gates for new signups &amp; existing members, configure password attempt limits, or clear active lockouts.
@@ -1985,14 +2107,20 @@ export const AdminDashboard: React.FC = () => {
                 </span>
                 <button
                   type="button"
+                  disabled={savingAuthPolicyKey === 'clearAll'}
                   onClick={async () => {
-                    const res = await adminUnlockSecurityLockouts({ clearAll: true });
-                    if (res.success) {
-                      setLockedAccountsList([]);
-                      setLockedIpCount(0);
+                    setSavingAuthPolicyKey('clearAll');
+                    try {
+                      const res = await adminUnlockSecurityLockouts({ clearAll: true });
+                      if (res.success) {
+                        setLockedAccountsList([]);
+                        setLockedIpCount(0);
+                      }
+                    } finally {
+                      setSavingAuthPolicyKey(null);
                     }
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 text-xs font-bold cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 disabled:opacity-60 text-amber-300 border border-amber-500/40 text-xs font-bold cursor-pointer"
                 >
                   Clear All Password Lockouts
                 </button>
@@ -2002,12 +2130,19 @@ export const AdminDashboard: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
               <button
                 type="button"
-                onClick={() =>
-                  void adminUpdateAuthSecurityConfig({
-                    requireEmailVerificationForNewUsers: !authSecurityConfig.requireEmailVerificationForNewUsers,
-                  })
-                }
-                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                disabled={savingAuthPolicyKey === 'requireEmailVerificationForNewUsers'}
+                aria-pressed={Boolean(authSecurityConfig.requireEmailVerificationForNewUsers)}
+                onClick={async () => {
+                  setSavingAuthPolicyKey('requireEmailVerificationForNewUsers');
+                  try {
+                    await adminUpdateAuthSecurityConfig({
+                      requireEmailVerificationForNewUsers: !authSecurityConfig.requireEmailVerificationForNewUsers,
+                    });
+                  } finally {
+                    setSavingAuthPolicyKey(null);
+                  }
+                }}
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer disabled:opacity-60 flex items-center justify-between gap-2 ${
                   authSecurityConfig.requireEmailVerificationForNewUsers
                     ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
                     : 'bg-zinc-900 border-zinc-800 text-zinc-400'
@@ -2028,12 +2163,19 @@ export const AdminDashboard: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() =>
-                  void adminUpdateAuthSecurityConfig({
-                    requireEmailVerificationForExistingUsers: !authSecurityConfig.requireEmailVerificationForExistingUsers,
-                  })
-                }
-                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                disabled={savingAuthPolicyKey === 'requireEmailVerificationForExistingUsers'}
+                aria-pressed={Boolean(authSecurityConfig.requireEmailVerificationForExistingUsers)}
+                onClick={async () => {
+                  setSavingAuthPolicyKey('requireEmailVerificationForExistingUsers');
+                  try {
+                    await adminUpdateAuthSecurityConfig({
+                      requireEmailVerificationForExistingUsers: !authSecurityConfig.requireEmailVerificationForExistingUsers,
+                    });
+                  } finally {
+                    setSavingAuthPolicyKey(null);
+                  }
+                }}
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer disabled:opacity-60 flex items-center justify-between gap-2 ${
                   authSecurityConfig.requireEmailVerificationForExistingUsers
                     ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
                     : 'bg-zinc-900 border-zinc-800 text-zinc-400'
@@ -2054,12 +2196,19 @@ export const AdminDashboard: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() =>
-                  void adminUpdateAuthSecurityConfig({
-                    passwordResetEnabled: !(authSecurityConfig.passwordResetEnabled !== false),
-                  })
-                }
-                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                disabled={savingAuthPolicyKey === 'passwordResetEnabled'}
+                aria-pressed={authSecurityConfig.passwordResetEnabled !== false}
+                onClick={async () => {
+                  setSavingAuthPolicyKey('passwordResetEnabled');
+                  try {
+                    await adminUpdateAuthSecurityConfig({
+                      passwordResetEnabled: !(authSecurityConfig.passwordResetEnabled !== false),
+                    });
+                  } finally {
+                    setSavingAuthPolicyKey(null);
+                  }
+                }}
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer disabled:opacity-60 flex items-center justify-between gap-2 ${
                   authSecurityConfig.passwordResetEnabled !== false
                     ? 'bg-sky-950/30 border-sky-500/40 text-sky-300'
                     : 'bg-zinc-900 border-zinc-800 text-zinc-400'
@@ -2086,12 +2235,19 @@ export const AdminDashboard: React.FC = () => {
                   type="number"
                   min={3}
                   max={15}
-                  value={authSecurityConfig.maxPasswordAttempts ?? 5}
+                  value={securityPolicyDrafts.maxPasswordAttempts}
+                  onFocus={() => {
+                    focusedSecurityFieldRef.current = 'maxPasswordAttempts';
+                  }}
                   onChange={(e) =>
-                    void adminUpdateAuthSecurityConfig({
-                      maxPasswordAttempts: Math.max(3, Math.min(15, Number(e.target.value) || 5)),
-                    })
+                    setSecurityPolicyDrafts((prev) => ({ ...prev, maxPasswordAttempts: e.target.value }))
                   }
+                  onBlur={() => void commitSecurityNumericField('maxPasswordAttempts', 3, 15, 5)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
                 />
               </div>
@@ -2104,12 +2260,19 @@ export const AdminDashboard: React.FC = () => {
                   type="number"
                   min={5}
                   max={180}
-                  value={authSecurityConfig.lockoutMinutes ?? 15}
+                  value={securityPolicyDrafts.lockoutMinutes}
+                  onFocus={() => {
+                    focusedSecurityFieldRef.current = 'lockoutMinutes';
+                  }}
                   onChange={(e) =>
-                    void adminUpdateAuthSecurityConfig({
-                      lockoutMinutes: Math.max(5, Math.min(180, Number(e.target.value) || 15)),
-                    })
+                    setSecurityPolicyDrafts((prev) => ({ ...prev, lockoutMinutes: e.target.value }))
                   }
+                  onBlur={() => void commitSecurityNumericField('lockoutMinutes', 5, 180, 15)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
                 />
               </div>
@@ -2119,12 +2282,19 @@ export const AdminDashboard: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 text-xs pt-1">
               <button
                 type="button"
-                onClick={() =>
-                  void adminUpdateAuthSecurityConfig({
-                    requireEmailVerifyForRewards: !(authSecurityConfig.requireEmailVerifyForRewards !== false),
-                  })
-                }
-                className={`p-3 rounded-2xl border text-left transition cursor-pointer flex items-center justify-between gap-2 ${
+                disabled={savingAuthPolicyKey === 'requireEmailVerifyForRewards'}
+                aria-pressed={authSecurityConfig.requireEmailVerifyForRewards !== false}
+                onClick={async () => {
+                  setSavingAuthPolicyKey('requireEmailVerifyForRewards');
+                  try {
+                    await adminUpdateAuthSecurityConfig({
+                      requireEmailVerifyForRewards: !(authSecurityConfig.requireEmailVerifyForRewards !== false),
+                    });
+                  } finally {
+                    setSavingAuthPolicyKey(null);
+                  }
+                }}
+                className={`p-3 rounded-2xl border text-left transition cursor-pointer disabled:opacity-60 flex items-center justify-between gap-2 ${
                   authSecurityConfig.requireEmailVerifyForRewards !== false
                     ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-300'
                     : 'bg-zinc-900 border-zinc-800 text-zinc-400'
@@ -2153,12 +2323,19 @@ export const AdminDashboard: React.FC = () => {
                   type="number"
                   min={5}
                   max={60}
-                  value={authSecurityConfig.verificationCodeTtlMinutes ?? 20}
+                  value={securityPolicyDrafts.verificationCodeTtlMinutes}
+                  onFocus={() => {
+                    focusedSecurityFieldRef.current = 'verificationCodeTtlMinutes';
+                  }}
                   onChange={(e) =>
-                    void adminUpdateAuthSecurityConfig({
-                      verificationCodeTtlMinutes: Math.max(5, Math.min(60, Number(e.target.value) || 20)),
-                    })
+                    setSecurityPolicyDrafts((prev) => ({ ...prev, verificationCodeTtlMinutes: e.target.value }))
                   }
+                  onBlur={() => void commitSecurityNumericField('verificationCodeTtlMinutes', 5, 60, 20)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
                 />
               </div>
@@ -2171,12 +2348,19 @@ export const AdminDashboard: React.FC = () => {
                   type="number"
                   min={15}
                   max={10080}
-                  value={authSecurityConfig.sessionTimeoutMinutes ?? 1440}
+                  value={securityPolicyDrafts.sessionTimeoutMinutes}
+                  onFocus={() => {
+                    focusedSecurityFieldRef.current = 'sessionTimeoutMinutes';
+                  }}
                   onChange={(e) =>
-                    void adminUpdateAuthSecurityConfig({
-                      sessionTimeoutMinutes: Math.max(15, Math.min(10080, Number(e.target.value) || 1440)),
-                    })
+                    setSecurityPolicyDrafts((prev) => ({ ...prev, sessionTimeoutMinutes: e.target.value }))
                   }
+                  onBlur={() => void commitSecurityNumericField('sessionTimeoutMinutes', 15, 10080, 1440)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
                 />
               </div>
@@ -2189,12 +2373,19 @@ export const AdminDashboard: React.FC = () => {
                   type="number"
                   min={5}
                   max={1440}
-                  value={authSecurityConfig.sessionIdleTimeoutMinutes ?? 120}
+                  value={securityPolicyDrafts.sessionIdleTimeoutMinutes}
+                  onFocus={() => {
+                    focusedSecurityFieldRef.current = 'sessionIdleTimeoutMinutes';
+                  }}
                   onChange={(e) =>
-                    void adminUpdateAuthSecurityConfig({
-                      sessionIdleTimeoutMinutes: Math.max(5, Math.min(1440, Number(e.target.value) || 120)),
-                    })
+                    setSecurityPolicyDrafts((prev) => ({ ...prev, sessionIdleTimeoutMinutes: e.target.value }))
                   }
+                  onBlur={() => void commitSecurityNumericField('sessionIdleTimeoutMinutes', 5, 1440, 120)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+                  }}
                   className="w-full bg-zinc-950 border border-zinc-700 rounded-lg px-2.5 py-1 text-xs font-mono text-white"
                 />
               </div>
@@ -6486,11 +6677,11 @@ export const AdminDashboard: React.FC = () => {
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-zinc-300">Min Deposit Requirement</label>
                   <button
+                    type="button"
                     onClick={() => {
                       updateWithdrawalSettings({ requireDepositToWithdraw: !withdrawalSettings.requireDepositToWithdraw });
-                      showToast(withdrawalSettings.requireDepositToWithdraw ? 'Deposit requirement disabled' : 'Deposit requirement ENABLED');
                     }}
-                    className={`text-xl ${withdrawalSettings.requireDepositToWithdraw ? 'text-emerald-400' : 'text-zinc-600'}`}
+                    className={`text-xl cursor-pointer ${withdrawalSettings.requireDepositToWithdraw ? 'text-emerald-400' : 'text-zinc-600'}`}
                   >
                     {withdrawalSettings.requireDepositToWithdraw ? <ToggleRight className="w-7 h-7" /> : <ToggleLeft className="w-7 h-7" />}
                   </button>
@@ -6508,8 +6699,26 @@ export const AdminDashboard: React.FC = () => {
                   <span className="absolute left-3 top-2.5 text-zinc-500 text-sm">$</span>
                   <input
                     type="number"
-                    value={withdrawalSettings.minimumDepositRequiredUsd}
-                    onChange={(e) => updateWithdrawalSettings({ minimumDepositRequiredUsd: Math.max(0, Number(e.target.value)) })}
+                    min={0}
+                    value={withdrawalNumDrafts.minimumDepositRequiredUsd}
+                    onFocus={() => {
+                      focusedWithdrawalFieldRef.current = 'minimumDepositRequiredUsd';
+                    }}
+                    onChange={(e) =>
+                      setWithdrawalNumDrafts((prev) => ({ ...prev, minimumDepositRequiredUsd: e.target.value }))
+                    }
+                    onBlur={() => {
+                      focusedWithdrawalFieldRef.current = null;
+                      const parsed = Number(withdrawalNumDrafts.minimumDepositRequiredUsd);
+                      const nextVal = Number.isFinite(parsed) && withdrawalNumDrafts.minimumDepositRequiredUsd.trim() !== '' ? Math.max(0, parsed) : 200;
+                      setWithdrawalNumDrafts((prev) => ({ ...prev, minimumDepositRequiredUsd: String(nextVal) }));
+                      if (nextVal !== withdrawalSettings.minimumDepositRequiredUsd) {
+                        updateWithdrawalSettings({ minimumDepositRequiredUsd: nextVal });
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-lg pl-7 pr-3 py-2 text-sm text-white font-mono focus:border-red-500 focus:outline-none"
                   />
                 </div>
@@ -6522,8 +6731,26 @@ export const AdminDashboard: React.FC = () => {
                   <span className="absolute left-3 top-2.5 text-zinc-500 text-sm">$</span>
                   <input
                     type="number"
-                    value={withdrawalSettings.minimumWithdrawalUsd}
-                    onChange={(e) => updateWithdrawalSettings({ minimumWithdrawalUsd: Math.max(10, Number(e.target.value)) })}
+                    min={10}
+                    value={withdrawalNumDrafts.minimumWithdrawalUsd}
+                    onFocus={() => {
+                      focusedWithdrawalFieldRef.current = 'minimumWithdrawalUsd';
+                    }}
+                    onChange={(e) =>
+                      setWithdrawalNumDrafts((prev) => ({ ...prev, minimumWithdrawalUsd: e.target.value }))
+                    }
+                    onBlur={() => {
+                      focusedWithdrawalFieldRef.current = null;
+                      const parsed = Number(withdrawalNumDrafts.minimumWithdrawalUsd);
+                      const nextVal = Number.isFinite(parsed) && withdrawalNumDrafts.minimumWithdrawalUsd.trim() !== '' ? Math.max(10, parsed) : 50;
+                      setWithdrawalNumDrafts((prev) => ({ ...prev, minimumWithdrawalUsd: String(nextVal) }));
+                      if (nextVal !== withdrawalSettings.minimumWithdrawalUsd) {
+                        updateWithdrawalSettings({ minimumWithdrawalUsd: nextVal });
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-lg pl-7 pr-3 py-2 text-sm text-white font-mono focus:border-red-500 focus:outline-none"
                   />
                 </div>
@@ -6535,8 +6762,26 @@ export const AdminDashboard: React.FC = () => {
                 <div className="relative">
                   <input
                     type="number"
-                    value={withdrawalSettings.feePercentage}
-                    onChange={(e) => updateWithdrawalSettings({ feePercentage: Math.max(0, Number(e.target.value)) })}
+                    min={0}
+                    value={withdrawalNumDrafts.feePercentage}
+                    onFocus={() => {
+                      focusedWithdrawalFieldRef.current = 'feePercentage';
+                    }}
+                    onChange={(e) =>
+                      setWithdrawalNumDrafts((prev) => ({ ...prev, feePercentage: e.target.value }))
+                    }
+                    onBlur={() => {
+                      focusedWithdrawalFieldRef.current = null;
+                      const parsed = Number(withdrawalNumDrafts.feePercentage);
+                      const nextVal = Number.isFinite(parsed) && withdrawalNumDrafts.feePercentage.trim() !== '' ? Math.max(0, parsed) : 0;
+                      setWithdrawalNumDrafts((prev) => ({ ...prev, feePercentage: String(nextVal) }));
+                      if (nextVal !== withdrawalSettings.feePercentage) {
+                        updateWithdrawalSettings({ feePercentage: nextVal });
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur();
+                    }}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-red-500 focus:outline-none"
                   />
                   <span className="absolute right-3 top-2.5 text-zinc-500 text-sm">%</span>
@@ -7200,7 +7445,6 @@ export const AdminDashboard: React.FC = () => {
                 onClick={() => {
                   const clampedMinCost = Math.max(150, localSpinCost);
                   const clampedMaxCost = Math.max(clampedMinCost + 100, Math.min(2500, localMaxSpinCost));
-                  updateSpinCost(clampedMinCost);
                   updateSpinSystemConfig({
                     minSpinCostUsd: clampedMinCost,
                     maxSpinCostUsd: clampedMaxCost,
@@ -7962,7 +8206,6 @@ export const AdminDashboard: React.FC = () => {
                           type="button"
                           onClick={() => {
                             updateFeatureToggles({ [sw.key]: !isEnabled });
-                            showToast(`${sw.label} ${!isEnabled ? 'ENABLED' : 'DISABLED'}`);
                           }}
                           className={`text-xl transition-colors cursor-pointer ${isEnabled ? 'text-emerald-400' : 'text-zinc-600'}`}
                         >
@@ -8007,7 +8250,6 @@ export const AdminDashboard: React.FC = () => {
                     enableLightboxZoom: true,
                     enableLightboxThumbnails: true,
                   });
-                  showToast('All image lightbox features enabled.');
                 }}
                 className="px-3 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-500/30 text-xs font-bold text-cyan-300 hover:bg-cyan-500/25 cursor-pointer shrink-0"
               >
@@ -8064,7 +8306,6 @@ export const AdminDashboard: React.FC = () => {
                           type="button"
                           onClick={() => {
                             updateFeatureToggles({ [sw.key]: !isEnabled });
-                            showToast(`${sw.label} ${!isEnabled ? 'ENABLED' : 'DISABLED'}`);
                           }}
                           className={`text-xl transition-colors cursor-pointer shrink-0 ${
                             isEnabled ? 'text-emerald-400' : 'text-zinc-600'

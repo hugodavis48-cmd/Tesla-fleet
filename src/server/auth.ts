@@ -160,7 +160,8 @@ export function isUserEmailVerifiedForBenefits(user: StoredUser | null | undefin
 
 export function updateAuthSecurityConfig(
   patch: Partial<AuthSecurityConfig>,
-  actorEmail = 'admin'
+  actorEmail = 'admin',
+  options?: { broadcast?: boolean; syncExternal?: boolean; updatedAt?: string }
 ): AuthSecurityConfig {
   authSecurityConfig = {
     requireEmailVerificationForNewUsers:
@@ -181,7 +182,7 @@ export function updateAuthSecurityConfig(
     ),
     lockoutMinutes: Math.max(
       5,
-      Math.min(120, Math.round(Number(patch.lockoutMinutes ?? authSecurityConfig.lockoutMinutes) || 15))
+      Math.min(180, Math.round(Number(patch.lockoutMinutes ?? authSecurityConfig.lockoutMinutes) || 15))
     ),
     verificationCodeTtlMinutes: Math.max(
       5,
@@ -192,7 +193,7 @@ export function updateAuthSecurityConfig(
       Math.min(43200, Math.round(Number(patch.sessionTimeoutMinutes ?? authSecurityConfig.sessionTimeoutMinutes) || 1440))
     ),
     sessionIdleTimeoutMinutes: Math.max(
-      10,
+      5,
       Math.min(1440, Math.round(Number(patch.sessionIdleTimeoutMinutes ?? authSecurityConfig.sessionIdleTimeoutMinutes) || 120))
     ),
     passwordResetEnabled:
@@ -203,11 +204,43 @@ export function updateAuthSecurityConfig(
       3,
       Math.min(10, Math.round(Number(patch.passwordResetMaxAttempts ?? authSecurityConfig.passwordResetMaxAttempts) || 5))
     ),
-    updatedAt: new Date().toISOString(),
+    updatedAt: options?.updatedAt || new Date().toISOString(),
     updatedBy: actorEmail,
   };
-  persistAuthStore();
-  return getAuthSecurityConfig();
+  const snapshot = getAuthSecurityConfig();
+  if (options?.syncExternal !== false) {
+    try {
+      authSecurityChangeHook?.(snapshot);
+    } catch {
+      // non-fatal sync error
+    }
+  }
+  persistAuthStore(
+    options?.broadcast === false ? [] : ['users', 'security_policy', 'site_state']
+  );
+  return snapshot;
+}
+
+export function syncAuthSecurityConfigFromExternal(
+  incoming: Partial<AuthSecurityConfig> | null | undefined
+): AuthSecurityConfig {
+  if (!incoming || typeof incoming !== 'object') {
+    return getAuthSecurityConfig();
+  }
+  const currentTs = authSecurityConfig.updatedAt ? Date.parse(authSecurityConfig.updatedAt) : 0;
+  const incomingTs = incoming.updatedAt ? Date.parse(String(incoming.updatedAt)) : 0;
+  const isIncomingNewer =
+    Number.isFinite(incomingTs) &&
+    incomingTs > 0 &&
+    (!Number.isFinite(currentTs) || currentTs <= 0 || incomingTs > currentTs);
+  if (!isIncomingNewer) {
+    return getAuthSecurityConfig();
+  }
+  return updateAuthSecurityConfig(incoming, incoming.updatedBy || 'system', {
+    broadcast: false,
+    syncExternal: false,
+    updatedAt: String(incoming.updatedAt),
+  });
 }
 
 // In-memory persistent database for users and sessions
@@ -230,11 +263,18 @@ export function registerPostSignupSpinsHook(hook: PostSignupSpinsHook) {
   postSignupSpinsHook = hook;
 }
 
-type AuthStateChangeHook = () => void;
+type AuthStateChangeHook = (scopes?: string[]) => void;
 let authStateChangeHook: AuthStateChangeHook | null = null;
 
 export function registerAuthStateChangeHook(hook: AuthStateChangeHook) {
   authStateChangeHook = hook;
+}
+
+type AuthSecurityChangeHook = (policy: AuthSecurityConfig) => void;
+let authSecurityChangeHook: AuthSecurityChangeHook | null = null;
+
+export function registerAuthSecurityChangeHook(hook: AuthSecurityChangeHook) {
+  authSecurityChangeHook = hook;
 }
 
 // ============================================================================
@@ -254,7 +294,7 @@ const failedPasswordChangeByUser = new Map<string, AttemptRecord>();
 const failedOtpByEmail = new Map<string, AttemptRecord>();
 
 function getLockoutWindowMs(): number {
-  return Math.max(5, Math.min(120, authSecurityConfig.lockoutMinutes || 15)) * 60 * 1000;
+  return Math.max(5, Math.min(180, authSecurityConfig.lockoutMinutes || 15)) * 60 * 1000;
 }
 
 function getMaxEmailAttempts(): number {
@@ -341,7 +381,7 @@ function validatePasswordStrength(password: string, minLen = 8): string | null {
   return null;
 }
 
-function persistAuthStore() {
+function persistAuthStore(scopes: string[] = ['users']) {
   try {
     const activeSessions: ServerSession[] = [];
     const now = Date.now();
@@ -361,10 +401,12 @@ function persistAuthStore() {
   } catch {
     // non-fatal on read-only fs
   }
-  try {
-    authStateChangeHook?.();
-  } catch {
-    // non-fatal live sync hook error
+  if (scopes.length > 0) {
+    try {
+      authStateChangeHook?.(scopes);
+    } catch {
+      // non-fatal live sync hook error
+    }
   }
 }
 
@@ -753,7 +795,7 @@ function isSessionExpiredOrIdle(session: ServerSession): { invalid: boolean; rea
   if (new Date(session.expiresAt).getTime() <= now) {
     return { invalid: true, reason: 'Session has expired. Please sign in again.' };
   }
-  const idleMinutes = Math.max(10, Number(authSecurityConfig.sessionIdleTimeoutMinutes) || 120);
+  const idleMinutes = Math.max(5, Math.min(1440, Number(authSecurityConfig.sessionIdleTimeoutMinutes) || 120));
   const lastActiveMs = new Date(session.lastActive || session.loginAt).getTime();
   if (Number.isFinite(lastActiveMs) && now - lastActiveMs > idleMinutes * 60 * 1000) {
     return { invalid: true, reason: `Session timed out after ${idleMinutes} minutes of inactivity.` };
@@ -2369,7 +2411,7 @@ authRouter.patch(
       }
     }
 
-    persistAuthStore();
+    persistAuthStore(['users', 'security_policy']);
     void upsertUserInMongo(target);
 
     return res.json({
@@ -2479,7 +2521,7 @@ authRouter.post(
       return res.status(400).json({ error: 'Unknown verification override action.' });
     }
 
-    persistAuthStore();
+    persistAuthStore(['users', 'security_policy']);
     void upsertUserInMongo(target);
 
     return res.json({
@@ -2532,6 +2574,11 @@ authRouter.post(
       failedAttemptsByIp.clear();
       failedOtpByEmail.clear();
       failedPasswordChangeByUser.clear();
+      try {
+        authStateChangeHook?.(['users', 'security_policy']);
+      } catch {
+        // non-fatal
+      }
       return res.json({ success: true, message: 'All IP and account password lockouts cleared.' });
     }
     if (email && typeof email === 'string') {
@@ -2540,6 +2587,11 @@ authRouter.post(
       failedAttemptsByEmail.delete(`adm:${clean}`);
       failedOtpByEmail.delete(`verify:${clean}`);
       failedOtpByEmail.delete(`reset:${clean}`);
+      try {
+        authStateChangeHook?.(['users', 'security_policy']);
+      } catch {
+        // non-fatal
+      }
       return res.json({ success: true, message: `Cleared password & OTP lockouts for ${clean}.` });
     }
     return res.status(400).json({ error: 'Provide an email or set clearAll: true.' });

@@ -15,9 +15,13 @@ import {
   getAuthenticatedUser,
   getPrimaryAdminEmail,
   isUserEmailVerifiedForBenefits,
+  getAuthSecurityConfig,
+  updateAuthSecurityConfig,
+  syncAuthSecurityConfigFromExternal,
   registerWelcomeReferralHook,
   registerPostSignupSpinsHook,
   registerAuthStateChangeHook,
+  registerAuthSecurityChangeHook,
 } from './src/server/auth.ts';
 import {
   securityHeadersMiddleware,
@@ -2621,6 +2625,11 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
   try {
     broadcastEngine.hydrateFromRaw(raw);
     socialAutoShareEngine.hydrateFromRaw(raw);
+    if (raw.auth_security_config && typeof raw.auth_security_config === 'object') {
+      syncAuthSecurityConfigFromExternal(raw.auth_security_config as any);
+    } else if (raw.authSecurityConfig && typeof raw.authSecurityConfig === 'object') {
+      syncAuthSecurityConfigFromExternal(raw.authSecurityConfig as any);
+    }
     if (raw.depositRecords || raw.transactionAudits) {
       hydrateValidatorState({
         depositRecords: raw.depositRecords,
@@ -3170,6 +3179,7 @@ function buildFullServerSnapshot(): Record<string, any> {
     ...existing,
     ...broadcastEngine.getRawPersistedFields(),
     ...socialAutoShareEngine.getRawPersistedFields(),
+    auth_security_config: getAuthSecurityConfig(),
     streakConfig: serverStreakConfig,
     streakStates: serverStreakStates,
     spinSystemConfig: serverSpinSystemConfig,
@@ -8136,6 +8146,10 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
     } else if (k === 'manual_deposits' || k === 'manualDeposits') {
       scopes.add('site_state');
       scopes.add('deposits');
+    } else if (k === 'auth_security_config' || k === 'authSecurityConfig') {
+      scopes.add('security_policy');
+      scopes.add('users');
+      scopes.add('site_state');
     } else if (k !== 'updatedAt') {
       scopes.add('site_state');
     }
@@ -8162,9 +8176,56 @@ function broadcastLiveSyncEvent(scopes: string[]) {
   }
 }
 
-registerAuthStateChangeHook(() => {
-  broadcastLiveSyncEvent(['users']);
+registerAuthStateChangeHook((scopes?: string[]) => {
+  broadcastLiveSyncEvent(scopes && scopes.length > 0 ? scopes : ['users']);
 });
+
+registerAuthSecurityChangeHook((policy) => {
+  const current = readServerAdminState();
+  const next = {
+    ...current,
+    auth_security_config: policy,
+    updatedAt: new Date().toISOString(),
+  };
+  serverAdminStateMemoryCache = next;
+  try {
+    fs.writeFileSync(adminStateFilePath, JSON.stringify(next, null, 2), 'utf-8');
+  } catch {
+    // non-fatal on read-only filesystem
+  }
+  syncStatePatchToMongo({ auth_security_config: policy });
+});
+
+// Reconcile auth_security_config between .apex_auth_sessions.json and .apex_admin_state.json on boot
+(() => {
+  const rawAdminState = readServerAdminState();
+  const externalPolicy = (rawAdminState.auth_security_config || rawAdminState.authSecurityConfig) as any;
+  if (externalPolicy && typeof externalPolicy === 'object') {
+    syncAuthSecurityConfigFromExternal(externalPolicy);
+  }
+  const canonicalPolicy = getAuthSecurityConfig();
+  const adminTs = externalPolicy?.updatedAt ? Date.parse(String(externalPolicy.updatedAt)) : 0;
+  const canonicalTs = canonicalPolicy.updatedAt ? Date.parse(String(canonicalPolicy.updatedAt)) : 0;
+  if (
+    !externalPolicy ||
+    externalPolicy.requireEmailVerificationForNewUsers !== canonicalPolicy.requireEmailVerificationForNewUsers ||
+    externalPolicy.requireEmailVerificationForExistingUsers !== canonicalPolicy.requireEmailVerificationForExistingUsers ||
+    externalPolicy.requireEmailVerifyForRewards !== canonicalPolicy.requireEmailVerifyForRewards ||
+    adminTs !== canonicalTs
+  ) {
+    const next = {
+      ...rawAdminState,
+      auth_security_config: canonicalPolicy,
+      updatedAt: new Date().toISOString(),
+    };
+    serverAdminStateMemoryCache = next;
+    try {
+      fs.writeFileSync(adminStateFilePath, JSON.stringify(next, null, 2), 'utf-8');
+    } catch {
+      // non-fatal
+    }
+  }
+})();
 
 // Periodic SSE heartbeat keeps nginx/proxy connections open without buffering
 setInterval(() => {
@@ -8337,8 +8398,10 @@ const escapeXml = (str: string) =>
     .replace(/'/g, '&apos;');
 
 app.get('/api/admin/state', (req, res) => {
+  const canonicalAuthSecurityConfig = getAuthSecurityConfig();
   const state = {
     ...readServerAdminState(),
+    auth_security_config: canonicalAuthSecurityConfig,
     investment_activities: serverInvestmentActivities.slice(0, 150),
   };
   const caller = getAuthenticatedUser(req);
@@ -8349,6 +8412,7 @@ app.get('/api/admin/state', (req, res) => {
     );
     const adminState: Record<string, any> = {
       ...state,
+      auth_security_config: canonicalAuthSecurityConfig,
       ...broadcastEngine.getSnapshotForAdmin(),
       socialAutoShareConfig: maskedSocialSnapshot.config,
     };
@@ -8416,6 +8480,7 @@ app.get('/api/admin/state', (req, res) => {
     spinSystemConfig: rawSpinCfg,
     ...publicState
   } = state as Record<string, any>;
+  publicState.auth_security_config = canonicalAuthSecurityConfig;
   publicState.promo_popup_config = getResolvedPromoPopupConfig();
   publicState.promo_quests = getStoredPromoQuests();
   if (caller?.id && rawAppTaskProgress && typeof rawAppTaskProgress === 'object') {
@@ -8460,6 +8525,10 @@ app.get('/api/admin/state', (req, res) => {
 
 app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
   const { section, value, sections } = req.body || {};
+  const caller = getAuthenticatedUser(req);
+  const callerPrivileges = caller?.adminPrivileges || [];
+  const callerCanManageUsers =
+    callerPrivileges.includes('super_admin') || callerPrivileges.includes('manage_users');
   const protectedSecretKeys = new Set([
     'socialAutoShareConfig',
     'socialAutoShareRecords',
@@ -8472,18 +8541,58 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
     if (protectedSecretKeys.has(section)) {
       return res.status(400).json({ error: 'Use dedicated /api/social-auto-share endpoints to modify automation state.' });
     }
+    if (section === 'auth_security_config' || section === 'authSecurityConfig') {
+      if (!callerCanManageUsers) {
+        return res.status(403).json({ error: 'Insufficient admin privilege: manage_users required to update authentication policy.' });
+      }
+      const nextPolicy = updateAuthSecurityConfig(
+        (value && typeof value === 'object' ? value : {}) as any,
+        caller?.email || 'admin',
+        { syncExternal: false, broadcast: false }
+      );
+      writeServerAdminState({ auth_security_config: nextPolicy });
+      return res.json({
+        success: true,
+        policy: nextPolicy,
+        stateVersion: serverLiveSyncVersion,
+        mongoSynced: isMongoConnected(),
+      });
+    }
     writeServerAdminState({ [section]: value });
-    return res.json({ success: true, mongoSynced: isMongoConnected() });
+    return res.json({
+      success: true,
+      stateVersion: serverLiveSyncVersion,
+      mongoSynced: isMongoConnected(),
+    });
   }
   if (sections && typeof sections === 'object' && !Array.isArray(sections)) {
     const cleanSections: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(sections as Record<string, unknown>)) {
-      if (isSafeRecordKey(k) && !protectedSecretKeys.has(k) && v !== undefined) {
-        cleanSections[k] = v;
+      if (!isSafeRecordKey(k) || protectedSecretKeys.has(k) || v === undefined) continue;
+      if (k === 'auth_security_config' || k === 'authSecurityConfig') {
+        if (!callerCanManageUsers || !v || typeof v !== 'object') continue;
+        const currentPolicy = getAuthSecurityConfig();
+        const currentTs = currentPolicy.updatedAt ? Date.parse(currentPolicy.updatedAt) : 0;
+        const incomingTs = (v as any).updatedAt ? Date.parse(String((v as any).updatedAt)) : 0;
+        if (Number.isFinite(incomingTs) && incomingTs > currentTs) {
+          cleanSections.auth_security_config = updateAuthSecurityConfig(
+            v as any,
+            caller?.email || 'admin',
+            { syncExternal: false, broadcast: false, updatedAt: String((v as any).updatedAt) }
+          );
+        }
+        continue;
       }
+      cleanSections[k] = v;
     }
-    writeServerAdminState(cleanSections);
-    return res.json({ success: true, mongoSynced: isMongoConnected() });
+    if (Object.keys(cleanSections).length > 0) {
+      writeServerAdminState(cleanSections);
+    }
+    return res.json({
+      success: true,
+      stateVersion: serverLiveSyncVersion,
+      mongoSynced: isMongoConnected(),
+    });
   }
   return res.status(400).json({ error: 'section/value or sections object required' });
 });
@@ -12598,13 +12707,14 @@ async function initServerMongoPersistence(): Promise<void> {
           updatedAt: new Date().toISOString(),
         };
       }
+      hydrateServerStoresFromRaw(merged);
+      merged.auth_security_config = getAuthSecurityConfig();
       serverAdminStateMemoryCache = merged;
       try {
         fs.writeFileSync(adminStateFilePath, JSON.stringify(merged, null, 2), 'utf-8');
       } catch {
         // non-fatal on read-only filesystem
       }
-      hydrateServerStoresFromRaw(merged);
       if (merged.seoSettings && typeof merged.seoSettings === 'object') {
         serverSeoState = { ...serverSeoState, ...merged.seoSettings };
       }
