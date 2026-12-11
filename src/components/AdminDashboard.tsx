@@ -752,6 +752,14 @@ export const AdminDashboard: React.FC = () => {
   const [localShippingSettings, setLocalShippingSettings] = useState<NationwideShippingSettings>(nationwideShippingSettings);
   const [localRefundPolicy, setLocalRefundPolicy] = useState<VehicleRefundPolicySettings>(vehicleRefundPolicy);
 
+  useEffect(() => {
+    setLocalShippingSettings(nationwideShippingSettings);
+  }, [nationwideShippingSettings]);
+
+  useEffect(() => {
+    setLocalRefundPolicy(vehicleRefundPolicy);
+  }, [vehicleRefundPolicy]);
+
   // User Profile, Activity & KYC modal state
   const [selectedUserForKyc, setSelectedUserForKyc] = useState<User | null>(null);
   const [selectedUserForInvestments, setSelectedUserForInvestments] = useState<User | null>(null);
@@ -935,6 +943,9 @@ export const AdminDashboard: React.FC = () => {
 
   // Service bookings state
   const [localBookings, setLocalBookings] = useState(serviceBookings);
+  useEffect(() => {
+    setLocalBookings(serviceBookings);
+  }, [serviceBookings]);
 
   // Gemini Operations Copilot state
   const [adminPrompt, setAdminPrompt] = useState('');
@@ -960,6 +971,17 @@ export const AdminDashboard: React.FC = () => {
     dayLow: tslaQuote.dayLow,
     volume: tslaQuote.volume,
   });
+  useEffect(() => {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.closest('[data-tsla-quote-form="true"]')) return;
+    setStockQuoteEditForm({
+      price: tslaQuote.price,
+      change24h: tslaQuote.change24h,
+      dayHigh: tslaQuote.dayHigh,
+      dayLow: tslaQuote.dayLow,
+      volume: tslaQuote.volume,
+    });
+  }, [tslaQuote.price, tslaQuote.change24h, tslaQuote.dayHigh, tslaQuote.dayLow, tslaQuote.volume]);
   const [editingStockPlan, setEditingStockPlan] = useState<FeaturedStockPlan | null>(null);
   const [confirmDeleteStockPlanId, setConfirmDeleteStockPlanId] = useState<string | null>(null);
   const [isAddingStockPlan, setIsAddingStockPlan] = useState(false);
@@ -6690,7 +6712,10 @@ export const AdminDashboard: React.FC = () => {
       {activeAdminTab === 'stocks_mgmt' && (
         <div className="space-y-6">
           {/* TSLA Live Quote Controller */}
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-4">
+          <div
+            data-tsla-quote-form="true"
+            className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-4"
+          >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
               <div>
                 <h3 className="text-lg font-heading font-black text-white flex items-center gap-2">

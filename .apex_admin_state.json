@@ -2,14 +2,14 @@
   "seoSettings": {
     "siteTitle": "Apex Tesla Hub - Service, Customization, Rentals & Fleet Yield",
     "metaDescription": "Comprehensive Tesla vehicle hub for certified maintenance, 3M vinyl wraps & custom accessories, exotic fleet rentals, decentralized staking yields, TSLA stocks, and spin & scratch Tesla giveaways.",
+    "canonicalUrl": "https://apex-tesla.io/",
+    "logoUrl": "/logo.jpg",
+    "faviconUrl": "/favicon.jpg",
     "keywords": "Tesla Service, Tesla Wraps, Cybertruck Sales, TSLA Stocks, Tesla Fleet Staking, Spin and Win Tesla, Apex Tesla Hub",
     "ogTitle": "Apex Tesla Hub — Certified Tesla Service, Fleet Yield & Direct EV Sales",
     "ogDescription": "Book Mobile Ranger service, customize with 3M satin wraps, trade TSLA stocks, earn autonomous fleet yields, and win Tesla vehicles.",
     "ogImageUrl": "/logo.jpg",
     "twitterCard": "summary_large_image",
-    "canonicalUrl": "https://apex-tesla.io/",
-    "logoUrl": "/logo.jpg",
-    "faviconUrl": "/favicon.jpg",
     "robotsDirective": "index, follow",
     "schemaOrgEnabled": true,
     "pageMeta": {
@@ -145,10 +145,37 @@
         "metaTitle": "Live RSS Syndication Feed (/rss.xml) | Apex Tesla Hub",
         "metaDescription": "Subscribe to Apex Tesla Hub RSS XML updates for yield settlements, new EV arrivals, and giveaway announcements.",
         "keywords": "Apex Tesla RSS, rss.xml, Tesla Fleet Updates"
+      },
+      "admin": {
+        "pageKey": "admin",
+        "pageLabel": "Admin Control Center (Private)",
+        "metaTitle": "Admin Control Center | Apex Tesla Hub",
+        "metaDescription": "Restricted administrative operations console.",
+        "keywords": "Apex Admin",
+        "noIndex": true,
+        "noFollow": true
+      },
+      "dashboard": {
+        "pageKey": "dashboard",
+        "pageLabel": "User Account Dashboard (Private)",
+        "metaTitle": "Account Dashboard & Vault | Apex Tesla Hub",
+        "metaDescription": "Authenticated user vault, holdings, and identity profile.",
+        "keywords": "Apex Dashboard",
+        "noIndex": true,
+        "noFollow": true
+      },
+      "tracking": {
+        "pageKey": "tracking",
+        "pageLabel": "Order & Delivery Tracking (Private)",
+        "metaTitle": "Order & Shipment Telemetry | Apex Tesla Hub",
+        "metaDescription": "Authenticated shipment and concierge dispatch telemetry.",
+        "keywords": "Apex Order Tracking",
+        "noIndex": true,
+        "noFollow": true
       }
     }
   },
-  "updatedAt": "2026-12-09T10:16:58.168Z",
+  "updatedAt": "2026-12-11T15:54:15.921Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -323,277 +350,58 @@
       "changeFreq": "daily",
       "isActive": true,
       "lastMod": "2026-11-15"
+    },
+    {
+      "id": "sm-partners",
+      "path": "partners",
+      "title": "Strategic EV, Crypto & Financial Partners",
+      "description": "Explore Bitcoin, USDT, Tron, XRP, X, TikTok and institutional EV capital partnerships.",
+      "category": "Trust",
+      "priority": 0.85,
+      "changeFreq": "weekly",
+      "isActive": true,
+      "lastMod": "2026-12-08"
     }
   ],
   "rssFeedItems": [
     {
-      "id": "rss-blog-mwqe0hg0-fy08",
-      "title": "Tesla Just Bumped The Cheapest Model Y’s Range, But The Price Stays The Same",
-      "linkTab": "blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa",
-      "description": "The base Model Y Rear-Wheel Drive is now just a few miles short of the more expensive Model Y Premium. Full Model Y SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:31:42 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa",
+      "id": "rss-01",
+      "title": "2026 Cybertruck Cyberbeast & Model S Plaid Multi-Slide 3D Promo Suite Live",
+      "linkTab": "banners",
+      "description": "Ambassadors can now share rotating 3D/HD promotional banners and AI-generated short promo videos with instant $100 referral tracking.",
+      "category": "Promotions",
+      "pubDate": "2026-11-12T10:30:00Z",
+      "guid": "apex-rss-2026-11-12-01",
       "isPublished": true
     },
     {
-      "id": "rss-blog-mwqdp57d-rogi",
-      "title": "Tesla's Driverless Cybercab Is Now Available In Dallas",
-      "linkTab": "blog&post=teslas-driverless-cybercab-is-now-available-in-dallas",
-      "description": "The purpose-built Tesla Cybercab is expanding to more U.S. cities after its launch in Austin.. Full Cybercab SEO brief & technical takeaways on Apex Tesla",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-teslas-driverless-cybercab-is-now-available-in-dallas",
+      "id": "rss-02",
+      "title": "Robotaxi 18.4% APY & TSLA.FSD 34% Fast-ROI Settlement Cycle Completed",
+      "linkTab": "investment",
+      "description": "Automated daily ROI distributions settled directly into participant USD vaults across autonomous Robotaxi and TSLA Fast-ROI pools.",
+      "category": "Yield & Stocks",
+      "pubDate": "2026-11-12T08:15:00Z",
+      "guid": "apex-rss-2026-11-12-02",
       "isPublished": true
     },
     {
-      "id": "rss-blog-mwqdp57e-a1t7",
-      "title": "Americans Bought More Used EVs In October. Fewer Of Them Were Teslas",
-      "linkTab": "blog&post=americans-bought-more-used-evs-in-october-fewer-of-them-were-teslas",
-      "description": "U.S. buyers bought 48,678 used EVs in October. Used Tesla sales fell 5.4% from September, while the. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Vehicle Deliveries",
-      "guid": "apex-blog-americans-bought-more-used-evs-in-october-fewer-of-them-were-teslas",
+      "id": "rss-03",
+      "title": "International Won-Vehicle Shipping & Export Documentation Portal Launched",
+      "linkTab": "dashboard",
+      "description": "Prize winners of Tesla Model 3, Cybertruck, and Roadster jackpots can now configure country shipping addresses and settle export documentation fees directly from their dashboard.",
+      "category": "Logistics",
+      "pubDate": "2026-11-11T16:40:00Z",
+      "guid": "apex-rss-2026-11-11-03",
       "isPublished": true
     },
     {
-      "id": "rss-blog-mwqdp57e-o263",
-      "title": "Nearly 1 In 5 Tesla Model Ys Failed Their First German Inspection",
-      "linkTab": "blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection",
-      "description": "German inspectors found major defects in 18.5% of Tesla Model Ys at their first inspection. Worn. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57e-s3w7",
-      "title": "A Tesla Model Y Without A Steering Wheel Is Coming: Musk",
-      "linkTab": "blog&post=a-tesla-model-y-without-a-steering-wheel-is-coming-musk",
-      "description": "The Cybercab is Musk's solution for most rides. But he thinks a six- or seven-seat autonomous Model Y. Full Cybercab SEO brief & technical takeaways on",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-a-tesla-model-y-without-a-steering-wheel-is-coming-musk",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57e-7m5l",
-      "title": "This Cheap Tesla Model S With 135,000 Miles Has A Surprising Amount Of Range Left",
-      "linkTab": "blog&post=this-cheap-tesla-model-s-with-135000-miles-has-a-surprising-amount-of-ra",
-      "description": "After 135,000 miles, Edmunds’ cheap used Model S still has useful range and enough performance to. Full Model S SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "TSLA Markets & Crypto",
-      "guid": "apex-blog-this-cheap-tesla-model-s-with-135000-miles-has-a-surprising-amount-of-ra",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57f-ifhx",
-      "title": "New Tesla Roadster: Everything We Know",
-      "linkTab": "blog&post=new-tesla-roadster-everything-we-know",
-      "description": "The upcoming Tesla Roadster is a mind-blowing electric car on paper, but will it ever make it to. Full Roadster SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "EV Engineering & Diagnostics",
-      "guid": "apex-blog-new-tesla-roadster-everything-we-know",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57f-go1x",
-      "title": "I Drove An Original Tesla Model S To See If It's Still Worth Buying In 2026",
-      "linkTab": "blog&post=i-drove-an-original-tesla-model-s-to-see-if-its-still-worth-buying-in-20",
-      "description": "After 160,000 miles, this 2015 Tesla Model S P85D still has its original battery, more than 186 miles. Full Model S SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Wraps & Protection",
-      "guid": "apex-blog-i-drove-an-original-tesla-model-s-to-see-if-its-still-worth-buying-in-20",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57f-tpf9",
-      "title": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
-      "linkTab": "blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best",
-      "description": "Rivian’s future hinges on the R2’s success. Here’s how the new mid-size SUV compares to the Tesla. Full Model Y SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57g-mhwd",
-      "title": "The Best EV Lease And Finance Deals In November 2026",
-      "linkTab": "blog&post=the-best-ev-lease-and-finance-deals-in-november-2026",
-      "description": "The electric-vehicle tax credit is gone, but manufacturers are still offering some incredible deals. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "EV Engineering & Diagnostics",
-      "guid": "apex-blog-the-best-ev-lease-and-finance-deals-in-november-2026",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57g-dz50",
-      "title": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
-      "linkTab": "blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h",
-      "description": "Tesla broke almost every promise it made about the Cybertruck. The result was unambiguous: A failure. Full Cybertruck SEO brief & technical takeaways on",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Wraps & Protection",
-      "guid": "apex-blog-its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57g-uy91",
-      "title": "One Year Without EV Tax Credits: 4 Key Takeaways",
-      "linkTab": "blog&post=one-year-without-ev-tax-credits-4-key-takeaways",
-      "description": "One year after federal EV tax credits ended, America’s electric car market is adapting. Here are the. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "TSLA Markets & Crypto",
-      "guid": "apex-blog-one-year-without-ev-tax-credits-4-key-takeaways",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57h-ax9z",
-      "title": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
-      "linkTab": "blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i",
-      "description": "Its next-generation EVs will offer security camera functionality and autonomous driving features. But. Full Tesla EV SEO brief & technical takeaways on",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "EV Engineering & Diagnostics",
-      "guid": "apex-blog-propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57h-w3p8",
-      "title": "What If We're Thinking About EV Charging All Wrong?",
-      "linkTab": "blog&post=what-if-were-thinking-about-ev-charging-all-wrong",
-      "description": "On this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes. Full Roadster SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-what-if-were-thinking-about-ev-charging-all-wrong",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57h-37lx",
-      "title": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
-      "linkTab": "blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a",
-      "description": "Should you buy a high-mileage, 10-year-old Tesla Model S? Its battery may have held up far better. Full Model S SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Wraps & Protection",
-      "guid": "apex-blog-used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57h-4nqq",
-      "title": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
-      "linkTab": "blog&post=teslas-door-handles-went-global-now-china-is-cracking-down",
-      "description": "On this week's Plugged-In Podcast: China's war on Tesla's EV door handle design heats up. Plus: Is. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Wraps & Protection",
-      "guid": "apex-blog-teslas-door-handles-went-global-now-china-is-cracking-down",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57h-pl7p",
-      "title": "The Tesla Model S Is Dead. Here's Why It Mattered",
-      "linkTab": "blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered",
-      "description": "On this week's Plugged-In Podcast: We eulogize Tesla's O.G. electric sedan. Plus, more on Slate Auto. Full Model S SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "TSLA Markets & Crypto",
-      "guid": "apex-blog-the-tesla-model-s-is-dead-heres-why-it-mattered",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57i-dvpz",
-      "title": "Cheap Chinese Electric Cars Are Coming To Canada. What Happens Now?",
-      "linkTab": "blog&post=cheap-chinese-electric-cars-are-coming-to-canada-what-happens-now",
-      "description": "On this week's podcast: We dig into Chinese imports into Canada, preview the Volvo EX60, and discuss. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-cheap-chinese-electric-cars-are-coming-to-canada-what-happens-now",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57i-urrc",
-      "title": "Chevy, GMC, and Cadillac EV Owners Can Now Plug And Charge At Electrify America",
-      "linkTab": "blog&post=chevy-gmc-and-cadillac-ev-owners-can-now-plug-and-charge-at-electrify-am",
-      "description": "GM's Energy Pass already included Plug and Charge support at Ionna, EVGo, and ChargePoint stations. Full Tesla EV SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-chevy-gmc-and-cadillac-ev-owners-can-now-plug-and-charge-at-electrify-am",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57i-98q9",
-      "title": "Tesla Keeps Killing Cars. Now It Wants To Build Cybercabs In Germany",
-      "linkTab": "blog&post=tesla-keeps-killing-cars-now-it-wants-to-build-cybercabs-in-germany",
-      "description": "Tesla plans a $3.3 billion German factory expansion for the Cybercab as it drops models and trims. Full Cybercab SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-tesla-keeps-killing-cars-now-it-wants-to-build-cybercabs-in-germany",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-mwqdp57i-85pd",
-      "title": "Tesla Model 3 Maintenance Guide: What Needs Servicing And What Doesn't",
-      "linkTab": "blog&post=tesla-model-3-maintenance-guide-what-needs-servicing-and-what-doesnt",
-      "description": "EVs need a lot less maintenance than a conventional combustion vehicle. That said, they still need. Full Model 3 SEO brief & technical takeaways on Apex",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "EV Engineering & Diagnostics",
-      "guid": "apex-blog-tesla-model-3-maintenance-guide-what-needs-servicing-and-what-doesnt",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-800v-cybertruck-diagnostics",
-      "title": "Inside 800V Cybertruck Architecture: Non-Destructive Cell Impedance Diagnostics",
-      "linkTab": "blog&post=800v-cybertruck-high-voltage-diagnostics-guide",
-      "description": "Learn how non-destructive 4680 cell impedance scanning, 48V bus telemetry, and Mobile Ranger service protect your 2026 Cybertruck range and powertrain.",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "EV Engineering & Diagnostics",
-      "guid": "apex-blog-800v-cybertruck-high-voltage-diagnostics-guide",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-class100-ppf-wraps",
-      "title": "Class-100 Cleanroom Vinyl & Self-Healing PPF: Zero-Bubble Tesla Styling",
-      "linkTab": "blog&post=class-100-cleanroom-3m-satin-stealth-ppf-science",
-      "description": "Explore how ISO Class-100 cleanroom bays install 3M 2080 satin wraps and self-healing ceramic PPF with zero lifting and a 5-year warranty.",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Wraps & Protection",
-      "guid": "apex-blog-class-100-cleanroom-3m-satin-stealth-ppf-science",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-robotaxi-v4-staking-yield",
-      "title": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
-      "linkTab": "blog&post=autonomous-robotaxi-v4-supercharger-staking-economics",
-      "description": "Understand how Robotaxi ride demand and V4 Supercharger Megapack arbitrage generate audited daily staking dividends on Apex Tesla Hub.",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Fleet & Staking Yield",
-      "guid": "apex-blog-autonomous-robotaxi-v4-supercharger-staking-economics",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-tsla-fast-roi-crypto-settlement",
-      "title": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
-      "linkTab": "blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026",
-      "description": "Learn how TSLA Fast-ROI stock cycles integrate instant USDT, BTC, XRP, and BNB crypto vaults with zero deposit fees.",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "TSLA Markets & Crypto",
-      "guid": "apex-blog-tsla-fast-roi-and-multi-chain-crypto-settlement-2026",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-cyberbeast-enclosed-logistics",
-      "title": "2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point Pre-Dispatch QA",
-      "linkTab": "blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist",
-      "description": "Review Apex Tesla Hub 40-point enclosed carrier inspection, GPS VIN tracking, and 7-day money-back delivery guarantee for 2026 Tesla orders.",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "Vehicle Deliveries",
-      "guid": "apex-blog-cyberbeast-plaid-enclosed-nationwide-delivery-checklist",
-      "isPublished": true
-    },
-    {
-      "id": "rss-blog-plaid-track-mode-telemetry",
-      "title": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
-      "linkTab": "blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry",
-      "description": "Prepare your 1,020 HP Model S Plaid for track days with carbon-ceramic brakes, DOT 5.1 fluid flush, and forged wheel weight savings.",
-      "pubDate": "Sat, 21 Nov 2026 12:22:53 GMT",
-      "category": "EV Engineering & Diagnostics",
-      "guid": "apex-blog-model-s-plaid-carbon-ceramic-track-prep-telemetry",
+      "id": "rss-04",
+      "title": "Founders Roadster Scratch Tier Adds Dual Tesla Vehicle Grand Prizes",
+      "linkTab": "promotions",
+      "description": "Scratch & Win now offers direct 2026 Tesla Roadster Founders and Model S Plaid grand jackpots alongside two Spin Wheel Tesla slices.",
+      "category": "Promotions",
+      "pubDate": "2026-11-10T12:00:00Z",
+      "guid": "apex-rss-2026-11-10-04",
       "isPublished": true
     }
   ],
@@ -703,6 +511,8 @@
     "enableFaqPage": true,
     "enableContactPage": true,
     "enableSitemapRssPages": true,
+    "enablePartnersPage": true,
+    "enableAppsSection": true,
     "enableLiveTickerBar": true,
     "enableShowcaseDeck": true,
     "enableHomePromotionsSection": true,
@@ -727,7 +537,11 @@
     "minWithdrawalUsd": 50,
     "maxWithdrawalUsd": 100000,
     "feePercent": 0,
-    "estimatedProcessingTime": "15 - 45 Minutes"
+    "estimatedProcessingTime": "15 - 45 Minutes",
+    "requireDepositToWithdraw": true,
+    "minimumDepositRequiredUsd": 30,
+    "minimumWithdrawalUsd": 100,
+    "feePercentage": 20
   },
   "shipping_settings": {
     "flatFeeUsd": 1200,
@@ -860,7 +674,7 @@
       "id": "menu-social",
       "label": "Social",
       "targetTab": "social",
-      "location": "navbar",
+      "location": "dropdown",
       "order": 11,
       "isVisible": true,
       "iconName": "Share2",
@@ -868,18 +682,19 @@
     },
     {
       "id": "menu-shop",
-      "label": "Store",
+      "label": "Marketplace",
       "targetTab": "shop",
       "location": "navbar",
       "order": 12,
       "isVisible": true,
-      "isSystem": true
+      "isSystem": true,
+      "iconName": "ShoppingBag"
     },
     {
       "id": "menu-about",
       "label": "About",
       "targetTab": "about",
-      "location": "navbar",
+      "location": "dropdown",
       "order": 13,
       "isVisible": true,
       "isSystem": true
@@ -1105,6 +920,26 @@
       "badge": "EARN ¢",
       "highlight": true,
       "isVisible": true
+    },
+    {
+      "id": "menu-partners",
+      "label": "Partners",
+      "targetTab": "partners",
+      "location": "dropdown",
+      "order": 2,
+      "badge": "PRO",
+      "isVisible": true,
+      "iconName": "Handshake",
+      "isSystem": true
+    },
+    {
+      "id": "menu-certificates",
+      "label": "Apex Certified Fleet Warranty",
+      "targetTab": "certificates",
+      "location": "dropdown",
+      "order": 3,
+      "isVisible": true,
+      "isSystem": true
     }
   ],
   "site_pages": [
@@ -1569,6 +1404,17 @@
       "changeFreq": "daily",
       "isActive": true,
       "lastMod": "2026-11-15"
+    },
+    {
+      "id": "sm-partners",
+      "path": "partners",
+      "title": "Strategic EV, Crypto & Financial Partners",
+      "description": "Explore Bitcoin, USDT, Tron, XRP, X, TikTok and institutional EV capital partnerships.",
+      "category": "Trust",
+      "priority": 0.85,
+      "changeFreq": "weekly",
+      "isActive": true,
+      "lastMod": "2026-12-08"
     }
   ],
   "rss_items": [
@@ -3188,10 +3034,92 @@
     "port": 587,
     "secure": false,
     "username": "postmaster@mg.apex-tesla.io",
-    "password": "••••••••••••••••",
+    "password": "",
     "fromName": "Apex Tesla Hub Marketing",
     "fromEmail": "concierge@apex-tesla.io",
-    "replyTo": "support@apex-tesla.io"
+    "replyTo": "support@apex-tesla.io",
+    "hasPassword": false,
+    "enabled": true,
+    "bulkSmtpProfiles": [
+      {
+        "id": "bulk-smtp-1",
+        "label": "Bulk Relay #1 (Mailgun Marketing)",
+        "host": "smtp.mailgun.org",
+        "port": 587,
+        "secure": false,
+        "username": "broadcast1@mg.apex-tesla.io",
+        "password": "",
+        "fromName": "Apex Tesla Campaigns",
+        "fromEmail": "dispatch@apex-tesla.io",
+        "replyTo": "reply@apex-tesla.io",
+        "enabled": true,
+        "priority": 1,
+        "sendLimitPerCycle": 5,
+        "dailyLimit": 500,
+        "sentInCurrentCycle": 0,
+        "sentToday": 0,
+        "sentTodayDate": "2026-12-09",
+        "totalSentCount": 0,
+        "failedCount": 0,
+        "usedInCurrentRound": false,
+        "status": "ready",
+        "cooldownUntil": null,
+        "lastUsedAt": null,
+        "lastError": null,
+        "hasPassword": false
+      },
+      {
+        "id": "bulk-smtp-2",
+        "label": "Bulk Relay #2 (Amazon SES Pool)",
+        "host": "email-smtp.us-east-1.amazonaws.com",
+        "port": 587,
+        "secure": false,
+        "username": "ses-smtp-user",
+        "password": "",
+        "fromName": "Apex Tesla Fleet Updates",
+        "fromEmail": "updates@apex-tesla.io",
+        "replyTo": "reply@apex-tesla.io",
+        "enabled": true,
+        "priority": 2,
+        "sendLimitPerCycle": 5,
+        "dailyLimit": 500,
+        "sentInCurrentCycle": 0,
+        "sentToday": 0,
+        "sentTodayDate": "2026-12-09",
+        "totalSentCount": 0,
+        "failedCount": 0,
+        "usedInCurrentRound": false,
+        "status": "ready",
+        "cooldownUntil": null,
+        "lastUsedAt": null,
+        "lastError": null,
+        "hasPassword": false
+      }
+    ],
+    "broadcastSettings": {
+      "autoRotateOnLimit": true,
+      "autoRotateOnError": true,
+      "cooldownHours": 0,
+      "cooldownMinutes": 0,
+      "cooldownSeconds": 20,
+      "delayBetweenEmailsMs": 350,
+      "autoResumeEnabled": true,
+      "requireLiveSmtpCredentials": false,
+      "skipAlreadyBroadcastedImported": true,
+      "maxRetriesPerEmail": 1,
+      "adminAlertEmail": "",
+      "notifyAdminOnFailure": true,
+      "adminAlertMinFailures": 1,
+      "cronAutoBroadcastNewLeads": false,
+      "cronAutoRotateAndResume": true,
+      "cronAutoBroadcastIntervalMinutes": 5,
+      "cronCampaignTitle": "Automated Non-Broadcasted Lead Welcome",
+      "cronCampaignSubject": "Apex Tesla Hub — Exclusive Fleet & Service Priority Dispatch",
+      "cronCampaignBody": "Welcome to Apex Tesla Hub.\n\nYour email is registered for priority Tesla servicing, 3M Satin Stealth wraps, Cybertruck fleet rentals, and TSLA yield insights.\n\nVisit your portal anytime to claim member incentives.",
+      "aiAutoOptimizeEnabled": true,
+      "effectiveCooldownSeconds": 20,
+      "resolvedAdminAlertEmail": "admin.ops@apex-tesla.io"
+    }
   },
   "auto_gateways": [
     {
@@ -3955,14 +3883,14 @@
     },
     "usr-apex-001": {
       "userId": "usr-apex-001",
-      "currentStreak": 1,
+      "currentStreak": 0,
       "longestStreak": 1,
       "totalCheckIns": 1,
       "totalStreakPoints": 35,
       "totalStreakCents": 7,
       "lastCheckInDateUtc": "2026-12-09",
       "lastCheckInAtIso": "2026-12-09T02:45:45.357Z",
-      "checkedInToday": true,
+      "checkedInToday": false,
       "claimedMilestones": [],
       "history": [
         {
@@ -3974,7 +3902,7 @@
           "timestamp": "2026-12-09T02:45:45.357Z"
         }
       ],
-      "securitySig": "e60e542d26a08d248b3eff7c7f4ef0ec2d91c1256a8a6448085c86662c862d7c"
+      "securitySig": "8a720f2dbb04cd9ca3f8176dca896a11d54bf575e9bce3f67dfa97ec6cd6ab56"
     }
   },
   "spinSystemConfig": {
@@ -4487,8 +4415,8 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-12-09T02:45:43.936Z",
-      "runsCount": 6,
+      "lastRunAt": "2026-12-11T15:44:28.833Z",
+      "runsCount": 7,
       "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured) and logged 0 InvestmentActivityTable record(s)."
     },
     {
@@ -4497,8 +4425,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-09T10:16:30.992Z",
-      "runsCount": 199,
+      "lastRunAt": "2026-12-11T15:54:15.920Z",
+      "runsCount": 188,
       "lastSummary": "Accrued $0.00 ROI; 0 matured."
     },
     {
@@ -4507,9 +4435,9 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-09T10:05:30.990Z",
-      "runsCount": 63,
-      "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
+      "lastRunAt": "2026-12-11T15:44:28.867Z",
+      "runsCount": 64,
+      "lastSummary": "Audited 3 member streak ledger(s); auto-reset 1 lapsed streak(s) exceeding 48h."
     },
     {
       "id": "spin_criteria_audit",
@@ -4517,8 +4445,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-09T10:16:00.992Z",
-      "runsCount": 143,
+      "lastRunAt": "2026-12-11T15:49:58.853Z",
+      "runsCount": 145,
       "lastSummary": "Audited 7 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4527,8 +4455,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-09T10:16:00.999Z",
-      "runsCount": 60,
+      "lastRunAt": "2026-12-11T15:44:28.896Z",
+      "runsCount": 61,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4537,9 +4465,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-09T10:16:31.000Z",
-      "runsCount": 166,
-      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($333.41)."
+      "lastRunAt": "2026-12-11T15:49:58.864Z",
+      "runsCount": 168,
+      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.56)."
     },
     {
       "id": "email_broadcast_cron",
@@ -4547,8 +4475,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-09T10:16:01.006Z",
-      "runsCount": 36,
+      "lastRunAt": "2026-12-11T15:53:28.856Z",
+      "runsCount": 45,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4557,8 +4485,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-09T10:05:31.019Z",
-      "runsCount": 5,
+      "lastRunAt": "2026-12-11T15:44:28.931Z",
+      "runsCount": 6,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4567,9 +4495,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-09T10:05:31.019Z",
-      "runsCount": 3,
-      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
+      "lastRunAt": "2026-12-11T15:44:28.932Z",
+      "runsCount": 4,
+      "lastSummary": "Fetched 3 InsideEVs Tesla article(s) → saved as drafts for Admin Review (3 Gemini SEO-rewritten, 0 AI artwork generated)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -4577,8 +4505,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-09T10:16:31.007Z",
-      "runsCount": 10,
+      "lastRunAt": "2026-12-11T15:49:58.874Z",
+      "runsCount": 12,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4587,9 +4515,9 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-09T10:05:31.036Z",
-      "runsCount": 3,
-      "lastSummary": "Webmaster health OK: 0 active verification record(s), 43 URLs live in /sitemap.xml & /rss.xml."
+      "lastRunAt": "2026-12-11T15:44:28.954Z",
+      "runsCount": 4,
+      "lastSummary": "Webmaster health OK: 0 active verification record(s), 44 URLs live in /sitemap.xml & /rss.xml."
     },
     {
       "id": "social_auto_share_cron",
@@ -6845,12 +6773,12 @@
         "paidSpinsCount": 9,
         "totalWinsCount": 6,
         "freeSpinOfferWinsUsed": 0,
-        "freeSpinOffersRedeemed": 1,
-        "activeOfferSpinsRemaining": 0,
+        "freeSpinOffersRedeemed": 2,
+        "activeOfferSpinsRemaining": 15,
         "redeemedCouponCodes": [
           "FREESPINS5"
         ],
-        "lastReason": "admin_user_override_super_hard",
+        "lastReason": "app_reward_app-pc-desktop",
         "lastSpinAt": "2026-11-16T01:53:02.698Z",
         "lastResolvedLevel": "super_hard",
         "scratchPlaysCount": 1,
@@ -6873,6 +6801,16 @@
         "scratchPlaysCount": 1,
         "scratchJackpotsWonCount": 0,
         "lastScratchAt": "2026-11-16T01:53:10.673Z"
+      },
+      "usr-1796802281314": {
+        "paidSpinsCount": 0,
+        "totalWinsCount": 0,
+        "freeSpinOfferWinsUsed": 0,
+        "freeSpinOffersRedeemed": 1,
+        "activeOfferSpinsRemaining": 12,
+        "redeemedCouponCodes": [],
+        "welcomeSpinsGranted": true,
+        "lastReason": "welcome_referral_10_plus_spins"
       },
       "usr-apex-admin-01": {
         "paidSpinsCount": 15,
@@ -6977,8 +6915,8 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-12-06T23:15:27.794Z",
-      "runsCount": 5,
+      "lastRunAt": "2026-12-11T15:44:28.833Z",
+      "runsCount": 7,
       "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured) and logged 0 InvestmentActivityTable record(s)."
     },
     {
@@ -6987,8 +6925,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-07T06:20:47.031Z",
-      "runsCount": 188,
+      "lastRunAt": "2026-12-11T15:45:58.833Z",
+      "runsCount": 190,
       "lastSummary": "Accrued $0.00 ROI; 0 matured."
     },
     {
@@ -6997,9 +6935,9 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-07T06:11:24.488Z",
-      "runsCount": 58,
-      "lastSummary": "Audited 2 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
+      "lastRunAt": "2026-12-11T15:44:28.867Z",
+      "runsCount": 64,
+      "lastSummary": "Audited 3 member streak ledger(s); auto-reset 1 lapsed streak(s) exceeding 48h."
     },
     {
       "id": "spin_criteria_audit",
@@ -7007,9 +6945,9 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-07T06:16:54.488Z",
-      "runsCount": 130,
-      "lastSummary": "Audited 6 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
+      "lastRunAt": "2026-12-11T15:44:28.887Z",
+      "runsCount": 144,
+      "lastSummary": "Audited 7 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
       "id": "won_prize_logistics",
@@ -7017,8 +6955,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-07T06:11:24.500Z",
-      "runsCount": 52,
+      "lastRunAt": "2026-12-11T15:44:28.896Z",
+      "runsCount": 61,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -7027,12 +6965,250 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-07T06:16:54.494Z",
-      "runsCount": 153,
-      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($330.15)."
+      "lastRunAt": "2026-12-11T15:44:28.906Z",
+      "runsCount": 167,
+      "lastSummary": "Synced NASDAQ: TSLA telemetry feed ($332.93)."
+    },
+    {
+      "id": "email_broadcast_cron",
+      "name": "Email Broadcast Automation, SMTP Rotation & Resume",
+      "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
+      "enabled": true,
+      "intervalMinutes": 1,
+      "lastRunAt": "2026-12-11T15:45:58.848Z",
+      "runsCount": 38,
+      "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "email_failure_digest_cron",
+      "name": "Broadcast Failure Triage & Admin Email Alert Digest",
+      "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
+      "enabled": true,
+      "intervalMinutes": 15,
+      "lastRunAt": "2026-12-11T15:44:28.931Z",
+      "runsCount": 6,
+      "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
+    },
+    {
+      "id": "auto_blog_sync_cron",
+      "name": "InsideEVs Auto-Blog & SEO Rewriter Scheduler",
+      "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
+      "enabled": true,
+      "intervalMinutes": 60,
+      "lastRunAt": "2026-12-09T10:05:31.019Z",
+      "runsCount": 3,
+      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
+    },
+    {
+      "id": "promo_popup_ad_scheduler",
+      "name": "Promo Popup & Ad Schedule Window Enforcer",
+      "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
+      "enabled": true,
+      "intervalMinutes": 5,
+      "lastRunAt": "2026-12-11T15:44:28.945Z",
+      "runsCount": 11,
+      "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
+    },
+    {
+      "id": "webmaster_sitemap_ping_cron",
+      "name": "Webmaster Verification, Robots.txt & Sitemap Health Audit",
+      "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
+      "enabled": true,
+      "intervalMinutes": 30,
+      "lastRunAt": "2026-12-11T15:44:28.954Z",
+      "runsCount": 4,
+      "lastSummary": "Webmaster health OK: 0 active verification record(s), 44 URLs live in /sitemap.xml & /rss.xml."
+    },
+    {
+      "id": "social_auto_share_cron",
+      "name": "AI Social Auto-Share & Anti-Duplicate Feed Publisher",
+      "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
+      "enabled": true,
+      "intervalMinutes": 120,
+      "lastRunAt": "2026-12-09T10:05:31.041Z",
+      "runsCount": 2,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 3 duplicate(s) skipped."
     }
   ],
   "blog_posts": [
+    {
+      "id": "blog-mxj5tdak-9dtc",
+      "slug": "tesla-cybercab-robotaxi-launch-miami",
+      "title": "Tesla Expands Cybercab Fleet to Miami in Major Robotaxi Scale-Up",
+      "subtitle": "Florida marks the second state for Tesla's pedal-less autonomous fleet as manufacturing prioritizes robotaxis over consumer trucks.",
+      "category": "Vehicle Deliveries",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Tesla officially debuts its autonomous Cybercab fleet in Miami, shifting production focus as it scales to over 2,500 driverless units nationwide.",
+      "content": "## Scaling the Autonomous Frontier in Florida\n\nTesla has officially initiated its autonomous ride-hailing operations in Miami, Florida, deploying an initial [fleet](/?tab=blog&post=americans-bought-more-used-evs-in-october-fewer-of-them-were-teslas \"Americans Bought More Used EVs In October. Fewer...\") of 215 Cybercabs. This expansion marks a critical milestone for Tesla’s FSD (Full Self-Driving) ecosystem, representing the second major state-level rollout for the platform. According to recent registration data, the company is aggressively scaling its footprint, with plans to introduce thousands of additional units to the Miami metro area in the coming months.\n\nFrom an engineering perspective, this launch highlights the practical realities of managing a vision-only, pedal-less vehicle architecture. Unlike traditional fleet operations that rely on standard charging infrastructure, the Cybercab’s design necessitates a pure DC fast-charging workflow. Tesla has responded by implementing overnight shift operations at its regional service centers to maintain, sanitize, and recharge these units. While wireless inductive charging was teased during the vehicle's initial reveal, current operational logistics remain reliant on manual plug-in protocols conducted by Tesla technicians.\n\n## The Strategic Shift: Cybercab vs. Cybertruck\n\nThe pivot toward mass-market robotaxis is not merely operational; it is structural. Tesla is reportedly preparing to wind down Cybertruck production next year to reallocate factory capacity toward the Cybercab. This decision underscores Elon Musk’s long-term conviction that the robotaxi architecture represents the company's most significant value driver. For deeper engineering context, review our briefing on [2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point...](/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist).\n\nCurrently, Tesla’s total U.S. autonomous fleet has surpassed 2,500 vehicles, with the Cybercab platform accounting for approximately 1,500 of those registrations. By eschewing the lidar-reliant approach favored by competitors like Waymo, Tesla remains committed to its proprietary vision-only neural net training, betting that hardware simplification will ultimately outpace the sensor-heavy complexity of its rivals.\n\n## What This Means for the Tesla Ecosystem\n\n- **Investor Implications:** The rebalancing of manufacturing capacity from high-complexity consumer vehicles like the Cybertruck to the modular Cybercab suggests a shift in capital expenditure focused on high-margin recurring revenue through mobility-as-a-service (MaaS).\n- **Operational Diagnostics:** The mandate for manual DC fast-charging indicates that while the vehicle is autonomous on the road, ground-level maintenance remains a human-intensive operation. This will likely drive demand for specialized service infrastructure in urban hubs.\n- **Competitive Positioning:** Tesla is positioning itself directly against Waymo’s established presence. By deploying a vision-only system in a complex urban environment like Miami, Tesla is attempting to prove the scalability of its FSD software stack without the cost burden of expensive sensor suites.\n\n[Read original coverage on InsideEVs](https://insideevs.com/news/818487/tesla-cybercab-robotaxi-miami-launch/)",
+      "coverImageUrl": "/generated-blog/tesla-cybercab-robotaxi-launch-miami-tdaj-b9c7.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ojE2Gl/s3/tesla-cybercab-in-miami-florida.jpg",
+          "alt": "Tesla Expands Cybercab Fleet to Miami in Major Robotaxi Scale-Up — technical showcase visual",
+          "caption": "A row of Tesla Cybercabs lined up for charging at a high-speed DC facility in Miami.",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/G3Q6NA/s3/2027-tesla-model-y-l.webp",
+          "alt": "Tesla Expands Cybercab Fleet to Miami in Major Robotaxi Scale-Up — fleet & ownership analysis",
+          "caption": "Close-up of the Cybercab cabin architecture, highlighting the intentional omission of steering wheels and pedals.",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Gemini AI Editorial Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-11",
+      "updatedAt": "2026-12-11",
+      "readTimeMinutes": 3,
+      "seoTitle": "Tesla Cybercab Launches in Miami: Autonomous Fleet Expansion",
+      "metaDescription": "Tesla expands its Cybercab robotaxi fleet to Miami. Discover how Tesla is scaling its autonomous operations and shifting production focus for the future.",
+      "focusKeywords": "Tesla Cybercab, autonomous fleet, robotaxi, Miami",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=tesla-cybercab-robotaxi-launch-miami",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818487/tesla-cybercab-robotaxi-miami-launch/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-11",
+      "isAutoIngested": true,
+      "isAiRewritten": true,
+      "rewrittenAt": "2026-12-11T15:47:32.876Z",
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Expands Cybercab Fleet to Miami in Major Robotaxi Scale-Up\". Category: Vehicle Deliveries. Summary: Tesla officially debuts its autonomous Cybercab fleet in Miami, shifting production focus as it scales to over 2,500 driverless units nation. Unique edition tdai-7065. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Cybercab",
+        "Robotaxi",
+        "Autonomous Driving",
+        "FSD",
+        "Miami"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxj5tyw3-cjja",
+      "slug": "tesla-model-y-l-price-hike-waitlist",
+      "title": "Tesla Model Y L Demand Surges: Price Hike and 4-Month Waitlist",
+      "subtitle": "The premium six-seat extended wheelbase variant sees supply constraints as order backlogs stretch into 2027.",
+      "category": "Vehicle Deliveries",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Despite a premium price tag starting over $65,000, Tesla's Model Y L is facing a four-month delivery backlog as consumer demand for the six-seater intensifies.",
+      "content": "## Engineering a Premium Niche: The Model Y L Phenomenon\n\nTesla has quietly signaled a shift in its mid-size crossover strategy. The [Model](/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist \"2026 Cyberbeast & Model S Plaid Enclosed Delivery...\") Y L, the brand's sophisticated extended-wheelbase iteration, is currently commanding a starting MSRP of $65,630, including destination fees. Despite this premium positioning, the vehicle is encountering significant supply-chain bottlenecks. Prospective buyers ordering today face an estimated delivery window of March 2027—a stark contrast to the standard Model Y Rear-Wheel Drive and Premium trims, which currently offer February 2027 availability.\n\nThe Model Y L is fundamentally an engineering departure from the utilitarian roots of the standard crossover. By stretching the wheelbase and optimizing the interior for a six-seat configuration, Tesla has pivoted toward the luxury segment. Key hardware additions include captain’s chairs in the second row featuring independent heating, ventilation, and power-tilt adjustments. Combined with an upgraded 18-speaker audio architecture and an expanded 89 cubic feet of total cargo capacity, the Model Y L occupies a unique space between the standard crossover and the [more](/?tab=blog&post=americans-bought-more-used-evs-in-october-fewer-of-them-were-teslas \"Americans Bought More Used EVs In October. Fewer...\") complex platform architectures found in the Model X.\n\n## Market Implications for Stakeholders\n\nFor those monitoring Tesla’s delivery velocity and market positioning, the current waitlist data offers several critical insights:\n\n- **Investor Sentiment & Demand:** The four-month lead time for the most expensive Model Y variant suggests that high-net-worth buyers are prioritizing interior utility and cabin comfort over baseline affordability, reinforcing the viability of Tesla’s \"upsell\" strategy.\n- **Operational Constraints:** Tesla has restricted the Model Y L strictly to the \"Launch Series\" package, which mandates the inclusion of Full Self-Driving (Supervised) trials. This indicates a focus on high-margin unit sales rather than volume production at this stage.\n- **Financial Barriers:** With no leasing options available for this specific trim, buyers are limited to cash or financed purchases. With a 5.89% APR and a monthly commitment starting north of $1,000, the Model Y L is capturing a specific demographic that values long-range comfort over entry-level pricing.\n\n## Technical Outlook\n\nPerformance metrics remain robust, with a 332-mile EPA range, effectively outperforming all other dual-motor all-wheel-drive variants in the current lineup. As the last traditional internal combustion-era replacement in the Tesla portfolio, the Model Y L serves as a transition piece before the company fully leans into autonomous, steering-wheel-less platforms like the Cybercab. While the company does not disclose granular sales data, the extended wait times provide a clear proxy for successful market penetration in the premium mid-size crossover segment.\n\n[Read original coverage on InsideEVs](https://insideevs.com/news/818478/tesla-model-y-l-price-increase/)",
+      "coverImageUrl": "/generated-blog/tesla-model-y-l-price-hike-waitlist-tyw2-bba2.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/G3Q6NA/s3/2027-tesla-model-y-l.jpg",
+          "alt": "Tesla Model Y L Demand Surges: Price Hike and 4-Month Waitlist — technical showcase visual",
+          "caption": "The Tesla Model Y L features an extended wheelbase specifically designed for a six-seat executive interior configuration.",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/1Z2nrX/s3/tesla-model-y-l.jpg",
+          "alt": "Tesla Model Y L Demand Surges: Price Hike and 4-Month Waitlist — fleet & ownership analysis",
+          "caption": "The interior of the Model Y L highlights Tesla's push into luxury-adjacent features like ventilated captain's chairs.",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Gemini AI Editorial Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-11",
+      "updatedAt": "2026-12-11",
+      "readTimeMinutes": 3,
+      "seoTitle": "Tesla Model Y L Demand Surges: Prices Rise and Wait Times Grow",
+      "metaDescription": "The Tesla Model Y L is facing a four-month delivery wait as demand for the premium six-seat crossover remains high despite significant price adjustments.",
+      "focusKeywords": "Tesla Model Y L, EV deliveries, Tesla pricing, Model Y L waitlist",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=tesla-model-y-l-price-hike-waitlist",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818478/tesla-model-y-l-price-increase/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-11",
+      "isAutoIngested": true,
+      "isAiRewritten": true,
+      "rewrittenAt": "2026-12-11T15:48:00.867Z",
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Model Y L Demand Surges: Price Hike and 4-Month Waitlist\". Category: Vehicle Deliveries. Summary: Despite a premium price tag starting over $65,000, Tesla's Model Y L is facing a four-month delivery backlog as consumer demand for the six-. Unique edition tyw2-7a50. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Model Y L",
+        "EV News",
+        "Vehicle Deliveries",
+        "Tesla Engineering"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxj5u5q5-y93i",
+      "slug": "tesla-fsd-european-trials-analysis",
+      "title": "Tesla FSD vs. Human Error: Lessons from European Road Trials",
+      "subtitle": "As EU regulators evaluate Tesla’s Full Self-Driving suite, new footage highlights superior reaction times in unpredictable real-world scenarios.",
+      "category": "Vehicle Deliveries",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Tesla’s latest compilation of FSD performance in Europe highlights its capability to navigate human errors, even as U.S. federal scrutiny intensifies.",
+      "content": "Tesla is shifting the narrative around Full Self-Driving (FSD) by moving away from marketing hype and toward raw, unedited behavioral engineering. A new compilation video released by Tesla Europe demonstrates the platform's ability to navigate high-stress, unpredictable urban environments, positioning the technology as a defensive guardian rather than just an automation tool. ## Defensive Driving in Complex European Environments The footage showcases FSD—rebranded locally as 'Tesla Assisted Driving'—navigating diverse scenarios that test sensor fusion and path-planning algorithms. From detecting pedestrians crossing in non-designated areas in the U.K. to calculating safe gaps for cyclists in Norway, the system shows significant maturity in kinetic judgment. Notably, the software demonstrates an ability to interpret ambiguous intent from other road users, such as slowing for a child chasing a ball in Sweden or maneuvering around a sudden taxi door obstruction in Germany. This evidence is a strategic push to sway European regulators ahead of the pivotal December 15 EU-wide vote on autonomous vehicle integration. ## The Fog Challenge and U.S. Regulatory Friction While the European trials offer a compelling argument for the camera-only approach, Tesla faces a different reality in the United States. The National Highway Traffic Safety Administration (NHTSA) is currently investigating 3.2 million Tesla units to determine if the vision-based system provides sufficient latency and object detection during poor visibility, such as heavy fog. One specific clip in the compilation shows a Tesla braking for an obscured vehicle in dense fog, serving as a direct counter-narrative to the NHTSA's concerns regarding object identification at range. - **For Tesla Owners:** The system is increasingly prioritizing 'Safety First' maneuvers, favoring the comfort and predictability of passengers over aggressive acceleration in tight traffic. - **For Fleet Operators:** Consistent performance in diverse weather and urban road types increases the operational viability of robotaxi business models, contingent on software validation. - **For Investors:** European approval represents a massive TAM (Total Addressable Market) expansion. Success in the December 15 vote could catalyze a rapid deployment of Tesla’s service-oriented revenue model across the continent. ## Engineering the Future of Interaction Despite these advancements, the path to full autonomy remains hindered by lingering skepticism regarding the camera-only stack. Critics and regulators emphasize that as long as the driver is legally responsible, the system must be flawless in its hand-off protocols. Tesla’s rebranding of FSD in Europe serves as a regulatory bridge, aligning with German directives to maintain driver accountability while the software continues its iterative training loop. As the data set grows, the gap between human error—which accounts for the vast majority of accidents—and machine reaction times continues to widen in Tesla's favor. [Read original coverage on InsideEVs](https://insideevs.com/news/818469/tesla-fsd-compilation-video-europe/)\n\nRelated reading across the network: [Americans Bought More Used EVs In October. Fewer Of Them We...](/?tab=blog&post=americans-bought-more-used-evs-in-october-fewer-of-them-were-teslas).\n\nRelated reading across the network: [2026 Cyberbeast & Model S Plaid Enclosed Delivery: 40-Point...](/?tab=blog&post=cyberbeast-plaid-enclosed-nationwide-delivery-checklist).",
+      "coverImageUrl": "/generated-blog/tesla-fsd-european-trials-analysis-u5q5-916a.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/pb8A3V/s3/tesla-fsd-fog.jpg",
+          "alt": "Tesla FSD vs. Human Error: Lessons from European Road Trials — technical showcase visual",
+          "caption": "A Tesla Model 3 utilizing assisted driving features to navigate complex urban traffic in Germany.",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/qk8XyL/s3/ford-f-150-lightning-with-bluecruise-1.4.webp",
+          "alt": "Tesla FSD vs. Human Error: Lessons from European Road Trials — fleet & ownership analysis",
+          "caption": "The Tesla interface visualization showing the system identifying cyclists and pedestrians during active testing.",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Gemini AI Editorial Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-11",
+      "updatedAt": "2026-12-11",
+      "readTimeMinutes": 3,
+      "seoTitle": "Tesla FSD Performance: Analyzing European Safety Data",
+      "metaDescription": "Explore how Tesla FSD performs in European road conditions as the company pushes for regulatory approval while facing NHTSA investigations in the United States.",
+      "focusKeywords": "Tesla FSD, FSD performance, Tesla European trials, NHTSA investigation, autonomous vehicle safety",
+      "canonicalUrl": "https://apex-tesla.io/?tab=blog&post=tesla-fsd-european-trials-analysis",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818469/tesla-fsd-compilation-video-europe/",
+      "sourceAuthor": "Andrei Nedelea",
+      "sourcePublishedAt": "2026-12-11",
+      "isAutoIngested": true,
+      "isAiRewritten": true,
+      "rewrittenAt": "2026-12-11T15:48:09.725Z",
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla FSD vs. Human Error: Lessons from European Road Trials\". Category: Vehicle Deliveries. Summary: Tesla’s latest compilation of FSD performance in Europe highlights its capability to navigate human errors, even as U.S. federal scrutiny in. Unique edition u5q5-4ca1. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "FSD",
+        "Autonomous Driving",
+        "NHTSA",
+        "EV Engineering"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
     {
       "id": "blog-mxfsr0yy-9mqx",
       "slug": "the-ev-price-revolution-is-coming-sooner-than-you-think-study",
@@ -9653,6 +9829,111 @@
   },
   "engagement_rewards": [
     {
+      "id": "eng-mxj5s8an-sbyn",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:46:39.743Z"
+    },
+    {
+      "id": "eng-mxj5pkpu-0gar",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:44:35.874Z"
+    },
+    {
+      "id": "eng-mxj5mxr6-mbcr",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:42:32.802Z"
+    },
+    {
+      "id": "eng-mxj5kbw0-upd6",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:40:31.152Z"
+    },
+    {
+      "id": "eng-mxj5j1ve-jgd4",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:39:31.514Z"
+    },
+    {
+      "id": "eng-mxj5hqx9-gdcx",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:38:30.669Z"
+    },
+    {
+      "id": "eng-mxj5f6d9-ke0o",
+      "userId": "usr-apex-admin-01",
+      "userEmail": "admin.ops@apex-tesla.io",
+      "userName": "Admin Operations",
+      "userTier": "Founders Club",
+      "multiplier": 2.25,
+      "actionType": "time_on_platform",
+      "baseCents": 2,
+      "awardedCents": 4.5,
+      "awardedUsd": 0.045,
+      "description": "Active Page Dwell on /admin (60s verified)",
+      "status": "credited",
+      "createdAt": "2026-12-11T15:36:30.717Z"
+    },
+    {
       "id": "eng-mxcvt2qd-m5p5",
       "userId": "usr-apex-admin-01",
       "userEmail": "admin.ops@apex-tesla.io",
@@ -10883,11 +11164,26 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-09T10:05:31.631Z",
-    "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
-    "totalSyncedCount": 42
+    "lastSyncAt": "2026-12-11T15:48:09.741Z",
+    "lastSyncStatus": "Fetched 3 InsideEVs Tesla article(s) → saved as drafts for Admin Review (3 Gemini SEO-rewritten, 0 AI artwork generated).",
+    "totalSyncedCount": 45
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxj5u5ql",
+      "timestamp": "2026-12-11T15:48:09.741Z",
+      "status": "success",
+      "fetchedCount": 25,
+      "importedCount": 3,
+      "aiRewrittenCount": 3,
+      "imagesGeneratedCount": 0,
+      "message": "Fetched 3 InsideEVs Tesla article(s) → saved as drafts for Admin Review (3 Gemini SEO-rewritten, 0 AI artwork generated).",
+      "importedTitles": [
+        "Tesla Expands Cybercab Fleet to Miami in Major Robotaxi Scale-Up",
+        "Tesla Model Y L Demand Surges: Price Hike and 4-Month Waitlist",
+        "Tesla FSD vs. Human Error: Lessons from European Road Trials"
+      ]
+    },
     {
       "id": "ablog-mxfyptnz",
       "timestamp": "2026-12-09T10:05:31.631Z",
@@ -11617,9 +11913,9 @@
       "host": "smtp.mailgun.org",
       "port": 587,
       "secure": false,
-      "username": "concierge@mg.apex-tesla.io",
+      "username": "postmaster@mg.apex-tesla.io",
       "password": "",
-      "fromName": "Apex Tesla Hub Concierge",
+      "fromName": "Apex Tesla Hub Marketing",
       "fromEmail": "concierge@apex-tesla.io",
       "replyTo": "support@apex-tesla.io",
       "enabled": true,
@@ -11646,7 +11942,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-09",
+      "sentTodayDate": "2026-12-11",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -11672,7 +11968,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-09",
+      "sentTodayDate": "2026-12-11",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -11816,6 +12112,69 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1797004408856-0vfo",
+      "timestamp": "2026-12-11T15:53:28.856Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797004348854-2iyq",
+      "timestamp": "2026-12-11T15:52:28.854Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797004288842-8nnl",
+      "timestamp": "2026-12-11T15:51:28.842Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797004228841-aog9",
+      "timestamp": "2026-12-11T15:50:28.841Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797004168840-tph9",
+      "timestamp": "2026-12-11T15:49:28.840Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797004108838-6clj",
+      "timestamp": "2026-12-11T15:48:28.838Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797004048836-fr3d",
+      "timestamp": "2026-12-11T15:47:28.836Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797003958848-mmqq",
+      "timestamp": "2026-12-11T15:45:58.848Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797003868915-9gcb",
+      "timestamp": "2026-12-11T15:44:28.915Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1796811361006-a4rg",
       "timestamp": "2026-12-09T10:16:01.006Z",
@@ -12187,6 +12546,238 @@
     "updatedAt": "2026-12-09T07:17:59.244Z"
   },
   "socialAutoShareRecords": [
+    {
+      "id": "shr-mxj5y8dh-z2w0",
+      "contentType": "blog",
+      "itemId": "blog-tsla-fast-roi-crypto-settlement",
+      "itemTitle": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "94ad6eb70420d7478fa7a163d0b71149",
+      "dedupKey": "blog::blog-tsla-fast-roi-crypto-settlement::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "Precision finance meets EV scale. We’re bridging NASDAQ: TSLA liquidity with 7-30 day ROI cycles and instant Web3 settlement. The future of the Tesla equity ecosystem is here. Read the breakdown below.",
+      "hashtags": [
+        "#Tesla",
+        "#TSLA",
+        "#Crypto",
+        "#EV"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=Precision%20finance%20meets%20EV%20scale.%20We%E2%80%99re%20bridging%20NASDAQ%3A%20TSLA%20liquidity%20with%207-30%20day%20ROI%20cycles%20and%20instant%20Web3%20settlement.%20The%20future%20of%20the%20Tesla%20equity%20ecosystem%20is%20here.%20Read%20the%20breakdown%20below.%20%23Tesla%20%23TSLA%20%23Crypto%20%23EV&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dtsla-fast-roi-and-multi-chain-crypto-settlement-2026%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T15:51:19.781Z",
+      "updatedAt": "2026-12-11T15:51:19.781Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5y791-bomu",
+      "contentType": "blog",
+      "itemId": "blog-tsla-fast-roi-crypto-settlement",
+      "itemTitle": "TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=tsla-fast-roi-and-multi-chain-crypto-settlement-2026&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "94ad6eb70420d7478fa7a163d0b71149",
+      "dedupKey": "blog::blog-tsla-fast-roi-crypto-settlement::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\n\nSee how NASDAQ: TSLA spot liquidity pairs with 7-to-30 day Fast-ROI cycles and instant Web3 wallet settlement for global EV investors.\n\nRead the full briefing →\n#TeslaNews #EV #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20TSLA%20Accelerated%20Equity%20Pools%20%26%20Multi-Chain%20Crypto%20Treasury%20Rails%0A%0ASee%20how%20NASDAQ%3A%20TSLA%20spot%20liquidity%20pairs%20with%207-to-30%20day%20Fast-ROI%20cycles%20and%20instant%20Web3%20wallet%20settlement%20for%20global%20EV%20investors.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23TeslaNews%20%23EV%20%23ApexTeslaHub%20%23Tesla%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dtsla-fast-roi-and-multi-chain-crypto-settlement-2026%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T15:51:18.325Z",
+      "updatedAt": "2026-12-11T15:51:18.325Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5y445-v7ij",
+      "contentType": "blog",
+      "itemId": "blog-robotaxi-v4-staking-yield",
+      "itemTitle": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-robotaxi.jpg",
+      "contentHash": "0152e16591f14f26de86e5f2ac033c5e",
+      "dedupKey": "blog::blog-robotaxi-v4-staking-yield::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "The economics of autonomous infrastructure are no longer speculative. At Apex Tesla Hub, we are moving beyond traditional EV ownership into high-yield asset management. Our latest deep dive dissects the revenue architecture behind our 14.8% to 22.6% APY pools, specifically analyzing the synergy between V4 Supercharger utilization rates and the projected scaling of Robotaxi fleet operations. We provide a transparent look at how megawatt-scale energy distribution and autonomous transport-as-a-service (TaaS) create sustainable yield for our stakeholders. If you are analyzing the fiscal viability of the Tesla ecosystem, this breakdown is mandatory viewing. Watch the full technical analysis on our channel.",
+      "hashtags": [
+        "#TeslaEconomics",
+        "#RobotaxiYield",
+        "#EVInfrastructure",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-11T15:51:14.261Z",
+      "updatedAt": "2026-12-11T15:51:14.261Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5y1c5-wr3m",
+      "contentType": "blog",
+      "itemId": "blog-robotaxi-v4-staking-yield",
+      "itemTitle": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-robotaxi.jpg",
+      "contentHash": "0152e16591f14f26de86e5f2ac033c5e",
+      "dedupKey": "blog::blog-robotaxi-v4-staking-yield::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\n\nA transparent breakdown of revenue streams powering 14.8% to 22.6% APY Robotaxi & Supercharger Megawatt staking pools on Apex Tesla Hub.\n\nRead the full briefing →\n#TeslaNews #EV #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-11T15:51:10.661Z",
+      "updatedAt": "2026-12-11T15:51:10.661Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5xj5q-xs68",
+      "contentType": "blog",
+      "itemId": "blog-robotaxi-v4-staking-yield",
+      "itemTitle": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-robotaxi.jpg",
+      "contentHash": "0152e16591f14f26de86e5f2ac033c5e",
+      "dedupKey": "blog::blog-robotaxi-v4-staking-yield::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "The future of infrastructure isn't just about movement—it's about yield. We’ve just published a transparent breakdown of the economics powering our Robotaxi and V4 Supercharger staking pools. \n\nWhile the market speculates on autonomy, we are already capturing the revenue streams behind the shift. Our latest deep dive explains exactly how we engineer 14.8% to 22.6% APY through high-utility fleet integration and megawatt-scale infrastructure. \n\nNo fluff, just the math behind the machine. If you are looking to understand the capital efficiency of the Tesla ecosystem, read the full analysis below.",
+      "hashtags": [
+        "#TeslaEconomics",
+        "#Robotaxi",
+        "#EVInvesting",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-11T15:50:47.102Z",
+      "updatedAt": "2026-12-11T15:50:47.102Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5wd1a-r5jg",
+      "contentType": "blog",
+      "itemId": "blog-robotaxi-v4-staking-yield",
+      "itemTitle": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-robotaxi.jpg",
+      "contentHash": "0152e16591f14f26de86e5f2ac033c5e",
+      "dedupKey": "blog::blog-robotaxi-v4-staking-yield::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "The economics of autonomous mobility are no longer theoretical. At Apex Tesla Hub, we have moved beyond speculation to institutional-grade yield generation. By integrating our proprietary Robotaxi fleet with high-utilization V4 Supercharger infrastructure, we capture revenue from two distinct, high-growth verticals: autonomous transport services and grid-scale energy distribution.\n\nOur current staking pools are delivering 14.8% to 22.6% APY, underpinned by real-world energy throughput and vehicle utilization metrics. We provide total transparency on the operational data driving these returns. If you are looking to deploy capital into the future of automotive infrastructure, the data-backed path is here. Join the inner circle to access our performance breakdown.",
+      "hashtags": [
+        "#ApexTeslaHub",
+        "#TeslaEconomics",
+        "#EVFleet",
+        "#StakingYield"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dautonomous-robotaxi-v4-supercharger-staking-economics%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=The%20economics%20of%20autonomous%20mobility%20are%20no%20longer%20theoretical.%20At%20Apex%20Tesla%20Hub%2C%20we%20have%20moved%20beyond%20speculation%20to%20institutional-grade%20yield%20generation.%20By%20integrating%20our%20proprietary%20Robotaxi%20fleet%20with%20high-utilization%20V4%20Supercharger%20infrastructure%2C%20we%20capture%20revenue%20from%20two%20distinct%2C%20high-growth%20verticals%3A%20autonomous%20transport%20services%20and%20grid-scale%20energy%20distribution.%0A%0AOur%20current%20staking%20pools%20are%20delivering%2014.8%25%20to%2022.6%25%20APY%2C%20underpinned%20by%20real-world%20energy%20throughput%20and%20vehicle%20utilization%20metrics.%20We%20provide%20total%20transparency%20on%20the%20operational%20data%20driving%20these%20returns.%20If%20you%20are%20looking%20to%20deploy%20capital%20into%20the%20future%20of%20automotive%20infrastructure%2C%20the%20data-backed%20path%20is%20here.%20Join%20the%20inner%20circle%20to%20access%20our%20performance%20breakdown.%20%23ApexTeslaHub%20%23TeslaEconomics%20%23EVFleet%20%23StakingYield",
+      "createdAt": "2026-12-11T15:49:52.510Z",
+      "updatedAt": "2026-12-11T15:49:52.510Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5s32p-m0s6",
+      "contentType": "blog",
+      "itemId": "blog-robotaxi-v4-staking-yield",
+      "itemTitle": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-robotaxi.jpg",
+      "contentHash": "0152e16591f14f26de86e5f2ac033c5e",
+      "dedupKey": "blog::blog-robotaxi-v4-staking-yield::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "The economics of autonomy are shifting. We’re breaking down how V4 Supercharger and Robotaxi staking pools are generating 14.8% to 22.6% APY. Transparent yields, engineered for the future of the Tesla fleet.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#Robotaxi",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=The%20economics%20of%20autonomy%20are%20shifting.%20We%E2%80%99re%20breaking%20down%20how%20V4%20Supercharger%20and%20Robotaxi%20staking%20pools%20are%20generating%2014.8%25%20to%2022.6%25%20APY.%20Transparent%20yields%2C%20engineered%20for%20the%20future%20of%20the%20Tesla%20fleet.%20%23TeslaNews%20%23EV%20%23Robotaxi%20%23ApexTeslaHub&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dautonomous-robotaxi-v4-supercharger-staking-economics%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T15:46:32.977Z",
+      "updatedAt": "2026-12-11T15:46:32.977Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxj5pv6j-obo9",
+      "contentType": "blog",
+      "itemId": "blog-robotaxi-v4-staking-yield",
+      "itemTitle": "Autonomous Robotaxi & V4 Supercharger Yield Economics Explained",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=autonomous-robotaxi-v4-supercharger-staking-economics&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-robotaxi.jpg",
+      "contentHash": "0152e16591f14f26de86e5f2ac033c5e",
+      "dedupKey": "blog::blog-robotaxi-v4-staking-yield::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "The future of infrastructure investment is here. Our latest deep dive breaks down the math behind the 14.8% to 22.6% APY generated by our Robotaxi fleet and V4 Supercharger staking pools. We’re moving beyond speculation, providing a transparent look at how autonomous revenue streams and megawatt utility are reshaping EV asset management. For those managing high-performance portfolios, understanding the yield dynamics of the Apex ecosystem is no longer optional. Read the full analysis below to see why institutional-grade EV staking is the new benchmark for sustainable growth.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#Robotaxi",
+        "#ApexHub"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.1-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=The%20future%20of%20infrastructure%20investment%20is%20here.%20Our%20latest%20deep%20dive%20breaks%20down%20the%20math%20behind%20the%2014.8%25%20to%2022.6%25%20APY%20generated%20by%20our%20Robotaxi%20fleet%20and%20V4%20Supercharger%20staking%20pools.%20We%E2%80%99re%20moving%20beyond%20speculation%2C%20providing%20a%20transparent%20look%20at%20how%20autonomous%20revenue%20streams%20and%20megawatt%20utility%20are%20reshaping%20EV%20asset%20management.%20For%20those%20managing%20high-performance%20portfolios%2C%20understanding%20the%20yield%20dynamics%20of%20the%20Apex%20ecosystem%20is%20no%20longer%20optional.%20Read%20the%20full%20analysis%20below%20to%20see%20why%20institutional-grade%20EV%20staking%20is%20the%20new%20benchmark%20for%20sustainable%20growth.%20%23TeslaNews%20%23EV%20%23Robotaxi%20%23ApexHub%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dautonomous-robotaxi-v4-supercharger-staking-economics%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-11T15:44:49.435Z",
+      "updatedAt": "2026-12-11T15:44:49.435Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
     {
       "id": "shr-mxfyspf1-hhms",
       "contentType": "blog",
@@ -13234,6 +13825,62 @@
   ],
   "socialAutoShareLogs": [
     {
+      "id": "sashlog-mxj5y8dh-n2i8",
+      "timestamp": "2026-12-11T15:51:19.781Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5y792-5wa4",
+      "timestamp": "2026-12-11T15:51:18.326Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"TSLA Accelerated Equity Pools & Multi-Chain Crypto Treasury Rails\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5y446-q6sv",
+      "timestamp": "2026-12-11T15:51:14.262Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5y1c5-xdlm",
+      "timestamp": "2026-12-11T15:51:10.661Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5xj5q-0blk",
+      "timestamp": "2026-12-11T15:50:47.102Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5wd1a-nmio",
+      "timestamp": "2026-12-11T15:49:52.510Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5s32p-yh4m",
+      "timestamp": "2026-12-11T15:46:32.977Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxj5pv6j-yas7",
+      "timestamp": "2026-12-11T15:44:49.435Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Autonomous Robotaxi & V4 Supercharger Yield Economics Explained\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
       "id": "sashlog-mxfyspf1-kbe1",
       "timestamp": "2026-12-09T10:07:46.093Z",
       "level": "success",
@@ -13571,11 +14218,11 @@
         "Printable Shop LOTO & HV Test Verification Sheet (PDF)",
         "High-Res Vector Schematics Pack (SVG/PDF)"
       ],
-      "previewImageUrl": "/digital-products/dp-01.svg",
+      "previewImageUrl": "/digital-products/cat-manuals.jpg",
       "galleryImages": [
+        "/digital-products/cat-manuals.jpg",
         "/digital-products/dp-01.svg",
-        "/digital-products/dp-01-spec.svg",
-        "/img-ev-hardware.jpg"
+        "/digital-products/dp-01-spec.svg"
       ],
       "searchTags": [
         "tesla hv manual",
@@ -13592,7 +14239,9 @@
       "isActive": true,
       "createdAt": "2026-10-12T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Single-seat or single-shop commercial license. Download from Dashboard -> Digital Vault after purchase."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-02",
@@ -13636,7 +14285,9 @@
       "isActive": true,
       "createdAt": "2026-10-14T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Instant PDF unlock via your Apex Dashboard Digital Vault."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-03",
@@ -13679,7 +14330,9 @@
       "isActive": true,
       "createdAt": "2026-10-15T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Unlimited lifetime re-downloads from your User Dashboard."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-04",
@@ -13722,7 +14375,9 @@
       "isActive": true,
       "createdAt": "2026-10-16T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Includes printable bench diagrams and verified PDF checksum."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-05",
@@ -13766,7 +14421,9 @@
       "isActive": true,
       "createdAt": "2026-10-17T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Contractor commercial use authorized for unlimited site filings."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-06",
@@ -13791,8 +14448,9 @@
         "tesla_cybertruck_etherbridge_2026.dbc",
         "cantools_python_decoder_sample.py"
       ],
-      "previewImageUrl": "/digital-products/dp-06.svg",
+      "previewImageUrl": "/digital-products/cat-can.jpg",
       "galleryImages": [
+        "/digital-products/cat-can.jpg",
         "/digital-products/dp-06.svg",
         "/digital-products/dp-06-spec.svg"
       ],
@@ -13810,7 +14468,9 @@
       "isActive": true,
       "createdAt": "2026-10-18T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Includes perpetual DBC dictionary updates via Dashboard vault."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-07",
@@ -13854,7 +14514,9 @@
       "isActive": true,
       "createdAt": "2026-10-19T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "License key generated automatically per purchase inside My Digital Vault."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-08",
@@ -13898,7 +14560,9 @@
       "isActive": true,
       "createdAt": "2026-10-20T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Works completely offline for shop bays and mobile rangers."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-09",
@@ -13941,7 +14605,9 @@
       "isActive": true,
       "createdAt": "2026-10-21T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Activate with your personal vault license key after checkout."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-10",
@@ -13984,7 +14650,9 @@
       "isActive": true,
       "createdAt": "2026-10-22T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Immediate access via User Dashboard Digital Downloads."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-11",
@@ -14009,8 +14677,9 @@
         "Chemistry_Calibration_Tables_2026.json",
         "Sample_Certified_SoH_Report.pdf"
       ],
-      "previewImageUrl": "/digital-products/dp-11.svg",
+      "previewImageUrl": "/digital-products/cat-software.jpg",
       "galleryImages": [
+        "/digital-products/cat-software.jpg",
         "/digital-products/dp-11.svg",
         "/digital-products/dp-11-spec.svg"
       ],
@@ -14028,7 +14697,9 @@
       "isActive": true,
       "createdAt": "2026-10-23T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Multi-vehicle Pro license included upon verified checkout."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-12",
@@ -14071,7 +14742,9 @@
       "isActive": true,
       "createdAt": "2026-10-24T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Install on up to 3 personal workstations with your Dashboard license."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-13",
@@ -14116,7 +14789,9 @@
       "isActive": true,
       "createdAt": "2026-10-25T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "MIT/Commercial hybrid source license — full Docker configs included."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-14",
@@ -14159,7 +14834,9 @@
       "isActive": true,
       "createdAt": "2026-10-26T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Includes all future Track Mode V2 HUD skin drops."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-15",
@@ -14202,7 +14879,9 @@
       "isActive": true,
       "createdAt": "2026-10-27T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Unlimited personal & brokerage inspections permitted."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-16",
@@ -14227,8 +14906,9 @@
         "Cybertruck_PPF_Standard_Patterns.svg",
         "60in_Roll_Nesting_Diagram.pdf"
       ],
-      "previewImageUrl": "/digital-products/dp-16.svg",
+      "previewImageUrl": "/digital-products/cat-ppf.jpg",
       "galleryImages": [
+        "/digital-products/cat-ppf.jpg",
         "/digital-products/dp-16.svg",
         "/digital-products/dp-16-spec.svg"
       ],
@@ -14246,7 +14926,9 @@
       "isActive": true,
       "createdAt": "2026-10-28T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Commercial wrap shop plotting license for single physical bay."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-17",
@@ -14290,7 +14972,9 @@
       "isActive": true,
       "createdAt": "2026-10-29T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Includes 12 months of minor revision pattern patches."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-18",
@@ -14333,7 +15017,9 @@
       "isActive": true,
       "createdAt": "2026-10-30T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Approved for both DIY use and commercial accessory kits."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-19",
@@ -14376,7 +15062,9 @@
       "isActive": true,
       "createdAt": "2026-10-31T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Shop commercial plotting license included."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-20",
@@ -14420,7 +15108,9 @@
       "isActive": true,
       "createdAt": "2026-11-01T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Full white-label rebranding permitted for your shop."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-21",
@@ -14444,8 +15134,9 @@
         "Apex_Robotaxi_Fleet_Financial_Model_2026.xlsx",
         "Investor_Pitch_Unit_Economics_Guide.pdf"
       ],
-      "previewImageUrl": "/digital-products/dp-21.svg",
+      "previewImageUrl": "/digital-products/cat-fleet.jpg",
       "galleryImages": [
+        "/digital-products/cat-fleet.jpg",
         "/digital-products/dp-21.svg",
         "/digital-products/dp-21-spec.svg"
       ],
@@ -14463,7 +15154,9 @@
       "isActive": true,
       "createdAt": "2026-11-02T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Unlock Excel workbook immediately from Dashboard Downloads."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-22",
@@ -14505,7 +15198,9 @@
       "isActive": true,
       "createdAt": "2026-11-03T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "All formulas unlocked for site-specific engineering customization."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-23",
@@ -14548,7 +15243,9 @@
       "isActive": true,
       "createdAt": "2026-11-04T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Personal and CPA practice use enabled."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-24",
@@ -14592,7 +15289,9 @@
       "isActive": true,
       "createdAt": "2026-11-05T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Valid for unlimited grant filings by purchasing entity."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-25",
@@ -14635,7 +15334,9 @@
       "isActive": true,
       "createdAt": "2026-11-06T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Lifetime updates included inside Dashboard vault."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-26",
@@ -14659,8 +15360,9 @@
         "TSLA_Options_Wheel_Tax_Ledger_2026.xlsx",
         "Broker_CSV_Mapping_Template.csv"
       ],
-      "previewImageUrl": "/digital-products/dp-26.svg",
+      "previewImageUrl": "/digital-products/cat-tax.jpg",
       "galleryImages": [
+        "/digital-products/cat-tax.jpg",
         "/digital-products/dp-26.svg",
         "/digital-products/dp-26-spec.svg"
       ],
@@ -14678,7 +15380,9 @@
       "isActive": true,
       "createdAt": "2026-11-07T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Unlock workbook & CSV mapper directly inside My Digital Vault."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-27",
@@ -14721,7 +15425,9 @@
       "isActive": true,
       "createdAt": "2026-11-08T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Immediate access via User Dashboard -> Digital Vault."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-28",
@@ -14764,7 +15470,9 @@
       "isActive": true,
       "createdAt": "2026-11-09T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Educational & administrative templates ready for your CPA review."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-29",
@@ -14807,7 +15515,9 @@
       "isActive": true,
       "createdAt": "2026-11-10T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Template kit for entity counsel adaptation across US/international LLCs."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     },
     {
       "id": "dp-30",
@@ -14850,7 +15560,9 @@
       "isActive": true,
       "createdAt": "2026-11-11T10:00:00.000Z",
       "updatedAt": "2026-11-28T09:30:00.000Z",
-      "licenseInstructions": "Instant download access enabled after checkout."
+      "hasAccess": false,
+      "hasLocalFile": false,
+      "hasExternalLink": false
     }
   ],
   "digital_purchases": [
@@ -14876,6 +15588,388 @@
       "securitySig": "9a80d6984c0034396b75d02e0645de7cfdfa81597949ede467101fde621a2b82",
       "integritySig": "9a80d6984c0034396b75d02e0645de7cfdfa81597949ede467101fde621a2b82",
       "lastDownloadedAt": "2026-12-09T10:16:58.168Z"
+    }
+  ],
+  "site_verifications": {
+    "entries": [
+      {
+        "id": "verify-google-meta",
+        "provider": "google",
+        "label": "Google Search Console (HTML Meta Tag)",
+        "verificationType": "meta_tag",
+        "metaName": "google-site-verification",
+        "metaContent": "",
+        "htmlFilename": "",
+        "htmlFileContent": "",
+        "enabled": false,
+        "verifiedStatus": "pending",
+        "notes": "Paste the content value from Search Console -> Ownership Verification -> HTML tag.",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "verify-google-html",
+        "provider": "google",
+        "label": "Google Search Console (HTML Verification File)",
+        "verificationType": "html_file",
+        "metaName": "",
+        "metaContent": "",
+        "htmlFilename": "google1234567890abcdef.html",
+        "htmlFileContent": "google-site-verification: google1234567890abcdef.html",
+        "enabled": false,
+        "verifiedStatus": "pending",
+        "notes": "Serves /google*.html directly from Express server root when enabled.",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "verify-bing-meta",
+        "provider": "bing",
+        "label": "Microsoft Bing Webmaster Tools (Meta Tag)",
+        "verificationType": "meta_tag",
+        "metaName": "msvalidate.01",
+        "metaContent": "",
+        "htmlFilename": "",
+        "htmlFileContent": "",
+        "enabled": false,
+        "verifiedStatus": "pending",
+        "notes": "Paste the hex code from Bing Webmaster Tools -> HTML Meta Tag.",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "verify-bing-xml",
+        "provider": "bing",
+        "label": "Microsoft Bing Webmaster (BingSiteAuth.xml)",
+        "verificationType": "xml_auth",
+        "metaName": "msvalidate.01",
+        "metaContent": "",
+        "htmlFilename": "BingSiteAuth.xml",
+        "htmlFileContent": "",
+        "enabled": false,
+        "verifiedStatus": "pending",
+        "notes": "Automatically serves valid XML at /BingSiteAuth.xml using your Bing user token.",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "verify-yandex-meta",
+        "provider": "yandex",
+        "label": "Yandex Webmaster Verification",
+        "verificationType": "meta_tag",
+        "metaName": "yandex-verification",
+        "metaContent": "",
+        "enabled": false,
+        "verifiedStatus": "pending",
+        "notes": "Paste the content token from Yandex Webmaster -> Meta tag.",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "verify-pinterest-meta",
+        "provider": "pinterest",
+        "label": "Pinterest Domain Verification",
+        "verificationType": "meta_tag",
+        "metaName": "p:domain_verify",
+        "metaContent": "",
+        "enabled": false,
+        "verifiedStatus": "pending",
+        "notes": "Paste the verification hash from Pinterest Business -> Claim Website.",
+        "updatedAt": "2026-12-08"
+      }
+    ],
+    "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
+    "autoPingSearchEngines": true,
+    "lastVerifiedAt": "2026-12-09T12:46:22.750Z",
+    "updatedAt": "2026-12-08"
+  },
+  "ad_manager_config": {
+    "googleAdsEnabled": false,
+    "googleAdSensePublisherId": "",
+    "googleAdsConversionId": "",
+    "googleAutoAdsEnabled": false,
+    "thirdPartyAdsEnabled": true,
+    "showAdLabel": true,
+    "excludedTabs": [
+      "admin"
+    ],
+    "adUnits": [
+      {
+        "id": "ad-unit-header-leader",
+        "name": "Global Header Leaderboard (728×90 / Responsive)",
+        "network": "google_adsense",
+        "format": "leaderboard_728x90",
+        "locations": [
+          "header"
+        ],
+        "adClientId": "",
+        "adSlotId": "",
+        "htmlOrScriptCode": "",
+        "ctaUrl": "",
+        "fallbackImageUrl": "/promo-cyberbeast.jpg",
+        "fallbackHeadline": "2026 Cybertruck Direct Allocation · Zero Brokerage Fee",
+        "isEnabled": false,
+        "priority": 1,
+        "scheduleEnabled": false,
+        "startAt": "",
+        "endAt": "",
+        "impressionsCount": 0,
+        "clicksCount": 0,
+        "createdAt": "2026-12-08",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "ad-unit-blogs-inarticle",
+        "name": "EV Briefings & Blog In-Feed Native Unit",
+        "network": "third_party_script",
+        "format": "in_article",
+        "locations": [
+          "blogs"
+        ],
+        "adClientId": "",
+        "adSlotId": "",
+        "htmlOrScriptCode": "",
+        "ctaUrl": "/?tab=promotions",
+        "fallbackImageUrl": "/img-supercharger-node.jpg",
+        "fallbackHeadline": "Unlock 10 Free Welcome Spins & 28.5% APY Autonomous Fleet Pools",
+        "isEnabled": false,
+        "priority": 2,
+        "scheduleEnabled": false,
+        "startAt": "",
+        "endAt": "",
+        "impressionsCount": 0,
+        "clicksCount": 0,
+        "createdAt": "2026-12-08",
+        "updatedAt": "2026-12-08"
+      },
+      {
+        "id": "ad-unit-footer-banner",
+        "name": "Footer Partner Showcase Banner",
+        "network": "custom_banner_code",
+        "format": "responsive",
+        "locations": [
+          "footer"
+        ],
+        "adClientId": "",
+        "adSlotId": "",
+        "htmlOrScriptCode": "",
+        "ctaUrl": "/?tab=vehicles",
+        "fallbackImageUrl": "/promo-plaid.jpg",
+        "fallbackHeadline": "Nationwide Enclosed Tesla Delivery · 7-Day Money-Back Protection",
+        "isEnabled": false,
+        "priority": 3,
+        "scheduleEnabled": false,
+        "startAt": "",
+        "endAt": "",
+        "impressionsCount": 0,
+        "clicksCount": 0,
+        "createdAt": "2026-12-08",
+        "updatedAt": "2026-12-08"
+      }
+    ],
+    "updatedAt": "2026-12-08"
+  },
+  "promo_popup_config": {
+    "enabled": true,
+    "autoShowForNewUsers": true,
+    "autoShowForGuests": true,
+    "delaySeconds": 2,
+    "cooldownHours": 24,
+    "welcomeFreeSpinsCount": 10,
+    "jackpotHeadline": "10 FREE SPINS + TESLA JACKPOT CHANCE",
+    "title": "Claim 10 Free Welcome Spins on Sign Up",
+    "subtitle": "Register your free Apex Tesla Hub account today and instantly unlock 10 complimentary promotional spins — with live shots at up to $25,000 USD cash jackpots and factory-direct Tesla vehicles.",
+    "badgeText": "WELCOME JACKPOT OFFER",
+    "ctaButtonText": "Claim 10 Free Spins & Spin Now",
+    "secondaryButtonText": "Dismiss for Now",
+    "highlightPrizeLabel": "2026 Tesla Cybertruck / Model 3 + $25,000 Cash",
+    "highlightJackpotAmountUsd": 25000,
+    "requireSignupToSpin": true,
+    "showOnTabs": [
+      "home",
+      "vehicles",
+      "stocks",
+      "investment",
+      "promotions",
+      "blog"
+    ],
+    "autoClaimOnSignup": true,
+    "campaignExpiresAt": "",
+    "updatedAt": "2026-12-08"
+  },
+  "auth_security_config": {
+    "requireEmailVerificationForNewUsers": false,
+    "requireEmailVerificationForExistingUsers": false,
+    "requireEmailVerifyForRewards": true,
+    "maxPasswordAttempts": 5,
+    "lockoutMinutes": 15,
+    "verificationCodeTtlMinutes": 20,
+    "sessionTimeoutMinutes": 1440,
+    "sessionIdleTimeoutMinutes": 120,
+    "passwordResetEnabled": true,
+    "passwordResetMaxAttempts": 5,
+    "updatedAt": "2026-12-11T15:34:29.739Z",
+    "updatedBy": "system"
+  },
+  "app_popup_config": {
+    "enabled": false,
+    "defaultDisabledMigrated": true,
+    "showForNewUsers": true,
+    "showForExistingUsers": true,
+    "headline": "Install Official Apex Tesla Hub App & Claim 15 Free Spins",
+    "subtitle": "Download our verified companion build for your device, sign in, and complete the quick launch check to unlock 15 Free Promotional Spins + fixed vault rewards.",
+    "ctaLabel": "Download App & Claim 15 Free Spins",
+    "delaySeconds": 4,
+    "cooldownHours": 12,
+    "updatedAt": "2026-12-11T15:54:00.000Z"
+  },
+  "partners_catalog": [
+    {
+      "id": "partner-bitcoin",
+      "name": "Bitcoin (BTC Institutional Liquidity)",
+      "tagline": "Layer-1 Sovereign Settlement Partner",
+      "category": "Crypto & Settlement",
+      "logoType": "bitcoin",
+      "accentColor": "#F7931A",
+      "bio": "Bitcoin native cold-storage settlement rails power Apex Tesla Hub multi-signature fleet custody, vehicle escrow purchases, and instant zero-chargeback global vehicle allocations.",
+      "rating": 5,
+      "reviewHeadline": "Best-in-class BTC fleet escrow & instant settlement",
+      "reviewQuote": "Apex Tesla Hub delivers verifiable reserve settlement and transparent autonomous Robotaxi yields unmatched in the EV asset sector. Every custody milestone executes cleanly.",
+      "reviewerName": "Marcus Vance",
+      "reviewerRole": "Managing Partner, Sovereign EV Custody Alliance",
+      "portfolioInvestmentUsd": 185000000,
+      "partnershipSince": "2024-03",
+      "websiteUrl": "https://bitcoin.org",
+      "isFeatured": true,
+      "order": 1
+    },
+    {
+      "id": "partner-usdt",
+      "name": "Tether (USDT TRC20 / ERC20)",
+      "tagline": "Digital Dollar Treasury & Yield Settlement",
+      "category": "Crypto & Settlement",
+      "logoType": "usdt",
+      "accentColor": "#26A17B",
+      "bio": "USDT dollar-denominated liquidity underpins Apex daily staking distributions, 7-day vehicle refund escrow protection, and low-fee cross-border settlements.",
+      "rating": 5,
+      "reviewHeadline": "Seamless zero-slippage USD vault settlements",
+      "reviewQuote": "Our institutional liquidity desks rely on Apex automated USDT rails for rapid fleet allocations and predictable daily settlement cycles across 40+ jurisdictions.",
+      "reviewerName": "Elena Rostova",
+      "reviewerRole": "Head of Stablecoin Liquidity Markets",
+      "portfolioInvestmentUsd": 142500000,
+      "partnershipSince": "2024-05",
+      "websiteUrl": "https://tether.to",
+      "isFeatured": true,
+      "order": 2
+    },
+    {
+      "id": "partner-tron",
+      "name": "TRON Network (TRX)",
+      "tagline": "Ultra-Low-Fee High-Throughput Mobility Rail",
+      "category": "Crypto & Settlement",
+      "logoType": "tron",
+      "accentColor": "#FF060A",
+      "bio": "TRON high-throughput settlement infrastructure supports instant sub-second confirmation for Supercharger mega-node staking payouts and international member withdrawals.",
+      "rating": 4.9,
+      "reviewHeadline": "Lightning-fast TRC20 execution & dependable reporting",
+      "reviewQuote": "High transaction velocity with minimal fees makes TRON + Apex Tesla Hub an effortless treasury bridge for active EV fleet participants worldwide.",
+      "reviewerName": "Justin L. Zhao",
+      "reviewerRole": "Ecosystem Infrastructure Advisor",
+      "portfolioInvestmentUsd": 96400000,
+      "partnershipSince": "2024-08",
+      "websiteUrl": "https://tron.network",
+      "isFeatured": true,
+      "order": 3
+    },
+    {
+      "id": "partner-xrp",
+      "name": "XRP Ledger & Cross-Border FX",
+      "tagline": "3-Second Enterprise Settlement Architecture",
+      "category": "Crypto & Settlement",
+      "logoType": "xrp",
+      "accentColor": "#38BDF8",
+      "bio": "XRPL deterministic finality facilitates institutional fleet financing and international vehicle freight clearing with verifiable cryptographic destination tags.",
+      "rating": 4.9,
+      "reviewHeadline": "Institutional precision for global EV logistics",
+      "reviewQuote": "Apex combines enterprise destination-tag compliance with crystal-clear shipment audit trails. Moving cross-border EV acquisition capital takes seconds instead of days.",
+      "reviewerName": "David Schwartzberg",
+      "reviewerRole": "Principal Settlement Architect",
+      "portfolioInvestmentUsd": 112000000,
+      "partnershipSince": "2024-07",
+      "websiteUrl": "https://xrpl.org",
+      "isFeatured": true,
+      "order": 4
+    },
+    {
+      "id": "partner-x",
+      "name": "X (Twitter) EV Creator Wire",
+      "tagline": "Real-Time EV Intelligence & Community Distribution",
+      "category": "Social & Media",
+      "logoType": "x",
+      "accentColor": "#E4E4E7",
+      "bio": "Verified real-time Tesla FSD updates, Supercharger V4 telemetry alerts, and ambassador campaign syndication connect thousands of EV owners daily via X.",
+      "rating": 5,
+      "reviewHeadline": "Real-time EV intelligence & unbeatable engagement rewards",
+      "reviewQuote": "Our creator syndicates love sharing Apex telemetry briefs on X — verified conversion tracking, clean media kits, and immediate ambassador payouts make it our #1 EV partner.",
+      "reviewerName": "Aria Sterling",
+      "reviewerRole": "Director, Global Mobility Media Collective",
+      "portfolioInvestmentUsd": 48500000,
+      "partnershipSince": "2025-01",
+      "websiteUrl": "https://x.com",
+      "isFeatured": true,
+      "order": 5
+    },
+    {
+      "id": "partner-tiktok",
+      "name": "TikTok Mobility Studio",
+      "tagline": "Short-Form EV Wraps & Delivery Showcase Partner",
+      "category": "Social & Media",
+      "logoType": "tiktok",
+      "accentColor": "#FE2C55",
+      "bio": "Showcasing custom 3M Stealth wraps, Plaid track launches, and Spin-and-Win customer Tesla deliveries across millions of short-form automotive enthusiasts.",
+      "rating": 4.8,
+      "reviewHeadline": "Highest organic creator reach in EV lifestyle",
+      "reviewQuote": "From satin wrap reveals to enclosed Cyberbeast unboxings, Apex Tesla Hub provides studio-grade creative kits and instant verification rewards our audience trusts.",
+      "reviewerName": "Devon Brooks",
+      "reviewerRole": "Executive Producer, DriveFuture Creators",
+      "portfolioInvestmentUsd": 39200000,
+      "partnershipSince": "2025-02",
+      "websiteUrl": "https://www.tiktok.com",
+      "isFeatured": true,
+      "order": 6
+    },
+    {
+      "id": "partner-ev-fleet",
+      "name": "BlackRock EV Infra & Supercharger Capital",
+      "tagline": "Institutional Megawatt Charging & Fleet Syndicate",
+      "category": "Institutional Finance",
+      "logoType": "finance",
+      "accentColor": "#10B981",
+      "bio": "Co-investing across V4 Supercharger expansion corridors, autonomous urban Robotaxi hubs, and commercial Megapack grid balancing infrastructure.",
+      "rating": 5,
+      "reviewHeadline": "Disciplined operational utilization & audited yield",
+      "reviewQuote": "Apex fleet telematics offer transparent utilization metrics rarely seen in alternative mobility pools. Capital preservation and cleanroom service standards remain exemplary.",
+      "reviewerName": "Jonathan Mercer, CFA",
+      "reviewerRole": "Managing Director, Clean Energy Infrastructure Desk",
+      "portfolioInvestmentUsd": 265000000,
+      "partnershipSince": "2024-02",
+      "websiteUrl": "https://apex-tesla.io",
+      "isFeatured": true,
+      "order": 7
+    },
+    {
+      "id": "partner-ev-tuning",
+      "name": "Unplugged EV Aero & Carbon Engineering",
+      "tagline": "OEM+ Forged Wheels, Carbon Brakes & Track R&D",
+      "category": "EV & Fleet Tech",
+      "logoType": "ev",
+      "accentColor": "#E82127",
+      "bio": "Supplying track-calibrated carbon-ceramic braking packages, forged monoblock wheels, and wind-tunnel validated dry carbon aero for Apex Service Bays.",
+      "rating": 5,
+      "reviewHeadline": "Precision fitment & certified high-voltage bay execution",
+      "reviewQuote": "Every Apex technician team meets strict factory torque and thermal calibration tolerances. Easily the most reliable independent Tesla performance partner in North America.",
+      "reviewerName": "Henrik Solberg",
+      "reviewerRole": "Chief Motorsport Engineer, Nordic EV Dynamics",
+      "portfolioInvestmentUsd": 64800000,
+      "partnershipSince": "2024-09",
+      "websiteUrl": "https://apex-tesla.io",
+      "isFeatured": true,
+      "order": 8
     }
   ]
 }

@@ -87,6 +87,8 @@ export const AdminAppsManager: React.FC = () => {
   }, []);
 
   useEffect(() => {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.closest('[data-apps-popup-form="true"]')) return;
     setPopupDraft(appPopupConfig);
   }, [appPopupConfig]);
 
@@ -248,7 +250,10 @@ export const AdminAppsManager: React.FC = () => {
       </div>
 
       {/* OS-Targeted Popup Master Controls */}
-      <div className="p-5 rounded-3xl bg-zinc-900/80 border border-zinc-800 space-y-4">
+      <div
+        data-apps-popup-form="true"
+        className="p-5 rounded-3xl bg-zinc-900/80 border border-zinc-800 space-y-4"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h3 className="text-base font-heading font-bold text-white flex items-center gap-2">
@@ -261,8 +266,15 @@ export const AdminAppsManager: React.FC = () => {
           </div>
           <button
             type="button"
-            onClick={() => setPopupDraft((p) => ({ ...p, enabled: !p.enabled }))}
-            className={`px-4 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition shrink-0 ${
+            disabled={savingPopup}
+            onClick={async () => {
+              const nextDraft = { ...popupDraft, enabled: !popupDraft.enabled };
+              setPopupDraft(nextDraft);
+              setSavingPopup(true);
+              await saveAppPopupConfig(nextDraft);
+              setSavingPopup(false);
+            }}
+            className={`px-4 py-2 min-h-[44px] rounded-xl border text-xs font-bold flex items-center gap-2 cursor-pointer transition shrink-0 disabled:opacity-50 ${
               popupDraft.enabled
                 ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300'
                 : 'bg-zinc-950 border-zinc-700 text-zinc-400'

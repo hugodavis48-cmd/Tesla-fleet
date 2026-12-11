@@ -12,6 +12,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { useTheme } from '../context/ThemeContext';
 import { AppPlatformType } from '../types';
 
 interface AppDownloadPromoPopupProps {
@@ -49,6 +50,7 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
     trackAppDownload,
     claimAppReward,
   } = useApp();
+  const { isLight, isBlue } = useTheme();
 
   const [dismissed, setDismissed] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -130,125 +132,162 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
     }
   };
 
-  const renderPlatformBadge = () => {
+  const renderPlatformTag = () => {
     if (clientOs.primaryKey === 'android') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold">
-          <Smartphone className="w-3.5 h-3.5" /> Android APK Matched ({matchedApp.version})
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-emerald-300">
+          <Smartphone className="w-3.5 h-3.5 shrink-0" />
+          <span>Android APK · v{matchedApp.version}</span>
         </span>
       );
     }
     if (clientOs.primaryKey === 'ios') {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/15 border border-sky-500/40 text-sky-300 text-[11px] font-bold">
-          <Apple className="w-3.5 h-3.5" /> iOS Edition Matched ({matchedApp.version})
+        <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-sky-300">
+          <Apple className="w-3.5 h-3.5 shrink-0" />
+          <span>iOS Edition · v{matchedApp.version}</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/40 text-indigo-300 text-[11px] font-bold">
-        <Monitor className="w-3.5 h-3.5" /> Desktop Software (.exe) Matched ({matchedApp.version})
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-indigo-300">
+        <Monitor className="w-3.5 h-3.5 shrink-0" />
+        <span>Desktop App · v{matchedApp.version}</span>
       </span>
     );
   };
 
   const guideSummary = matchedApp.shortGuideText || matchedApp.guideText;
-  const actionSummary =
-    matchedApp.requiredActionsText || matchedApp.requiredActionLabel || 'Download, open app & sign in to verify.';
   const isFileDelivery = matchedApp.deliveryMode === 'file' || matchedApp.deliveryMode === 'file_upload';
+  const spinsBonus = matchedApp.rewardSpins ?? matchedApp.rewardFreeSpins ?? 15;
 
   return (
-    <div
-      className="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[95] w-[calc(100vw-2rem)] max-w-md rounded-3xl bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 shadow-2xl shadow-black/80 overflow-hidden animate-fadeIn"
+    <aside
+      className={`fixed bottom-3 left-3 sm:bottom-5 sm:left-5 z-[95] w-[min(324px,calc(100vw-1.5rem))] min-h-[308px] rounded-2xl border shadow-2xl overflow-hidden flex flex-col justify-between animate-fadeIn ${
+        isBlue
+          ? 'bg-white border-blue-200 text-slate-900 shadow-blue-950/20'
+          : isLight
+          ? 'bg-white border-slate-200 text-slate-900 shadow-slate-900/15'
+          : 'bg-zinc-950/95 backdrop-blur-xl border-zinc-800 text-zinc-100 shadow-black/80'
+      }`}
       role="dialog"
       aria-label="Official Device App Download Offer"
     >
-      <div className="px-5 py-4 bg-gradient-to-r from-red-950/80 via-zinc-950 to-zinc-950 border-b border-zinc-800 flex items-start justify-between gap-3">
-        <div className="space-y-1.5">
-          {renderPlatformBadge()}
-          <h3 className="text-base font-heading font-extrabold text-white leading-tight">
-            {appPopupConfig.headline || 'Download Official Apex Tesla App'}
-          </h3>
-        </div>
+      <div
+        className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${
+          isBlue
+            ? 'bg-gradient-to-r from-blue-600 to-blue-700 border-blue-500 text-white'
+            : 'bg-gradient-to-r from-red-950 via-zinc-900 to-zinc-950 border-zinc-800 text-white'
+        }`}
+      >
+        <div className="min-w-0 truncate">{renderPlatformTag()}</div>
         <button
           type="button"
           onClick={handleClose}
-          className="p-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-800 cursor-pointer"
+          className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 cursor-pointer shrink-0 transition"
           aria-label="Dismiss app download popup"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      <div className="p-5 space-y-4">
-        <div className="p-3.5 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-1.5">
-          <p className="text-sm font-bold text-white">{matchedApp.title}</p>
-          <p className="text-xs text-zinc-400 leading-relaxed">{guideSummary}</p>
-          <p className="text-[11px] text-amber-300/90 leading-relaxed pt-1">
-            <strong>Action Guide:</strong> {actionSummary}
+      <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+        <div className="space-y-1.5">
+          <h3 className="text-base font-heading font-extrabold leading-snug line-clamp-2">
+            {appPopupConfig.headline || 'Download Official Apex Tesla App'}
+          </h3>
+          <p className="text-xs font-semibold truncate">{matchedApp.title}</p>
+          <p
+            className={`text-xs leading-relaxed line-clamp-2 ${
+              isLight || isBlue ? 'text-slate-600' : 'text-zinc-400'
+            }`}
+          >
+            {guideSummary}
           </p>
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl bg-emerald-950/35 border border-emerald-500/35 text-xs">
-          <span className="text-emerald-300 font-semibold flex items-center gap-1.5">
-            <Gift className="w-4 h-4" /> Fixed Completion Bonus
+        <div
+          className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+            isLight || isBlue
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-emerald-950/35 border-emerald-500/35 text-emerald-200'
+          }`}
+        >
+          <span className="font-semibold flex items-center gap-1.5">
+            <Gift className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+            <span>Install Bonus</span>
           </span>
-          <span className="font-mono font-extrabold text-white flex items-center gap-1.5">
-            ${matchedApp.rewardUsd} USD + <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-            {matchedApp.rewardSpins ?? matchedApp.rewardFreeSpins ?? 15} Free Spins
+          <span className="font-mono font-extrabold flex items-center gap-1 tabular-nums">
+            ${matchedApp.rewardUsd} + <Sparkles className="w-3 h-3 text-amber-400" />
+            {spinsBonus} Spins
           </span>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-2.5">
-          <a
-            href={targetHref}
-            target={isFileDelivery ? undefined : '_blank'}
-            rel={isFileDelivery ? undefined : 'noopener noreferrer'}
-            download={isFileDelivery ? (matchedApp.fileName || `${matchedApp.id}`) : undefined}
-            onClick={handleDownloadClick}
-            className="flex-1 py-2.5 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-red-950/40 cursor-pointer transition"
-          >
-            {isFileDelivery ? (
-              <Download className="w-4 h-4" />
-            ) : (
-              <ExternalLink className="w-4 h-4" />
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={targetHref}
+              target={isFileDelivery ? undefined : '_blank'}
+              rel={isFileDelivery ? undefined : 'noopener noreferrer'}
+              download={isFileDelivery ? (matchedApp.fileName || `${matchedApp.id}`) : undefined}
+              onClick={handleDownloadClick}
+              className={`min-h-[44px] py-2 px-3 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md cursor-pointer transition ${
+                isBlue
+                  ? 'bg-blue-600 hover:bg-blue-700'
+                  : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500'
+              }`}
+            >
+              {isFileDelivery ? (
+                <Download className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span>Download</span>
+            </a>
+
+            <button
+              type="button"
+              onClick={handleClaimReward}
+              disabled={claiming}
+              className={`min-h-[44px] py-2 px-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                hasDownloaded
+                  ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white'
+                  : isLight || isBlue
+                  ? 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-800'
+                  : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span>{claiming ? 'Checking...' : `Claim +${spinsBonus}`}</span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 text-[10px]">
+            <span
+              className={`flex items-center gap-1 truncate ${
+                isLight || isBlue ? 'text-slate-500' : 'text-zinc-500'
+              }`}
+            >
+              <ShieldCheck className="w-3 h-3 text-emerald-500 shrink-0" />
+              <span>Verified Build · Instant Credit</span>
+            </span>
+            {onNavigateToDashboardApps && currentUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  handleClose();
+                  onNavigateToDashboardApps();
+                }}
+                className={`font-semibold underline cursor-pointer shrink-0 ${
+                  isLight || isBlue ? 'text-blue-600 hover:text-blue-800' : 'text-cyan-400 hover:text-cyan-300'
+                }`}
+              >
+                All Apps
+              </button>
             )}
-            <span>Download / Launch Now</span>
-          </a>
-
-          <button
-            type="button"
-            onClick={handleClaimReward}
-            disabled={claiming}
-            className={`flex-1 py-2.5 px-4 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition ${
-              hasDownloaded
-                ? 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white'
-                : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-200'
-            }`}
-          >
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{claiming ? 'Verifying...' : `Claim +${matchedApp.rewardSpins ?? matchedApp.rewardFreeSpins ?? 15} Spins`}</span>
-          </button>
+          </div>
         </div>
-
-        {onNavigateToDashboardApps && currentUser && (
-          <button
-            type="button"
-            onClick={() => {
-              handleClose();
-              onNavigateToDashboardApps();
-            }}
-            className="w-full text-[11px] font-semibold text-cyan-400 hover:text-cyan-300 underline cursor-pointer"
-          >
-            View all Android APK, iOS &amp; Desktop apps in Dashboard →
-          </button>
-        )}
-
-        <p className="text-[10px] text-zinc-500 flex items-center justify-center gap-1">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-          <span>Signed package verified by Apex Tesla Hub Security · Instant Vault Credit</span>
-        </p>
       </div>
-    </div>
+    </aside>
   );
 };

@@ -307,10 +307,10 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
         <div className="xl:col-span-5 p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-mono uppercase text-amber-400 font-bold tracking-wider">
-              Live Modal Appearance Preview
+              Live Medium Square Banner Preview
             </span>
             <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+              className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${
                 form.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-zinc-800 text-zinc-400'
               }`}
             >
@@ -318,48 +318,50 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
             </span>
           </div>
 
-          <div className="rounded-3xl border border-red-500/40 bg-gradient-to-b from-zinc-900 via-zinc-950 to-black p-6 space-y-4 shadow-2xl relative overflow-hidden">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 text-[10px] font-mono font-bold uppercase">
-                <Sparkles className="w-3 h-3" />
+          <div className="w-full max-w-[332px] min-h-[324px] mx-auto rounded-2xl border border-red-500/45 bg-zinc-950 overflow-hidden shadow-2xl flex flex-col justify-between">
+            <div className="px-3.5 py-2.5 border-b border-zinc-800 bg-gradient-to-r from-red-950 via-zinc-900 to-zinc-950 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200 truncate">
+                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 {form.badgeText || 'WELCOME OFFER'}
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-black text-xs">
+              <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-black text-[11px] shrink-0">
                 {form.welcomeFreeSpinsCount ?? 10} FREE SPINS
               </span>
             </div>
 
-            <div className="space-y-2">
-              <p className="text-[11px] font-mono font-bold text-red-400 uppercase tracking-wider">
-                {form.jackpotHeadline}
-              </p>
-              <h4 className="font-heading font-black text-xl sm:text-2xl text-white leading-tight">
-                {form.title || 'Claim 10 Free Spins'}
-              </h4>
-              <p className="text-xs text-zinc-300 leading-relaxed">{form.subtitle}</p>
-            </div>
-
-            <div className="p-3 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-red-600/20 border border-red-500/35 flex items-center justify-center text-red-400 shrink-0">
-                  <Trophy className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <span className="text-[10px] font-mono text-zinc-400 block">FEATURED JACKPOT PRIZE</span>
-                  <span className="text-xs font-bold text-white truncate block">{form.highlightPrizeLabel}</span>
-                </div>
+            <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-mono font-bold text-red-400 uppercase tracking-wider truncate">
+                  {form.jackpotHeadline}
+                </p>
+                <h4 className="font-heading font-black text-lg text-white leading-snug line-clamp-2">
+                  {form.title || 'Claim 10 Free Spins'}
+                </h4>
+                <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">{form.subtitle}</p>
               </div>
-              <span className="font-heading font-black text-base text-emerald-400 shrink-0 tabular-nums">
-                ${Number(form.highlightJackpotAmountUsd || 25000).toLocaleString()}
-              </span>
-            </div>
 
-            <div className="space-y-2 pt-1">
-              <div className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-heading font-bold text-center text-xs shadow-lg">
-                {form.ctaButtonText || `Claim ${form.welcomeFreeSpinsCount} Free Spins`}
+              <div className="px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-red-600/20 border border-red-500/35 flex items-center justify-center text-red-400 shrink-0">
+                    <Trophy className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[9px] font-mono text-zinc-400 uppercase block">Grand Jackpot</span>
+                    <span className="text-xs font-bold text-white truncate block">{form.highlightPrizeLabel}</span>
+                  </div>
+                </div>
+                <span className="font-heading font-black text-base text-emerald-400 shrink-0 tabular-nums">
+                  ${Number(form.highlightJackpotAmountUsd || 25000).toLocaleString()}
+                </span>
               </div>
-              <div className="text-center text-[11px] text-zinc-500 font-medium">
-                {form.secondaryButtonText || 'Dismiss'}
+
+              <div className="space-y-1.5">
+                <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-heading font-bold text-center text-xs shadow-lg">
+                  {form.ctaButtonText || `Claim ${form.welcomeFreeSpinsCount} Free Spins`}
+                </div>
+                <div className="text-center text-[11px] text-zinc-400 font-medium">
+                  {form.secondaryButtonText || 'Dismiss'}
+                </div>
               </div>
             </div>
           </div>

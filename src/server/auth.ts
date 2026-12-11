@@ -1930,7 +1930,18 @@ authRouter.post('/revoke-all-sessions', authenticateToken, (req: Request, res: R
 authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
   const user = (req as any).user as StoredUser;
   const session = (req as any).session as ServerSession;
-  const { name, phone, bio, location, preferredServiceCenter, avatar, themePreference } = req.body;
+  const {
+    name,
+    phone,
+    bio,
+    location,
+    preferredServiceCenter,
+    avatar,
+    themePreference,
+    referralCode,
+    twoFactorEnabled,
+    pin,
+  } = req.body || {};
 
   if (name && typeof name === 'string') user.name = stripControlChars(name, 120);
   if (phone !== undefined) user.phone = stripControlChars(phone, 40);
@@ -1948,12 +1959,32 @@ authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
   if (themePreference === 'dark' || themePreference === 'light' || themePreference === 'blue') {
     user.themePreference = themePreference;
   }
+  if (typeof referralCode === 'string' && referralCode.trim()) {
+    const cleanRef = referralCode.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (cleanRef.length >= 3 && cleanRef.length <= 20) {
+      const taken = Array.from(usersDatabase.values()).some(
+        (u) => u.id !== user.id && u.referralCode?.toUpperCase() === cleanRef
+      );
+      if (taken) {
+        return res.status(409).json({ error: 'That custom referral code is already claimed by another member.' });
+      }
+      user.referralCode = cleanRef;
+    }
+  }
+  if (typeof twoFactorEnabled === 'boolean') {
+    user.twoFactorEnabled = twoFactorEnabled;
+  }
+  if (typeof pin === 'string' && /^\d{4,8}$/.test(pin.trim())) {
+    const { salt, hash } = hashPassword(pin.trim());
+    user.pin = `${salt}:${hash}`;
+    user.pinSet = true;
+  }
   persistAuthStore();
   void upsertUserInMongo(user);
 
   return res.json({
     success: true,
-    message: 'Profile and bio details updated successfully.',
+    message: 'Profile and security settings updated successfully.',
     user: sanitizeUser(user, session.token),
   });
 });

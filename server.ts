@@ -3643,6 +3643,7 @@ app.post('/api/cron/toggle', authenticateToken, requireAdmin, (req, res) => {
   serverCronLogs.unshift(
     `[${new Date().toISOString().replace('T', ' ').substring(0, 19)}] Cron scheduler ${cronActive ? 'RESUMED' : 'PAUSED'} by administrator.`
   );
+  broadcastLiveSyncEvent(['site_state']);
   return res.json({
     success: true,
     active: cronActive,
@@ -6575,7 +6576,30 @@ interface ServerCarListing {
   isFeatured?: boolean;
 }
 
+const adminStateFilePath = path.join(process.cwd(), '.apex_admin_state.json');
+let serverAdminStateMemoryCache: Record<string, any> | null = null;
+
+function readServerAdminState(): Record<string, unknown> {
+  if (serverAdminStateMemoryCache) {
+    return serverAdminStateMemoryCache;
+  }
+  try {
+    if (fs.existsSync(adminStateFilePath)) {
+      const parsed = JSON.parse(fs.readFileSync(adminStateFilePath, 'utf-8'));
+      if (parsed && typeof parsed === 'object') {
+        serverAdminStateMemoryCache = parsed;
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore parse failure
+  }
+  return {};
+}
+
 const serverCarCatalog: Map<string, ServerCarListing> = new Map();
+
+const initialPersistedCarState = readServerAdminState();
 
 let serverShippingSettings = {
   flatFeeUsd: 1200,
@@ -6583,6 +6607,9 @@ let serverShippingSettings = {
   estimatedDays: '3 - 7 Business Days',
   carrierPartners: ['Reliable Carriers Inc.', 'Apex Enclosed Logistics', 'Montway Auto Transport'],
   trackingPortalUrl: 'https://tracking.apex-tesla.io/v',
+  ...(initialPersistedCarState.shipping_settings && typeof initialPersistedCarState.shipping_settings === 'object'
+    ? (initialPersistedCarState.shipping_settings as Record<string, any>)
+    : {}),
 };
 
 let serverRefundPolicy = {
@@ -6592,13 +6619,23 @@ let serverRefundPolicy = {
   inspectionRequired: true,
   termsSummary:
     'Every Tesla purchased through Apex Tesla Hub includes our 7-Day or 1,000-Mile 100% Money-Back Guarantee. If the vehicle fails to satisfy your performance or quality expectations, return it to any Apex Center or request complimentary carrier retrieval for a full refund minus incidental road tolls.',
+  ...(initialPersistedCarState.refund_policy && typeof initialPersistedCarState.refund_policy === 'object'
+    ? (initialPersistedCarState.refund_policy as Record<string, any>)
+    : {}),
 };
 
 const serverVehicleOrders: any[] = [];
 
-// Seed Server Car Catalog with all 13 Tesla Models and 2026 MSRP prices
+// Seed Server Car Catalog with persisted listings or 13 Tesla Models and 2026 MSRP prices
 function seedServerCarCatalog() {
   if (serverCarCatalog.size === 0) {
+    const savedCars = readServerAdminState().tesla_cars;
+    if (Array.isArray(savedCars) && savedCars.length > 0) {
+      savedCars.forEach((c: any) => {
+        if (c?.id) serverCarCatalog.set(String(c.id), c as ServerCarListing);
+      });
+      if (serverCarCatalog.size > 0) return;
+    }
     const defaultCars: ServerCarListing[] = [
       {
         id: 'car-cybertruck-cyberbeast',
@@ -7071,6 +7108,7 @@ app.post('/api/cars', authenticateToken, requireAdmin, (req, res) => {
   };
 
   serverCarCatalog.set(id, newCar);
+  writeServerAdminState({ tesla_cars: Array.from(serverCarCatalog.values()) });
   console.log(`[CAR CATALOG CREATED] Added ${newCar.year} Tesla ${newCar.model} ${newCar.trim} ($${newCar.salePriceUsd})`);
   return res.json({ success: true, car: newCar });
 });
@@ -7089,6 +7127,7 @@ app.put('/api/cars/:id', authenticateToken, requireAdmin, (req, res) => {
   };
 
   serverCarCatalog.set(id, updated);
+  writeServerAdminState({ tesla_cars: Array.from(serverCarCatalog.values()) });
   console.log(`[CAR CATALOG UPDATED] Updated Tesla ${updated.model} ${updated.trim} ($${updated.salePriceUsd})`);
   return res.json({ success: true, car: updated });
 });
@@ -7099,6 +7138,7 @@ app.delete('/api/cars/:id', authenticateToken, requireAdmin, (req, res) => {
   if (!existed) {
     return res.status(404).json({ error: 'Vehicle not found.' });
   }
+  writeServerAdminState({ tesla_cars: Array.from(serverCarCatalog.values()) });
   console.log(`[CAR CATALOG DELETED] Removed vehicle #${id}`);
   return res.json({ success: true, message: 'Vehicle removed from catalog.' });
 });
@@ -7113,6 +7153,7 @@ app.post('/api/cars/shipping-settings', authenticateToken, requireAdmin, (req, r
     ...serverShippingSettings,
     ...req.body,
   };
+  writeServerAdminState({ shipping_settings: serverShippingSettings });
   console.log('[SHIPPING SETTINGS UPDATED]', serverShippingSettings);
   return res.json({ success: true, settings: serverShippingSettings });
 });
@@ -7127,8 +7168,53 @@ app.post('/api/cars/refund-policy', authenticateToken, requireAdmin, (req, res) 
     ...serverRefundPolicy,
     ...req.body,
   };
+  writeServerAdminState({ refund_policy: serverRefundPolicy });
   console.log('[REFUND POLICY UPDATED]', serverRefundPolicy);
   return res.json({ success: true, policy: serverRefundPolicy });
+});
+
+// Customer Verified Reviews Persistence API
+app.post('/api/reviews', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const review = req.body?.review;
+  if (!review || typeof review !== 'object' || !review.id) {
+    return res.status(400).json({ error: 'Valid review payload required.' });
+  }
+  const st = readServerAdminState();
+  const currentReviews = Array.isArray(st.reviews) ? (st.reviews as any[]) : [];
+  const nextReview = {
+    ...review,
+    userId: caller?.id || review.userId,
+    userName: caller?.name || review.userName,
+  };
+  const nextReviews = [nextReview, ...currentReviews.filter((r) => r?.id !== nextReview.id)].slice(0, 300);
+  writeServerAdminState({ reviews: nextReviews });
+  return res.json({ success: true, reviews: nextReviews });
+});
+
+app.post('/api/reviews/:id/helpful', (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const st = readServerAdminState();
+  const currentReviews = Array.isArray(st.reviews) ? (st.reviews as any[]) : [];
+  let found = false;
+  const nextReviews = currentReviews.map((r) => {
+    if (r?.id === id) {
+      found = true;
+      return { ...r, helpfulCount: (Number(r.helpfulCount) || 0) + 1 };
+    }
+    return r;
+  });
+  if (found) writeServerAdminState({ reviews: nextReviews });
+  return res.json({ success: true, reviews: nextReviews });
+});
+
+app.delete('/api/reviews/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const st = readServerAdminState();
+  const currentReviews = Array.isArray(st.reviews) ? (st.reviews as any[]) : [];
+  const nextReviews = currentReviews.filter((r) => r?.id !== id);
+  writeServerAdminState({ reviews: nextReviews });
+  return res.json({ success: true, reviews: nextReviews });
 });
 
 // Vehicle Orders & Checkout API
@@ -7378,26 +7464,6 @@ app.delete('/api/media/delete', authenticateToken, requireAdmin, (req, res) => {
 // ============================================================================
 // SEO METADATA, ADMIN PERSISTED CONFIG, SITEMAP.XML & RSS.XML SYNDICATION
 // ============================================================================
-const adminStateFilePath = path.join(process.cwd(), '.apex_admin_state.json');
-let serverAdminStateMemoryCache: Record<string, any> | null = null;
-
-const readServerAdminState = (): Record<string, unknown> => {
-  if (serverAdminStateMemoryCache) {
-    return serverAdminStateMemoryCache;
-  }
-  try {
-    if (fs.existsSync(adminStateFilePath)) {
-      const parsed = JSON.parse(fs.readFileSync(adminStateFilePath, 'utf-8'));
-      if (parsed && typeof parsed === 'object') {
-        serverAdminStateMemoryCache = parsed;
-        return parsed;
-      }
-    }
-  } catch {
-    // ignore parse failure
-  }
-  return {};
-};
 
 // ============================================================================
 // REAL-TIME LIVE SYNC SSE ENGINE (NON-SENSITIVE VERSION + SCOPE SIGNALS ONLY)
@@ -7858,17 +7924,23 @@ app.get('/api/admin/readme', authenticateToken, requireAdmin, (_req, res) => {
 
 app.post('/api/seo/sync', authenticateToken, requireAdmin, (req, res) => {
   const { seoSettings, sitemapEntries, rssFeedItems } = req.body || {};
+  const patch: Record<string, unknown> = {};
   if (seoSettings) {
     serverSeoState = { ...serverSeoState, ...seoSettings };
-    writeServerAdminState({ seoSettings: serverSeoState });
+    patch.seoSettings = serverSeoState;
   }
   if (Array.isArray(sitemapEntries)) {
     serverSitemapEntries = sitemapEntries;
-    writeServerAdminState({ sitemapEntries });
+    patch.sitemapEntries = sitemapEntries;
+    patch.sitemap_entries = sitemapEntries;
   }
   if (Array.isArray(rssFeedItems)) {
     serverRssItems = rssFeedItems;
-    writeServerAdminState({ rssFeedItems });
+    patch.rssFeedItems = rssFeedItems;
+    patch.rss_items = rssFeedItems;
+  }
+  if (Object.keys(patch).length > 0) {
+    writeServerAdminState(patch);
   }
   return res.json({ success: true });
 });
@@ -10166,6 +10238,7 @@ app.post('/api/apps/popup-config', authenticateToken, requireAdmin, (req, res) =
     ctaLabel: stripControlChars(body.ctaLabel ?? popupConfig.ctaLabel ?? 'Download & Claim 15 Free Spins', 80),
     delaySeconds: Math.max(0, Math.min(60, Number(body.delaySeconds ?? popupConfig.delaySeconds ?? 4))),
     cooldownHours: Math.max(0, Math.min(168, Number(body.cooldownHours ?? popupConfig.cooldownHours ?? 12))),
+    defaultDisabledMigrated: true,
     updatedAt: new Date().toISOString(),
   };
   writeServerAdminState({ app_popup_config: nextCfg });
@@ -11641,6 +11714,14 @@ async function initServerMongoPersistence(): Promise<void> {
         const normalized = applyStartupBlogNormalization(merged.blog_posts);
         merged.blog_posts = normalized.posts;
       }
+      if (merged.app_popup_config && typeof merged.app_popup_config === 'object' && (merged.app_popup_config as any).defaultDisabledMigrated !== true) {
+        merged.app_popup_config = {
+          ...(merged.app_popup_config as Record<string, any>),
+          enabled: false,
+          defaultDisabledMigrated: true,
+          updatedAt: new Date().toISOString(),
+        };
+      }
       serverAdminStateMemoryCache = merged;
       try {
         fs.writeFileSync(adminStateFilePath, JSON.stringify(merged, null, 2), 'utf-8');
@@ -11662,6 +11743,20 @@ async function initServerMongoPersistence(): Promise<void> {
       );
     } else {
       const localState = readServerAdminState();
+      if (
+        localState.app_popup_config &&
+        typeof localState.app_popup_config === 'object' &&
+        (localState.app_popup_config as any).defaultDisabledMigrated !== true
+      ) {
+        writeServerAdminState({
+          app_popup_config: {
+            ...(localState.app_popup_config as Record<string, any>),
+            enabled: false,
+            defaultDisabledMigrated: true,
+            updatedAt: new Date().toISOString(),
+          },
+        });
+      }
       const rawLocalPosts = localState.blog_posts;
       if (Array.isArray(rawLocalPosts)) {
         const normalized = applyStartupBlogNormalization(rawLocalPosts);

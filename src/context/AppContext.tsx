@@ -1927,6 +1927,58 @@ function safeJsonParse<T>(raw: string | null | undefined, fallback: T): T {
   }
 }
 
+function normalizeWithdrawalSettings(
+  base: WithdrawalSettings,
+  patch?: Partial<WithdrawalSettings> | null
+): WithdrawalSettings {
+  const clean = stripUndefined(patch);
+  const enabledVal =
+    typeof clean.enabled === 'boolean'
+      ? clean.enabled
+      : typeof clean.withdrawalsEnabled === 'boolean'
+      ? clean.withdrawalsEnabled
+      : base.enabled ?? base.withdrawalsEnabled ?? true;
+  const requireDepVal =
+    typeof clean.requireMinDeposit === 'boolean'
+      ? clean.requireMinDeposit
+      : typeof clean.requireDepositToWithdraw === 'boolean'
+      ? clean.requireDepositToWithdraw
+      : base.requireMinDeposit ?? base.requireDepositToWithdraw ?? true;
+  const minDepVal =
+    typeof clean.minDepositRequiredUsd === 'number' && !Number.isNaN(clean.minDepositRequiredUsd)
+      ? Math.max(0, clean.minDepositRequiredUsd)
+      : typeof clean.minimumDepositRequiredUsd === 'number' && !Number.isNaN(clean.minimumDepositRequiredUsd)
+      ? Math.max(0, clean.minimumDepositRequiredUsd)
+      : base.minDepositRequiredUsd ?? base.minimumDepositRequiredUsd ?? 200;
+  const minWdrVal =
+    typeof clean.minWithdrawalUsd === 'number' && !Number.isNaN(clean.minWithdrawalUsd)
+      ? Math.max(0, clean.minWithdrawalUsd)
+      : typeof clean.minimumWithdrawalUsd === 'number' && !Number.isNaN(clean.minimumWithdrawalUsd)
+      ? Math.max(0, clean.minimumWithdrawalUsd)
+      : base.minWithdrawalUsd ?? base.minimumWithdrawalUsd ?? 50;
+  const feeVal =
+    typeof clean.feePercent === 'number' && !Number.isNaN(clean.feePercent)
+      ? Math.max(0, clean.feePercent)
+      : typeof clean.feePercentage === 'number' && !Number.isNaN(clean.feePercentage)
+      ? Math.max(0, clean.feePercentage)
+      : base.feePercent ?? base.feePercentage ?? 0;
+
+  return {
+    ...base,
+    ...clean,
+    enabled: enabledVal,
+    withdrawalsEnabled: enabledVal,
+    requireMinDeposit: requireDepVal,
+    requireDepositToWithdraw: requireDepVal,
+    minDepositRequiredUsd: minDepVal,
+    minimumDepositRequiredUsd: minDepVal,
+    minWithdrawalUsd: minWdrVal,
+    minimumWithdrawalUsd: minWdrVal,
+    feePercent: feeVal,
+    feePercentage: feeVal,
+  };
+}
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Load persistent state from localStorage — fresh visitors start strictly signed out
   const [currentUser, setCurrentUser] = useState<User | null>(() => {
@@ -2173,7 +2225,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [withdrawalSettings, setWithdrawalSettings] = useState<WithdrawalSettings>(() => {
     const saved = localStorage.getItem('apex_withdrawal_settings');
     const parsed = safeJsonParse<Partial<WithdrawalSettings> | null>(saved, null);
-    return { ...DEFAULT_WITHDRAWAL_SETTINGS, ...stripUndefined(parsed) };
+    return normalizeWithdrawalSettings(DEFAULT_WITHDRAWAL_SETTINGS, parsed);
   });
 
   const [withdrawalRequests, setWithdrawalRequests] = useState<WithdrawalRequest[]>(() => {
@@ -2285,7 +2337,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [recentWinners, setRecentWinners] = useState<WinRecord[]>(MOCK_WINNERS);
   const [cart, setCart] = useState<{ product: ProductItem; quantity: number }[]>([]);
-  const [bookedRentals, setBookedRentals] = useState<{ rentalId: string; vehicle: RentalVehicle; days: number; startDate: string; totalUsd: number }[]>([]);
+  const [bookedRentals, setBookedRentals] = useState<
+    { rentalId: string; vehicle: RentalVehicle; days: number; startDate: string; totalUsd: number }[]
+  >(() => {
+    const saved = localStorage.getItem('apex_booked_rentals_v1');
+    const parsed = safeJsonParse<
+      { rentalId: string; vehicle: RentalVehicle; days: number; startDate: string; totalUsd: number }[] | null
+    >(saved, null);
+    return Array.isArray(parsed) ? parsed : [];
+  });
   const [toastMessage, setToastMessage] = useState<{ text: string; type: 'success' | 'info' | 'error' } | null>(null);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isAudioFeedbackEnabled());
 
@@ -3266,6 +3326,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('apex_partners_catalog_v1', JSON.stringify(partnersCatalog));
   }, [partnersCatalog]);
 
+  useEffect(() => {
+    localStorage.setItem('apex_booked_rentals_v1', JSON.stringify(bookedRentals));
+  }, [bookedRentals]);
+
   const refreshDigitalMarketplace = useCallback(async () => {
     try {
       const tok = getMemorySessionToken();
@@ -3798,11 +3862,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setFeatureToggles((prev) => normalizeFeatureToggles(prev, sections.feature_toggles));
       }
       if (sections.withdrawal_settings && typeof sections.withdrawal_settings === 'object') {
-        setWithdrawalSettings((prev) => ({
-          ...DEFAULT_WITHDRAWAL_SETTINGS,
-          ...prev,
-          ...stripUndefined(sections.withdrawal_settings),
-        }));
+        setWithdrawalSettings((prev) =>
+          normalizeWithdrawalSettings(prev, sections.withdrawal_settings as Partial<WithdrawalSettings>)
+        );
       }
       if (sections.shipping_settings && typeof sections.shipping_settings === 'object') {
         setNationwideShippingSettings((prev) => ({
@@ -3827,11 +3889,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.faqs) && sections.faqs.length > 0) {
         setFaqsList((sections.faqs as FaqItem[]).filter((f) => !isPolicyFaq(f)));
       }
-      if (Array.isArray(sections.sitemap_entries) && sections.sitemap_entries.length > 0) {
-        setSitemapEntries(mergeDefaultSitemap(sections.sitemap_entries));
+      const rawSitemap = Array.isArray(sections.sitemap_entries)
+        ? sections.sitemap_entries
+        : Array.isArray(sections.sitemapEntries)
+        ? sections.sitemapEntries
+        : null;
+      if (rawSitemap && rawSitemap.length > 0) {
+        setSitemapEntries(mergeDefaultSitemap(rawSitemap));
       }
-      if (Array.isArray(sections.rss_items) && sections.rss_items.length > 0) {
-        setRssFeedItems(sections.rss_items);
+      const rawRss = Array.isArray(sections.rss_items)
+        ? sections.rss_items
+        : Array.isArray(sections.rssFeedItems)
+        ? sections.rssFeedItems
+        : null;
+      if (rawRss && rawRss.length > 0) {
+        setRssFeedItems(rawRss);
       }
       if (Array.isArray(sections.promo_banners) && sections.promo_banners.length > 0) {
         setMarketingBanners(sections.promo_banners);
@@ -3875,8 +3947,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.wheel_rewards) && sections.wheel_rewards.length > 0) {
         setWheelRewards(sections.wheel_rewards);
       }
-      if (Array.isArray(sections.scratch_tiers) && sections.scratch_tiers.length > 0) {
-        const incoming = sections.scratch_tiers as ScratchCardTier[];
+      const rawScratchTiers = Array.isArray(sections.scratch_tiers)
+        ? sections.scratch_tiers
+        : Array.isArray(sections.scratchTiers)
+        ? sections.scratchTiers
+        : null;
+      if (rawScratchTiers && rawScratchTiers.length > 0) {
+        const incoming = rawScratchTiers as ScratchCardTier[];
         const hasTryAgainRarity = incoming.some((t) =>
           t.possiblePrizes?.some((p) => p.isTryAgain && Number(p.weight) >= 100)
         );
@@ -3901,8 +3978,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (sections.smtp_config && typeof sections.smtp_config === 'object') {
         setSmtpConfig((prev) => ({ ...DEFAULT_SMTP, ...prev, ...stripUndefined(sections.smtp_config) }));
       }
-      if (Array.isArray(sections.won_prizes) && sections.won_prizes.length > 0) {
-        setWonPrizes(sections.won_prizes.map(normalizeWonPrizeRecord));
+      const rawWonPrizes = Array.isArray(sections.won_prizes)
+        ? sections.won_prizes
+        : Array.isArray(sections.wonPrizesList)
+        ? sections.wonPrizesList
+        : null;
+      if (rawWonPrizes && rawWonPrizes.length > 0) {
+        setWonPrizes(rawWonPrizes.map(normalizeWonPrizeRecord));
       }
       if (Array.isArray(sections.business_certificates) && sections.business_certificates.length > 0) {
         const remoteCerts = sections.business_certificates as BusinessCertificate[];
@@ -3955,8 +4037,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               : prev.enabledSharePlatforms,
         }));
       }
-      if (sections.spin_system_config && typeof sections.spin_system_config === 'object') {
-        const sc = stripUndefined(sections.spin_system_config as Partial<SpinSystemConfig>);
+      const rawSpinCfg =
+        sections.spin_system_config && typeof sections.spin_system_config === 'object'
+          ? sections.spin_system_config
+          : sections.spinSystemConfig && typeof sections.spinSystemConfig === 'object'
+          ? sections.spinSystemConfig
+          : null;
+      if (rawSpinCfg) {
+        const sc = stripUndefined(rawSpinCfg as Partial<SpinSystemConfig>);
         setSpinSystemConfig((prev) => ({
           ...prev,
           ...sc,
@@ -3974,8 +4062,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ...stripUndefined(sections.streak_config as Partial<DailyStreakConfig>),
         }));
       }
-      if (Array.isArray(sections.cron_jobs_config) && sections.cron_jobs_config.length > 0) {
-        const loadedJobs = sections.cron_jobs_config as CronJobConfigItem[];
+      const rawCronJobs = Array.isArray(sections.cron_jobs_config)
+        ? sections.cron_jobs_config
+        : Array.isArray(sections.cronJobs)
+        ? sections.cronJobs
+        : null;
+      if (rawCronJobs && rawCronJobs.length > 0) {
+        const loadedJobs = rawCronJobs as CronJobConfigItem[];
         const existingIds = new Set(loadedJobs.map((j) => j.id));
         const missingDefaults = DEFAULT_CRON_JOBS_CONFIG.filter((d) => !existingIds.has(d.id));
         setCronJobsConfig([...loadedJobs, ...missingDefaults]);
@@ -4038,6 +4131,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       if (Array.isArray(sections.partners_catalog) && sections.partners_catalog.length > 0) {
         setPartnersCatalog(sections.partners_catalog as PartnerBrand[]);
+      }
+      if (Array.isArray(sections.rental_fleet) && sections.rental_fleet.length > 0) {
+        setRentalFleetList(sections.rental_fleet as RentalVehicle[]);
+      }
+      if (Array.isArray(sections.reviews) && sections.reviews.length > 0) {
+        setReviews(sections.reviews as ReviewItem[]);
+      }
+      if (sections.tsla_quote && typeof sections.tsla_quote === 'object' && Number(sections.tsla_quote.price) > 0) {
+        setTslaQuote((prev) => ({ ...prev, ...stripUndefined(sections.tsla_quote as Partial<TeslaStockQuote>) }));
       }
       if (Array.isArray(sections.digital_products) && sections.digital_products.length > 0) {
         setDigitalProducts((prev) => {
@@ -6433,9 +6535,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
 
+    const prevCode = currentUser?.referralCode;
     const updated = { ...currentUser!, referralCode: cleanCode };
     setCurrentUser(updated);
+    setAllUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, referralCode: cleanCode } : u)));
     showToast(`Your unique invite code updated to: ${cleanCode}`, 'success');
+
+    if (sessionToken) {
+      fetch('/api/auth/profile', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ referralCode: cleanCode }),
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            if (prevCode) {
+              setCurrentUser((cur) => (cur ? { ...cur, referralCode: prevCode } : cur));
+              setAllUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, referralCode: prevCode } : u)));
+            }
+            showToast(data?.error || 'Could not update referral code on server.', 'error');
+          } else if (data?.user) {
+            setCurrentUser((cur) => (cur ? { ...cur, ...data.user } : data.user));
+          }
+        })
+        .catch(() => {});
+    }
     return true;
   };
 
@@ -6454,16 +6580,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (!requireSignedIn('manage 2FA settings')) return;
     if (currentUser) {
       const newState = !currentUser.twoFactorEnabled;
-      setCurrentUser({ ...currentUser, twoFactorEnabled: newState });
+      const updated = { ...currentUser, twoFactorEnabled: newState };
+      setCurrentUser(updated);
+      setAllUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, twoFactorEnabled: newState } : u)));
       showToast(`Two-Factor Authentication (2FA) is now ${newState ? 'ENABLED (Hardware Vault Protected)' : 'DISABLED'}.`, newState ? 'success' : 'info');
+      if (sessionToken) {
+        fetch('/api/auth/profile', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ twoFactorEnabled: newState }),
+        }).catch(() => {});
+      }
     }
   };
 
   const updatePin = (newPin: string) => {
     if (!requireSignedIn('update security PIN')) return;
     if (currentUser) {
-      setCurrentUser({ ...currentUser, pin: newPin, pinSet: true });
+      const cleanPin = String(newPin || '').trim();
+      if (!/^\d{4,8}$/.test(cleanPin)) {
+        showToast('Wallet PIN must be 4 to 8 numeric digits.', 'error');
+        return;
+      }
+      const updated = { ...currentUser, pin: cleanPin, pinSet: true };
+      setCurrentUser(updated);
+      setAllUsers((prev) => prev.map((u) => (u.id === updated.id ? { ...u, pinSet: true } : u)));
       showToast('Wallet Security PIN successfully updated.', 'success');
+      if (sessionToken) {
+        fetch('/api/auth/profile', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ pin: cleanPin }),
+        }).catch(() => {});
+      }
     }
   };
 
@@ -7588,21 +7739,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Global Site Settings Handler
   const updateSiteSettings = (updates: Partial<SiteSettings>) => {
-    setSiteSettings((prev) => {
-      const nextCost =
-        typeof updates.spinCostUsd === 'number' ? Math.max(150, updates.spinCostUsd) : prev.spinCostUsd;
-      const next = { ...prev, ...updates, spinCostUsd: nextCost };
-      if (typeof updates.spinCostUsd === 'number') {
-        setSpinCostUsd(nextCost);
-        setSpinSystemConfig((sp) => ({ ...sp, minSpinCostUsd: nextCost }));
-      }
-      if (typeof updates.enableCryptoDeposits === 'boolean') {
-        setFeatureToggles((tPrev) =>
-          normalizeFeatureToggles(tPrev, { enableCryptoDeposits: updates.enableCryptoDeposits })
-        );
-      }
-      return next;
-    });
+    const nextCost =
+      typeof updates.spinCostUsd === 'number' ? Math.max(150, updates.spinCostUsd) : siteSettings.spinCostUsd;
+    const nextSite: SiteSettings = { ...siteSettings, ...updates, spinCostUsd: nextCost };
+    setSiteSettings(nextSite);
+    persistAdminSectionImmediately('site_settings', nextSite, 'apex_site_settings');
+
+    if (typeof updates.spinCostUsd === 'number') {
+      setSpinCostUsd(nextCost);
+      setSpinSystemConfig((sp) => {
+        const nextSpin = { ...sp, minSpinCostUsd: nextCost };
+        persistAdminSectionImmediately('spin_system_config', nextSpin, 'apex_spin_system_config_v1');
+        return nextSpin;
+      });
+    }
+    if (typeof updates.enableCryptoDeposits === 'boolean') {
+      setFeatureToggles((tPrev) => {
+        const nextToggles = normalizeFeatureToggles(tPrev, {
+          enableCryptoDeposits: updates.enableCryptoDeposits,
+        });
+        persistAdminSectionImmediately('feature_toggles', nextToggles, 'apex_feature_toggles');
+        return nextToggles;
+      });
+    }
     showToast('Site settings saved and reflected site-wide.', 'success');
   };
 
@@ -7615,13 +7774,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `page-${Date.now()}`,
       updatedAt: new Date().toISOString().substring(0, 10),
     };
-    setSitePages((prev) => [...prev, newPage]);
+    setSitePages((prev) => {
+      const next = [...prev, newPage];
+      persistAdminSectionImmediately('site_pages', next, 'apex_site_pages');
+      return next;
+    });
     showToast(`Page "${pageData.title}" created successfully!`, 'success');
   };
 
   const updateSitePage = (id: string, updates: Partial<SitePage>) => {
-    setSitePages((prev) =>
-      prev.map((p) =>
+    setSitePages((prev) => {
+      const next = prev.map((p) =>
         p.id === id
           ? {
               ...p,
@@ -7631,8 +7794,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               updatedAt: new Date().toISOString().substring(0, 10),
             }
           : p
-      )
-    );
+      );
+      persistAdminSectionImmediately('site_pages', next, 'apex_site_pages');
+      return next;
+    });
     showToast('Page configuration saved.', 'success');
   };
 
@@ -7642,7 +7807,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('System core pages cannot be deleted.', 'error');
       return false;
     }
-    setSitePages((prev) => prev.filter((p) => p.id !== id));
+    setSitePages((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistAdminSectionImmediately('site_pages', next, 'apex_site_pages');
+      return next;
+    });
     showToast(`Page "${target?.title || id}" removed.`, 'info');
     return true;
   };
@@ -7653,17 +7822,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...itemData,
       id: `menu-${Date.now()}`,
     };
-    setNavigationMenus((prev) => [...prev, newItem]);
+    setNavigationMenus((prev) => {
+      const next = [...prev, newItem];
+      persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
+      return next;
+    });
     showToast(`Menu link "${itemData.label}" added.`, 'success');
   };
 
   const updateNavigationMenuItem = (id: string, updates: Partial<NavigationMenuItem>) => {
-    setNavigationMenus((prev) => prev.map((m) => (m.id === id ? { ...m, ...updates } : m)));
+    setNavigationMenus((prev) => {
+      const next = prev.map((m) => (m.id === id ? { ...m, ...updates } : m));
+      persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
+      return next;
+    });
     showToast('Navigation menu updated.', 'success');
   };
 
   const deleteNavigationMenuItem = (id: string) => {
-    setNavigationMenus((prev) => prev.filter((m) => m.id !== id));
+    setNavigationMenus((prev) => {
+      const next = prev.filter((m) => m.id !== id);
+      persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
+      return next;
+    });
     showToast('Menu item deleted.', 'info');
   };
 
@@ -7683,12 +7864,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       reordered.splice(swapIdx, 0, moved);
       const updatedOrders = new Map(reordered.map((m, i) => [m.id, i + 1]));
 
-      return prev.map((m) => (updatedOrders.has(m.id) ? { ...m, order: updatedOrders.get(m.id)! } : m));
+      const next = prev.map((m) => (updatedOrders.has(m.id) ? { ...m, order: updatedOrders.get(m.id)! } : m));
+      persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
+      return next;
     });
   };
 
   const resetNavigationMenus = () => {
     setNavigationMenus(INITIAL_NAVIGATION_MENUS);
+    persistAdminSectionImmediately('navigation_menus', INITIAL_NAVIGATION_MENUS, 'apex_navigation_menus');
     showToast('Navigation menus restored to defaults.', 'info');
   };
 
@@ -7877,11 +8061,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Scratch Card Tiers Promotional CMS Handlers
   const syncScratchTiersToServer = (nextTiers: ScratchCardTier[]) => {
+    try {
+      localStorage.setItem('apex_scratch_tiers', JSON.stringify(nextTiers));
+    } catch {
+      // ignore storage error
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
     fetch('/api/promotions/scratch-config', {
       method: 'POST',
+      credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({ tiers: nextTiers }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      })
+      .catch(() => {});
+    if (canAccessAdminFirestore()) {
+      void saveAdminSectionToFirestore('scratch_tiers', nextTiers);
+    }
   };
 
   const createScratchCardTier = (tierData: Omit<ScratchCardTier, 'id'>) => {
@@ -7916,9 +8114,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateRentalFleetVehicle = (id: string, updates: Partial<RentalVehicle>) => {
-    setRentalFleetList((prev) =>
-      prev.map((v) => (v.id === id ? { ...v, ...updates } : v))
-    );
+    setRentalFleetList((prev) => {
+      const next = prev.map((v) => (v.id === id ? { ...v, ...updates } : v));
+      try {
+        localStorage.setItem('apex_rental_fleet_list', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      notifyLocalLiveSyncChannel(['site_state']);
+      fetch('/api/admin/state', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ section: 'rental_fleet', value: next }),
+      }).catch(() => {});
+      return next;
+    });
     showToast('Rental vehicle updated.', 'success');
   };
 
@@ -8228,7 +8439,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Email Marketing Smtp Config Update
   const updateSmtpConfig = (newConfig: SmtpConfig) => {
+    const sanitized: SmtpConfig = {
+      ...newConfig,
+      password: '',
+      hasPassword: Boolean(
+        (newConfig.password && !newConfig.password.includes('•••')) || newConfig.hasPassword
+      ),
+    };
     setSmtpConfig(newConfig);
+    persistAdminSectionImmediately('smtp_config', sanitized, 'apex_smtp', ['smtp']);
     showToast('SMTP Mailer configuration saved and active.', 'success');
   };
 
@@ -9367,7 +9586,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ==========================================
 
   const updateStockQuote = (quoteUpdates: Partial<TeslaStockQuote>) => {
-    setTslaQuote((prev) => ({ ...prev, ...quoteUpdates, updatedAt: new Date().toISOString() }));
+    setTslaQuote((prev) => {
+      const next = { ...prev, ...quoteUpdates, updatedAt: new Date().toISOString() };
+      persistAdminSectionImmediately('tsla_quote', next, 'apex_tsla_quote');
+      return next;
+    });
     showToast('Tesla ($TSLA) stock quote updated!', 'success');
   };
 
@@ -9379,23 +9602,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       minInvestmentUsd: minInv,
       totalSubscribedUsd: 0,
     };
-    setFeaturedStockPlans((prev) => [newPlan, ...prev]);
+    setFeaturedStockPlans((prev) => {
+      const next = [newPlan, ...prev];
+      persistAdminSectionImmediately('stock_plans', next, 'apex_featured_stock_plans');
+      return next;
+    });
     showToast(`Created new featured stock plan: ${newPlan.title}!`, 'success');
   };
 
   const updateFeaturedStockPlan = (id: string, updates: Partial<FeaturedStockPlan>) => {
-    setFeaturedStockPlans((prev) =>
-      prev.map((p) => {
+    setFeaturedStockPlans((prev) => {
+      const next = prev.map((p) => {
         if (p.id !== id) return p;
         const minInv = updates.minInvestmentUsd !== undefined ? Math.max(500, updates.minInvestmentUsd) : p.minInvestmentUsd;
         return { ...p, ...updates, minInvestmentUsd: minInv };
-      })
-    );
+      });
+      persistAdminSectionImmediately('stock_plans', next, 'apex_featured_stock_plans');
+      return next;
+    });
     showToast('Featured stock plan updated successfully!', 'success');
   };
 
   const deleteFeaturedStockPlan = (id: string) => {
-    setFeaturedStockPlans((prev) => prev.filter((p) => p.id !== id));
+    setFeaturedStockPlans((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistAdminSectionImmediately('stock_plans', next, 'apex_featured_stock_plans');
+      return next;
+    });
     showToast('Featured stock plan removed.', 'info');
   };
 
@@ -9699,7 +9932,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateWithdrawalSettings = (settingsUpdates: Partial<WithdrawalSettings>) => {
-    setWithdrawalSettings((prev) => ({ ...prev, ...settingsUpdates }));
+    setWithdrawalSettings((prev) => {
+      const next = normalizeWithdrawalSettings(prev, settingsUpdates);
+      persistAdminSectionImmediately('withdrawal_settings', next, 'apex_withdrawal_settings', ['withdrawals']);
+      return next;
+    });
     showToast('Withdrawal settings updated successfully!', 'success');
   };
 
@@ -9930,11 +10167,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ==========================================
 
   const syncSpinConfigToServer = (cfg: SpinSystemConfig) => {
+    try {
+      localStorage.setItem('apex_spin_system_config_v1', JSON.stringify(cfg));
+    } catch {
+      // ignore storage error
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
     fetch('/api/promotions/spin-config', {
       method: 'POST',
+      credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({ config: cfg }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      })
+      .catch(() => {});
+    if (canAccessAdminFirestore()) {
+      void saveAdminSectionToFirestore('spin_system_config', cfg);
+    }
   };
 
   const updateSpinCost = (costUsd: number) => {
@@ -10084,12 +10335,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateWheelRewards = (rewards: WheelReward[]) => {
     setWheelRewards(rewards);
+    persistAdminSectionImmediately('wheel_rewards', rewards, 'apex_wheel_rewards');
     showToast('Wheel prizes and weights updated successfully!', 'success');
   };
 
   const updateWheelReward = (id: string, updates: Partial<WheelReward>) => {
-    setWheelRewards((prev) =>
-      prev.map((r) => {
+    setWheelRewards((prev) => {
+      const next = prev.map((r) => {
         if (r.id !== id) return r;
         const mergedVal = updates.valueUsd ?? updates.value ?? r.valueUsd ?? r.value ?? 0;
         const mergedWeight = updates.weight ?? updates.probabilityWeight ?? r.weight ?? r.probabilityWeight ?? 1;
@@ -10101,8 +10353,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           weight: mergedWeight,
           probabilityWeight: mergedWeight,
         };
-      })
-    );
+      });
+      persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards');
+      return next;
+    });
     showToast('Wheel reward slice updated.', 'success');
   };
 
@@ -10117,7 +10371,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       probabilityWeight: wt,
       id: `w-${Date.now()}`,
     };
-    setWheelRewards((prev) => [...prev, newSlice]);
+    setWheelRewards((prev) => {
+      const next = [...prev, newSlice];
+      persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards');
+      return next;
+    });
     showToast(`Added new wheel prize: ${newSlice.label}!`, 'success');
   };
 
@@ -10126,7 +10384,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Wheel requires at least 4 prize slices.', 'error');
       return;
     }
-    setWheelRewards((prev) => prev.filter((r) => r.id !== id));
+    setWheelRewards((prev) => {
+      const next = prev.filter((r) => r.id !== id);
+      persistAdminSectionImmediately('wheel_rewards', next, 'apex_wheel_rewards');
+      return next;
+    });
     showToast('Wheel prize slice removed.', 'info');
   };
 
@@ -10135,16 +10397,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ==========================================
 
   const persistFeatureTogglesNow = (nextToggles: FeatureToggles) => {
-    localStorage.setItem('apex_feature_toggles', JSON.stringify(nextToggles));
+    try {
+      localStorage.setItem('apex_feature_toggles', JSON.stringify(nextToggles));
+    } catch {
+      // ignore storage quota
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
     fetch('/api/admin/state', {
       method: 'POST',
+      credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({
         sections: {
           feature_toggles: nextToggles,
         },
       }),
-    }).catch(() => {});
+    })
+      .then((res) => {
+        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      })
+      .catch(() => {});
 
     if (canAccessAdminFirestore()) {
       void saveAdminSectionToFirestore('feature_toggles', nextToggles);
@@ -10709,16 +10981,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...carData,
       id: `car-${Date.now()}`,
     };
-    setTeslaCarListings((prev) => [newCar, ...prev]);
-    localStorage.setItem('apex_tesla_cars_catalog', JSON.stringify([newCar, ...teslaCarListings]));
+    setTeslaCarListings((prev) => {
+      const next = [newCar, ...prev];
+      localStorage.setItem('apex_tesla_cars_catalog', JSON.stringify(next));
+      return next;
+    });
+    notifyLocalLiveSyncChannel(['site_state']);
     showToast(`Tesla ${newCar.model} ${newCar.trim} listed successfully!`, 'success');
 
     try {
-      await fetch('/api/cars', {
+      const res = await fetch('/api/cars', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(newCar),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
     } catch (e) {
       console.warn('Server sync error for car listing:', e);
     }
@@ -10730,14 +11008,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('apex_tesla_cars_catalog', JSON.stringify(updated));
       return updated;
     });
+    notifyLocalLiveSyncChannel(['site_state']);
     showToast('Tesla vehicle listing updated successfully!', 'success');
 
     try {
-      await fetch(`/api/cars/${id}`, {
+      const res = await fetch(`/api/cars/${id}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(updates),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
     } catch (e) {
       console.warn('Server sync error for car update:', e);
     }
@@ -10749,13 +11030,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('apex_tesla_cars_catalog', JSON.stringify(filtered));
       return filtered;
     });
+    notifyLocalLiveSyncChannel(['site_state']);
     showToast('Vehicle removed from catalog.', 'info');
 
     try {
-      await fetch(`/api/cars/${id}`, {
+      const res = await fetch(`/api/cars/${id}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: getAuthHeaders(false),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
     } catch (e) {
       console.warn('Server sync error for car delete:', e);
     }
@@ -10764,14 +11048,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateShippingSettings = async (settings: NationwideShippingSettings) => {
     setNationwideShippingSettings(settings);
     localStorage.setItem('apex_shipping_settings', JSON.stringify(settings));
+    notifyLocalLiveSyncChannel(['site_state']);
     showToast('Nationwide shipping settings updated!', 'success');
 
     try {
-      await fetch('/api/cars/shipping-settings', {
+      const res = await fetch('/api/cars/shipping-settings', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(settings),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
     } catch (e) {
       console.warn('Server sync error for shipping settings:', e);
     }
@@ -10780,14 +11067,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateRefundPolicy = async (policy: VehicleRefundPolicySettings) => {
     setVehicleRefundPolicy(policy);
     localStorage.setItem('apex_refund_policy', JSON.stringify(policy));
+    notifyLocalLiveSyncChannel(['site_state']);
     showToast('Vehicle refund policy updated!', 'success');
 
     try {
-      await fetch('/api/cars/refund-policy', {
+      const res = await fetch('/api/cars/refund-policy', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(policy),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
     } catch (e) {
       console.warn('Server sync error for refund policy:', e);
     }
@@ -11170,7 +11460,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setCoupons((prev) => {
       const next = [newCoupon, ...prev];
-      localStorage.setItem('apex_coupons', JSON.stringify(next));
+      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
       return next;
     });
     showToast(`Created new promo coupon "${newCoupon.code}".`, 'success');
@@ -11181,7 +11471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const next = prev.map((c) =>
         c.id === id ? { ...c, ...updates, code: updates.code ? updates.code.toUpperCase() : c.code } : c
       );
-      localStorage.setItem('apex_coupons', JSON.stringify(next));
+      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
       return next;
     });
     showToast('Coupon updated successfully.', 'success');
@@ -11190,7 +11480,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteCoupon = (id: string) => {
     setCoupons((prev) => {
       const next = prev.filter((c) => c.id !== id);
-      localStorage.setItem('apex_coupons', JSON.stringify(next));
+      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
       return next;
     });
     showToast('Coupon deleted.', 'info');
@@ -11199,7 +11489,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const toggleCouponActive = (id: string) => {
     setCoupons((prev) => {
       const next = prev.map((c) => (c.id === id ? { ...c, isActive: !c.isActive } : c));
-      localStorage.setItem('apex_coupons', JSON.stringify(next));
+      persistAdminSectionImmediately('coupons', next, 'apex_coupons');
       return next;
     });
   };
@@ -11235,6 +11525,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString().split('T')[0],
     };
     setReviews((prev) => [newReview, ...prev]);
+    notifyLocalLiveSyncChannel(['site_state']);
+    if (sessionToken) {
+      fetch('/api/reviews', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify(newReview),
+      })
+        .then(async (res) => {
+          const data = await res.json().catch(() => null);
+          if (res.ok && Array.isArray(data?.reviews)) {
+            setReviews(data.reviews);
+          }
+        })
+        .catch(() => {});
+    }
     showToast(`Thank you! Your ${reviewData.rating}-star review for ${reviewData.targetName} is live.`, 'success');
     return true;
   };
@@ -11243,11 +11549,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setReviews((prev) =>
       prev.map((r) => (r.id === reviewId ? { ...r, helpfulCount: r.helpfulCount + 1 } : r))
     );
+    fetch(`/api/reviews/${encodeURIComponent(reviewId)}/helpful`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    }).catch(() => {});
     showToast('Marked review as helpful.', 'info');
   };
 
   const deleteReview = (reviewId: string) => {
     setReviews((prev) => prev.filter((r) => r.id !== reviewId));
+    notifyLocalLiveSyncChannel(['site_state']);
+    if (sessionToken) {
+      fetch(`/api/reviews/${encodeURIComponent(reviewId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: getAuthHeaders(false),
+      }).catch(() => {});
+    }
     showToast('Review removed.', 'info');
   };
 
@@ -11696,23 +12015,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       wonAt: new Date().toISOString().split('T')[0],
     };
     setWonPrizes((prev) => [newItem, ...prev]);
+    notifyLocalLiveSyncChannel(['wins', 'site_state']);
     if (currentUser?.role === 'admin') {
       fetch('/api/won-prizes', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(newItem),
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (res.ok) notifyLocalLiveSyncChannel(['wins', 'site_state']);
+        })
+        .catch(() => {});
     }
     showToast(`Granted prize "${newItem.title}" to ${newItem.userName}!`, 'success');
   };
 
   const deleteWonPrizeItem = (id: string) => {
     setWonPrizes((prev) => prev.filter((p) => p.id !== id));
+    notifyLocalLiveSyncChannel(['wins', 'site_state']);
     if (currentUser?.role === 'admin') {
       fetch(`/api/won-prizes/${encodeURIComponent(id)}`, {
         method: 'DELETE',
+        credentials: 'include',
         headers: getAuthHeaders(false),
-      }).catch(() => {});
+      })
+        .then((res) => {
+          if (res.ok) notifyLocalLiveSyncChannel(['wins', 'site_state']);
+        })
+        .catch(() => {});
     }
     showToast('Won prize record deleted.', 'info');
   };
@@ -11720,17 +12051,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // FAQs CMS CRUD
   const createFaqItem = (faqData: Omit<FaqItem, 'id'>) => {
     const newFaq: FaqItem = { ...faqData, id: `faq-${Date.now().toString(36)}` };
-    setFaqsList((prev) => [newFaq, ...prev]);
+    setFaqsList((prev) => {
+      const next = [newFaq, ...prev];
+      persistAdminSectionImmediately('faqs', next, 'apex_faqs_v1');
+      return next;
+    });
     showToast(`FAQ "${newFaq.question || newFaq.q || 'New FAQ'}" added!`, 'success');
   };
 
   const updateFaqItem = (id: string, updates: Partial<FaqItem>) => {
-    setFaqsList((prev) => prev.map((f) => (f.id === id ? { ...f, ...updates } : f)));
+    setFaqsList((prev) => {
+      const next = prev.map((f) => (f.id === id ? { ...f, ...updates } : f));
+      persistAdminSectionImmediately('faqs', next, 'apex_faqs_v1');
+      return next;
+    });
     showToast('FAQ updated.', 'success');
   };
 
   const deleteFaqItem = (id: string) => {
-    setFaqsList((prev) => prev.filter((f) => f.id !== id));
+    setFaqsList((prev) => {
+      const next = prev.filter((f) => f.id !== id);
+      persistAdminSectionImmediately('faqs', next, 'apex_faqs_v1');
+      return next;
+    });
     showToast('FAQ removed.', 'info');
   };
 
@@ -11915,7 +12258,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       method: 'POST',
       credentials: 'include',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ sections: { ...sections, seoSettings } }),
+      body: JSON.stringify({
+        sections: {
+          ...sections,
+          rental_fleet: rentalFleetList,
+          reviews,
+          seoSettings,
+        },
+      }),
     })
       .then((res) => {
         if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
@@ -12020,16 +12370,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     siteVerifications,
     adManagerConfig,
     promoPopupConfig,
+    authSecurityConfig,
+    appReleases,
+    appPopupConfig,
+    partnersCatalog,
+    digitalProducts,
+    rentalFleetList,
+    reviews,
   ]);
 
   // Webmaster Site Verification CRUD & Health Check
   const persistVerificationsNow = async (nextCfg: SiteVerificationConfig): Promise<boolean> => {
     try {
+      localStorage.setItem('apex_site_verifications_v1', JSON.stringify(nextCfg));
+    } catch {
+      // ignore storage quota
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
+    try {
       const res = await fetch('/api/verifications', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ config: nextCfg }),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
       if (canAccessAdminFirestore()) {
         void saveAdminSectionToFirestore('site_verifications', nextCfg).then((r) => {
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
@@ -12097,6 +12462,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const res = await fetch('/api/verifications/health-check', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(false),
       });
       const data = await res.json();
@@ -12115,11 +12481,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Google Ads & Third-Party Ads Manager CRUD
   const persistAdManagerNow = async (nextCfg: AdManagerConfig): Promise<boolean> => {
     try {
+      localStorage.setItem('apex_ad_manager_config_v1', JSON.stringify(nextCfg));
+    } catch {
+      // ignore storage quota
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
+    try {
       const res = await fetch('/api/ads/config', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ config: nextCfg }),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
       if (canAccessAdminFirestore()) {
         void saveAdminSectionToFirestore('ad_manager_config', nextCfg).then((r) => {
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
@@ -12205,6 +12579,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }));
     fetch(`/api/ads/${encodeURIComponent(adId)}/track`, {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ event }),
     }).catch(() => {});
@@ -12223,11 +12598,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setPromoPopupConfig(nextCfg);
     try {
+      localStorage.setItem('apex_promo_popup_config_v1', JSON.stringify(nextCfg));
+    } catch {
+      // ignore storage quota
+    }
+    notifyLocalLiveSyncChannel(['site_state']);
+    try {
       const res = await fetch('/api/promo-popup/config', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({ config: nextCfg }),
       });
+      if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
       if (canAccessAdminFirestore()) {
         void saveAdminSectionToFirestore('promo_popup_config', nextCfg).then((r) => {
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
@@ -12241,6 +12624,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
+  const syncSeoPayloadNow = (
+    nextSeo: SeoMetadataConfig,
+    nextSitemap: SitemapEntry[],
+    nextRss: RssFeedItem[]
+  ) => {
+    notifyLocalLiveSyncChannel(['site_state']);
+    fetch('/api/seo/sync', {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({
+        seoSettings: nextSeo,
+        sitemapEntries: nextSitemap,
+        rssFeedItems: nextRss,
+      }),
+    })
+      .then((res) => {
+        if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
+      })
+      .catch(() => {});
+  };
+
   const updateSeoSettings = (updates: Partial<SeoMetadataConfig>) => {
     setSeoSettings((prev) => {
       const merged: SeoMetadataConfig = {
@@ -12249,6 +12654,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pageMeta: updates.pageMeta ? { ...(prev.pageMeta || {}), ...updates.pageMeta } : prev.pageMeta,
         updatedAt: new Date().toISOString().split('T')[0],
       };
+      try {
+        localStorage.setItem('apex_seo_settings_v1', JSON.stringify(merged));
+      } catch {
+        // ignore
+      }
+      syncSeoPayloadNow(merged, sitemapEntries, rssFeedItems);
       if (canAccessAdminFirestore()) {
         void saveSeoGlobalToFirestore(merged).then((r) => {
           if (r.synced) setLastFirestoreSyncAt(new Date().toLocaleTimeString());
@@ -12268,19 +12679,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pageKey,
       updatedAt: new Date().toISOString().split('T')[0],
     };
-    setSeoSettings((prev) => {
-      const next: SeoMetadataConfig = {
-        ...prev,
-        pageMeta: {
-          ...(prev.pageMeta || {}),
-          [pageKey]: cleanMeta,
-        },
-        updatedAt: new Date().toISOString().split('T')[0],
-      };
-      return next;
-    });
+    const nextSeo: SeoMetadataConfig = {
+      ...seoSettings,
+      pageMeta: {
+        ...(seoSettings.pageMeta || {}),
+        [pageKey]: cleanMeta,
+      },
+      updatedAt: new Date().toISOString().split('T')[0],
+    };
+    setSeoSettings(nextSeo);
+    try {
+      localStorage.setItem('apex_seo_settings_v1', JSON.stringify(nextSeo));
+    } catch {
+      // ignore
+    }
+    syncSeoPayloadNow(nextSeo, sitemapEntries, rssFeedItems);
     if (!canAccessAdminFirestore()) {
-      showToast(`Saved SEO for "${cleanMeta.pageLabel}" locally. Connect Google Admin to sync to Firestore.`, 'info');
+      showToast(`Saved SEO for "${cleanMeta.pageLabel}" locally and synced to server.`, 'success');
       return { synced: false, reason: 'auth_required' };
     }
     const res = await savePageSeoToFirestore(cleanMeta);
@@ -12297,33 +12712,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const createSitemapEntry = (entryData: Omit<SitemapEntry, 'id'>) => {
     const created: SitemapEntry = { ...entryData, id: `sm-${Date.now().toString(36)}` };
-    setSitemapEntries((prev) => [...prev, created]);
+    setSitemapEntries((prev) => {
+      const next = [...prev, created];
+      syncSeoPayloadNow(seoSettings, next, rssFeedItems);
+      if (canAccessAdminFirestore()) void saveAdminSectionToFirestore('sitemap_entries', next);
+      return next;
+    });
     showToast(`Sitemap entry ${created.path} added.`, 'success');
   };
 
   const updateSitemapEntry = (id: string, updates: Partial<SitemapEntry>) => {
-    setSitemapEntries((prev) => prev.map((s) => (s.id === id ? { ...s, ...updates } : s)));
+    setSitemapEntries((prev) => {
+      const next = prev.map((s) => (s.id === id ? { ...s, ...updates } : s));
+      syncSeoPayloadNow(seoSettings, next, rssFeedItems);
+      if (canAccessAdminFirestore()) void saveAdminSectionToFirestore('sitemap_entries', next);
+      return next;
+    });
     showToast('Sitemap entry updated.', 'success');
   };
 
   const deleteSitemapEntry = (id: string) => {
-    setSitemapEntries((prev) => prev.filter((s) => s.id !== id));
+    setSitemapEntries((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      syncSeoPayloadNow(seoSettings, next, rssFeedItems);
+      if (canAccessAdminFirestore()) void saveAdminSectionToFirestore('sitemap_entries', next);
+      return next;
+    });
     showToast('Sitemap entry removed.', 'info');
   };
 
   const createRssFeedItem = (itemData: Omit<RssFeedItem, 'id'>) => {
     const created: RssFeedItem = { ...itemData, id: `rss-${Date.now().toString(36)}` };
-    setRssFeedItems((prev) => [created, ...prev]);
+    setRssFeedItems((prev) => {
+      const next = [created, ...prev];
+      syncSeoPayloadNow(seoSettings, sitemapEntries, next);
+      if (canAccessAdminFirestore()) void saveAdminSectionToFirestore('rss_items', next);
+      return next;
+    });
     showToast(`RSS article "${created.title}" published to /rss.xml!`, 'success');
   };
 
   const updateRssFeedItem = (id: string, updates: Partial<RssFeedItem>) => {
-    setRssFeedItems((prev) => prev.map((r) => (r.id === id ? { ...r, ...updates } : r)));
+    setRssFeedItems((prev) => {
+      const next = prev.map((r) => (r.id === id ? { ...r, ...updates } : r));
+      syncSeoPayloadNow(seoSettings, sitemapEntries, next);
+      if (canAccessAdminFirestore()) void saveAdminSectionToFirestore('rss_items', next);
+      return next;
+    });
     showToast('RSS feed entry updated.', 'success');
   };
 
   const deleteRssFeedItem = (id: string) => {
-    setRssFeedItems((prev) => prev.filter((r) => r.id !== id));
+    setRssFeedItems((prev) => {
+      const next = prev.filter((r) => r.id !== id);
+      syncSeoPayloadNow(seoSettings, sitemapEntries, next);
+      if (canAccessAdminFirestore()) void saveAdminSectionToFirestore('rss_items', next);
+      return next;
+    });
     showToast('RSS feed entry removed.', 'info');
   };
 
@@ -12337,18 +12782,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       viewsCount: 0,
       createdAt: new Date().toISOString().split('T')[0],
     };
-    setPromoVideos((prev) => [created, ...prev]);
+    setPromoVideos((prev) => {
+      const next = [created, ...prev];
+      persistAdminSectionImmediately('promo_videos', next, 'apex_promo_videos_v1');
+      return next;
+    });
     showToast(`Promotional short video "${created.title}" published!`, 'success');
     return created;
   };
 
   const updatePromoVideo = (id: string, updates: Partial<PromoVideoItem>) => {
-    setPromoVideos((prev) => prev.map((v) => (v.id === id ? { ...v, ...updates } : v)));
+    setPromoVideos((prev) => {
+      const next = prev.map((v) => (v.id === id ? { ...v, ...updates } : v));
+      persistAdminSectionImmediately('promo_videos', next, 'apex_promo_videos_v1');
+      return next;
+    });
     showToast('Promotional video updated.', 'success');
   };
 
   const deletePromoVideo = (id: string) => {
-    setPromoVideos((prev) => prev.filter((v) => v.id !== id));
+    setPromoVideos((prev) => {
+      const next = prev.filter((v) => v.id !== id);
+      persistAdminSectionImmediately('promo_videos', next, 'apex_promo_videos_v1');
+      return next;
+    });
     showToast('Promotional video deleted.', 'info');
   };
 
@@ -12371,8 +12828,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCurrencyConfig = (code: string, updates: Partial<CurrencyConfig>) => {
-    setCurrencies((prev) =>
-      prev.map((c) =>
+    setCurrencies((prev) => {
+      const next = prev.map((c) =>
         c.code === code
           ? {
               ...c,
@@ -12383,8 +12840,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                   : c.multiplier,
             }
           : c
-      )
-    );
+      );
+      persistAdminSectionImmediately('currencies', next, 'apex_currencies_v1');
+      return next;
+    });
     showToast(`Updated ${code} currency multiplier.`, 'success');
   };
 
@@ -12392,17 +12851,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const cleanCode = currency.code.trim().toUpperCase().slice(0, 6);
     if (!cleanCode) return;
     setCurrencies((prev) => {
-      if (prev.some((c) => c.code === cleanCode)) {
-        return prev.map((c) => (c.code === cleanCode ? { ...currency, code: cleanCode } : c));
-      }
-      return [...prev, { ...currency, code: cleanCode }];
+      const next = prev.some((c) => c.code === cleanCode)
+        ? prev.map((c) => (c.code === cleanCode ? { ...currency, code: cleanCode } : c))
+        : [...prev, { ...currency, code: cleanCode }];
+      persistAdminSectionImmediately('currencies', next, 'apex_currencies_v1');
+      return next;
     });
     showToast(`Currency ${cleanCode} (${currency.symbol} ×${currency.multiplier}) saved.`, 'success');
   };
 
   const deleteCurrencyConfig = (code: string) => {
     if (code === 'USD') return;
-    setCurrencies((prev) => prev.filter((c) => c.code !== code));
+    setCurrencies((prev) => {
+      const next = prev.filter((c) => c.code !== code);
+      persistAdminSectionImmediately('currencies', next, 'apex_currencies_v1');
+      return next;
+    });
     if (selectedCurrencyCode === code) setSelectedCurrencyCodeState('USD');
     showToast(`Currency ${code} removed.`, 'info');
   };
@@ -13149,10 +13613,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
     };
 
-    setBlogComments((prev) => [comment, ...prev]);
-    setBlogPosts((prev) =>
-      prev.map((p) => (p.id === postId ? { ...p, commentsCount: (p.commentsCount || 0) + 1 } : p))
-    );
+    setBlogComments((prev) => {
+      const next = [comment, ...prev];
+      persistAdminSectionImmediately('blog_comments', next, 'apex_blog_comments_v1', ['blog']);
+      return next;
+    });
+    setBlogPosts((prev) => {
+      const next = prev.map((p) => (p.id === postId ? { ...p, commentsCount: (p.commentsCount || 0) + 1 } : p));
+      persistAdminSectionImmediately('blog_posts', next, 'apex_blog_posts_v1', ['blog']);
+      return next;
+    });
 
     let awardedCents = 0;
     const claimKey = `${currentUser.id}::comment::${postId}`;
@@ -13180,13 +13650,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteBlogComment = (commentId: string) => {
     const target = blogComments.find((c) => c.id === commentId);
-    setBlogComments((prev) => prev.filter((c) => c.id !== commentId));
+    setBlogComments((prev) => {
+      const next = prev.filter((c) => c.id !== commentId);
+      persistAdminSectionImmediately('blog_comments', next, 'apex_blog_comments_v1', ['blog']);
+      return next;
+    });
     if (target) {
-      setBlogPosts((prev) =>
-        prev.map((p) =>
+      setBlogPosts((prev) => {
+        const next = prev.map((p) =>
           p.id === target.postId ? { ...p, commentsCount: Math.max(0, (p.commentsCount || 0) - 1) } : p
-        )
-      );
+        );
+        persistAdminSectionImmediately('blog_posts', next, 'apex_blog_posts_v1', ['blog']);
+        return next;
+      });
     }
     showToast('Comment removed by moderator.', 'info');
   };
@@ -13292,21 +13768,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateBlogPost = (id: string, updates: Partial<BlogPost>) => {
-    setBlogPosts((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: getTodayKey() } : p))
-    );
+    setBlogPosts((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, ...updates, updatedAt: getTodayKey() } : p));
+      persistAdminSectionImmediately('blog_posts', next, 'apex_blog_posts_v1', ['blog']);
+      return next;
+    });
     showToast('Blog article & SEO metadata saved!', 'success');
   };
 
   const deleteBlogPost = (id: string) => {
-    setBlogPosts((prev) => prev.filter((p) => p.id !== id));
-    setBlogComments((prev) => prev.filter((c) => c.postId !== id));
+    setBlogPosts((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      persistAdminSectionImmediately('blog_posts', next, 'apex_blog_posts_v1', ['blog']);
+      return next;
+    });
+    setBlogComments((prev) => {
+      const next = prev.filter((c) => c.postId !== id);
+      persistAdminSectionImmediately('blog_comments', next, 'apex_blog_comments_v1', ['blog']);
+      return next;
+    });
     showToast('Blog article deleted.', 'info');
   };
 
   const toggleBlogPostStatus = (id: string, status: BlogPost['status']) => {
-    setBlogPosts((prev) =>
-      prev.map((p) =>
+    setBlogPosts((prev) => {
+      const next = prev.map((p) =>
         p.id === id
           ? {
               ...p,
@@ -13315,8 +13801,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               updatedAt: getTodayKey(),
             }
           : p
-      )
-    );
+      );
+      persistAdminSectionImmediately('blog_posts', next, 'apex_blog_posts_v1', ['blog']);
+      return next;
+    });
     showToast(`Article status updated to ${status.toUpperCase()}.`, 'success');
   };
 
@@ -13326,9 +13814,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...updates,
     };
     setAutoBlogConfig(merged);
+    notifyLocalLiveSyncChannel(['blog', 'site_state']);
     try {
       const res = await fetch('/api/blog/auto-config', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(merged),
       });
@@ -13340,6 +13830,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (data?.autoBlogConfig) {
           setAutoBlogConfig((prev) => ({ ...prev, ...data.autoBlogConfig }));
         }
+        notifyLocalLiveSyncChannel(['blog', 'site_state']);
         showToast('Auto-Blog & InsideEVs pipeline settings saved!', 'success');
         return true;
       }
@@ -14523,14 +15014,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const next = { ...appPopupConfig, ...updates, updatedAt: new Date().toISOString() };
           setAppPopupConfig(next);
           try {
+            localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          notifyLocalLiveSyncChannel(['site_state']);
+          try {
             const res = await fetch('/api/apps/popup-config', {
               method: 'POST',
               credentials: 'include',
               headers: getAuthHeaders(),
               body: JSON.stringify(next),
             });
-            const data = await res.json();
-            if (res.ok && data?.config) setAppPopupConfig(data.config);
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data?.config) {
+              setAppPopupConfig(data.config);
+              try {
+                localStorage.setItem('apex_app_popup_config_v1', JSON.stringify(data.config));
+              } catch {
+                // ignore
+              }
+            }
+            if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
             showToast('Device-aware App Popup settings saved!', 'success');
             return { success: res.ok };
           } catch {
@@ -14625,12 +15130,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         savePartnersCatalog: async (partners) => {
           setPartnersCatalog(partners);
           try {
+            localStorage.setItem('apex_partners_catalog_v1', JSON.stringify(partners));
+          } catch {
+            // ignore
+          }
+          notifyLocalLiveSyncChannel(['site_state']);
+          try {
             const res = await fetch('/api/partners', {
               method: 'POST',
               credentials: 'include',
               headers: getAuthHeaders(),
               body: JSON.stringify({ partners }),
             });
+            if (res.ok) notifyLocalLiveSyncChannel(['site_state']);
             if (canAccessAdminFirestore()) {
               void saveAdminSectionToFirestore('partners_catalog', partners).catch(() => {});
             }

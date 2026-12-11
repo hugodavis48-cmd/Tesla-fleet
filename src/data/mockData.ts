@@ -2156,11 +2156,16 @@ export const DEFAULT_SPIN_SYSTEM_CONFIG: SpinSystemConfig = {
 
 export const DEFAULT_WITHDRAWAL_SETTINGS: WithdrawalSettings = {
   enabled: true,
+  withdrawalsEnabled: true,
   requireMinDeposit: true,
+  requireDepositToWithdraw: true,
   minDepositRequiredUsd: 200, // Strictly required $200 deposit
+  minimumDepositRequiredUsd: 200,
   minWithdrawalUsd: 50,
+  minimumWithdrawalUsd: 50,
   maxWithdrawalUsd: 100000,
   feePercent: 0,
+  feePercentage: 0,
   estimatedProcessingTime: '15 - 45 Minutes',
 };
 
@@ -4178,7 +4183,7 @@ export const DEFAULT_PROMO_POPUP_CONFIG: import('../types').PromoPopupConfig = {
 };
 
 export const DEFAULT_APP_POPUP_CONFIG: import('../types').AppPopupConfig = {
-  enabled: true,
+  enabled: false,
   showForNewUsers: true,
   showForExistingUsers: true,
   headline: 'Install Official Apex Tesla Hub App & Claim 15 Free Spins',

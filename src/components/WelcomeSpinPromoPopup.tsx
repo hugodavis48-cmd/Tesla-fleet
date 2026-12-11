@@ -125,79 +125,84 @@ export const WelcomeSpinPromoPopup: React.FC<WelcomeSpinPromoPopupProps> = ({
   return (
     <AnimatePresence>
       {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md"
-          onClick={handleDismiss}
+        <motion.aside
+          initial={{ opacity: 0, scale: 0.92, y: 18 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.94, y: 12 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          role="dialog"
+          aria-label="Free Spins Promotional Notification"
+          className={`fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-[96] w-[min(332px,calc(100vw-1.5rem))] min-h-[324px] rounded-2xl border shadow-2xl overflow-hidden flex flex-col justify-between ${
+            isBlue
+              ? 'bg-white border-blue-200 text-slate-900 shadow-blue-950/20'
+              : isLight
+              ? 'bg-white border-slate-200 text-slate-900 shadow-slate-900/15'
+              : 'bg-zinc-950 border-red-500/45 text-zinc-100 shadow-black/85'
+          }`}
         >
-          <motion.div
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 10 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            onClick={(e) => e.stopPropagation()}
-            className={`relative w-full max-w-lg rounded-3xl border shadow-2xl overflow-hidden ${
+          {/* Compact Accent Header */}
+          <div
+            className={`px-3.5 py-2.5 border-b flex items-center justify-between gap-2 ${
               isBlue
-                ? 'bg-white border-blue-200 text-slate-900'
-                : isLight
-                ? 'bg-white border-slate-200 text-slate-900'
-                : 'bg-zinc-950 border-red-500/40 text-zinc-100'
+                ? 'bg-gradient-to-r from-blue-600 to-blue-700 border-blue-500 text-white'
+                : 'bg-gradient-to-r from-red-950 via-zinc-900 to-zinc-950 border-zinc-800 text-white'
             }`}
           >
-            {/* Accent Top Header Strip */}
-            <div
-              className={`px-6 py-4 border-b flex items-center justify-between ${
-                isBlue
-                  ? 'bg-gradient-to-r from-blue-600 to-blue-700 border-blue-500 text-white'
-                  : 'bg-gradient-to-r from-red-950/90 via-zinc-900 to-zinc-950 border-zinc-800 text-white'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-amber-400 shrink-0" />
-                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-amber-300">
-                  {promoPopupConfig.badgeText || 'WELCOME JACKPOT OFFER'}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleDismiss}
-                aria-label="Close promotional popup"
-                className="p-1 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200 truncate">
+                {promoPopupConfig.badgeText || 'WELCOME JACKPOT'}
+              </span>
             </div>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              aria-label="Close promotional popup"
+              className="w-8 h-8 -mr-1 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
 
-            <div className="p-6 space-y-5">
-              {/* Spins Badge & Headline */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="p-4 space-y-3 flex-1 flex flex-col justify-between">
+            {/* Spins Tag & Headline */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <span
-                  className={`text-xs font-mono font-bold uppercase tracking-wider ${
+                  className={`text-[10px] font-mono font-bold uppercase tracking-wider truncate ${
                     isBlue ? 'text-blue-600' : 'text-red-500'
                   }`}
                 >
-                  {promoPopupConfig.jackpotHeadline}
+                  {promoPopupConfig.jackpotHeadline || 'INSTANT SPIN BONUS'}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-500 font-mono font-black text-xs">
-                  <Gift className="w-3.5 h-3.5" />
-                  {currentUser ? `${availableSpins} Spins Ready` : `${welcomeFreeSpinsCount} Free Spins`}
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border font-mono font-black text-[11px] shrink-0 ${
+                    isLight || isBlue
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                  }`}
+                >
+                  <Gift className="w-3 h-3" />
+                  {currentUser ? `${availableSpins} Spins` : `${welcomeFreeSpinsCount} Free Spins`}
                 </span>
               </div>
 
-              <div className="space-y-2">
-                <h3 className="font-heading font-black text-2xl sm:text-3xl leading-tight">
-                  {promoPopupConfig.title}
-                </h3>
-                <p className={`text-sm leading-relaxed ${isLight || isBlue ? 'text-slate-600' : 'text-zinc-300'}`}>
-                  {promoPopupConfig.subtitle}
-                </p>
-              </div>
+              <h3 className="font-heading font-black text-lg leading-snug line-clamp-2">
+                {promoPopupConfig.title}
+              </h3>
+              <p
+                className={`text-xs leading-relaxed line-clamp-2 ${
+                  isLight || isBlue ? 'text-slate-600' : 'text-zinc-300'
+                }`}
+              >
+                {promoPopupConfig.subtitle}
+              </p>
+            </div>
 
-              {/* Featured Jackpot Highlight */}
+            {/* Compact Jackpot & Top Slices */}
+            <div className="space-y-2">
               <div
-                className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
+                className={`px-3 py-2 rounded-xl border flex items-center justify-between gap-2 ${
                   isBlue
                     ? 'bg-blue-50 border-blue-200'
                     : isLight
@@ -205,96 +210,104 @@ export const WelcomeSpinPromoPopup: React.FC<WelcomeSpinPromoPopupProps> = ({
                     : 'bg-zinc-900/90 border-zinc-800'
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isBlue ? 'bg-blue-600 text-white' : 'bg-red-600/20 border border-red-500/40 text-red-400'
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                      isBlue
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-red-600/20 border border-red-500/40 text-red-400'
                     }`}
                   >
-                    <Trophy className="w-5 h-5" />
+                    <Trophy className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <span className={`text-[10px] font-mono uppercase block ${isLight || isBlue ? 'text-slate-500' : 'text-zinc-400'}`}>
-                      Grand Jackpot Potential
+                    <span
+                      className={`text-[9px] font-mono uppercase block ${
+                        isLight || isBlue ? 'text-slate-500' : 'text-zinc-400'
+                      }`}
+                    >
+                      Grand Jackpot
                     </span>
-                    <span className="font-bold text-xs sm:text-sm block truncate">
+                    <span className="font-bold text-xs block truncate">
                       {promoPopupConfig.highlightPrizeLabel}
                     </span>
                   </div>
                 </div>
-                <span className="font-heading font-black text-xl text-emerald-500 tabular-nums shrink-0">
+                <span className="font-heading font-black text-base text-emerald-500 tabular-nums shrink-0">
                   ${Number(promoPopupConfig.highlightJackpotAmountUsd || 25000).toLocaleString()}
                 </span>
               </div>
 
-              {/* Live Spin Wheel Top Slices Preview */}
               {topPrizes.length > 0 && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   {topPrizes.map((slice) => (
                     <div
                       key={slice.id}
-                      className={`p-2.5 rounded-xl border text-center space-y-0.5 ${
-                        isBlue
-                          ? 'bg-slate-50 border-slate-200'
-                          : isLight
-                          ? 'bg-slate-50 border-slate-200'
-                          : 'bg-zinc-900/60 border-zinc-800'
+                      className={`px-2 py-1.5 rounded-lg border text-center ${
+                        isLight || isBlue
+                          ? 'bg-slate-50 border-slate-200 text-slate-800'
+                          : 'bg-zinc-900/60 border-zinc-800 text-zinc-100'
                       }`}
                     >
-                      <div className="flex items-center justify-center gap-1 text-[10px] font-mono text-zinc-400">
+                      <div className="flex items-center justify-center gap-1 text-[9px] font-mono text-zinc-400">
                         {slice.type === 'car' ? (
-                          <Car className="w-3 h-3 text-red-500" />
+                          <Car className="w-2.5 h-2.5 text-red-500" />
                         ) : (
                           <span
-                            className="w-2.5 h-2.5 rounded-full inline-block"
+                            className="w-2 h-2 rounded-sm inline-block"
                             style={{ backgroundColor: slice.color }}
                           />
                         )}
                         <span className="uppercase">{slice.type === 'car' ? 'Tesla' : 'Cash'}</span>
                       </div>
-                      <div className="font-heading font-bold text-xs truncate">{slice.label}</div>
+                      <div className="font-heading font-bold text-[11px] truncate">{slice.label}</div>
                     </div>
                   ))}
                 </div>
               )}
+            </div>
 
-              {/* Actions */}
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={handlePrimaryAction}
-                  className={`w-full py-3.5 px-5 rounded-xl text-white font-heading font-bold text-sm shadow-lg flex items-center justify-center gap-2 transition cursor-pointer ${
-                    isBlue
-                      ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/25'
-                      : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 shadow-red-900/35'
+            {/* Compact Actions */}
+            <div className="space-y-1.5 pt-0.5">
+              <button
+                type="button"
+                onClick={handlePrimaryAction}
+                className={`w-full min-h-[44px] py-2.5 px-3.5 rounded-xl text-white font-heading font-bold text-xs shadow-lg flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                  isBlue
+                    ? 'bg-blue-600 hover:bg-blue-700 shadow-blue-600/25'
+                    : 'bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 hover:to-rose-500 shadow-red-900/35'
+                }`}
+              >
+                <span className="truncate">
+                  {currentUser
+                    ? `Spin ${availableSpins} Free Spin${availableSpins === 1 ? '' : 's'} Now`
+                    : promoPopupConfig.ctaButtonText || `Claim ${welcomeFreeSpinsCount} Free Spins`}
+                </span>
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
+              </button>
+
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <div
+                  className={`flex items-center gap-1 text-[10px] font-mono truncate ${
+                    isLight || isBlue ? 'text-slate-500' : 'text-zinc-500'
                   }`}
                 >
-                  <span>
-                    {currentUser
-                      ? `Go Spin Your ${availableSpins} Free Spin${availableSpins === 1 ? '' : 's'} Now`
-                      : promoPopupConfig.ctaButtonText || `Sign Up & Claim ${welcomeFreeSpinsCount} Free Spins`}
-                  </span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-
+                  <ShieldCheck className="w-3 h-3 text-emerald-500 shrink-0" />
+                  <span className="truncate">Provably Fair · Auto Credit</span>
+                </div>
                 <button
                   type="button"
                   onClick={handleDismiss}
-                  className={`w-full py-2 text-xs font-medium cursor-pointer transition ${
-                    isLight || isBlue ? 'text-slate-500 hover:text-slate-800' : 'text-zinc-400 hover:text-white'
+                  className={`text-[11px] font-semibold px-1.5 py-1 cursor-pointer transition shrink-0 ${
+                    isLight || isBlue ? 'text-slate-500 hover:text-slate-900' : 'text-zinc-400 hover:text-white'
                   }`}
                 >
-                  {promoPopupConfig.secondaryButtonText || 'Dismiss for Now'}
+                  {promoPopupConfig.secondaryButtonText || 'Dismiss'}
                 </button>
               </div>
-
-              <div className={`flex items-center justify-center gap-1.5 text-[10px] font-mono ${isLight || isBlue ? 'text-slate-400' : 'text-zinc-500'}`}>
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                <span>Provably Fair Wheel • Automatic Welcome Credit on Sign Up</span>
-              </div>
             </div>
-          </motion.div>
-        </motion.div>
+          </div>
+        </motion.aside>
       )}
     </AnimatePresence>
   );
