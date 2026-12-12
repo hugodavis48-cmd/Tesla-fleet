@@ -190,6 +190,9 @@ export const PUBLIC_ADMIN_SETTING_SECTIONS = [
   'app_releases',
   'app_popup_config',
   'partners_catalog',
+  'digital_products',
+  'ev_art_catalog',
+  'ebooks_catalog',
 ] as const;
 
 export const PROTECTED_ADMIN_SETTING_SECTIONS = [

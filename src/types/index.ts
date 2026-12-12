@@ -859,9 +859,11 @@ export interface Coupon {
 }
 
 export interface TeslaStockQuote {
-  symbol: 'TSLA';
+  symbol: 'TSLA' | 'APTF';
   name: string;
-  exchange: 'NASDAQ';
+  exchange: 'NASDAQ' | 'APEX / NYSE' | string;
+  isOfficialAppStock?: boolean;
+  dividendYieldPercent?: number;
   price: number;
   changeUsd: number;
   changePercent: number;
@@ -882,6 +884,7 @@ export interface TeslaStockQuote {
 export interface SpotHolding {
   id: string;
   userId: string;
+  symbol?: 'TSLA' | 'APTF';
   shares: number;
   avgBuyPrice: number;
   totalInvestedUsd: number;
@@ -896,7 +899,9 @@ export interface FeaturedStockPlan {
   title: string;
   name?: string;
   ticker: string;
-  category: 'Autonomous AI' | 'Supercharger Network' | 'Energy Grid' | 'Next-Gen Vehicle' | string;
+  symbolGroup?: 'APTF' | 'TSLA' | string;
+  isOfficialAppStock?: boolean;
+  category: 'Autonomous AI' | 'Supercharger Network' | 'Energy Grid' | 'Next-Gen Vehicle' | 'Official App Stock' | string;
   tier?: string;
   apy: number;
   durationDays: number;
@@ -1006,6 +1011,8 @@ export interface FeatureToggles {
   enableSitemapRssPages?: boolean;
   enablePartnersPage?: boolean;
   enableAppsSection?: boolean;
+  enableEvArtPage?: boolean;
+  enableEbooksPage?: boolean;
 
   // Homepage sections & UI modules display toggles
   enableLiveTickerBar?: boolean;
@@ -1055,7 +1062,7 @@ export interface ReviewItem {
 
 export interface StockPriceAlert {
   id: string;
-  symbol: 'TSLA';
+  symbol: 'TSLA' | 'APTF';
   condition: 'above' | 'below';
   targetPriceUsd: number;
   note?: string;
@@ -1827,6 +1834,14 @@ export interface PromoPopupConfig {
   showOnTabs: string[];
   autoClaimOnSignup: boolean;
   campaignExpiresAt?: string;
+  animationPreset?: 'spring_bounce' | 'kinetic_float' | 'hyper_pop' | 'subtle_fade';
+  textMotionStyle?: 'gradient_wave' | 'neon_shimmer' | 'kinetic_bounce' | 'none';
+  bounceIntensity?: 'gentle' | 'medium' | 'high';
+  glowTheme?: 'crimson_gold' | 'cyan_emerald' | 'royal_violet' | 'solar_amber';
+  jackpotOfferLabel?: string;
+  claimSpinsLabel?: string;
+  enableSparkleBurst?: boolean;
+  enableBorderBeam?: boolean;
   updatedAt: string;
 }
 
@@ -2050,7 +2065,71 @@ export type DigitalProductCategory =
   | 'Software & Firmware Utilities'
   | 'PPF & Wrap Templates'
   | 'Fleet & Staking Calculators'
-  | 'TSLA & Crypto Tax Kits';
+  | 'TSLA & Crypto Tax Kits'
+  | 'EV Innovation Art (PDF)'
+  | 'EV NFT Art Editions'
+  | 'Success & Finance eBooks';
+
+export interface EvArtGalleryPlate {
+  id: string;
+  plateNumber: number;
+  title: string;
+  cameraAngle: string;
+  lightingNote: string;
+  imageUrl: string;
+}
+
+export interface EvArtConceptItem {
+  id: string;
+  slug: string;
+  kind: 'ev_concept' | 'nft';
+  title: string;
+  subtitle: string;
+  innovationTheme: string;
+  description: string;
+  specs: string[];
+  resolutionLabel: string;
+  priceUsd: number;
+  originalPriceUsd?: number;
+  editionNumber?: string;
+  tokenStandard?: string;
+  rarity?: 'Mythic 1/1' | 'Legendary' | 'Ultra Rare' | 'Collector Edition';
+  provenanceHash?: string;
+  accentColor: string;
+  coverImageUrl: string;
+  plates: EvArtGalleryPlate[];
+  linkedDigitalProductId: string;
+  isFeatured: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface EbookItem {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  topic: 'Success' | 'Financial' | 'Motivation';
+  author: string;
+  pagesCount: number;
+  readingTimeLabel: string;
+  priceUsd: number;
+  originalPriceUsd?: number;
+  description: string;
+  chapters: string[];
+  keyTakeaways: string[];
+  accentColor: string;
+  coverImageUrl: string;
+  localFileName?: string;
+  linkedDigitalProductId: string;
+  rating: number;
+  reviewsCount: number;
+  isFeatured: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface DigitalProduct {
   id: string;

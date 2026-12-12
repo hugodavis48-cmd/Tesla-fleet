@@ -154,10 +154,128 @@
   animation: certBadgeSpring 420ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
+/* =========================================================================
+   Ultra-Advanced Welcome Jackpot & Free Spins Popup Animations
+   (GPU-composited transform / opacity / background-position + reduced-motion)
+   ========================================================================= */
+@keyframes apexPopupSpringGentle {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(0, -4px, 0) scale(1.008); }
+}
+
+@keyframes apexPopupSpringMedium {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  25% { transform: translate3d(0, -8px, 0) scale(1.015); }
+  50% { transform: translate3d(0, 0, 0) scale(0.994); }
+  72% { transform: translate3d(0, -4px, 0) scale(1.007); }
+}
+
+@keyframes apexPopupSpringHigh {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  18% { transform: translate3d(0, -13px, 0) scale(1.028); }
+  36% { transform: translate3d(0, 1px, 0) scale(0.988); }
+  54% { transform: translate3d(0, -7px, 0) scale(1.014); }
+  74% { transform: translate3d(0, 0, 0) scale(0.997); }
+  88% { transform: translate3d(0, -2px, 0) scale(1.004); }
+}
+
+@keyframes apexPopupKineticFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  33% { transform: translate3d(0, -6px, 0) rotate(-0.4deg); }
+  66% { transform: translate3d(0, -3px, 0) rotate(0.4deg); }
+}
+
+@keyframes apexPopupHyperPop {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  15% { transform: translate3d(0, -10px, 0) scale(1.03); }
+  30% { transform: translate3d(0, 0, 0) scale(0.985); }
+  45% { transform: translate3d(0, -5px, 0) scale(1.015); }
+  60% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes apexTextGradientWave {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes apexTextNeonShimmer {
+  0%, 100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  45% { opacity: 0.92; transform: translate3d(0, -1px, 0) scale(1.025); }
+  70% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.01); }
+}
+
+@keyframes apexTextKineticBounce {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  20% { transform: translate3d(0, -3px, 0) scale(1.035); }
+  40% { transform: translate3d(0, 1px, 0) scale(0.99); }
+  60% { transform: translate3d(0, -1.5px, 0) scale(1.015); }
+}
+
+@keyframes apexCtaFlashSweep {
+  0% { transform: translate3d(-130%, 0, 0) skewX(-20deg); opacity: 0; }
+  20% { opacity: 0.45; }
+  50% { transform: translate3d(220%, 0, 0) skewX(-20deg); opacity: 0; }
+  100% { transform: translate3d(220%, 0, 0) skewX(-20deg); opacity: 0; }
+}
+
+@keyframes apexSparkleTwinkle {
+  0%, 100% { opacity: 0.25; transform: scale(0.75) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.22) rotate(18deg); }
+}
+
+@keyframes apexBorderBeamOrbit {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.apex-popup-spring-gentle { animation: apexPopupSpringGentle 3.4s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.apex-popup-spring-medium { animation: apexPopupSpringMedium 3s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.apex-popup-spring-high { animation: apexPopupSpringHigh 2.6s cubic-bezier(0.34, 1.56, 0.64, 1) infinite; }
+.apex-popup-kinetic-float { animation: apexPopupKineticFloat 3.6s ease-in-out infinite; }
+.apex-popup-hyper-pop { animation: apexPopupHyperPop 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+
+.apex-text-gradient-wave {
+  background-size: 220% 220%;
+  animation: apexTextGradientWave 2.8s ease infinite;
+}
+
+.apex-text-neon-shimmer {
+  animation: apexTextNeonShimmer 2s ease-in-out infinite;
+}
+
+.apex-text-kinetic-bounce {
+  display: inline-block;
+  animation: apexTextKineticBounce 2.1s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+
+.apex-cta-flash-sweep {
+  animation: apexCtaFlashSweep 3.2s ease-in-out infinite;
+}
+
+.apex-sparkle-twinkle {
+  animation: apexSparkleTwinkle 1.9s ease-in-out infinite;
+}
+
+.apex-border-beam-orbit {
+  animation: apexBorderBeamOrbit 6s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cert-bounce-next,
   .animate-cert-bounce-prev,
-  .animate-cert-badge-spring {
+  .animate-cert-badge-spring,
+  .apex-popup-spring-gentle,
+  .apex-popup-spring-medium,
+  .apex-popup-spring-high,
+  .apex-popup-kinetic-float,
+  .apex-popup-hyper-pop,
+  .apex-text-gradient-wave,
+  .apex-text-neon-shimmer,
+  .apex-text-kinetic-bounce,
+  .apex-cta-flash-sweep,
+  .apex-sparkle-twinkle,
+  .apex-border-beam-orbit {
     animation: none !important;
   }
 }

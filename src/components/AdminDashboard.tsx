@@ -138,6 +138,7 @@ import { AdminSocialAutoShareManager } from './AdminSocialAutoShareManager';
 import { AdminAppsManager } from './AdminAppsManager';
 import { AdminCloudflareManager } from './AdminCloudflareManager';
 import { AdminDigitalProductsManager } from './AdminDigitalProductsManager';
+import { AdminArtAndEbooksManager } from './AdminArtAndEbooksManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -273,6 +274,7 @@ type AdminTab =
   | 'fleet_ops'
   | 'apps_manager'
   | 'digital_products'
+  | 'art_ebooks_studio'
   | 'partners_cms'
   | 'cloudflare_connect'
   | 'readme_docs';
@@ -1479,6 +1481,15 @@ export const AdminDashboard: React.FC = () => {
       description: 'Create, edit, upload private pay-gated PDFs/tools, AI product & cover generator, and AI promo campaigns',
       icon: Download,
       badge: `${(digitalProducts || []).length} SKUs`,
+    },
+    {
+      id: 'art_ebooks_studio',
+      requiredPrivilege: 'manage_cars_store',
+      label: 'EV Art, 1/1 NFTs & eBooks Studio',
+      shortLabel: 'Art, NFTs & eBooks',
+      description: 'Create, edit, delete & save 6-plate EV art concepts, NFT editions & $12–$85 success/finance PDF eBooks',
+      icon: Sparkles,
+      badge: 'Art & eBooks',
     },
     {
       id: 'apps_manager',
@@ -7860,6 +7871,8 @@ export const AdminDashboard: React.FC = () => {
                   onClick={() =>
                     updateFeatureToggles({
                       enableBlogPage: true,
+                      enableEvArtPage: true,
+                      enableEbooksPage: true,
                       enableServicesPage: true,
                       enableWrapsPage: true,
                       enableRentalsPage: true,
@@ -7896,6 +7909,18 @@ export const AdminDashboard: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {[
+                {
+                  key: 'enableEvArtPage' as const,
+                  label: 'EV Innovation Art & NFTs (/ev-art)',
+                  desc: 'Show or hide the 6-plate EV art & 1/1 NFT gallery page across navigation and storefront.',
+                  featured: true,
+                },
+                {
+                  key: 'enableEbooksPage' as const,
+                  label: 'Success & Finance eBooks (/ebooks)',
+                  desc: 'Show or hide the $12–$85 executive eBooks library page across navigation and storefront.',
+                  featured: true,
+                },
                 {
                   key: 'enableBlogPage' as const,
                   label: 'Blog & News Editorial Hub (/blog)',
@@ -12061,6 +12086,11 @@ export const AdminDashboard: React.FC = () => {
       {/* TAB: DIGITAL DOWNLOADABLE PRODUCTS & AI STOREFRONT */}
       {activeAdminTab === 'digital_products' && hasAdminPrivilege('manage_cars_store') && (
         <AdminDigitalProductsManager onNavigateTab={(tab) => setActiveAdminTab(tab as AdminTab)} />
+      )}
+
+      {/* TAB: EV INNOVATION ART, 1/1 NFTS & EBOOKS STUDIO */}
+      {activeAdminTab === 'art_ebooks_studio' && hasAdminPrivilege('manage_cars_store') && (
+        <AdminArtAndEbooksManager onNavigateTab={(tab) => setActiveAdminTab(tab as AdminTab)} />
       )}
 
       {/* TAB: PARTNERS BRAND SLIDER & PORTFOLIO HUB CMS */}

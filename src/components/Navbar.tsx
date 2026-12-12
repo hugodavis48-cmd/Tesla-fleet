@@ -49,6 +49,8 @@ import {
   Phone,
   ListChecks,
   HelpCircle,
+  BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import { MARKETPLACE_CATEGORIES, type MarketplaceCategoryKey } from '../data/marketplaceCatalog';
 
@@ -138,6 +140,8 @@ export const Navbar: React.FC<NavbarProps> = ({
     Info,
     Phone,
     ShieldCheck,
+    BookOpen,
+    Sparkles,
   };
 
   // Canonical grouped route sets so zero tabs ever duplicate across header groups or flat links
@@ -145,7 +149,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const MARKETS_GROUP_TABS = new Set(['stocks', 'investment']);
   const REWARDS_GROUP_TABS = new Set(['quests', 'promotions', 'coupons', 'referrals', 'banners']);
   const CONTACT_GROUP_TABS = new Set(['contact', 'about', 'partners', 'certificates', 'social', 'warranty-policy']);
-  const STANDALONE_HEADER_TABS = new Set(['home', 'shop', 'marketplace', 'blog', 'faq', 'admin', 'dashboard', 'tracking', 'sitemap', 'rss']);
+  const STANDALONE_HEADER_TABS = new Set(['home', 'shop', 'marketplace', 'ev-art', 'ebooks', 'blog', 'faq', 'admin', 'dashboard', 'tracking', 'sitemap', 'rss']);
 
   // Index Admin-configured header/dropdown menus by targetTab so visibility & labels stay admin-controlled
   const headerNavMetaByTab = new Map<string, (typeof navigationMenus)[number]>();
@@ -348,6 +352,24 @@ export const Navbar: React.FC<NavbarProps> = ({
           },
         ]
       : []),
+    ...(isRouteVisible('ev-art')
+      ? [
+          {
+            id: 'ev-art',
+            label: headerNavMetaByTab.get('ev-art')?.label || 'EV Art & NFTs',
+            icon: Sparkles,
+          },
+        ]
+      : []),
+    ...(isRouteVisible('ebooks')
+      ? [
+          {
+            id: 'ebooks',
+            label: headerNavMetaByTab.get('ebooks')?.label || 'eBooks',
+            icon: BookOpen,
+          },
+        ]
+      : []),
     ...(fleetDropdownItems.length > 0
       ? [
           {
@@ -424,6 +446,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   const marketplaceCategoryIcons: Record<MarketplaceCategoryKey, React.ComponentType<{ className?: string }>> = {
     all: Store,
     digital: FileDown,
+    ev_art: Sparkles,
+    ebooks: BookOpen,
     hardware: ShoppingBag,
     vehicles: Car,
     services: Wrench,

@@ -23,11 +23,13 @@ export const TAB_TO_FEATURE_KEY: Record<string, keyof FeatureToggles> = {
   sitemap: 'enableSitemapRssPages',
   rss: 'enableSitemapRssPages',
   partners: 'enablePartnersPage',
+  'ev-art': 'enableEvArtPage',
+  ebooks: 'enableEbooksPage',
 };
 
 export const TAB_DISPLAY_LABELS: Record<string, string> = {
   blog: 'News & Blog Hub',
-  stocks: 'TSLA Stocks & Fast ROI',
+  stocks: 'APTF & TSLA Stocks & Fast ROI',
   vehicles: 'Buy Tesla Showroom',
   services: 'Service & Mobile Ranger Bays',
   wraps: 'Custom Wrap Studio',
@@ -48,6 +50,8 @@ export const TAB_DISPLAY_LABELS: Record<string, string> = {
   sitemap: 'Interactive Site Map',
   rss: 'RSS Feeds & XML',
   partners: 'Strategic Partners',
+  'ev-art': 'EV Art & NFT Gallery',
+  ebooks: 'Success & Finance eBooks',
 };
 
 export function isTabEnabled(tab: string, toggles?: Partial<FeatureToggles> | null): boolean {
@@ -140,6 +144,8 @@ export function normalizeFeatureToggles(
     enableSitemapRssPages: merged.enableSitemapRssPages !== false,
     enablePartnersPage: merged.enablePartnersPage !== false,
     enableAppsSection: merged.enableAppsSection !== false,
+    enableEvArtPage: merged.enableEvArtPage !== false,
+    enableEbooksPage: merged.enableEbooksPage !== false,
 
     enableLiveTickerBar: merged.enableLiveTickerBar !== false,
     enableShowcaseDeck: merged.enableShowcaseDeck !== false,

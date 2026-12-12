@@ -30,8 +30,11 @@ import {
   Lock,
   Unlock,
   Store,
+  BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import { ImageLightbox } from './ImageLightbox';
+import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 
 interface ProductShopProps {
   onOpenCart: () => void;
@@ -59,6 +62,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     featureToggles,
     digitalProducts,
     digitalPurchases,
+    evArtCatalog,
+    ebooksCatalog,
   } = useApp();
   const { isLight, isBlue } = useTheme();
 
@@ -70,6 +75,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       const p = new URLSearchParams(window.location.search);
       const cat = (p.get('cat') || p.get('view') || '').toLowerCase();
       if (cat === 'digital' || p.get('dp')) return 'digital';
+      if (cat === 'ev_art' || cat === 'ev-art') return 'ev_art';
+      if (cat === 'ebooks') return 'ebooks';
       if (cat === 'hardware') return 'hardware';
       if (cat === 'vehicles') return 'vehicles';
       if (cat === 'services') return 'services';
@@ -94,6 +101,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       const p = new URLSearchParams(window.location.search);
       const cat = (p.get('cat') || p.get('view') || '').toLowerCase();
       if (p.get('dp') || cat === 'digital') setActiveCategory('digital');
+      else if (cat === 'ev_art' || cat === 'ev-art') setActiveCategory('ev_art');
+      else if (cat === 'ebooks') setActiveCategory('ebooks');
       else if (cat === 'hardware') setActiveCategory('hardware');
       else if (cat === 'vehicles') setActiveCategory('vehicles');
       else if (cat === 'services') setActiveCategory('services');
@@ -220,6 +229,32 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     return { stocks, pools };
   }, [featuredStockPlans, qLower]);
 
+  const activeEvArt = useMemo(
+    () =>
+      (evArtCatalog || [])
+        .filter((a) => a && a.isActive !== false)
+        .filter((a) =>
+          !qLower
+            ? true
+            : `${a.title} ${a.subtitle} ${a.innovationTheme} ${a.description}`.toLowerCase().includes(qLower)
+        ),
+    [evArtCatalog, qLower]
+  );
+
+  const activeEbooks = useMemo(
+    () =>
+      (ebooksCatalog || [])
+        .filter((b) => b && b.isActive !== false)
+        .filter((b) =>
+          !qLower
+            ? true
+            : `${b.title} ${b.subtitle} ${b.topic} ${b.author} ${b.description}`
+                .toLowerCase()
+                .includes(qLower)
+        ),
+    [ebooksCatalog, qLower]
+  );
+
   const promptAuth = (action: string) => {
     showToast(`Please sign in or register to ${action}.`, 'error');
     if (onOpenAuth) {
@@ -260,6 +295,9 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     setLightboxIndex(0);
   };
 
+  const activeEvArtCount = (evArtCatalog || []).filter((a) => a && a.isActive !== false).length;
+  const activeEbooksCount = (ebooksCatalog || []).filter((b) => b && b.isActive !== false).length;
+
   const categoryCounts: Record<MarketplaceCategoryKey, number> = {
     all:
       activeDigitalList.length +
@@ -271,6 +309,8 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       featuredStockPlans.filter((s) => s.isActive !== false).length +
       INVESTMENT_POOLS.length,
     digital: activeDigitalList.length,
+    ev_art: activeEvArtCount,
+    ebooks: activeEbooksCount,
     hardware: hardwareCatalog.length,
     vehicles: teslaCarListings.length,
     services: PAID_SERVICE_ITEMS.length,
@@ -289,6 +329,10 @@ export const ProductShop: React.FC<ProductShopProps> = ({
         return Store;
       case 'digital':
         return FileDown;
+      case 'ev_art':
+        return Sparkles;
+      case 'ebooks':
+        return BookOpen;
       case 'hardware':
         return Cpu;
       case 'vehicles':
@@ -581,6 +625,217 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       {/* Category Views */}
       {activeCategory === 'digital' && (
         <DigitalProductsMarketplace onOpenAuth={onOpenAuth} onOpenDeposit={onOpenDeposit} />
+      )}
+
+      {(activeCategory === 'all' || activeCategory === 'ev_art') && activeEvArt.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                className={`font-heading font-black text-xl sm:text-2xl ${
+                  isLight || isBlue ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                EV Innovation Art &amp; 1/1 NFT Collector Editions (6 Plates Each · Paid PDFs)
+              </h2>
+              <p className="text-xs text-zinc-400">
+                10 signature EV hypercar architectural series &amp; 10 unique 1/1 NFTs compiled with all 6 gallery plates into downloadable Collector PDFs.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigateOrDispatch('ev-art')}
+              className="text-xs font-bold text-cyan-400 hover:text-cyan-300 flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <span>Open Full 6-Plate Lightbox Gallery ({activeEvArt.length})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {(activeCategory === 'all' ? activeEvArt.slice(0, 6) : activeEvArt).map((art) => {
+              const owned = Boolean(
+                art.linkedDigitalProductId && ownedDigitalIds.has(art.linkedDigitalProductId)
+              );
+              const plates = art.plates || [];
+              return (
+                <div
+                  key={art.id}
+                  className={`rounded-2xl border overflow-hidden flex flex-col justify-between ${
+                    isLight || isBlue ? 'bg-white border-slate-200' : 'bg-zinc-950 border-zinc-800'
+                  }`}
+                >
+                  <div>
+                    <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                      <img
+                        src={sanitizeDisplayUrl(art.coverImageUrl, `/ev-art/${art.id}-plate-1.svg`)}
+                        alt={art.title}
+                        referrerPolicy="no-referrer"
+                        onClick={() => {
+                          if (!productLightboxEnabled) return;
+                          setLightboxSlides(
+                            (plates.length > 0 ? plates : [{ title: art.title, cameraAngle: 'Hero Render', lightingNote: art.innovationTheme, imageUrl: art.coverImageUrl }]).map((pl, idx) => ({
+                              url: sanitizeDisplayUrl(pl.imageUrl, `/ev-art/${art.id}-plate-${idx + 1}.svg`),
+                              title: pl.title,
+                              subtitle: `${pl.cameraAngle} · ${pl.lightingNote}`,
+                              badge: `Plate ${idx + 1}/6`,
+                            }))
+                          );
+                          setLightboxIndex(0);
+                        }}
+                        className="w-full h-full object-cover cursor-zoom-in hover:scale-105 transition duration-500"
+                      />
+                    </div>
+                    <div className="p-5 space-y-2">
+                      <p className="text-[11px] font-mono text-cyan-400 font-bold">
+                        {art.kind === 'nft' ? `NFT 1/1 · ${art.rarity || 'Collector'}` : 'EV Innovation Art'} · {plates.length || 6} Plates PDF
+                      </p>
+                      <h3
+                        className={`font-heading font-bold text-base ${
+                          isLight || isBlue ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        {art.title}
+                      </h3>
+                      <p className="text-xs text-zinc-400 line-clamp-2">{art.subtitle}</p>
+                    </div>
+                  </div>
+                  <div className="px-5 py-4 border-t border-zinc-900 flex items-center justify-between gap-2">
+                    <span
+                      className={`font-heading font-black text-xl tabular-nums ${
+                        isLight || isBlue ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
+                      {formatCurrency(art.priceUsd)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (art.linkedDigitalProductId && typeof window !== 'undefined') {
+                          window.dispatchEvent(
+                            new CustomEvent('apex:shop-category', {
+                              detail: { category: 'digital', dp: art.linkedDigitalProductId },
+                            })
+                          );
+                        }
+                        selectCategory('digital');
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                        owned ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-red-600 hover:bg-red-500'
+                      }`}
+                    >
+                      {owned ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      <span>{owned ? 'Download 6-Plate PDF' : 'Unlock PDF Pack'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {(activeCategory === 'all' || activeCategory === 'ebooks') && activeEbooks.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2
+                className={`font-heading font-black text-xl sm:text-2xl ${
+                  isLight || isBlue ? 'text-slate-900' : 'text-white'
+                }`}
+              >
+                Success, Financial &amp; Motivation PDF eBooks ($12 – $85)
+              </h2>
+              <p className="text-xs text-zinc-400">
+                Actionable wealth architecture, compounding psychology &amp; peak discipline handbooks available as instant PDF downloads.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigateOrDispatch('ebooks')}
+              className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 shrink-0 cursor-pointer"
+            >
+              <span>Open Full eBooks Library ({activeEbooks.length})</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {(activeCategory === 'all' ? activeEbooks.slice(0, 6) : activeEbooks).map((book) => {
+              const owned = Boolean(
+                book.linkedDigitalProductId && ownedDigitalIds.has(book.linkedDigitalProductId)
+              );
+              return (
+                <div
+                  key={book.id}
+                  className={`rounded-2xl border overflow-hidden flex flex-col justify-between ${
+                    isLight || isBlue ? 'bg-white border-slate-200' : 'bg-zinc-950 border-zinc-800'
+                  }`}
+                >
+                  <div>
+                    <div className="relative aspect-[4/3] bg-black overflow-hidden">
+                      <img
+                        src={sanitizeDisplayUrl(book.coverImageUrl, `/ebooks/${book.id}.svg`)}
+                        alt={book.title}
+                        referrerPolicy="no-referrer"
+                        onClick={() =>
+                          openSingleLightbox(
+                            sanitizeDisplayUrl(book.coverImageUrl, `/ebooks/${book.id}.svg`),
+                            book.title,
+                            `${book.topic} · By ${book.author} · ${book.pagesCount}p · ${formatCurrency(book.priceUsd)}`,
+                            `${book.topic} eBook`
+                          )
+                        }
+                        className="w-full h-full object-cover cursor-zoom-in hover:scale-105 transition duration-500"
+                      />
+                    </div>
+                    <div className="p-5 space-y-2">
+                      <p className="text-[11px] font-mono text-amber-400 font-bold">
+                        {book.topic} eBook · {book.pagesCount}p · By {book.author}
+                      </p>
+                      <h3
+                        className={`font-heading font-bold text-base ${
+                          isLight || isBlue ? 'text-slate-900' : 'text-white'
+                        }`}
+                      >
+                        {book.title}
+                      </h3>
+                      <p className="text-xs text-zinc-400 line-clamp-2">{book.subtitle}</p>
+                    </div>
+                  </div>
+                  <div className="px-5 py-4 border-t border-zinc-900 flex items-center justify-between gap-2">
+                    <span
+                      className={`font-heading font-black text-xl tabular-nums ${
+                        isLight || isBlue ? 'text-slate-900' : 'text-white'
+                      }`}
+                    >
+                      {formatCurrency(book.priceUsd)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (book.linkedDigitalProductId && typeof window !== 'undefined') {
+                          window.dispatchEvent(
+                            new CustomEvent('apex:shop-category', {
+                              detail: { category: 'digital', dp: book.linkedDigitalProductId },
+                            })
+                          );
+                        }
+                        selectCategory('digital');
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                        owned ? 'bg-emerald-600 hover:bg-emerald-500' : 'bg-red-600 hover:bg-red-500'
+                      }`}
+                    >
+                      {owned ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
+                      <span>{owned ? 'Download PDF' : 'Buy PDF'}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {activeCategory === 'hardware' && (

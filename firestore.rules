@@ -232,7 +232,9 @@ service cloud.firestore {
         'app_releases',
         'app_popup_config',
         'partners_catalog',
-        'digital_products'
+        'digital_products',
+        'ev_art_catalog',
+        'ebooks_catalog'
       ];
     }
 

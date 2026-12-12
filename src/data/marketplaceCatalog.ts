@@ -1,6 +1,8 @@
 export type MarketplaceCategoryKey =
   | 'all'
   | 'digital'
+  | 'ev_art'
+  | 'ebooks'
   | 'hardware'
   | 'vehicles'
   | 'services'
@@ -36,7 +38,19 @@ export const MARKETPLACE_CATEGORIES: Array<{
     key: 'digital',
     label: 'Digital Downloads',
     shortLabel: 'Digital',
-    description: '30 pay-gated EV engineering manuals, CAN telemetry tools, PPF cutline CAD packs & financial models.',
+    description: 'Pay-gated EV engineering manuals, CAN telemetry tools, PPF cutline CAD packs & financial models.',
+  },
+  {
+    key: 'ev_art',
+    label: 'EV Art & NFT Editions',
+    shortLabel: 'EV Art & NFTs',
+    description: '10 ultra-HD EV concepts & 10 unique 1/1 NFT artworks (6 gallery plates each) compiled as paid PDFs.',
+  },
+  {
+    key: 'ebooks',
+    label: 'Success & Finance eBooks',
+    shortLabel: 'eBooks ($12-$85)',
+    description: 'Success, wealth architecture & peak motivation PDF eBooks ready for instant download ($12-$85).',
   },
   {
     key: 'hardware',

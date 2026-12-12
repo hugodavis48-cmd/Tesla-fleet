@@ -137,12 +137,18 @@ import {
   DigitalProduct,
   DigitalProductCategory,
   DigitalPurchaseRecord,
+  EvArtConceptItem,
+  EbookItem,
 } from '../types';
 import {
   INITIAL_DIGITAL_PRODUCTS,
   INITIAL_DIGITAL_REVIEWS,
   stripPrivateDigitalFields,
 } from '../data/digitalProducts';
+import {
+  INITIAL_EV_ART_CONCEPTS,
+  INITIAL_EBOOKS_CATALOG,
+} from '../data/evArtAndEbooks';
 import { INITIAL_INVESTMENT_ACTIVITIES } from '../components/InvestmentActivityTable';
 import {
   CRYPTO_NETWORKS,
@@ -162,6 +168,7 @@ import {
   INITIAL_COUPONS,
   INITIAL_VEHICLE_ORDERS,
   INITIAL_TSLA_QUOTE,
+  INITIAL_APTF_QUOTE,
   INITIAL_FEATURED_STOCK_PLANS,
   INITIAL_WHEEL_REWARDS,
   DEFAULT_WITHDRAWAL_SETTINGS,
@@ -737,16 +744,19 @@ interface AppContextType {
   updateCoupon: (id: string, updates: Partial<Coupon>) => void;
   deleteCoupon: (id: string) => void;
   toggleCouponActive: (id: string) => void;
-  // Tesla Stocks & Spot Trading
+  // Tesla & Official App Stock ($APTF & $TSLA) Live Quotes, Spot Trading & Fast-ROI Plans
   tslaQuote: TeslaStockQuote;
+  aptfQuote: TeslaStockQuote;
   updateStockQuote: (quote: Partial<TeslaStockQuote>) => void;
+  updateAptfQuote: (quote: Partial<TeslaStockQuote>) => void;
   featuredStockPlans: FeaturedStockPlan[];
   createFeaturedStockPlan: (plan: Omit<FeaturedStockPlan, 'id' | 'totalSubscribedUsd'>) => void;
   updateFeaturedStockPlan: (id: string, updates: Partial<FeaturedStockPlan>) => void;
   deleteFeaturedStockPlan: (id: string) => void;
   userSpotHolding: SpotHolding;
-  buySpotStock: (usdAmount: number) => boolean;
-  sellSpotStock: (sharesToSell: number) => boolean;
+  userAptfSpotHolding: SpotHolding;
+  buySpotStock: (usdAmount: number, symbol?: 'TSLA' | 'APTF') => boolean;
+  sellSpotStock: (sharesToSell: number, symbol?: 'TSLA' | 'APTF') => boolean;
   investInFeaturedStock: (planId: string, amountUsd: number) => boolean;
   // Withdrawals & Eligibility Rules
   withdrawalSettings: WithdrawalSettings;
@@ -788,9 +798,9 @@ interface AppContextType {
   }) => boolean;
   markReviewHelpful: (reviewId: string) => void;
   deleteReview: (reviewId: string) => void;
-  // TSLA Stock Price Alerts (with Toast Notification Triggers)
+  // Stock Price Alerts (TSLA & APTF with Toast Notification Triggers)
   stockPriceAlerts: StockPriceAlert[];
-  addStockPriceAlert: (condition: 'above' | 'below', targetPriceUsd: number, note?: string) => void;
+  addStockPriceAlert: (condition: 'above' | 'below', targetPriceUsd: number, note?: string, symbol?: 'TSLA' | 'APTF') => void;
   removeStockPriceAlert: (id: string) => void;
   toggleStockPriceAlert: (id: string) => void;
   resetStockPriceAlert: (id: string) => void;
@@ -1165,6 +1175,26 @@ interface AppContextType {
     warning?: string;
     error?: string;
   }>;
+  // EV Innovation Art (6-Plate Galleries), NFT Editions & Success/Finance eBooks
+  evArtCatalog: EvArtConceptItem[];
+  ebooksCatalog: EbookItem[];
+  refreshEvArtAndEbooks: () => Promise<void>;
+  adminCreateEvArtItem: (
+    payload: Partial<EvArtConceptItem>
+  ) => Promise<{ success: boolean; item?: EvArtConceptItem; error?: string }>;
+  adminUpdateEvArtItem: (
+    id: string,
+    updates: Partial<EvArtConceptItem>
+  ) => Promise<{ success: boolean; item?: EvArtConceptItem; error?: string }>;
+  adminDeleteEvArtItem: (id: string) => Promise<{ success: boolean; error?: string }>;
+  adminCreateEbookItem: (
+    payload: Partial<EbookItem>
+  ) => Promise<{ success: boolean; item?: EbookItem; error?: string }>;
+  adminUpdateEbookItem: (
+    id: string,
+    updates: Partial<EbookItem>
+  ) => Promise<{ success: boolean; item?: EbookItem; error?: string }>;
+  adminDeleteEbookItem: (id: string) => Promise<{ success: boolean; error?: string }>;
 }
 
 
@@ -2241,11 +2271,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return INITIAL_WHEEL_REWARDS;
   });
 
-  const [tslaQuote, setTslaQuote] = useState<TeslaStockQuote>(INITIAL_TSLA_QUOTE);
+  const [tslaQuote, setTslaQuote] = useState<TeslaStockQuote>(() => {
+    const saved = localStorage.getItem('apex_tsla_quote');
+    const parsed = safeJsonParse<Partial<TeslaStockQuote> | null>(saved, null);
+    return parsed && Number(parsed.price) > 0 ? { ...INITIAL_TSLA_QUOTE, ...parsed } : INITIAL_TSLA_QUOTE;
+  });
+
+  const [aptfQuote, setAptfQuote] = useState<TeslaStockQuote>(() => {
+    const saved = localStorage.getItem('apex_aptf_quote');
+    const parsed = safeJsonParse<Partial<TeslaStockQuote> | null>(saved, null);
+    return parsed && Number(parsed.price) > 0 ? { ...INITIAL_APTF_QUOTE, ...parsed } : INITIAL_APTF_QUOTE;
+  });
 
   const [featuredStockPlans, setFeaturedStockPlans] = useState<FeaturedStockPlan[]>(() => {
     const saved = localStorage.getItem('apex_featured_stock_plans');
-    return safeJsonParse<FeaturedStockPlan[]>(saved, INITIAL_FEATURED_STOCK_PLANS);
+    const parsed = safeJsonParse<FeaturedStockPlan[] | null>(saved, null);
+    if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_FEATURED_STOCK_PLANS;
+    const deletedIds = new Set<string>(
+      safeJsonParse<string[]>(localStorage.getItem('apex_deleted_stock_plan_ids'), [])
+    );
+    const existingIds = new Set(parsed.map((p) => p.id));
+    const missingAptf = INITIAL_FEATURED_STOCK_PLANS.filter(
+      (p) => (p.isOfficialAppStock || p.symbolGroup === 'APTF') && !existingIds.has(p.id) && !deletedIds.has(p.id)
+    );
+    return [...missingAptf, ...parsed];
   });
 
   const [userSpotHolding, setUserSpotHolding] = useState<SpotHolding>(() => {
@@ -2253,12 +2302,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return safeJsonParse<SpotHolding>(saved, {
       id: 'spot-alex-01',
       userId: 'usr-apex-001',
+      symbol: 'TSLA',
       shares: 5.25,
       avgBuyPrice: 312.40,
       totalInvestedUsd: 1640.10,
       currentEquityUsd: Number((5.25 * INITIAL_TSLA_QUOTE.price).toFixed(2)),
       pnlUsd: Number(((5.25 * INITIAL_TSLA_QUOTE.price) - 1640.10).toFixed(2)),
       pnlPercent: Number(((((5.25 * INITIAL_TSLA_QUOTE.price) - 1640.10) / 1640.10) * 100).toFixed(2)),
+      lastUpdated: new Date().toISOString(),
+    });
+  });
+
+  const [userAptfSpotHolding, setUserAptfSpotHolding] = useState<SpotHolding>(() => {
+    const saved = localStorage.getItem('apex_aptf_spot_holding');
+    return safeJsonParse<SpotHolding>(saved, {
+      id: 'spot-aptf-01',
+      userId: 'usr-apex-001',
+      symbol: 'APTF',
+      shares: 0,
+      avgBuyPrice: INITIAL_APTF_QUOTE.price,
+      totalInvestedUsd: 0,
+      currentEquityUsd: 0,
+      pnlUsd: 0,
+      pnlPercent: 0,
       lastUpdated: new Date().toISOString(),
     });
   });
@@ -2307,6 +2373,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [stockPriceAlerts, setStockPriceAlerts] = useState<StockPriceAlert[]>(() => {
     const saved = localStorage.getItem('apex_tsla_price_alerts');
     return safeJsonParse<StockPriceAlert[]>(saved, [
+      {
+        id: 'aptf-alert-high-01',
+        symbol: 'APTF',
+        condition: 'above',
+        targetPriceUsd: Number((INITIAL_APTF_QUOTE.price + 5.4).toFixed(2)),
+        note: 'Official APTF App Stock breakout target',
+        isActive: true,
+        createdAt: new Date().toISOString(),
+      },
       {
         id: 'tsla-alert-high-01',
         symbol: 'TSLA',
@@ -2518,6 +2593,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     )
   );
   const [digitalPurchases, setDigitalPurchases] = useState<DigitalPurchaseRecord[]>([]);
+  const [evArtCatalog, setEvArtCatalog] = useState<EvArtConceptItem[]>(() => {
+    const saved = localStorage.getItem('apex_ev_art_catalog_v1');
+    const parsed = safeJsonParse<EvArtConceptItem[] | null>(saved, null);
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    return INITIAL_EV_ART_CONCEPTS;
+  });
+  const [ebooksCatalog, setEbooksCatalog] = useState<EbookItem[]>(() => {
+    const saved = localStorage.getItem('apex_ebooks_catalog_v1');
+    const parsed = safeJsonParse<EbookItem[] | null>(saved, null);
+    if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    return INITIAL_EBOOKS_CATALOG;
+  });
 
   const welcomeFreeSpinsCount = Math.max(
     0,
@@ -3363,6 +3450,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [userSpotHolding]);
 
   useEffect(() => {
+    localStorage.setItem('apex_aptf_spot_holding', JSON.stringify(userAptfSpotHolding));
+  }, [userAptfSpotHolding]);
+
+  useEffect(() => {
     localStorage.setItem('apex_withdrawal_settings', JSON.stringify(withdrawalSettings));
   }, [withdrawalSettings]);
 
@@ -4070,8 +4161,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ch.postMessage({ scopes, ts: Date.now() });
         ch.close();
       }
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(
+          'apex_live_sync_ping',
+          JSON.stringify({ scopes, ts: Date.now(), nonce: Math.random().toString(36).slice(2) })
+        );
+      }
     } catch {
-      // ignore unsupported BroadcastChannel
+      // ignore unsupported BroadcastChannel/localStorage
     }
   }, []);
 
@@ -4090,11 +4187,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSiteSettings((prev) => {
           const next = { ...DEFAULT_SITE_SETTINGS, ...prev, ...stripUndefined(sections.site_settings) };
           siteSettingsRef.current = next;
+          try {
+            lastSyncedSectionJsonRef.current.site_settings = JSON.stringify(next);
+          } catch {
+            // ignore
+          }
           return next;
         });
       }
       if (Array.isArray(sections.currencies) && sections.currencies.length > 0 && !isRecentlyMutatedLocally('currencies')) {
         setCurrencies(sections.currencies);
+        try {
+          lastSyncedSectionJsonRef.current.currencies = JSON.stringify(sections.currencies);
+        } catch {
+          // ignore
+        }
       }
       if (
         sections.feature_toggles &&
@@ -4104,6 +4211,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setFeatureToggles((prev) => {
           const next = normalizeFeatureToggles(prev, sections.feature_toggles);
           featureTogglesRef.current = next;
+          try {
+            lastSyncedSectionJsonRef.current.feature_toggles = JSON.stringify(next);
+          } catch {
+            // ignore
+          }
           return next;
         });
       }
@@ -4203,7 +4315,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         );
       }
       if (Array.isArray(sections.stock_plans) && sections.stock_plans.length > 0 && !isRecentlyMutatedLocally('stock_plans')) {
-        setFeaturedStockPlans(sections.stock_plans);
+        const remotePlans = sections.stock_plans as FeaturedStockPlan[];
+        const deletedIds = new Set<string>([
+          ...safeJsonParse<string[]>(localStorage.getItem('apex_deleted_stock_plan_ids'), []),
+          ...(Array.isArray(sections.deleted_stock_plan_ids) ? (sections.deleted_stock_plan_ids as string[]) : []),
+        ]);
+        const existingIds = new Set(remotePlans.map((p) => p.id));
+        const missingAptf = INITIAL_FEATURED_STOCK_PLANS.filter(
+          (p) => (p.isOfficialAppStock || p.symbolGroup === 'APTF') && !existingIds.has(p.id) && !deletedIds.has(p.id)
+        );
+        const mergedPlans = [...missingAptf, ...remotePlans];
+        try {
+          lastSyncedSectionJsonRef.current.stock_plans = JSON.stringify(mergedPlans);
+        } catch {
+          // ignore
+        }
+        setFeaturedStockPlans(mergedPlans);
       }
       if (Array.isArray(sections.coupons) && sections.coupons.length > 0 && !isRecentlyMutatedLocally('coupons')) {
         setCoupons(sections.coupons);
@@ -4444,8 +4571,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(sections.reviews) && sections.reviews.length > 0) {
         setReviews(sections.reviews as ReviewItem[]);
       }
-      if (sections.tsla_quote && typeof sections.tsla_quote === 'object' && Number(sections.tsla_quote.price) > 0) {
-        setTslaQuote((prev) => ({ ...prev, ...stripUndefined(sections.tsla_quote as Partial<TeslaStockQuote>) }));
+      if (
+        sections.tsla_quote &&
+        typeof sections.tsla_quote === 'object' &&
+        Number(sections.tsla_quote.price) > 0 &&
+        !isRecentlyMutatedLocally('tsla_quote')
+      ) {
+        setTslaQuote((prev) => {
+          const next = { ...prev, ...stripUndefined(sections.tsla_quote as Partial<TeslaStockQuote>) };
+          try {
+            lastSyncedSectionJsonRef.current.tsla_quote = JSON.stringify(next);
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+      if (
+        sections.aptf_quote &&
+        typeof sections.aptf_quote === 'object' &&
+        Number(sections.aptf_quote.price) > 0 &&
+        !isRecentlyMutatedLocally('aptf_quote')
+      ) {
+        setAptfQuote((prev) => {
+          const next = { ...prev, ...stripUndefined(sections.aptf_quote as Partial<TeslaStockQuote>) };
+          try {
+            lastSyncedSectionJsonRef.current.aptf_quote = JSON.stringify(next);
+          } catch {
+            // ignore
+          }
+          return next;
+        });
       }
       if (Array.isArray(sections.digital_products) && sections.digital_products.length > 0) {
         setDigitalProducts((prev) => {
@@ -4455,6 +4611,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             hasAccess: Boolean(dp.hasAccess) || Boolean(prevAccess.get(dp.id)),
           }));
         });
+      }
+      if (Array.isArray(sections.ev_art_catalog) && sections.ev_art_catalog.length > 0) {
+        setEvArtCatalog(sections.ev_art_catalog as EvArtConceptItem[]);
+      }
+      if (Array.isArray(sections.ebooks_catalog) && sections.ebooks_catalog.length > 0) {
+        setEbooksCatalog(sections.ebooks_catalog as EbookItem[]);
       }
     };
 
@@ -4715,11 +4877,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.setItem('apex_engagement_activities_v1', JSON.stringify(engagementActivities));
   }, [engagementActivities]);
 
-  // Monitor live TSLA quote against user-defined stock price alert thresholds
+  // Monitor live TSLA & APTF quotes against user-defined stock price alert thresholds
   useEffect(() => {
-    const currentPrice = tslaQuote.price;
     const hitAlerts = stockPriceAlerts.filter((a) => {
       if (!a.isActive || a.triggeredAt) return false;
+      const currentPrice = a.symbol === 'APTF' ? aptfQuote.price : tslaQuote.price;
       if (a.condition === 'above') return currentPrice >= a.targetPriceUsd;
       return currentPrice <= a.targetPriceUsd;
     });
@@ -4733,17 +4895,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
 
       const first = hitAlerts[0];
+      const sym = first.symbol || 'TSLA';
+      const currentPrice = sym === 'APTF' ? aptfQuote.price : tslaQuote.price;
       showToast(
-        `📈 TSLA Price Alert Hit! TSLA reached $${currentPrice.toFixed(2)} (Target: ${
+        `📈 ${sym} Price Alert Hit! ${sym} reached $${currentPrice.toFixed(2)} (Target: ${
           first.condition === 'above' ? '≥' : '≤'
         } $${first.targetPriceUsd.toFixed(2)}${first.note ? ` — ${first.note}` : ''})`,
         'success'
       );
     }
-  }, [tslaQuote.price, stockPriceAlerts]);
+  }, [tslaQuote.price, aptfQuote.price, stockPriceAlerts]);
 
 
-  // Live TSLA stock quote feed updates
+  // Live TSLA & Official APTF stock quote feed updates
   useEffect(() => {
     const stockInterval = setInterval(() => {
       setTslaQuote((prev) => {
@@ -4772,11 +4936,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           history: newHistory,
         };
       });
+
+      setAptfQuote((prev) => {
+        const delta = Number(((Math.random() - 0.43) * 0.28).toFixed(2));
+        const newPrice = Math.max(40, Number((prev.price + delta).toFixed(2)));
+        const baseOpen = 176.06;
+        const changeUsd = Number((newPrice - baseOpen).toFixed(2));
+        const changePercent = Number(((changeUsd / baseOpen) * 100).toFixed(2));
+        const high24h = Math.max(prev.high24h, newPrice);
+        const low24h = Math.min(prev.low24h, newPrice);
+        const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+        const newHistory = [...prev.history];
+        if (newHistory.length > 0) {
+          newHistory[newHistory.length - 1] = { time: nowStr, price: newPrice };
+        }
+
+        return {
+          ...prev,
+          price: newPrice,
+          changeUsd,
+          changePercent,
+          high24h,
+          low24h,
+          updatedAt: new Date().toISOString(),
+          history: newHistory,
+        };
+      });
     }, 6000);
     return () => clearInterval(stockInterval);
   }, []);
 
-  // Update spot holdings whenever TSLA price shifts
+  // Update TSLA spot holdings whenever TSLA price shifts
   useEffect(() => {
     setUserSpotHolding((prev) => {
       if (prev.shares <= 0) return prev;
@@ -4785,6 +4976,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const pnlPercent = prev.totalInvestedUsd > 0 ? Number(((pnlUsd / prev.totalInvestedUsd) * 100).toFixed(2)) : 0;
       return {
         ...prev,
+        symbol: 'TSLA',
         currentEquityUsd: currentEquity,
         pnlUsd,
         pnlPercent,
@@ -4792,6 +4984,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
     });
   }, [tslaQuote.price]);
+
+  // Update APTF spot holdings whenever APTF price shifts
+  useEffect(() => {
+    setUserAptfSpotHolding((prev) => {
+      if (prev.shares <= 0) return prev;
+      const currentEquity = Number((prev.shares * aptfQuote.price).toFixed(2));
+      const pnlUsd = Number((currentEquity - prev.totalInvestedUsd).toFixed(2));
+      const pnlPercent = prev.totalInvestedUsd > 0 ? Number(((pnlUsd / prev.totalInvestedUsd) * 100).toFixed(2)) : 0;
+      return {
+        ...prev,
+        symbol: 'APTF',
+        currentEquityUsd: currentEquity,
+        pnlUsd,
+        pnlPercent,
+        lastUpdated: new Date().toISOString(),
+      };
+    });
+  }, [aptfQuote.price]);
 
 
   // Hydrate with server data on mount
@@ -4934,6 +5144,63 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (typeof data?.activeOfferSpinsRemaining === 'number') {
           setAvailableSpins(Math.max(0, Number(data.activeOfferSpinsRemaining)));
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/stocks/overview', { headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.quotes?.TSLA && Number(data.quotes.TSLA.price) > 0 && !isRecentlyMutatedLocally('tsla_quote')) {
+          setTslaQuote((prev) => ({ ...prev, ...data.quotes.TSLA }));
+        }
+        if (data?.quotes?.APTF && Number(data.quotes.APTF.price) > 0 && !isRecentlyMutatedLocally('aptf_quote')) {
+          setAptfQuote((prev) => ({ ...prev, ...data.quotes.APTF }));
+        }
+        if (Array.isArray(data?.plans) && data.plans.length > 0 && !isRecentlyMutatedLocally('stock_plans')) {
+          setFeaturedStockPlans(data.plans);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/stocks/holding', { credentials: 'include', headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const tslaH = data?.holdings?.TSLA;
+        if (tslaH && typeof tslaH.shares === 'number' && tslaH.shares > 0) {
+          const equity = Number((tslaH.shares * tslaQuote.price).toFixed(2));
+          const pnl = Number((equity - (tslaH.totalInvestedUsd || 0)).toFixed(2));
+          const pnlPct = tslaH.totalInvestedUsd > 0 ? Number(((pnl / tslaH.totalInvestedUsd) * 100).toFixed(2)) : 0;
+          setUserSpotHolding({
+            id: `spot-tsla-${currentUser.id}`,
+            userId: currentUser.id,
+            symbol: 'TSLA',
+            shares: tslaH.shares,
+            avgBuyPrice: tslaH.avgBuyPrice || tslaQuote.price,
+            totalInvestedUsd: tslaH.totalInvestedUsd || 0,
+            currentEquityUsd: equity,
+            pnlUsd: pnl,
+            pnlPercent: pnlPct,
+            lastUpdated: tslaH.lastUpdated || new Date().toISOString(),
+          });
+        }
+        const aptfH = data?.holdings?.APTF;
+        if (aptfH && typeof aptfH.shares === 'number') {
+          const equity = Number((aptfH.shares * aptfQuote.price).toFixed(2));
+          const pnl = Number((equity - (aptfH.totalInvestedUsd || 0)).toFixed(2));
+          const pnlPct = aptfH.totalInvestedUsd > 0 ? Number(((pnl / aptfH.totalInvestedUsd) * 100).toFixed(2)) : 0;
+          setUserAptfSpotHolding({
+            id: `spot-aptf-${currentUser.id}`,
+            userId: currentUser.id,
+            symbol: 'APTF',
+            shares: aptfH.shares,
+            avgBuyPrice: aptfH.avgBuyPrice || aptfQuote.price,
+            totalInvestedUsd: aptfH.totalInvestedUsd || 0,
+            currentEquityUsd: equity,
+            pnlUsd: pnl,
+            pnlPercent: pnlPct,
+            lastUpdated: aptfH.lastUpdated || new Date().toISOString(),
+          });
         }
       })
       .catch(() => {});
@@ -5644,7 +5911,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    // Same-browser instant cross-tab channel
+    // Same-browser instant cross-tab channel + localStorage fallback ping
     let bc: BroadcastChannel | null = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       try {
@@ -5658,7 +5925,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    // Lightweight version-check fallback poll (12s) in case proxies buffer SSE
+    const onStorageSync = (e: StorageEvent) => {
+      if (e.key === 'apex_live_sync_ping' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          const scopes = Array.isArray(parsed?.scopes) ? parsed.scopes : ['all'];
+          scheduleScopes(scopes);
+        } catch {
+          scheduleScopes(['all']);
+        }
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+
+    // Lightweight version-check fallback poll (3.5s) in case proxies buffer SSE
     const checkVersionFallback = () => {
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
       fetch('/api/live-sync/version')
@@ -5682,7 +5962,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       checkVersionFallback();
     };
 
-    const intervalId = window.setInterval(checkVersionFallback, 12000);
+    const intervalId = window.setInterval(checkVersionFallback, 3500);
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
 
@@ -5713,6 +5993,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       isDisposed = true;
       if (debounceTimer !== null) window.clearTimeout(debounceTimer);
       window.clearInterval(intervalId);
+      window.removeEventListener('storage', onStorageSync);
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
       eventSource?.close();
@@ -7598,21 +7879,56 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const amount = inv.earnedDividendsUsd;
+    const tok = getMemorySessionToken() || sessionToken;
+
+    if (tok) {
+      fetch(`/api/investments/${encodeURIComponent(investmentId)}/claim`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d?.wallet) {
+            applyServerWallet(d.wallet, currentUser?.id);
+          }
+          if (d?.alreadyCreditedByCron) {
+            showToast(
+              `Your accrued ROI ($${amount.toFixed(2)}) was already auto-credited to your wallet by Cron!`,
+              'info'
+            );
+            return;
+          }
+          const claimed = typeof d?.claimedUsd === 'number' ? d.claimedUsd : amount;
+          if (claimed > 0) {
+            const txHash = `0x${Math.random().toString(16).substring(2, 10)}...div`;
+            setTransactions((prev) => [
+              {
+                id: `tx-${Date.now()}`,
+                type: 'dividend_claim',
+                currency: 'USD',
+                amount: claimed,
+                usdEquivalent: claimed,
+                timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+                status: 'completed',
+                txHash,
+                description: `Claimed $${claimed.toFixed(2)} dividends from ${inv.poolTitle}`,
+              },
+              ...prev,
+            ]);
+            showToast(`Claimed $${claimed.toFixed(2)} dividends into your vault!`, 'success');
+          }
+        })
+        .catch(() => {
+          showToast('Unable to verify dividend claim with server right now.', 'error');
+        });
+      return;
+    }
+
     creditFreeWinUsd(amount, currentUser?.id);
     setUserInvestments((prev) =>
       prev.map((i) => (i.id === investmentId ? { ...i, earnedDividendsUsd: 0 } : i))
     );
-
-    fetch(`/api/investments/${encodeURIComponent(investmentId)}/claim`, {
-      method: 'POST',
-      headers: getAuthHeaders(),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.wallet) applyServerWallet(d.wallet, currentUser?.id);
-      })
-      .catch(() => {});
-
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
       type: 'dividend_claim',
@@ -7625,42 +7941,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description: `Claimed $${amount.toFixed(2)} dividends from ${inv.poolTitle}`,
     };
     setTransactions((prev) => [newTx, ...prev]);
-
-    setRecentWinners((prev) => [
-      {
-        id: `win-roi-${Date.now()}`,
-        username: currentUser?.name || 'Apex_Staker',
-        prize: `${inv.poolTitle} Staking ROI Payout`,
-        type: 'Staking ROI',
-        category: 'staking',
-        poolOrTicker: inv.poolTitle,
-        roiPercent: inv.apy,
-        valueUsd: Number(amount.toFixed(2)),
-        timestamp: 'Just now',
-        verifiedHash: newTx.txHash || '0xroi...claim',
-        avatar: currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      },
-      ...prev.slice(0, 23),
-    ]);
-
-    const claimActivity: InvestmentActivityItem = {
-      id: `act-payout-${Date.now()}`,
-      type: 'payout',
-      assetId: inv.poolId,
-      assetTitle: inv.poolTitle,
-      category: 'Commercial Fleet',
-      amountUsd: amount,
-      cryptoFormatted: `+${amount.toFixed(2)} USD`,
-      apyRate: inv.apy,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      status: 'confirmed',
-      txHash: newTx.txHash || `0x${Math.random().toString(16).substring(2, 10)}...div`,
-      notes: `User-initiated dividend yield harvest credited directly to available balance.`,
-      userId: currentUser?.id || inv.userId || 'usr-apex-001',
-      investmentId: inv.id,
-    };
-    appendInvestmentActivity(claimActivity);
-
     showToast(`Claimed $${amount.toFixed(2)} dividends into your vault!`, 'success');
   };
 
@@ -7672,23 +7952,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Investment position updated successfully.', 'success');
   };
 
-  // Force Mature Investment & Auto-Credit Wallet Capital + ROI
+  // Force Mature Investment & Auto-Credit Wallet Capital + Uncredited ROI
   const forceMatureInvestment = (investmentId: string): boolean => {
     const inv = userInvestments.find((i) => i.id === investmentId);
-    if (!inv) return false;
+    if (!inv || inv.capitalReturned) return false;
 
-    const totalReturn = inv.amountInvestedUsd + (inv.earnedDividendsUsd || 0);
+    const finalRoi = Number(
+      Math.max(inv.earnedDividendsUsd || 0, inv.totalExpectedRoiUsd || 0).toFixed(2)
+    );
+    const alreadyCreditedRoi = Number(Math.max(0, (inv as any).roiCreditedToWalletUsd || 0).toFixed(2));
+    const uncreditedRoi = Number(Math.max(0, finalRoi - alreadyCreditedRoi).toFixed(2));
+    const totalReturn = Number((inv.amountInvestedUsd + finalRoi).toFixed(2));
+    const incrementNow = Number((inv.amountInvestedUsd + uncreditedRoi).toFixed(2));
 
-    // Credit user balances (principal to deposit, earned ROI to free win)
+    // Optimistic update while authoritative server settlement confirms
     const targetUserId = inv.userId;
     if (!targetUserId || targetUserId === currentUser?.id) {
-      setBalances((prev) => ({ ...prev, usd: Number((prev.usd + totalReturn).toFixed(2)) }));
+      setBalances((prev) => ({ ...prev, usd: Number((prev.usd + incrementNow).toFixed(2)) }));
     } else {
       setUserBalancesById((prev) => {
         const existing = prev[targetUserId] || { usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 };
         return {
           ...prev,
-          [targetUserId]: { ...existing, usd: Number((existing.usd + totalReturn).toFixed(2)) },
+          [targetUserId]: { ...existing, usd: Number((existing.usd + incrementNow).toFixed(2)) },
         };
       });
     }
@@ -7697,10 +7983,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...prev,
         [targetUserId]: Number(((prev[targetUserId] || 0) + inv.amountInvestedUsd).toFixed(2)),
       }));
-      if ((inv.earnedDividendsUsd || 0) > 0) {
+      if (uncreditedRoi > 0) {
         setFreeWinByUserId((prev) => ({
           ...prev,
-          [targetUserId]: Number(((prev[targetUserId] || 0) + (inv.earnedDividendsUsd || 0)).toFixed(2)),
+          [targetUserId]: Number(((prev[targetUserId] || 0) + uncreditedRoi).toFixed(2)),
         }));
       }
     }
@@ -7716,6 +8002,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               ...i,
               status: 'completed',
               daysElapsed: i.durationDays,
+              earnedDividendsUsd: finalRoi,
               completedAt: completionDate,
               capitalReturned: true,
               certificateId,
@@ -7724,7 +8011,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       )
     );
 
-    // Payout transaction
     const newTx: Transaction = {
       id: `tx-mature-${Date.now()}`,
       type: 'investment_deposit',
@@ -7734,14 +8020,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
       txHash: `0x${Math.random().toString(16).substring(2, 10)}...settle`,
-      description: `Maturity Settlement: ${inv.poolTitle} (Principal $${inv.amountInvestedUsd.toLocaleString()} + ROI $${inv.earnedDividendsUsd.toFixed(2)})`,
+      description: `Maturity Settlement: ${inv.poolTitle} (Principal $${inv.amountInvestedUsd.toLocaleString()} + ROI $${finalRoi.toFixed(2)})`,
     };
     setTransactions((prev) => [newTx, ...prev]);
 
-    // Send personalized notification
     sendNotification({
       title: `🎉 Investment Plan Matured: ${inv.poolTitle}`,
-      message: `Your staking plan has concluded. Principal ($${inv.amountInvestedUsd.toLocaleString()}) and earned dividends ($${inv.earnedDividendsUsd.toFixed(2)}) totaling $${totalReturn.toFixed(2)} USD have been credited to your wallet balance. Certificate #${certificateId} issued.`,
+      message: `Your investment plan has concluded. Principal ($${inv.amountInvestedUsd.toLocaleString()}) and earned ROI ($${finalRoi.toFixed(2)}) totaling $${totalReturn.toFixed(2)} USD have been returned to your wallet balance. Certificate #${certificateId} issued.`,
       type: 'payout',
       priority: 'urgent',
       targetType: 'individual',
@@ -7751,7 +8036,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       actionLabel: 'View Wallet Balance',
     });
 
-    showToast(`Settled $${totalReturn.toFixed(2)} (Capital + ROI) to wallet!`, 'success');
+    showToast(`Settled $${incrementNow.toFixed(2)} (Capital + Remaining ROI) to wallet!`, 'success');
     setRecentWinners((prev) => [
       {
         id: `win-mat-${Date.now()}`,
@@ -7768,9 +8053,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       ...prev.slice(0, 23),
     ]);
-    // Also dispatch maturity email & mark settled on server.ts
+    // Dispatch maturity email & mark settled authoritatively on server.ts
     fetch(`/api/investments/${encodeURIComponent(investmentId)}/force-mature`, {
       method: 'POST',
+      credentials: 'include',
       headers: getAuthHeaders(),
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -7909,8 +8195,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (sInv?.id) serverById.set(sInv.id, sInv);
       });
 
-      setUserInvestments((prev) =>
-        prev.map((localInv) => {
+      setUserInvestments((prev) => {
+        const seen = new Set<string>();
+        const merged = prev.map((localInv) => {
+          seen.add(localInv.id);
           const srv = serverById.get(localInv.id);
           if (!srv) return localInv;
           return {
@@ -7922,8 +8210,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             capitalReturned: typeof srv.capitalReturned === 'boolean' ? srv.capitalReturned : localInv.capitalReturned,
             certificateId: srv.certificateId || localInv.certificateId,
           };
-        })
-      );
+        });
+        snapshot.investments!.forEach((srv) => {
+          if (!srv?.id || seen.has(srv.id)) return;
+          if (!currentUser?.id || currentUser.role === 'admin' || srv.userId === currentUser.id) {
+            merged.push({
+              ...srv,
+              completedAt: srv.completedAt ? String(srv.completedAt).substring(0, 10) : undefined,
+            });
+          }
+        });
+        return merged;
+      });
     }
 
     const activeUid = currentUser?.id;
@@ -7937,7 +8235,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       snapshot.investmentActivities.forEach((act) => {
         if (
-          act.sourceCron === 'investment-roi-cron' &&
+          (act.sourceCron === 'investment-roi-cron' || act.sourceCron === 'roi_accrual') &&
           (!act.userId || act.userId === activeUid) &&
           !seenCronSet.has(act.id)
         ) {
@@ -8029,12 +8327,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(`Cron service ${next ? 'activated' : 'paused'}.`, 'info');
   };
 
-  // Automated ROI Cron Job Execution Engine (calls server.ts /api/cron/trigger)
+  // Automated ROI Cron Job Execution Engine (calls server.ts /api/cron/trigger — Admin only, zero fake client credits)
   const triggerManualCronCycle = async (): Promise<{ maturedCount: number; yieldDistributedUsd: number; logs: string[] }> => {
     try {
-      // Ensure server has latest client investments before executing cycle
       await fetch('/api/investments/sync', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
           investments: userInvestments.map((inv) => ({
@@ -8048,10 +8346,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const res = await fetch('/api/cron/trigger', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(false),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        const data = await res.json();
         applyServerCronSnapshot(data);
         showToast(
           data.message ||
@@ -8064,56 +8363,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           logs: Array.isArray(data.logs) ? data.logs : [],
         };
       }
+      await refreshCronStatus();
+      showToast(
+        data?.error || 'Automated ROI cycles run on the server cron schedule (admin authorization required for manual override).',
+        'info'
+      );
+      return { maturedCount: 0, yieldDistributedUsd: 0, logs: [] };
     } catch (err) {
-      console.warn('Server cron trigger fallback triggered:', err);
+      console.warn('Server cron trigger error:', err);
+      showToast('Unable to reach server cron engine right now.', 'error');
+      return { maturedCount: 0, yieldDistributedUsd: 0, logs: [] };
     }
-
-    // Safe local fallback if server unreachable
-    const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-    setLastCronRun(timeStr);
-    let maturedCount = 0;
-    let yieldDistributedUsd = 0;
-    const newLogs: string[] = [];
-
-    setUserInvestments((prev) =>
-      prev.map((inv) => {
-        if (inv.status !== 'running' || inv.capitalReturned) return inv;
-        const duration = Math.max(1, inv.durationDays || 30);
-        const dailyYield =
-          inv.dailyRoiRate && inv.dailyRoiRate > 0
-            ? inv.dailyRoiRate
-            : inv.totalExpectedRoiUsd > 0
-            ? Number((inv.totalExpectedRoiUsd / duration).toFixed(2))
-            : Number(((inv.amountInvestedUsd * (inv.apy / 100)) / 365).toFixed(2));
-        const newEarned = Number(((inv.earnedDividendsUsd || 0) + dailyYield).toFixed(2));
-        const newDaysElapsed = Math.min(duration, (inv.daysElapsed || 0) + 1);
-        yieldDistributedUsd += dailyYield;
-
-        if (newDaysElapsed >= duration) {
-          maturedCount++;
-          const finalRoi = inv.totalExpectedRoiUsd > newEarned ? inv.totalExpectedRoiUsd : newEarned;
-          const totalSettlement = Number((inv.amountInvestedUsd + finalRoi).toFixed(2));
-          setBalances((b) => ({ ...b, usd: Number((b.usd + totalSettlement).toFixed(2)) }));
-          const completionDate = new Date().toISOString().substring(0, 10);
-          const certificateId = `APEX-CERT-${completionDate.replace(/-/g, '')}-${inv.id.substring(4, 8).toUpperCase()}`;
-          newLogs.push(`[MATURED] Plan #${inv.id}: Paid $${totalSettlement.toFixed(2)}. Cert: ${certificateId}`);
-          return {
-            ...inv,
-            status: 'completed' as const,
-            daysElapsed: duration,
-            earnedDividendsUsd: finalRoi,
-            completedAt: completionDate,
-            capitalReturned: true,
-            certificateId,
-          };
-        }
-        newLogs.push(`[YIELD ACCRUED] Plan #${inv.id}: +$${dailyYield.toFixed(2)} (Day ${newDaysElapsed}/${duration})`);
-        return { ...inv, earnedDividendsUsd: newEarned, daysElapsed: newDaysElapsed, nextPayoutHours: 24 };
-      })
-    );
-    const summaryLog = `[CRON CYCLE at ${timeStr}] Accrued $${yieldDistributedUsd.toFixed(2)} USD. Matured: ${maturedCount}.`;
-    setCronLogs((prevLogs) => [summaryLog, ...newLogs, ...prevLogs.slice(0, 20)]);
-    return { maturedCount, yieldDistributedUsd, logs: [summaryLog, ...newLogs] };
   };
 
   // Poll authoritative server.ts Cron Engine every 20 seconds when active
@@ -10211,7 +10471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // ==========================================
-  // TESLA LIVE STOCKS & SPOT / FAST ROI METHODS
+  // TESLA & OFFICIAL APP STOCK ($APTF & $TSLA) LIVE QUOTES, SPOT & FAST ROI METHODS
   // ==========================================
 
   const updateStockQuote = (quoteUpdates: Partial<TeslaStockQuote>) => {
@@ -10221,6 +10481,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return next;
     });
     showToast('Tesla ($TSLA) stock quote updated!', 'success');
+  };
+
+  const updateAptfQuote = (quoteUpdates: Partial<TeslaStockQuote>) => {
+    setAptfQuote((prev) => {
+      const next = { ...prev, ...quoteUpdates, symbol: 'APTF', isOfficialAppStock: true, updatedAt: new Date().toISOString() };
+      persistAdminSectionImmediately('aptf_quote', next, 'apex_aptf_quote');
+      return next;
+    });
+    showToast('Official App Stock ($APTF) quote updated!', 'success');
   };
 
   const createFeaturedStockPlan = (plan: Omit<FeaturedStockPlan, 'id' | 'totalSubscribedUsd'>) => {
@@ -10253,6 +10522,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const deleteFeaturedStockPlan = (id: string) => {
+    try {
+      const existing = safeJsonParse<string[]>(localStorage.getItem('apex_deleted_stock_plan_ids'), []);
+      if (!existing.includes(id)) {
+        const nextDeleted = [...existing, id];
+        localStorage.setItem('apex_deleted_stock_plan_ids', JSON.stringify(nextDeleted));
+        persistAdminSectionImmediately('deleted_stock_plan_ids', nextDeleted);
+      }
+    } catch {
+      // ignore storage error
+    }
     setFeaturedStockPlans((prev) => {
       const next = prev.filter((p) => p.id !== id);
       persistAdminSectionImmediately('stock_plans', next, 'apex_featured_stock_plans');
@@ -10261,23 +10540,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Featured stock plan removed.', 'info');
   };
 
-  // Buy Direct Tesla Stock Shares (Spot Buy - strictly minimum $500)
-  const buySpotStock = (usdAmount: number): boolean => {
-    if (!requireSignedIn('purchase TSLA spot shares')) return false;
+  // Buy Direct Stock Shares (TSLA or Official App Stock APTF - minimum $500)
+  const buySpotStock = (usdAmount: number, symbol: 'TSLA' | 'APTF' = 'TSLA'): boolean => {
+    const sym: 'TSLA' | 'APTF' = symbol === 'APTF' ? 'APTF' : 'TSLA';
+    if (!requireSignedIn(`purchase ${sym} spot shares`)) return false;
     if (!featureToggles.enableStockTrading || !featureToggles.enableSpotBuy) {
-      showToast('Tesla stock spot buying is currently disabled by administrator.', 'error');
+      showToast('Stock spot buying is currently disabled by administrator.', 'error');
       return false;
     }
     if (usdAmount < 500) {
-      showToast('Minimum Tesla Stock spot investment is $500.00 USD and above.', 'error');
+      showToast(`Minimum ${sym} Stock spot investment is $500.00 USD and above.`, 'error');
       return false;
     }
     if (balances.usd < usdAmount) {
-      showToast(`Insufficient vault balance ($${balances.usd.toFixed(2)}). Please deposit funds to buy TSLA stock.`, 'error');
+      showToast(`Insufficient vault balance ($${balances.usd.toFixed(2)}). Please deposit funds to buy ${sym} stock.`, 'error');
       return false;
     }
 
-    const currentPrice = tslaQuote.price;
+    const activeQuote = sym === 'APTF' ? aptfQuote : tslaQuote;
+    const currentPrice = activeQuote.price;
     const sharesBought = Number((usdAmount / currentPrice).toFixed(4));
 
     // Deduct vault balance & sync server spot holding atomically
@@ -10288,6 +10569,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
+          symbol: sym,
           usdAmount,
           sharePriceUsd: currentPrice,
         }),
@@ -10299,8 +10581,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .catch(() => {});
     }
 
-    // Record spot holding
-    setUserSpotHolding((prev) => {
+    const updateHoldingState = (prev: SpotHolding): SpotHolding => {
       const newShares = Number((prev.shares + sharesBought).toFixed(4));
       const newInvested = Number((prev.totalInvestedUsd + usdAmount).toFixed(2));
       const newAvg = Number((newInvested / newShares).toFixed(2));
@@ -10308,8 +10589,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const pnl = Number((currentEquity - newInvested).toFixed(2));
       const pnlPct = Number(((pnl / newInvested) * 100).toFixed(2));
       return {
-        id: prev.id || `spot-${Date.now()}`,
+        id: prev.id || `spot-${sym.toLowerCase()}-${Date.now()}`,
         userId: currentUser?.id || 'usr-apex-001',
+        symbol: sym,
         shares: newShares,
         avgBuyPrice: newAvg,
         totalInvestedUsd: newInvested,
@@ -10318,10 +10600,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pnlPercent: pnlPct,
         lastUpdated: new Date().toISOString(),
       };
-    });
+    };
+
+    if (sym === 'APTF') {
+      setUserAptfSpotHolding(updateHoldingState);
+    } else {
+      setUserSpotHolding(updateHoldingState);
+    }
 
     const tx: Transaction = {
-      id: `tx-tsla-spot-${Date.now()}`,
+      id: `tx-${sym.toLowerCase()}-spot-${Date.now()}`,
       type: 'investment_deposit',
       currency: 'USD',
       amount: usdAmount,
@@ -10329,23 +10617,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
       txHash: `0x${Math.random().toString(16).substring(2, 12)}...spot`,
-      description: `Spot Purchased ${sharesBought.toFixed(3)} TSLA Shares @ $${currentPrice.toFixed(2)}/share`,
+      description: `Spot Purchased ${sharesBought.toFixed(3)} ${sym} Shares @ $${currentPrice.toFixed(2)}/share`,
     };
     setTransactions((prev) => [tx, ...prev]);
 
-    showToast(`Successfully purchased ${sharesBought.toFixed(3)} TSLA shares for $${usdAmount.toLocaleString()} USD!`, 'success');
+    showToast(`Successfully purchased ${sharesBought.toFixed(3)} ${sym} shares for $${usdAmount.toLocaleString()} USD!`, 'success');
     return true;
   };
 
-  // Sell / Liquidate Spot Stock back to USD Vault Balance
-  const sellSpotStock = (sharesToSell: number): boolean => {
-    if (!requireSignedIn('sell TSLA spot shares')) return false;
-    if (sharesToSell <= 0 || sharesToSell > userSpotHolding.shares) {
-      showToast(`Invalid shares amount. Available: ${userSpotHolding.shares.toFixed(4)} TSLA`, 'error');
+  // Sell / Liquidate Spot Stock (TSLA or APTF) back to USD Vault Balance
+  const sellSpotStock = (sharesToSell: number, symbol: 'TSLA' | 'APTF' = 'TSLA'): boolean => {
+    const sym: 'TSLA' | 'APTF' = symbol === 'APTF' ? 'APTF' : 'TSLA';
+    if (!requireSignedIn(`sell ${sym} spot shares`)) return false;
+    const activeHolding = sym === 'APTF' ? userAptfSpotHolding : userSpotHolding;
+    const activeQuote = sym === 'APTF' ? aptfQuote : tslaQuote;
+    if (sharesToSell <= 0 || sharesToSell > activeHolding.shares) {
+      showToast(`Invalid shares amount. Available: ${activeHolding.shares.toFixed(4)} ${sym}`, 'error');
       return false;
     }
 
-    const proceeds = Number((sharesToSell * tslaQuote.price).toFixed(2));
+    const proceeds = Number((sharesToSell * activeQuote.price).toFixed(2));
     creditFreeWinUsd(proceeds, currentUser?.id);
     if (currentUser?.id && proceeds > 0) {
       fetch('/api/stocks/sell', {
@@ -10353,8 +10644,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
+          symbol: sym,
           sharesToSell,
-          sharePriceUsd: tslaQuote.price,
+          sharePriceUsd: activeQuote.price,
         }),
       })
         .then((r) => (r.ok ? r.json() : null))
@@ -10364,14 +10656,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .catch(() => {});
     }
 
-    setUserSpotHolding((prev) => {
+    const applySellUpdate = (prev: SpotHolding): SpotHolding => {
       const remainingShares = Math.max(0, Number((prev.shares - sharesToSell).toFixed(4)));
       const remainingInvested = remainingShares > 0 ? Number((prev.avgBuyPrice * remainingShares).toFixed(2)) : 0;
-      const currentEquity = Number((remainingShares * tslaQuote.price).toFixed(2));
+      const currentEquity = Number((remainingShares * activeQuote.price).toFixed(2));
       const pnl = remainingInvested > 0 ? Number((currentEquity - remainingInvested).toFixed(2)) : 0;
       const pnlPct = remainingInvested > 0 ? Number(((pnl / remainingInvested) * 100).toFixed(2)) : 0;
       return {
         ...prev,
+        symbol: sym,
         shares: remainingShares,
         totalInvestedUsd: remainingInvested,
         currentEquityUsd: currentEquity,
@@ -10379,10 +10672,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         pnlPercent: pnlPct,
         lastUpdated: new Date().toISOString(),
       };
-    });
+    };
+
+    if (sym === 'APTF') {
+      setUserAptfSpotHolding(applySellUpdate);
+    } else {
+      setUserSpotHolding(applySellUpdate);
+    }
 
     const tx: Transaction = {
-      id: `tx-tsla-sell-${Date.now()}`,
+      id: `tx-${sym.toLowerCase()}-sell-${Date.now()}`,
       type: 'dividend_claim',
       currency: 'USD',
       amount: proceeds,
@@ -10390,19 +10689,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
       txHash: `0x${Math.random().toString(16).substring(2, 12)}...sell`,
-      description: `Liquidated ${sharesToSell.toFixed(3)} TSLA Spot Shares @ $${tslaQuote.price.toFixed(2)}`,
+      description: `Liquidated ${sharesToSell.toFixed(3)} ${sym} Spot Shares @ $${activeQuote.price.toFixed(2)}`,
     };
     setTransactions((prev) => [tx, ...prev]);
 
     setRecentWinners((prev) => [
       {
-        id: `win-tsla-${Date.now()}`,
-        username: currentUser?.name || 'TSLA_Trader',
-        prize: `TSLA Spot Sale (+$${proceeds.toLocaleString()})`,
-        type: 'TSLA Stock ROI',
+        id: `win-${sym.toLowerCase()}-${Date.now()}`,
+        username: currentUser?.name || `${sym}_Trader`,
+        prize: `${sym} Spot Sale (+$${proceeds.toLocaleString()})`,
+        type: sym === 'APTF' ? 'APTF Stock ROI' : 'TSLA Stock ROI',
         category: 'stock',
-        poolOrTicker: 'TSLA Spot',
-        roiPercent: Number((tslaQuote.changePercent || 4.2).toFixed(2)),
+        poolOrTicker: `${sym} Spot`,
+        roiPercent: Number((activeQuote.changePercent || 4.2).toFixed(2)),
         valueUsd: proceeds,
         timestamp: 'Just now',
         verifiedHash: tx.txHash,
@@ -10411,7 +10710,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ...prev.slice(0, 23),
     ]);
 
-    showToast(`Liquidated ${sharesToSell.toFixed(3)} TSLA shares. +$${proceeds.toLocaleString(undefined, { minimumFractionDigits: 2 })} credited to vault!`, 'success');
+    showToast(`Liquidated ${sharesToSell.toFixed(3)} ${sym} shares. +$${proceeds.toLocaleString(undefined, { minimumFractionDigits: 2 })} credited to vault!`, 'success');
     return true;
   };
 
@@ -10488,6 +10787,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Sync new Fast ROI plan stake to server.ts automated ROI cron store
     fetch('/api/investments/sync', {
       method: 'POST',
+      credentials: 'include',
       headers: getAuthHeaders(),
       body: JSON.stringify({
         investments: [
@@ -10517,6 +10817,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description: `Invested $${amountUsd.toLocaleString()} in ${plan.title} (${plan.apy}% APY, ${plan.durationDays}-Day Fast ROI)`,
     };
     setTransactions((prev) => [tx, ...prev]);
+
+    appendInvestmentActivity({
+      id: `act-stock-${Date.now()}`,
+      type: 'deposit',
+      assetId: plan.id,
+      assetTitle: `${plan.title} (${plan.ticker})`,
+      category: plan.isOfficialAppStock || plan.symbolGroup === 'APTF' ? 'APTF Official Stock' : 'TSLA Fast ROI',
+      amountUsd,
+      cryptoFormatted: `${plan.ticker} @ ${plan.apy}% APY`,
+      apyRate: plan.apy,
+      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      status: 'confirmed',
+      txHash: newInv.txHash || tx.txHash,
+      notes: `Subscribed $${amountUsd.toLocaleString()} to ${plan.title} (${plan.durationDays}d auto-cron ROI + 100% principal return).`,
+      userId: currentUser?.id || 'usr-apex-001',
+      investmentId: newInv.id,
+    });
 
     showToast(`Invested $${amountUsd.toLocaleString()} in ${plan.title}! Fast ROI: +$${totalExpectedRoiUsd.toFixed(2)} USD`, 'success');
     return true;
@@ -12398,17 +12715,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Review removed.', 'info');
   };
 
-  // TSLA Stock Price Alerts CRUD
-  const addStockPriceAlert = (condition: 'above' | 'below', targetPriceUsd: number, note?: string) => {
-    if (!requireSignedIn('create TSLA price alerts')) return;
+  // Stock Price Alerts CRUD (TSLA & APTF)
+  const addStockPriceAlert = (
+    condition: 'above' | 'below',
+    targetPriceUsd: number,
+    note?: string,
+    symbol: 'TSLA' | 'APTF' = 'TSLA'
+  ) => {
+    const sym: 'TSLA' | 'APTF' = symbol === 'APTF' ? 'APTF' : 'TSLA';
+    if (!requireSignedIn(`create ${sym} price alerts`)) return;
     const cleanPrice = Number(targetPriceUsd.toFixed(2));
     if (!cleanPrice || cleanPrice <= 0) {
-      showToast('Enter a valid TSLA target price in USD.', 'error');
+      showToast(`Enter a valid ${sym} target price in USD.`, 'error');
       return;
     }
     const newAlert: StockPriceAlert = {
-      id: `tsla-alert-${Date.now()}`,
-      symbol: 'TSLA',
+      id: `${sym.toLowerCase()}-alert-${Date.now()}`,
+      symbol: sym,
       condition,
       targetPriceUsd: cleanPrice,
       note: note?.trim() || undefined,
@@ -12417,14 +12740,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setStockPriceAlerts((prev) => [newAlert, ...prev]);
     showToast(
-      `🔔 TSLA alert armed: Notify when TSLA goes ${condition === 'above' ? 'above' : 'below'} $${cleanPrice.toFixed(2)}`,
+      `🔔 ${sym} alert armed: Notify when ${sym} goes ${condition === 'above' ? 'above' : 'below'} $${cleanPrice.toFixed(2)}`,
       'success'
     );
   };
 
   const removeStockPriceAlert = (id: string) => {
     setStockPriceAlerts((prev) => prev.filter((a) => a.id !== id));
-    showToast('TSLA price alert deleted.', 'info');
+    showToast('Stock price alert deleted.', 'info');
   };
 
   const toggleStockPriceAlert = (id: string) => {
@@ -12924,6 +13247,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     tesla_cars: teslaCarListings,
     investment_pools: investmentPools,
     stock_plans: featuredStockPlans,
+    tsla_quote: tslaQuote,
+    aptf_quote: aptfQuote,
     coupons,
     wheel_rewards: wheelRewards,
     scratch_tiers: scratchCardTiers,
@@ -12959,6 +13284,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     digital_products: digitalProducts.map((p) =>
       stripPrivateDigitalFields(p, { includePrivate: false, hasPurchased: false })
     ),
+    ev_art_catalog: evArtCatalog,
+    ebooks_catalog: ebooksCatalog,
   });
 
   // Business & Operating License Certificates CMS CRUD
@@ -13218,6 +13545,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     teslaCarListings,
     investmentPools,
     featuredStockPlans,
+    tslaQuote,
+    aptfQuote,
     coupons,
     wheelRewards,
     scratchCardTiers,
@@ -15855,14 +16184,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateCoupon,
         deleteCoupon,
         toggleCouponActive,
-        // Tesla Stocks & Spot Trading
+        // Tesla & Official App Stock ($APTF & $TSLA) Live Quotes, Spot & Fast-ROI Plans
         tslaQuote,
+        aptfQuote,
         updateStockQuote,
+        updateAptfQuote,
         featuredStockPlans,
         createFeaturedStockPlan,
         updateFeaturedStockPlan,
         deleteFeaturedStockPlan,
         userSpotHolding,
+        userAptfSpotHolding,
         buySpotStock,
         sellSpotStock,
         investInFeaturedStock,
@@ -16761,6 +17093,174 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             };
           } catch {
             return { success: false, error: 'Network error generating promotional campaign.' };
+          }
+        },
+        evArtCatalog,
+        ebooksCatalog,
+        refreshEvArtAndEbooks: async () => {
+          try {
+            const [artRes, booksRes] = await Promise.all([
+              fetch('/api/ev-art', { credentials: 'include', cache: 'no-store', headers: getAuthHeaders(false) }),
+              fetch('/api/ebooks', { credentials: 'include', cache: 'no-store', headers: getAuthHeaders(false) }),
+            ]);
+            if (artRes.ok) {
+              const d = await artRes.json();
+              if (Array.isArray(d?.items)) {
+                setEvArtCatalog(d.items);
+                localStorage.setItem('apex_ev_art_catalog_v1', JSON.stringify(d.items));
+              }
+            }
+            if (booksRes.ok) {
+              const d = await booksRes.json();
+              if (Array.isArray(d?.items)) {
+                setEbooksCatalog(d.items);
+                localStorage.setItem('apex_ebooks_catalog_v1', JSON.stringify(d.items));
+              }
+            }
+          } catch {
+            // fallback to hydrated cache
+          }
+        },
+        adminCreateEvArtItem: async (payload) => {
+          try {
+            const res = await fetch('/api/admin/ev-art', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to create art collection.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.items)) {
+              setEvArtCatalog(data.items);
+              localStorage.setItem('apex_ev_art_catalog_v1', JSON.stringify(data.items));
+            }
+            if (Array.isArray(data.digitalProducts)) setDigitalProducts(data.digitalProducts);
+            showToast(`Created "${data.item?.title || payload.title}" and synced PDF edition!`, 'success');
+            return { success: true, item: data.item };
+          } catch {
+            return { success: false, error: 'Network error creating art collection.' };
+          }
+        },
+        adminUpdateEvArtItem: async (id, updates) => {
+          try {
+            const res = await fetch(`/api/admin/ev-art/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(updates),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to save art updates.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.items)) {
+              setEvArtCatalog(data.items);
+              localStorage.setItem('apex_ev_art_catalog_v1', JSON.stringify(data.items));
+            }
+            if (Array.isArray(data.digitalProducts)) setDigitalProducts(data.digitalProducts);
+            showToast('Art & NFT gallery collection saved & synced!', 'success');
+            return { success: true, item: data.item };
+          } catch {
+            return { success: false, error: 'Network error updating art collection.' };
+          }
+        },
+        adminDeleteEvArtItem: async (id) => {
+          try {
+            const res = await fetch(`/api/admin/ev-art/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to delete art collection.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.items)) {
+              setEvArtCatalog(data.items);
+              localStorage.setItem('apex_ev_art_catalog_v1', JSON.stringify(data.items));
+            }
+            if (Array.isArray(data.digitalProducts)) setDigitalProducts(data.digitalProducts);
+            showToast('Art / NFT edition removed.', 'info');
+            return { success: true };
+          } catch {
+            return { success: false, error: 'Network error deleting art collection.' };
+          }
+        },
+        adminCreateEbookItem: async (payload) => {
+          try {
+            const res = await fetch('/api/admin/ebooks', {
+              method: 'POST',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to publish eBook.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.items)) {
+              setEbooksCatalog(data.items);
+              localStorage.setItem('apex_ebooks_catalog_v1', JSON.stringify(data.items));
+            }
+            if (Array.isArray(data.digitalProducts)) setDigitalProducts(data.digitalProducts);
+            showToast(`Published eBook "${data.item?.title || payload.title}" ($${data.item?.priceUsd})!`, 'success');
+            return { success: true, item: data.item };
+          } catch {
+            return { success: false, error: 'Network error publishing eBook.' };
+          }
+        },
+        adminUpdateEbookItem: async (id, updates) => {
+          try {
+            const res = await fetch(`/api/admin/ebooks/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              credentials: 'include',
+              headers: getAuthHeaders(),
+              body: JSON.stringify(updates),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to save eBook updates.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.items)) {
+              setEbooksCatalog(data.items);
+              localStorage.setItem('apex_ebooks_catalog_v1', JSON.stringify(data.items));
+            }
+            if (Array.isArray(data.digitalProducts)) setDigitalProducts(data.digitalProducts);
+            showToast('eBook updated & synced across store!', 'success');
+            return { success: true, item: data.item };
+          } catch {
+            return { success: false, error: 'Network error updating eBook.' };
+          }
+        },
+        adminDeleteEbookItem: async (id) => {
+          try {
+            const res = await fetch(`/api/admin/ebooks/${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: getAuthHeaders(false),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              showToast(data?.error || 'Failed to delete eBook.', 'error');
+              return { success: false, error: data?.error };
+            }
+            if (Array.isArray(data.items)) {
+              setEbooksCatalog(data.items);
+              localStorage.setItem('apex_ebooks_catalog_v1', JSON.stringify(data.items));
+            }
+            if (Array.isArray(data.digitalProducts)) setDigitalProducts(data.digitalProducts);
+            showToast('eBook removed from catalog.', 'info');
+            return { success: true };
+          } catch {
+            return { success: false, error: 'Network error deleting eBook.' };
           }
         },
       }}

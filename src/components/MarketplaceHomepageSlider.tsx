@@ -19,6 +19,8 @@ import {
   Palette,
   TrendingUp,
   FileDown,
+  BookOpen,
+  Sparkles,
 } from 'lucide-react';
 import { ImageLightbox, LightboxImageItem } from './ImageLightbox';
 import {
@@ -55,6 +57,8 @@ interface UnifiedSliderProduct {
 
 const SLIDER_TABS: Array<{ key: MarketplaceCategoryKey; label: string }> = [
   { key: 'all', label: 'All Featured (30)' },
+  { key: 'ev_art', label: 'EV Art & NFTs' },
+  { key: 'ebooks', label: 'eBooks ($12–$85)' },
   { key: 'digital', label: 'Digital Downloads' },
   { key: 'hardware', label: 'Hardware & Parts' },
   { key: 'vehicles', label: 'Tesla Vehicles' },
@@ -72,6 +76,8 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
   const {
     digitalProducts,
     digitalPurchases,
+    evArtCatalog,
+    ebooksCatalog,
     productsList,
     teslaCarListings,
     featuredStockPlans,
@@ -297,9 +303,57 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
       })),
     ];
 
+    const evArtItems: UnifiedSliderProduct[] = (evArtCatalog || [])
+      .filter((a) => a && a.isActive !== false)
+      .map((a) => {
+        const owned = Boolean(a.linkedDigitalProductId && ownedDigitalIds.has(a.linkedDigitalProductId));
+        return {
+          id: `slider-art-${a.id}`,
+          categoryKey: 'ev_art',
+          categoryLabel: a.kind === 'nft' ? '1/1 NFT Collector Art' : 'EV Innovation Art (6 Plates)',
+          formatOrMeta: `${a.plates?.length || 6} Plates · PDF`,
+          title: a.title,
+          subtitle: a.subtitle,
+          priceLabel: formatCurrency(a.priceUsd),
+          rawPriceUsd: a.priceUsd,
+          rating: 5.0,
+          metricRight: a.editionNumber || '8K Collector PDF',
+          image: a.coverImageUrl,
+          fallbackImage: `/ev-art/${a.id}-plate-1.svg`,
+          ctaLabel: owned ? 'Download 6-Plate PDF' : 'Inspect 6 Plates',
+          isOwned: owned,
+          onAction: () => onNavigate('ev-art'),
+        };
+      });
+
+    const ebookItems: UnifiedSliderProduct[] = (ebooksCatalog || [])
+      .filter((b) => b && b.isActive !== false)
+      .map((b) => {
+        const owned = Boolean(b.linkedDigitalProductId && ownedDigitalIds.has(b.linkedDigitalProductId));
+        return {
+          id: `slider-ebook-${b.id}`,
+          categoryKey: 'ebooks',
+          categoryLabel: `${b.topic} eBook PDF`,
+          formatOrMeta: `${b.pagesCount}p · ${b.readingTimeLabel}`,
+          title: b.title,
+          subtitle: b.subtitle,
+          priceLabel: formatCurrency(b.priceUsd),
+          rawPriceUsd: b.priceUsd,
+          rating: b.rating || 4.9,
+          metricRight: `By ${b.author}`,
+          image: b.coverImageUrl,
+          fallbackImage: `/ebooks/${b.id}.svg`,
+          ctaLabel: owned ? 'Download PDF' : 'Preview & Buy',
+          isOwned: owned,
+          onAction: () => onNavigate('ebooks'),
+        };
+      });
+
     if (selectedCat !== 'all') {
       const map: Record<Exclude<MarketplaceCategoryKey, 'all'>, UnifiedSliderProduct[]> = {
         digital: digitalItems,
+        ev_art: evArtItems,
+        ebooks: ebookItems,
         hardware: hardwareItems,
         vehicles: vehicleItems,
         services: serviceItems,
@@ -314,7 +368,9 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
     const seenImgs = new Set<string>();
     const interleaved: UnifiedSliderProduct[] = [];
     const pools = [
-      digitalItems.slice(0, 12),
+      evArtItems.slice(0, 8),
+      ebookItems.slice(0, 8),
+      digitalItems.slice(0, 8),
       vehicleItems,
       hardwareItems,
       serviceItems,
@@ -356,6 +412,8 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
   }, [
     digitalProducts,
     ownedDigitalIds,
+    evArtCatalog,
+    ebooksCatalog,
     productsList,
     teslaCarListings,
     featuredStockPlans,
@@ -405,6 +463,10 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
     switch (cat) {
       case 'digital':
         return FileDown;
+      case 'ev_art':
+        return Sparkles;
+      case 'ebooks':
+        return BookOpen;
       case 'hardware':
         return ShoppingBag;
       case 'vehicles':

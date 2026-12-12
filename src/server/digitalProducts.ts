@@ -144,6 +144,30 @@ function getCategoryPalette(category: string, id = ''): PaletteSpec {
         badge: v?.motifLabel || 'YIELD & FLEET MODEL',
         grid: '#064E3B',
       };
+    case 'EV Innovation Art (PDF)':
+      return {
+        accent: v?.accent || '#06B6D4',
+        accentSoft: '#22D3EE',
+        secondary: v?.secondary || '#A855F7',
+        badge: v?.motifLabel || '8K EV ART COMPENDIUM',
+        grid: '#164E63',
+      };
+    case 'EV NFT Art Editions':
+      return {
+        accent: v?.accent || '#EC4899',
+        accentSoft: '#F472B6',
+        secondary: v?.secondary || '#8B5CF6',
+        badge: v?.motifLabel || '1/1 NFT ARCHIVE',
+        grid: '#4C1D95',
+      };
+    case 'Success & Finance eBooks':
+      return {
+        accent: v?.accent || '#EAB308',
+        accentSoft: '#FDE047',
+        secondary: v?.secondary || '#10B981',
+        badge: v?.motifLabel || 'APEX PRESS EBOOK',
+        grid: '#713F12',
+      };
     case 'TSLA & Crypto Tax Kits':
     default:
       return {
@@ -668,16 +692,32 @@ export function seedOrHydrateDigitalProducts(existingProducts: unknown): Digital
     const upgraded = list.map((item) => {
       const seed = seedMap.get(item.id);
       if (!seed) return item;
+      const baseId = item.id.replace(/^dp-/, '');
+      const isLegacyDefaultCover =
+        item.previewImageUrl === '/img-ev-hardware.jpg' ||
+        item.previewImageUrl === `/digital-products/${item.id}.svg` ||
+        item.previewImageUrl === `/ev-art/${baseId}-plate-1.svg` ||
+        item.previewImageUrl === `/ebooks/${baseId}.svg`;
       const hasLegacySharedImg =
         item.previewImageUrl === '/img-ev-hardware.jpg' ||
         (Array.isArray(item.galleryImages) && item.galleryImages.includes('/img-ev-hardware.jpg'));
       const missingFlagshipRaster =
-        seed.previewImageUrl.endsWith('.jpg') && item.previewImageUrl !== seed.previewImageUrl;
+        isLegacyDefaultCover &&
+        seed.previewImageUrl.endsWith('.jpg') &&
+        item.previewImageUrl !== seed.previewImageUrl;
+      const dedupedSeedGallery = Array.from(new Set(seed.galleryImages || []));
+      const dedupedItemGallery = Array.from(new Set(item.galleryImages || []));
       if (hasLegacySharedImg || missingFlagshipRaster) {
         return {
           ...item,
           previewImageUrl: seed.previewImageUrl,
-          galleryImages: [...(seed.galleryImages || [])],
+          galleryImages: dedupedSeedGallery,
+        };
+      }
+      if (dedupedItemGallery.length !== (item.galleryImages || []).length) {
+        return {
+          ...item,
+          galleryImages: dedupedItemGallery,
         };
       }
       return item;
@@ -1049,6 +1089,23 @@ function buildDomainHandbookPdf(params: {
           'Key Return Ratios Computed: Cash-on-Cash %, IRR, DSCR, Payback Month & Break-Even',
           'Formula Compatibility: Unlocked Dynamic Formulas for Microsoft Excel & Google Sheets',
         ];
+      case 'EV Innovation Art (PDF)':
+      case 'EV NFT Art Editions':
+        return [
+          'Canvas Master Resolution: 7680 x 4320 px (8K UHD Color-Calibrated Print Standard)',
+          'Included Visual Sequence: All 6 Multi-Angle Concept Plates & Wireframe Studies',
+          'Color Grading & Material Pipeline: ACEScg 32-Bit EXR Raytraced Liquid-Metal & Glass',
+          'Archival Print & Display License: Commercial Studio, Gallery Display & Digital Vault Rights',
+          'Edition Verification: Bound to Unique Vault License Key & Cryptographic Release Hash',
+        ];
+      case 'Success & Finance eBooks':
+        return [
+          'Publication Imprint: Apex Press Executive Financial & Mindset Library (2026 Edition)',
+          'Reading Format: Calibrated Multi-Chapter PDF Workbook for Tablet, Desktop & Print',
+          'Core Methodology: First-Principles Capital Compounding, Execution Rituals & Risk Discipline',
+          'Action Tools Included: Daily Scorecards, Balance-Sheet Matrices & 90-Day Sprints',
+          'Usage Rights: Personal Lifetime Reference License Across All Buyer Devices',
+        ];
       default:
         return [
           'Equity & Options Cost Basis Methods: FIFO, LIFO, Specific Lot ID (IRS Form 8949)',
@@ -1059,6 +1116,186 @@ function buildDomainHandbookPdf(params: {
         ];
     }
   })();
+
+  if (
+    product.category === 'EV Innovation Art (PDF)' ||
+    product.category === 'EV NFT Art Editions'
+  ) {
+    const isNft = product.category === 'EV NFT Art Editions';
+    const plateNames = (product.whatsIncluded || []).filter((w) => !w.endsWith('.pdf'));
+    const artPages: PdfPageSpec[] = [
+      {
+        headerTitle: `APEX GALLERY VAULT // ${product.title}`,
+        subHeader: `${product.category}  |  ${product.version}  |  8K 6-Plate PDF Compendium`,
+        sections: [
+          {
+            heading: '1. COLLECTOR CERTIFICATE & EDITION PROVENANCE',
+            lines: [
+              `Licensed Collector: ${buyerName} <${buyerEmail}>`,
+              `Vault License Key: ${licenseKey}`,
+              `Edition Classification: ${isNft ? '1-of-1 NFT Archival Collector Compendium' : 'Ultra-HD EV Innovation Concept Series'}`,
+              `Issued UTC Timestamp: ${nowIso}`,
+              `Master Asset ID: ${product.id} (${product.slug})`,
+            ],
+          },
+          {
+            heading: '2. CONCEPT STATEMENT & INNOVATION ARCHITECTURE',
+            lines: [
+              product.description,
+              `Subtitle Brief: ${product.subtitle}`,
+              `Compatibility & Print Specification: ${product.compatibility}`,
+            ],
+          },
+          {
+            heading: '3. EDITION HIGHLIGHTS & ENGINEERING SPECS',
+            lines: (product.highlights || []).map((h, i) => `[${i + 1}] ${h}`),
+          },
+        ],
+        footerRight: `Apex Gallery Edition · License ${licenseKey}`,
+      },
+      {
+        headerTitle: 'CURATED 6-PLATE VISUAL INDEX & RENDER TELEMETRY (PLATES I - III)',
+        subHeader: `${product.title} · Optical Lighting & Camera Geometry Breakdown`,
+        sections: [
+          {
+            heading: 'PLATE 01 — PRIMARY HERO ARCHITECTURAL ELEVATION',
+            lines: [
+              `Plate Reference: ${plateNames[0] || `${product.title} — Plate I Hero Render`}`,
+              'Optical Calibration: 35mm Anamorphic Prime, F/2.0 Depth Compression, Volumetric Specular Rim.',
+              'Surface Material Shader: Liquid-Titanium Clearcoat with Cyan / Iridescent Micro-Flake Dispersion.',
+            ],
+          },
+          {
+            heading: 'PLATE 02 — WIND-TUNNEL AERO / HOLOGRAPHIC WIREFRAME STUDY',
+            lines: [
+              `Plate Reference: ${plateNames[1] || `${product.title} — Plate II Wireframe & Aero Study`}`,
+              'Engineering Focus: Boundary-layer laminar velocity vectors, active diffuser actuation & NURBS mesh.',
+              'Target Aerodynamic Coefficient: 0.14 - 0.17 Cd with Dynamic Active Downforce Balance.',
+            ],
+          },
+          {
+            heading: 'PLATE 03 — STRUCTURAL X-RAY / PRISMATIC SHADER PROOF',
+            lines: [
+              `Plate Reference: ${plateNames[2] || `${product.title} — Plate III Structural Cutaway`}`,
+              'Architecture Detail: 800V Silicon-Carbide Drive Units, Structural Cell Pack & Prismatic Light Pipes.',
+            ],
+          },
+        ],
+        footerRight: `Plates I-III · ${product.id.toUpperCase()}`,
+      },
+      {
+        headerTitle: 'CURATED 6-PLATE VISUAL INDEX & ARCHIVAL RIGHTS (PLATES IV - VI)',
+        subHeader: `${product.title} · Cockpit, Detail Macro & Provenance Dossier`,
+        sections: [
+          {
+            heading: 'PLATE 04 — BIOMETRIC HORIZON COCKPIT / GENERATIVE SIGNET',
+            lines: [
+              `Plate Reference: ${plateNames[3] || `${product.title} — Plate IV Cockpit / Signet`}`,
+              'Human-Machine Interface: Optical HUD Waveguide Windshield, Yoke Telemetry & Adaptive Ambient Halo.',
+            ],
+          },
+          {
+            heading: 'PLATE 05 — FORGED WHEEL CALIPER MACRO / TELEMETRY LAYER',
+            lines: [
+              `Plate Reference: ${plateNames[4] || `${product.title} — Plate V Detail Study`}`,
+              'Component Specification: Carbon-Ceramic Thermal Discs, Regenerative Hub Ring & Aero Cover Geometry.',
+            ],
+          },
+          {
+            heading: 'PLATE 06 — DEPARTURE SIGNATURE & COLLECTOR VAULT SEAL',
+            lines: [
+              `Plate Reference: ${plateNames[5] || `${product.title} — Plate VI Archival Plaque`}`,
+              ...engineeringSpecRows.map((row, idx) => `SPEC-0${idx + 1}: ${row}`),
+              product.licenseInstructions ||
+                'Licensed for personal display, studio presentation boards & archival framing.',
+            ],
+          },
+        ],
+        footerRight: `Plates IV-VI · ${licenseKey}`,
+      },
+    ];
+    return buildMultiPagePdfBuffer(artPages);
+  }
+
+  if (product.category === 'Success & Finance eBooks') {
+    const chapters = (product.whatsIncluded || []).filter((c) => !c.endsWith('.pdf'));
+    const takeaways = product.highlights || [];
+    const ebookPages: PdfPageSpec[] = [
+      {
+        headerTitle: `APEX PRESS EBOOK // ${product.title}`,
+        subHeader: `${product.subtitle}`,
+        sections: [
+          {
+            heading: 'EDITION LICENSE & READER AUTHENTICATION',
+            lines: [
+              `Registered Reader: ${buyerName} <${buyerEmail}>`,
+              `Edition License Key: ${licenseKey}`,
+              `Format & Length: ${product.version} (${product.fileSizeLabel})`,
+              `Issued Timestamp: ${nowIso}`,
+            ],
+          },
+          {
+            heading: 'EXECUTIVE SYNOPSIS & THESIS',
+            lines: [
+              product.description,
+              'Mission: Convert complex capital allocation, personal discipline, and high-leverage execution principles into concrete daily action.',
+            ],
+          },
+          {
+            heading: 'CORE TAKEAWAYS & ARCHITECTURAL PILLARS',
+            lines: takeaways.map((t, idx) => `PILLAR 0${idx + 1}: ${t}`),
+          },
+        ],
+        footerRight: `Apex Press · Licensed to ${buyerName}`,
+      },
+      {
+        headerTitle: 'PART I: FOUNDATIONS, MINDSET & ASYMMETRIC CLARITY',
+        subHeader: `${chapters[0] || 'Chapter 1: First-Principles Foundations'}`,
+        sections: [
+          {
+            heading: chapters[0] || 'CHAPTER 1: FIRST-PRINCIPLES EXECUTION ARCHITECTURE',
+            lines: [
+              'Every durable fortune and elite career begins by eliminating reactive noise. High performers build non-negotiable systems around their peak cognitive hours rather than relying on fleeting willpower.',
+              'Rule 1: Protect the first 90 minutes of each morning strictly for high-leverage asset creation, deep study, or capital review before opening notifications.',
+              'Rule 2: Audit weekly time allocation against compounding outcomes. Cut low-yield obligations aggressively so energy concentrates where asymmetric upside lives.',
+            ],
+          },
+          {
+            heading: chapters[1] || 'CHAPTER 2: CASHFLOW DISCIPLINE & MARGIN EXPANSION',
+            lines: [
+              'Revenue without retention creates fragility. Treat your household or business like an institutional treasury with explicit reserve buffers, zero toxic consumer debt, and automated reinvestment sweeps.',
+              'Action Step: Compute your true free cashflow ratio this week and route a fixed percentage into productive equities, yield-bearing reserves, or high-margin digital IP.',
+            ],
+          },
+        ],
+        footerRight: `Part I · ${product.slug.slice(0, 28)}`,
+      },
+      {
+        headerTitle: 'PART II: CAPITAL COMPOUNDING, LEVERAGE & EXECUTION SPRINT',
+        subHeader: `${chapters[2] || 'Chapter 3: Asymmetric Allocation'} · ${chapters[3] || 'Chapter 4: 90-Day Mastery'}`,
+        sections: [
+          {
+            heading: chapters[2] || 'CHAPTER 3: ASYMMETRIC SIZING & DRAWDOWN DEFENSE',
+            lines: [
+              'Compounding accelerates only when catastrophic losses are prevented. Position-sizing discipline ensures temporary market volatility becomes an accumulation opportunity rather than forced liquidation.',
+              'Keep liquid dry powder dedicated to dislocation windows and review thesis assumptions quarterly on pre-written criteria rather than emotional headlines.',
+            ],
+          },
+          {
+            heading: chapters[3] || 'CHAPTER 4: 90-DAY IMPLEMENTATION SCORECARD',
+            lines: [
+              '[DAY 01-30] Baseline Audit: Map net worth, eliminate friction drains & lock daily 90-minute maker block.',
+              '[DAY 31-60] Leverage Build: Ship primary revenue/investment milestone & automate weekly savings/reinvestment.',
+              '[DAY 61-90] Review & Scale: Double down on top 20% highest-ROI actions and formalize quarterly CFO checklist.',
+              ...engineeringSpecRows.map((r, i) => `BENCHMARK 0${i + 1}: ${r}`),
+            ],
+          },
+        ],
+        footerRight: `License ${licenseKey} · Apex Press Complete Edition`,
+      },
+    ];
+    return buildMultiPagePdfBuffer(ebookPages);
+  }
 
   const pages: PdfPageSpec[] = [
     {

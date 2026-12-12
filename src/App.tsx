@@ -48,6 +48,8 @@ import { AdSlotBanner } from './components/AdSlotBanner';
 import { WelcomeSpinPromoPopup } from './components/WelcomeSpinPromoPopup';
 import { PartnersShowcase } from './components/PartnersShowcase';
 import { PartnersPage } from './components/PartnersPage';
+import { EvArtGalleryPage } from './components/EvArtGalleryPage';
+import { EbooksPage } from './components/EbooksPage';
 import { AppDownloadPromoPopup } from './components/AppDownloadPromoPopup';
 import { EmailVerificationMiniPopup } from './components/EmailVerificationMiniPopup';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -71,6 +73,8 @@ const KNOWN_ROUTE_TABS = new Set([
   'banners',
   'shop',
   'marketplace',
+  'ev-art',
+  'ebooks',
   'dashboard',
   'admin',
   'social',
@@ -283,6 +287,8 @@ const MainAppContent: React.FC = () => {
     'banners',
     'shop',
     'marketplace',
+    'ev-art',
+    'ebooks',
     'dashboard',
     'admin',
     'social',
@@ -596,6 +602,28 @@ const MainAppContent: React.FC = () => {
             onOpenCart={() => setIsCartModalOpen(true)}
             onOpenDeposit={openDepositModalGated}
             onOpenAuth={() => setIsAuthModalOpen(true)}
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {activeTab === 'ev-art' && (
+          <EvArtGalleryPage
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenDeposit={openDepositModalGated}
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+
+        {activeTab === 'ebooks' && (
+          <EbooksPage
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            onOpenDeposit={openDepositModalGated}
             onNavigate={(tab) => {
               setActiveTab(tab);
               window.scrollTo({ top: 0, behavior: 'smooth' });

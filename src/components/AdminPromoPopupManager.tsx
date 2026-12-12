@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { PromoPopupConfig, PromoQuestItem, PromoTaskStepRule } from '../types';
+import { resolvePopupMotionClasses } from './WelcomeSpinPromoPopup';
 import {
   Sparkles,
   CheckCircle2,
@@ -13,6 +14,8 @@ import {
   Trash2,
   ListChecks,
   ShieldCheck,
+  Zap,
+  Wand2,
 } from 'lucide-react';
 
 const POPUP_PAGE_TARGETS = [
@@ -400,6 +403,142 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
             </div>
           </div>
 
+          {/* Bounce Animation, Kinetic Text & Glow Studio */}
+          <div className="p-4 rounded-2xl bg-zinc-900/60 border border-amber-500/30 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h4 className="font-heading font-bold text-sm text-amber-300 flex items-center gap-2">
+                <Wand2 className="w-4 h-4" />
+                <span>Bounce Animation, Flashy Text &amp; Glow Studio</span>
+              </h4>
+              <span className="text-[10px] font-mono text-zinc-400">60fps GPU-Composited</span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="text-zinc-300 font-semibold block mb-1">
+                  Jackpot Offer Banner Text
+                </label>
+                <input
+                  type="text"
+                  value={form.jackpotOfferLabel ?? 'Welcome Jackpot Offer'}
+                  onChange={(e) => setForm({ ...form, jackpotOfferLabel: e.target.value })}
+                  placeholder="Welcome Jackpot Offer"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-amber-300 font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-zinc-300 font-semibold block mb-1">
+                  Animated CTA Spin Text
+                </label>
+                <input
+                  type="text"
+                  value={form.claimSpinsLabel ?? 'Claim Free Spins'}
+                  onChange={(e) => setForm({ ...form, claimSpinsLabel: e.target.value })}
+                  placeholder="Claim Free Spins"
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-emerald-300 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="text-zinc-300 font-semibold block mb-1">Popup Bounce Preset</label>
+                <select
+                  value={form.animationPreset || 'spring_bounce'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      animationPreset: e.target.value as PromoPopupConfig['animationPreset'],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-semibold"
+                >
+                  <option value="spring_bounce">Spring Physics Bounce (Recommended)</option>
+                  <option value="hyper_pop">Hyper Pop Elastic Pulse</option>
+                  <option value="kinetic_float">Kinetic Orbit Float</option>
+                  <option value="subtle_fade">Minimal Static Reveal</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-zinc-300 font-semibold block mb-1">Bounce Intensity</label>
+                <select
+                  value={form.bounceIntensity || 'high'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      bounceIntensity: e.target.value as PromoPopupConfig['bounceIntensity'],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-semibold"
+                >
+                  <option value="gentle">Gentle Float</option>
+                  <option value="medium">Medium Spring</option>
+                  <option value="high">High Energy Jackpot Bounce</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-zinc-300 font-semibold block mb-1">
+                  Flashy Text Motion Style
+                </label>
+                <select
+                  value={form.textMotionStyle || 'gradient_wave'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      textMotionStyle: e.target.value as PromoPopupConfig['textMotionStyle'],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-semibold"
+                >
+                  <option value="gradient_wave">Gradient Neon Wave</option>
+                  <option value="neon_shimmer">Laser Neon Shimmer</option>
+                  <option value="kinetic_bounce">Kinetic Letter Bounce</option>
+                  <option value="none">Static Text</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-zinc-300 font-semibold block mb-1">Color Glow Theme</label>
+                <select
+                  value={form.glowTheme || 'crimson_gold'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      glowTheme: e.target.value as PromoPopupConfig['glowTheme'],
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-white font-semibold"
+                >
+                  <option value="crimson_gold">Crimson &amp; Gold Jackpot</option>
+                  <option value="cyan_emerald">Cyber Cyan &amp; Emerald</option>
+                  <option value="royal_violet">Royal Violet &amp; Magenta</option>
+                  <option value="solar_amber">Solar Amber Ignition</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 pt-1">
+              <label className="inline-flex items-center gap-2 text-zinc-200 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.enableBorderBeam !== false}
+                  onChange={(e) => setForm({ ...form, enableBorderBeam: e.target.checked })}
+                  className="accent-amber-500 w-4 h-4"
+                />
+                <span>Orbiting Glowing Border Beam</span>
+              </label>
+              <label className="inline-flex items-center gap-2 text-zinc-200 font-semibold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.enableSparkleBurst !== false}
+                  onChange={(e) => setForm({ ...form, enableSparkleBurst: e.target.checked })}
+                  className="accent-amber-500 w-4 h-4"
+                />
+                <span>Twinkling Sparkle Burst Accents</span>
+              </label>
+            </div>
+          </div>
+
           {/* Target Display Tabs */}
           <div className="pt-2 border-t border-zinc-900 space-y-2">
             <span className="text-[10px] font-mono uppercase text-zinc-400 block">
@@ -442,64 +581,100 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
             </span>
           </div>
 
-          <div className="w-full max-w-[332px] min-h-[324px] mx-auto rounded-2xl border border-red-500/45 bg-zinc-950 overflow-hidden shadow-2xl flex flex-col justify-between">
-            <div className="px-3.5 py-2.5 border-b border-zinc-800 bg-gradient-to-r from-red-950 via-zinc-900 to-zinc-950 flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-200 truncate">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                {form.badgeText || 'TASK-UNLOCKED JACKPOT'}
-              </span>
-              <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-black text-[11px] shrink-0">
-                {form.welcomeFreeSpinsCount ?? 10} SPINS
-              </span>
-            </div>
-
-            <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
-              <div className="space-y-1">
-                <p className="text-[10px] font-mono font-bold text-red-400 uppercase tracking-wider truncate">
-                  {form.jackpotHeadline}
-                </p>
-                <h4 className="font-heading font-black text-base text-white leading-snug line-clamp-2">
-                  {form.title || 'Complete Tasks to Unlock 10 Spins'}
-                </h4>
-                <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">{form.subtitle}</p>
-              </div>
-
-              {form.requireTaskCompletionForFreeSpins !== false && checklistLines.length > 0 && (
-                <div className="px-2.5 py-2 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-1 text-[11px] text-zinc-300">
-                  {checklistLines.slice(0, 3).map((line, i) => (
-                    <div key={i} className="flex items-center gap-1.5 truncate">
-                      <CheckCircle2 className="w-3 h-3 text-zinc-500 shrink-0" />
-                      <span className="truncate">{line}</span>
+          {(() => {
+            const previewMotion = resolvePopupMotionClasses(form);
+            return (
+              <div className={`w-full max-w-[346px] mx-auto ${previewMotion.containerClass}`}>
+                <div className="relative p-[2px] rounded-2xl overflow-hidden shadow-2xl">
+                  {form.enableBorderBeam !== false && (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -inset-[100%] apex-border-beam-orbit opacity-80"
+                      style={{ backgroundImage: previewMotion.theme.beamGradient }}
+                    />
+                  )}
+                  <div
+                    className={`relative rounded-[14px] border ${previewMotion.theme.borderClass} bg-zinc-950 overflow-hidden flex flex-col justify-between`}
+                  >
+                    <div
+                      className={`px-3.5 py-2.5 border-b border-zinc-800 bg-gradient-to-r ${previewMotion.theme.headerBg} flex items-center justify-between gap-2`}
+                    >
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-[10px] font-mono font-black uppercase tracking-wider truncate bg-gradient-to-r ${previewMotion.theme.jackpotTextGradient} bg-clip-text text-transparent ${previewMotion.textMotionClass}`}
+                      >
+                        <Zap className={`w-3.5 h-3.5 shrink-0 ${previewMotion.theme.accentBadgeClass}`} />
+                        {form.jackpotOfferLabel || 'Welcome Jackpot Offer'}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono font-black text-[11px] shrink-0 apex-text-kinetic-bounce">
+                        {form.welcomeFreeSpinsCount ?? 10} FREE SPINS
+                      </span>
                     </div>
-                  ))}
-                </div>
-              )}
 
-              <div className="px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-red-600/20 border border-red-500/35 flex items-center justify-center text-red-400 shrink-0">
-                    <Trophy className="w-4 h-4" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="text-[9px] font-mono text-zinc-400 uppercase block">Grand Jackpot</span>
-                    <span className="text-xs font-bold text-white truncate block">{form.highlightPrizeLabel}</span>
-                  </div>
-                </div>
-                <span className="font-heading font-black text-base text-emerald-400 shrink-0 tabular-nums">
-                  ${Number(form.highlightJackpotAmountUsd || 25000).toLocaleString()}
-                </span>
-              </div>
+                    <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
+                      <div className="space-y-1">
+                        <p className={`text-[10px] font-mono font-bold uppercase tracking-wider truncate ${previewMotion.theme.accentBadgeClass}`}>
+                          {form.badgeText || 'TASK-UNLOCKED JACKPOT'}
+                        </p>
+                        <h4 className="font-heading font-black text-base leading-snug line-clamp-2">
+                          <span
+                            className={`bg-gradient-to-r ${previewMotion.theme.jackpotTextGradient} bg-clip-text text-transparent ${previewMotion.textMotionClass}`}
+                          >
+                            {form.title || 'Complete Tasks to Unlock 10 Spins'}
+                          </span>
+                        </h4>
+                        <p className="text-xs text-zinc-300 leading-relaxed line-clamp-2">{form.subtitle}</p>
+                      </div>
 
-              <div className="space-y-1.5">
-                <div className="w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 text-white font-heading font-bold text-center text-xs shadow-lg">
-                  {form.ctaButtonText || `Complete Tasks & Unlock ${form.welcomeFreeSpinsCount} Spins`}
-                </div>
-                <div className="text-center text-[11px] text-zinc-400 font-medium">
-                  {form.secondaryButtonText || 'Dismiss'}
+                      {form.requireTaskCompletionForFreeSpins !== false && checklistLines.length > 0 && (
+                        <div className="px-2.5 py-2 rounded-xl bg-zinc-900/80 border border-zinc-800 space-y-1 text-[11px] text-zinc-300">
+                          {checklistLines.slice(0, 3).map((line, i) => (
+                            <div key={i} className="flex items-center gap-1.5 truncate">
+                              <CheckCircle2 className="w-3 h-3 text-zinc-500 shrink-0" />
+                              <span className="truncate">{line}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      <div className="px-3 py-2 rounded-xl bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-red-600/20 border border-red-500/35 flex items-center justify-center text-red-400 shrink-0">
+                            <Trophy className="w-4 h-4" />
+                          </div>
+                          <div className="min-w-0">
+                            <span className="text-[9px] font-mono text-zinc-400 uppercase block">
+                              {form.jackpotHeadline || 'Grand Jackpot'}
+                            </span>
+                            <span className="text-xs font-bold text-white truncate block">{form.highlightPrizeLabel}</span>
+                          </div>
+                        </div>
+                        <span className="font-heading font-black text-base text-emerald-400 shrink-0 tabular-nums apex-text-neon-shimmer">
+                          ${Number(form.highlightJackpotAmountUsd || 25000).toLocaleString()}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div
+                          className={`relative overflow-hidden w-full py-2.5 px-3.5 rounded-xl bg-gradient-to-r ${previewMotion.theme.ctaGradient} text-white font-heading font-black text-center text-xs shadow-lg`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/40 to-transparent apex-cta-flash-sweep"
+                          />
+                          <span className="relative z-10 apex-text-kinetic-bounce">
+                            {form.claimSpinsLabel || 'Claim Free Spins'} ({form.welcomeFreeSpinsCount ?? 10})
+                          </span>
+                        </div>
+                        <div className="text-center text-[11px] text-zinc-400 font-medium">
+                          {form.secondaryButtonText || 'Dismiss'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
+            );
+          })()}
 
           <div className="p-3.5 rounded-2xl bg-zinc-900/60 border border-zinc-800 text-[11px] text-zinc-400 flex items-center justify-between gap-2">
             <span>

@@ -79,6 +79,10 @@ import {
   DEFAULT_PARTNERS_CATALOG,
   DEFAULT_PROMO_POPUP_CONFIG,
   DEFAULT_PROMO_QUESTS,
+  INITIAL_TSLA_QUOTE,
+  INITIAL_APTF_QUOTE,
+  INITIAL_FEATURED_STOCK_PLANS,
+  DEFAULT_FEATURE_TOGGLES,
 } from './src/data/mockData.ts';
 import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
@@ -123,11 +127,23 @@ import type {
   PromoQuestUserProgress,
   PromoTaskStepRule,
   AppTaskProgressRecord,
+  EvArtConceptItem,
+  EvArtGalleryPlate,
+  EbookItem,
 } from './src/types/index.ts';
 import {
   DIGITAL_PRODUCT_CATEGORIES,
   stripPrivateDigitalFields,
 } from './src/data/digitalProducts.ts';
+import {
+  evArtConceptToDigitalProduct,
+  ebookToDigitalProduct,
+} from './src/data/evArtAndEbooks.ts';
+import {
+  ensureEvArtAndEbookSvgAssets,
+  seedOrHydrateEvArtCatalog,
+  seedOrHydrateEbooksCatalog,
+} from './src/server/evArtSvgGenerator.ts';
 import {
   aiGenerateDigitalProduct,
   aiPromoteDigitalProduct,
@@ -1158,6 +1174,8 @@ interface ServerInvestment {
   durationDays: number;
   daysElapsed: number;
   earnedDividendsUsd: number;
+  roiCreditedToWalletUsd?: number;
+  lastRoiAccrualAt?: string;
   totalExpectedRoiUsd: number;
   dailyRoiRate?: number;
   startDate: string;
@@ -1357,6 +1375,7 @@ const INITIAL_SERVER_INVESTMENT_ACTIVITIES: ServerInvestmentActivityItem[] = [
 
 function inferActivityCategory(poolTitle: string): string {
   const t = poolTitle.toLowerCase();
+  if (t.includes('aptf')) return 'Official APTF Stock Yield';
   if (t.includes('robotaxi') || t.includes('cybercab')) return 'Autonomous Robotaxi Fleet';
   if (t.includes('supercharger') || t.includes('mega-node')) return 'Supercharger Mega-Node';
   if (t.includes('plaid') || t.includes('rental')) return 'Plaid Track Rental Fleet';
@@ -2102,23 +2121,23 @@ const DEFAULT_SERVER_SPIN_SYSTEM_CONFIG = {
 const DEFAULT_SERVER_CRON_JOBS = [
   {
     id: 'investment-roi-cron',
-    name: 'Daily Investment ROI Wallet Payout & Activity Ledger (investment-roi-cron)',
-    description: 'Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.',
+    name: 'Daily Investment ROI Wallet Payout & Capital Return (investment-roi-cron)',
+    description: 'Triggers automatically to accrue ROI on active APTF, TSLA & Fleet Staking positions, credit ROI payouts to user wallets, return 100% principal at maturity, and append InvestmentActivityTable records.',
     enabled: true,
     intervalMinutes: 1440,
     lastRunAt: new Date().toISOString(),
     runsCount: 1,
-    lastSummary: 'Scheduled daily 24h ROI wallet payout & activity ledger persistence engine.',
+    lastSummary: 'Scheduled daily 24h ROI wallet payout, capital return & activity ledger engine.',
   },
   {
     id: 'roi_accrual',
-    name: 'Fleet Staking & TSLA Fast-ROI Accrual',
-    description: 'Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.',
+    name: 'APTF, TSLA & Fleet Automated ROI Sync & Settlement Guard',
+    description: 'Audits running APTF, TSLA Fast-ROI & Fleet Staking contracts on schedule and settles matured principal + any remaining ROI to user wallets without double-crediting.',
     enabled: true,
-    intervalMinutes: 1,
+    intervalMinutes: 60,
     lastRunAt: new Date().toISOString(),
     runsCount: 186,
-    lastSummary: 'Active 60s automated ROI accrual & maturity settlement engine.',
+    lastSummary: 'Active hourly automated ROI accrual & maturity capital-return guard.',
   },
   {
     id: 'daily_streak_audit',
@@ -2152,13 +2171,13 @@ const DEFAULT_SERVER_CRON_JOBS = [
   },
   {
     id: 'tsla_market_sync',
-    name: 'TSLA Market Telemetry & Price Alert Check',
-    description: 'Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.',
+    name: 'APTF & TSLA Market Telemetry & Price Alert Check',
+    description: 'Refreshes Official APTF & NASDAQ: TSLA quote baselines and triggers active user price alerts when thresholds cross.',
     enabled: true,
     intervalMinutes: 5,
     lastRunAt: new Date().toISOString(),
     runsCount: 118,
-    lastSummary: 'Synced live NASDAQ: TSLA telemetry feed.',
+    lastSummary: 'Synced live APTF Official & NASDAQ: TSLA telemetry feeds.',
   },
   {
     id: 'email_broadcast_cron',
@@ -2394,6 +2413,18 @@ const serverSpotHoldings: Map<
   string,
   {
     userId: string;
+    symbol?: 'TSLA' | 'APTF';
+    shares: number;
+    avgBuyPrice: number;
+    totalInvestedUsd: number;
+    lastUpdated: string;
+  }
+> = new Map();
+const serverAptfSpotHoldings: Map<
+  string,
+  {
+    userId: string;
+    symbol: 'APTF';
     shares: number;
     avgBuyPrice: number;
     totalInvestedUsd: number;
@@ -2719,8 +2750,25 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
         if (h && typeof h.shares === 'number' && h.shares > 0) {
           serverSpotHoldings.set(uid, {
             userId: uid,
+            symbol: 'TSLA',
             shares: Number(h.shares.toFixed(4)),
-            avgBuyPrice: Number((Number(h.avgBuyPrice) || 316.07).toFixed(2)),
+            avgBuyPrice: Number((Number(h.avgBuyPrice) || 328.45).toFixed(2)),
+            totalInvestedUsd: Number((Number(h.totalInvestedUsd) || 0).toFixed(2)),
+            lastUpdated: String(h.lastUpdated || new Date().toISOString()),
+          });
+        }
+      }
+    }
+    if (raw.aptfSpotHoldings && typeof raw.aptfSpotHoldings === 'object') {
+      serverAptfSpotHoldings.clear();
+      for (const [uid, holding] of Object.entries(raw.aptfSpotHoldings)) {
+        const h = holding as any;
+        if (h && typeof h.shares === 'number' && h.shares > 0) {
+          serverAptfSpotHoldings.set(uid, {
+            userId: uid,
+            symbol: 'APTF',
+            shares: Number(h.shares.toFixed(4)),
+            avgBuyPrice: Number((Number(h.avgBuyPrice) || 184.60).toFixed(2)),
             totalInvestedUsd: Number((Number(h.totalInvestedUsd) || 0).toFixed(2)),
             lastUpdated: String(h.lastUpdated || new Date().toISOString()),
           });
@@ -3163,6 +3211,10 @@ function buildFullServerSnapshot(): Record<string, any> {
   for (const [uid, h] of serverSpotHoldings.entries()) {
     spotHoldingsObj[uid] = h;
   }
+  const aptfSpotHoldingsObj: Record<string, any> = {};
+  for (const [uid, h] of serverAptfSpotHoldings.entries()) {
+    aptfSpotHoldingsObj[uid] = h;
+  }
   const engagementClaimsObj: Record<string, any> = {};
   for (const [uid, c] of serverEngagementClaims.entries()) {
     engagementClaimsObj[uid] = c;
@@ -3191,6 +3243,7 @@ function buildFullServerSnapshot(): Record<string, any> {
     transactionAudits: validatorExport.transactionAudits,
     serverWalletsFreeWin,
     spotHoldings: spotHoldingsObj,
+    aptfSpotHoldings: aptfSpotHoldingsObj,
     engagementClaims: engagementClaimsObj,
     app_task_progress: appTaskProgressObj,
     promo_task_progress: promoTaskProgressObj,
@@ -3279,74 +3332,206 @@ function runWonPrizeLogisticsJob(): { advancedCount: number; summary: string } {
   return { advancedCount, summary };
 }
 
-function runInvestmentRoiCronJob(): {
-  payoutCount: number;
-  maturedCount: number;
-  totalRoiCreditedUsd: number;
-  createdActivities: ServerInvestmentActivityItem[];
-  settledEvents: ServerSettlementEvent[];
-  walletsUpdated: Record<string, number>;
-  summary: string;
+function processInvestmentRoiStep(
+  inv: ServerInvestment,
+  opts: {
+    sourceCron: 'investment-roi-cron' | 'roi_accrual';
+    now: Date;
+    minAutoCooldownMs?: number;
+    seqIndex: number;
+  }
+): {
+  processed: boolean;
+  roiCreditedUsd: number;
+  matured: boolean;
+  activityRecord?: ServerInvestmentActivityItem;
+  settlementEvent?: ServerSettlementEvent;
+  walletBalanceUsd?: number;
+  logLines: string[];
 } {
-  const now = new Date();
-  const nowIso = now.toISOString();
+  const logLines: string[] = [];
+  if (!inv || inv.status !== 'running' || inv.capitalReturned) {
+    return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
+  }
+
+  const nowMs = opts.now.getTime();
+  const minCooldown = opts.minAutoCooldownMs || 0;
+  if (minCooldown > 0 && inv.lastRoiAccrualAt) {
+    const lastTs = new Date(inv.lastRoiAccrualAt).getTime();
+    if (!Number.isNaN(lastTs) && nowMs - lastTs < minCooldown) {
+      return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
+    }
+  }
+
+  const nowIso = opts.now.toISOString();
   const timestampFormatted = nowIso.replace('T', ' ').substring(0, 16);
-  let payoutCount = 0;
-  let maturedCount = 0;
-  let totalRoiCreditedUsd = 0;
-  const createdActivities: ServerInvestmentActivityItem[] = [];
-  const settledEvents: ServerSettlementEvent[] = [];
-  const walletsUpdated: Record<string, number> = {};
+  const timeStr = nowIso.replace('T', ' ').substring(0, 19);
+  const addedYield = computeDailyRoiUsd(inv);
+  if (addedYield <= 0) {
+    return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
+  }
 
-  for (const inv of serverInvestments.values()) {
-    if (inv.status !== 'running' || inv.capitalReturned) continue;
+  // Track ROI already credited to user wallet so repeated runs / maturities never double-credit
+  const prevCredited = typeof inv.roiCreditedToWalletUsd === 'number' ? inv.roiCreditedToWalletUsd : 0;
+  inv.dailyRoiRate = addedYield;
+  inv.earnedDividendsUsd = Number(((inv.earnedDividendsUsd || 0) + addedYield).toFixed(2));
+  inv.daysElapsed = Math.min(inv.durationDays, (inv.daysElapsed || 0) + 1);
+  inv.lastRoiAccrualAt = nowIso;
 
-    const addedYield = computeDailyRoiUsd(inv);
-    if (addedYield <= 0) continue;
+  let roiCreditedNow = 0;
+  let lastWalletBalanceUsd = getOrInitServerWallet(inv.userId).usd;
 
-    inv.dailyRoiRate = addedYield;
-    inv.earnedDividendsUsd = Number(((inv.earnedDividendsUsd || 0) + addedYield).toFixed(2));
-    inv.daysElapsed = Math.min(inv.durationDays, (inv.daysElapsed || 0) + 1);
-    totalRoiCreditedUsd = Number((totalRoiCreditedUsd + addedYield).toFixed(2));
+  if (inv.daysElapsed < inv.durationDays) {
+    // Daily automated ROI payout straight to wallet
+    const wDaily = creditVerifiedFreeWinBalance(inv.userId, addedYield, serverWallets);
+    lastWalletBalanceUsd = wDaily.usd;
+    roiCreditedNow = addedYield;
+    inv.roiCreditedToWalletUsd = Number((prevCredited + addedYield).toFixed(2));
+  }
 
-    // Credit daily ROI directly to the user wallet immediately
-    const creditedWallet = creditVerifiedFreeWinBalance(inv.userId, addedYield, serverWallets);
-    walletsUpdated[inv.userId] = creditedWallet.usd;
-    payoutCount++;
+  const txHash = `0x${crypto
+    .createHash('sha256')
+    .update(`${opts.sourceCron}:${inv.id}:${nowIso}:${opts.seqIndex}`)
+    .digest('hex')
+    .slice(0, 28)}`;
 
-    const txHash = `0x${crypto
-      .createHash('sha256')
-      .update(`investment-roi-cron:${inv.id}:${nowIso}:${payoutCount}`)
-      .digest('hex')
-      .slice(0, 28)}`;
+  const activityRecord: ServerInvestmentActivityItem = {
+    id: `act-cron-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+    type: 'payout',
+    assetId: inv.poolId,
+    assetTitle: inv.poolTitle,
+    category: inferActivityCategory(inv.poolTitle),
+    amountUsd: addedYield,
+    cryptoFormatted: `+${addedYield.toFixed(2)} USD`,
+    apyRate: inv.apy,
+    timestamp: timestampFormatted,
+    status: 'settled',
+    txHash,
+    notes: `${opts.sourceCron} daily ROI payout (Day ${inv.daysElapsed}/${inv.durationDays}) credited to wallet.`,
+    userId: inv.userId,
+    investmentId: inv.id,
+    sourceCron: opts.sourceCron,
+  };
 
-    const activityRecord: ServerInvestmentActivityItem = {
-      id: `act-cron-${inv.id}-${Date.now()}-${payoutCount}`,
-      type: 'payout',
+  serverInvestmentActivities.unshift(activityRecord);
+  if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
+
+  let matured = false;
+  let settlementEvent: ServerSettlementEvent | undefined;
+
+  if (inv.daysElapsed >= inv.durationDays) {
+    const targetTotalRoi =
+      inv.totalExpectedRoiUsd > 0
+        ? Number(Math.max(inv.earnedDividendsUsd, inv.totalExpectedRoiUsd).toFixed(2))
+        : Number(inv.earnedDividendsUsd.toFixed(2));
+    inv.earnedDividendsUsd = targetTotalRoi;
+
+    // Credit only any remaining uncredited ROI so wallet never gets double-credited
+    const uncreditedRoiUsd = Number(Math.max(0, targetTotalRoi - prevCredited).toFixed(2));
+    roiCreditedNow = uncreditedRoiUsd;
+    if (uncreditedRoiUsd > 0) {
+      const wRoiFinal = creditVerifiedFreeWinBalance(inv.userId, uncreditedRoiUsd, serverWallets);
+      lastWalletBalanceUsd = wRoiFinal.usd;
+    }
+    inv.roiCreditedToWalletUsd = targetTotalRoi;
+
+    matured = true;
+    inv.status = 'completed';
+    inv.completedAt = nowIso;
+    inv.capitalReturned = true;
+    inv.certificateId = `CERT-${Date.now().toString(36).toUpperCase()}-${inv.id.slice(-4).toUpperCase()}`;
+
+    // Return 100% of Principal Capital to User Wallet
+    const principalReturn = registerVerifiedDepositRecord({
+      userId: inv.userId,
+      currency: 'USD',
+      amount: inv.amountInvestedUsd,
+      usdEquivalent: inv.amountInvestedUsd,
+      txHash: inv.certificateId,
+      gatewayName: `${opts.sourceCron} Maturity Capital Return`,
+      source: 'investment_maturity',
+      walletsMap: serverWallets,
+    });
+    lastWalletBalanceUsd = principalReturn.wallet.usd;
+
+    const totalPayoutUsd = Number((inv.amountInvestedUsd + inv.earnedDividendsUsd).toFixed(2));
+    settlementEvent = {
+      id: `settle-${inv.id}-${Date.now()}`,
+      investmentId: inv.id,
+      userId: inv.userId,
+      userEmail: inv.userEmail,
+      userName: inv.userName,
+      poolTitle: inv.poolTitle,
+      principalUsd: inv.amountInvestedUsd,
+      roiUsd: inv.earnedDividendsUsd,
+      totalPayoutUsd,
+      certificateId: inv.certificateId,
+      settledAt: nowIso,
+      emailDispatched: true,
+    };
+    serverSettlementEvents.unshift(settlementEvent);
+    if (serverSettlementEvents.length > 50) serverSettlementEvents.length = 50;
+
+    // Log principal return activity
+    const returnActivity: ServerInvestmentActivityItem = {
+      id: `act-capret-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+      type: 'milestone',
       assetId: inv.poolId,
       assetTitle: inv.poolTitle,
       category: inferActivityCategory(inv.poolTitle),
-      amountUsd: addedYield,
-      cryptoFormatted: `+${addedYield.toFixed(2)} USD`,
+      amountUsd: inv.amountInvestedUsd,
+      cryptoFormatted: `+${inv.amountInvestedUsd.toFixed(2)} USD Capital`,
       apyRate: inv.apy,
       timestamp: timestampFormatted,
       status: 'settled',
-      txHash,
-      notes: `investment-roi-cron daily ROI payout (Day ${inv.daysElapsed}/${inv.durationDays}) credited to wallet ($${creditedWallet.usd.toFixed(2)} USD).`,
+      txHash: inv.certificateId,
+      milestoneTitle: '100% Principal Capital + Final ROI Returned to Wallet',
+      notes: `Matured contract returned $${inv.amountInvestedUsd.toFixed(2)} principal + $${uncreditedRoiUsd.toFixed(2)} final ROI (Total ROI: $${inv.earnedDividendsUsd.toFixed(2)}). Wallet: $${lastWalletBalanceUsd.toFixed(2)}.`,
       userId: inv.userId,
       investmentId: inv.id,
-      sourceCron: 'investment-roi-cron',
+      sourceCron: opts.sourceCron,
     };
-
-    serverInvestmentActivities.unshift(activityRecord);
+    serverInvestmentActivities.unshift(returnActivity);
     if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
-    createdActivities.push(activityRecord);
 
-    // Notify user dashboard inbox of the daily ROI wallet credit
     serverUserNotifications.unshift({
-      id: `notif-roi-cron-${inv.id}-${Date.now()}-${payoutCount}`,
+      id: `notif-mature-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+      title: `Matured & Capital Returned: +$${(inv.amountInvestedUsd + uncreditedRoiUsd).toFixed(2)} USD`,
+      message: `"${inv.poolTitle}" completed (${inv.durationDays}/${inv.durationDays} days). 100% principal ($${inv.amountInvestedUsd.toFixed(2)}) and final ROI returned to your wallet. Certificate #${inv.certificateId}.`,
+      type: 'payout',
+      priority: 'urgent',
+      targetType: 'individual',
+      targetUserId: inv.userId,
+      targetUserEmail: inv.userEmail,
+      createdAt: timestampFormatted,
+      readBy: [],
+      dismissedBy: [],
+      actionUrl: 'investments',
+      actionLabel: 'View Wallet & Certificate',
+    });
+    if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+    const logMsg = `[CRON MATURITY SETTLED] Position #${inv.id} (${inv.poolTitle}): $${inv.amountInvestedUsd.toFixed(2)} principal + $${inv.earnedDividendsUsd.toFixed(2)} ROI settled to wallet (${inv.userEmail}).`;
+    logLines.push(logMsg);
+    serverCronLogs.unshift(`[${timeStr}] ${logMsg}`);
+    if (serverCronLogs.length > 60) serverCronLogs.length = 60;
+
+    dispatchMaturityEmail({
+      toEmail: inv.userEmail,
+      userName: inv.userName,
+      poolTitle: inv.poolTitle,
+      principalUsd: inv.amountInvestedUsd,
+      roiUsd: inv.earnedDividendsUsd,
+      totalPayoutUsd,
+      newWalletBalanceUsd: lastWalletBalanceUsd,
+      investmentId: inv.id,
+      certificateId: inv.certificateId,
+    }).catch((e) => console.warn('Email dispatch error:', e));
+  } else {
+    serverUserNotifications.unshift({
+      id: `notif-roi-cron-${inv.id}-${Date.now()}-${opts.seqIndex}`,
       title: `Daily ROI Credited: +$${addedYield.toFixed(2)} USD`,
-      message: `investment-roi-cron calculated and credited $${addedYield.toFixed(2)} USD daily ROI from "${inv.poolTitle}" (Day ${inv.daysElapsed}/${inv.durationDays}) to your wallet.`,
+      message: `${opts.sourceCron} credited $${addedYield.toFixed(2)} USD daily ROI from "${inv.poolTitle}" (Day ${inv.daysElapsed}/${inv.durationDays}) to your wallet.`,
       type: 'payout',
       priority: 'normal',
       targetType: 'individual',
@@ -3360,75 +3545,70 @@ function runInvestmentRoiCronJob(): {
     });
     if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
 
-    // Settle principal if final day reached during this daily cycle
-    if (inv.daysElapsed >= inv.durationDays) {
-      let extraDeltaUsd = 0;
-      if (inv.totalExpectedRoiUsd > 0 && inv.earnedDividendsUsd < inv.totalExpectedRoiUsd) {
-        extraDeltaUsd = Number((inv.totalExpectedRoiUsd - inv.earnedDividendsUsd).toFixed(2));
-        inv.earnedDividendsUsd = Number(inv.totalExpectedRoiUsd.toFixed(2));
-        totalRoiCreditedUsd = Number((totalRoiCreditedUsd + extraDeltaUsd).toFixed(2));
-        if (extraDeltaUsd > 0) {
-          const wAfterDelta = creditVerifiedFreeWinBalance(inv.userId, extraDeltaUsd, serverWallets);
-          walletsUpdated[inv.userId] = wAfterDelta.usd;
-        }
-      }
+    const accrualMsg = `[YIELD ACCRUED] #${inv.id} (${inv.poolTitle}): +$${addedYield.toFixed(2)} daily ROI credited to wallet (${inv.daysElapsed}/${inv.durationDays} days).`;
+    logLines.push(accrualMsg);
+  }
 
-      maturedCount++;
-      inv.status = 'completed';
-      inv.completedAt = nowIso;
-      inv.capitalReturned = true;
-      inv.certificateId = `CERT-${Date.now().toString(36).toUpperCase()}-${inv.id.slice(-4).toUpperCase()}`;
+  return {
+    processed: true,
+    roiCreditedUsd: roiCreditedNow,
+    matured,
+    activityRecord,
+    settlementEvent,
+    walletBalanceUsd: lastWalletBalanceUsd,
+    logLines,
+  };
+}
 
-      const principalReturn = registerVerifiedDepositRecord({
-        userId: inv.userId,
-        currency: 'USD',
-        amount: inv.amountInvestedUsd,
-        usdEquivalent: inv.amountInvestedUsd,
-        txHash: inv.certificateId,
-        gatewayName: 'investment-roi-cron Maturity Return',
-        source: 'investment_maturity',
-        walletsMap: serverWallets,
-      });
-      walletsUpdated[inv.userId] = principalReturn.wallet.usd;
+function runInvestmentRoiCronJob(isAuto = false): {
+  payoutCount: number;
+  maturedCount: number;
+  totalRoiCreditedUsd: number;
+  createdActivities: ServerInvestmentActivityItem[];
+  settledEvents: ServerSettlementEvent[];
+  walletsUpdated: Record<string, number>;
+  summary: string;
+} {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const jobCfg = serverCronJobs.find((j) => j.id === 'investment-roi-cron');
+  const autoCooldownMs = isAuto ? Math.max(60000, (Number(jobCfg?.intervalMinutes) || 1440) * 60000) : 0;
 
-      const totalPayoutUsd = Number((inv.amountInvestedUsd + inv.earnedDividendsUsd).toFixed(2));
-      const settlementEvent: ServerSettlementEvent = {
-        id: `settle-${inv.id}-${Date.now()}`,
-        investmentId: inv.id,
-        userId: inv.userId,
-        userEmail: inv.userEmail,
-        userName: inv.userName,
-        poolTitle: inv.poolTitle,
-        principalUsd: inv.amountInvestedUsd,
-        roiUsd: inv.earnedDividendsUsd,
-        totalPayoutUsd,
-        certificateId: inv.certificateId,
-        settledAt: nowIso,
-        emailDispatched: true,
-      };
-      serverSettlementEvents.unshift(settlementEvent);
-      if (serverSettlementEvents.length > 50) serverSettlementEvents.length = 50;
-      settledEvents.push(settlementEvent);
+  let payoutCount = 0;
+  let maturedCount = 0;
+  let totalRoiCreditedUsd = 0;
+  const createdActivities: ServerInvestmentActivityItem[] = [];
+  const settledEvents: ServerSettlementEvent[] = [];
+  const walletsUpdated: Record<string, number> = {};
 
-      dispatchMaturityEmail({
-        toEmail: inv.userEmail,
-        userName: inv.userName,
-        poolTitle: inv.poolTitle,
-        principalUsd: inv.amountInvestedUsd,
-        roiUsd: inv.earnedDividendsUsd,
-        totalPayoutUsd,
-        newWalletBalanceUsd: principalReturn.wallet.usd,
-        investmentId: inv.id,
-        certificateId: inv.certificateId,
-      }).catch((e) => console.warn('Email dispatch error:', e));
+  let seq = 0;
+  for (const inv of serverInvestments.values()) {
+    seq++;
+    const step = processInvestmentRoiStep(inv, {
+      sourceCron: 'investment-roi-cron',
+      now,
+      minAutoCooldownMs: autoCooldownMs,
+      seqIndex: seq,
+    });
+    if (!step.processed) continue;
+    payoutCount++;
+    totalRoiCreditedUsd = Number((totalRoiCreditedUsd + step.roiCreditedUsd).toFixed(2));
+    if (step.activityRecord) createdActivities.push(step.activityRecord);
+    if (step.settlementEvent) settledEvents.push(step.settlementEvent);
+    if (step.matured) maturedCount++;
+    if (typeof step.walletBalanceUsd === 'number') {
+      walletsUpdated[inv.userId] = step.walletBalanceUsd;
     }
   }
 
   lastCronRunTimestamp = nowIso;
   cronCyclesRun += 1;
 
-  const summary = `investment-roi-cron credited $${totalRoiCreditedUsd.toFixed(2)} USD daily ROI across ${payoutCount} active plan(s) (${maturedCount} matured) and logged ${createdActivities.length} InvestmentActivityTable record(s).`;
+  const summary = `investment-roi-cron credited $${totalRoiCreditedUsd.toFixed(2)} USD daily ROI across ${payoutCount} active plan(s) (${maturedCount} matured with 100% principal returned) and logged ${createdActivities.length} InvestmentActivityTable record(s).`;
   persistServerGameAndCronState();
+  if (payoutCount > 0 || maturedCount > 0) {
+    broadcastLiveSyncEvent(['investments', 'wallet', 'notifications', 'site_state']);
+  }
 
   return {
     payoutCount,
@@ -3557,7 +3737,8 @@ function runWebmasterSitemapHealthJob(): { activeVerifications: number; indexedU
 }
 
 async function runSingleCronJobById(
-  jobId: string
+  jobId: string,
+  options: { isAuto?: boolean } = {}
 ): Promise<{ success: boolean; summary: string; extra?: Record<string, unknown> }> {
   if (runningCronJobsSet.has(jobId)) {
     return { success: true, summary: `Cron job ${jobId} already executing in this cycle.` };
@@ -3571,7 +3752,7 @@ async function runSingleCronJobById(
     let extra: Record<string, unknown> = {};
 
     if (jobId === 'investment-roi-cron') {
-      const res = runInvestmentRoiCronJob();
+      const res = runInvestmentRoiCronJob(Boolean(options.isAuto));
       summary = res.summary;
       extra = {
         ...res,
@@ -3580,8 +3761,8 @@ async function runSingleCronJobById(
         settlementEvents: serverSettlementEvents.slice(0, 20),
       };
     } else if (jobId === 'roi_accrual') {
-      const res = runServerCronCycle();
-      summary = `Accrued $${res.yieldDistributedUsd.toFixed(2)} ROI; ${res.maturedCount} matured.`;
+      const res = runServerCronCycle(Boolean(options.isAuto));
+      summary = `Credited $${res.yieldDistributedUsd.toFixed(2)} ROI to wallets; ${res.maturedCount} matured & capital returned.`;
       extra = res;
     } else if (jobId === 'daily_streak_audit') {
       const res = runDailyStreakAuditJob();
@@ -3596,9 +3777,44 @@ async function runSingleCronJobById(
       summary = res.summary;
       extra = res;
     } else if (jobId === 'tsla_market_sync') {
-      const syncedQuote = Number((332 + (Math.random() - 0.5) * 4.5).toFixed(2));
-      summary = `Synced NASDAQ: TSLA telemetry feed ($${syncedQuote}).`;
-      extra = { tslaPriceUsd: syncedQuote };
+      const rawSt = readServerAdminState();
+      const baseTsla = (rawSt.tsla_quote && typeof rawSt.tsla_quote === 'object' ? rawSt.tsla_quote : INITIAL_TSLA_QUOTE) as any;
+      const baseAptf = (rawSt.aptf_quote && typeof rawSt.aptf_quote === 'object' ? rawSt.aptf_quote : INITIAL_APTF_QUOTE) as any;
+      const nextTslaPrice = Number(Math.max(150, Math.min(900, (Number(baseTsla.price) || 328.45) + (Math.random() - 0.48) * 1.9)).toFixed(2));
+      const nextAptfPrice = Number(Math.max(80, Math.min(600, (Number(baseAptf.price) || 184.60) + (Math.random() - 0.44) * 1.4)).toFixed(2));
+      const tslaOpen = Number(baseTsla.history?.[0]?.price || 319.50);
+      const aptfOpen = Number(baseAptf.history?.[0]?.price || 176.20);
+      const timeLabel = new Date().toISOString().substring(11, 16);
+      const updatedTsla = {
+        ...INITIAL_TSLA_QUOTE,
+        ...baseTsla,
+        symbol: 'TSLA',
+        price: nextTslaPrice,
+        changeUsd: Number((nextTslaPrice - tslaOpen).toFixed(2)),
+        changePercent: Number((((nextTslaPrice - tslaOpen) / tslaOpen) * 100).toFixed(2)),
+        change24h: Number((((nextTslaPrice - tslaOpen) / tslaOpen) * 100).toFixed(2)),
+        high24h: Math.max(Number(baseTsla.high24h || nextTslaPrice), nextTslaPrice),
+        low24h: Math.min(Number(baseTsla.low24h || nextTslaPrice), nextTslaPrice),
+        updatedAt: nowIso,
+        history: [...(Array.isArray(baseTsla.history) ? baseTsla.history.slice(-13) : INITIAL_TSLA_QUOTE.history.slice(-13)), { time: timeLabel, price: nextTslaPrice }],
+      };
+      const updatedAptf = {
+        ...INITIAL_APTF_QUOTE,
+        ...baseAptf,
+        symbol: 'APTF',
+        isOfficialAppStock: true,
+        price: nextAptfPrice,
+        changeUsd: Number((nextAptfPrice - aptfOpen).toFixed(2)),
+        changePercent: Number((((nextAptfPrice - aptfOpen) / aptfOpen) * 100).toFixed(2)),
+        change24h: Number((((nextAptfPrice - aptfOpen) / aptfOpen) * 100).toFixed(2)),
+        high24h: Math.max(Number(baseAptf.high24h || nextAptfPrice), nextAptfPrice),
+        low24h: Math.min(Number(baseAptf.low24h || nextAptfPrice), nextAptfPrice),
+        updatedAt: nowIso,
+        history: [...(Array.isArray(baseAptf.history) ? baseAptf.history.slice(-13) : INITIAL_APTF_QUOTE.history.slice(-13)), { time: timeLabel, price: nextAptfPrice }],
+      };
+      writeServerAdminState({ tsla_quote: updatedTsla, aptf_quote: updatedAptf });
+      summary = `Synced Official APTF ($${nextAptfPrice}) & NASDAQ: TSLA ($${nextTslaPrice}) telemetry feeds.`;
+      extra = { tslaPriceUsd: nextTslaPrice, aptfPriceUsd: nextAptfPrice, tsla_quote: updatedTsla, aptf_quote: updatedAptf };
     } else if (jobId === 'email_broadcast_cron') {
       const res = await broadcastEngine.runBroadcastCronMaintenance('cron:email_broadcast_cron');
       summary = res.summary;
@@ -3704,111 +3920,57 @@ async function runSingleCronJobById(
 }
 
 // Master Cron Cycle Function
-function runServerCronCycle(): {
+function runServerCronCycle(isAuto = false): {
   maturedCount: number;
   yieldDistributedUsd: number;
   logs: string[];
   settledEvents: ServerSettlementEvent[];
 } {
-  const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-  lastCronRunTimestamp = new Date().toISOString();
+  const now = new Date();
+  const timeStr = now.toISOString().replace('T', ' ').substring(0, 19);
+  lastCronRunTimestamp = now.toISOString();
   cronCyclesRun += 1;
+
+  const roiJob = serverCronJobs.find((j) => j.id === 'roi_accrual');
+  const autoCooldownMs = isAuto ? Math.max(60000, (Number(roiJob?.intervalMinutes) || 60) * 60000) : 0;
 
   let maturedCount = 0;
   let yieldDistributedUsd = 0;
+  let processedCount = 0;
   const cycleLogs: string[] = [];
   const settledEvents: ServerSettlementEvent[] = [];
 
+  let seq = 0;
   for (const inv of serverInvestments.values()) {
-    if (inv.status !== 'running' || inv.capitalReturned) continue;
-
-    // Daily ROI calculated based on specific plan duration
-    const addedYield = computeDailyRoiUsd(inv);
-    inv.dailyRoiRate = addedYield;
-    inv.earnedDividendsUsd = Number(((inv.earnedDividendsUsd || 0) + addedYield).toFixed(2));
-    inv.daysElapsed = Math.min(inv.durationDays, (inv.daysElapsed || 0) + 1);
-    yieldDistributedUsd = Number((yieldDistributedUsd + addedYield).toFixed(2));
-
-    // Check if plan duration is complete
-    if (inv.daysElapsed >= inv.durationDays) {
-      // Ensure full expected plan ROI is realized on final day when specified
-      if (inv.totalExpectedRoiUsd > 0 && inv.earnedDividendsUsd < inv.totalExpectedRoiUsd) {
-        const deltaTopUp = Number((inv.totalExpectedRoiUsd - inv.earnedDividendsUsd).toFixed(2));
-        inv.earnedDividendsUsd = Number(inv.totalExpectedRoiUsd.toFixed(2));
-        yieldDistributedUsd = Number((yieldDistributedUsd + deltaTopUp).toFixed(2));
-      }
-
-      maturedCount++;
-      inv.status = 'completed';
-      inv.completedAt = new Date().toISOString();
-      inv.capitalReturned = true;
-      inv.certificateId = `CERT-${Date.now().toString(36).toUpperCase()}-${inv.id.slice(-4).toUpperCase()}`;
-
-      const totalPayoutUsd = Number((inv.amountInvestedUsd + inv.earnedDividendsUsd).toFixed(2));
-
-      // Credit User Wallet (maturities record verified principal return + ROI yield)
-      registerVerifiedDepositRecord({
-        userId: inv.userId,
-        currency: 'USD',
-        amount: inv.amountInvestedUsd,
-        usdEquivalent: inv.amountInvestedUsd,
-        txHash: inv.certificateId || `CERT-${inv.id}-${Date.now()}`,
-        gatewayName: 'Fleet Maturity Settlement',
-        source: 'investment_maturity',
-        walletsMap: serverWallets,
-      });
-      const wallet = creditVerifiedFreeWinBalance(inv.userId, inv.earnedDividendsUsd || 0, serverWallets);
-
-      const settlementEvent: ServerSettlementEvent = {
-        id: `settle-${inv.id}-${Date.now()}`,
-        investmentId: inv.id,
-        userId: inv.userId,
-        userEmail: inv.userEmail,
-        userName: inv.userName,
-        poolTitle: inv.poolTitle,
-        principalUsd: inv.amountInvestedUsd,
-        roiUsd: inv.earnedDividendsUsd,
-        totalPayoutUsd,
-        certificateId: inv.certificateId,
-        settledAt: inv.completedAt,
-        emailDispatched: true,
-      };
-      serverSettlementEvents.unshift(settlementEvent);
-      if (serverSettlementEvents.length > 50) serverSettlementEvents.length = 50;
-      settledEvents.push(settlementEvent);
-
-      const logMsg = `[CRON MATURITY SETTLED] Position #${inv.id} (${inv.poolTitle}): $${inv.amountInvestedUsd} capital + $${inv.earnedDividendsUsd.toFixed(2)} ROI = $${totalPayoutUsd.toFixed(2)} credited to wallet (${inv.userEmail}).`;
-      cycleLogs.push(logMsg);
-      serverCronLogs.unshift(`[${timeStr}] ${logMsg}`);
-
-      // Dispatch automated notification email
-      dispatchMaturityEmail({
-        toEmail: inv.userEmail,
-        userName: inv.userName,
-        poolTitle: inv.poolTitle,
-        principalUsd: inv.amountInvestedUsd,
-        roiUsd: inv.earnedDividendsUsd,
-        totalPayoutUsd,
-        newWalletBalanceUsd: wallet.usd,
-        investmentId: inv.id,
-        certificateId: inv.certificateId,
-      }).catch((e) => console.warn('Email dispatch error:', e));
-    } else {
-      const accrualMsg = `[YIELD ACCRUED] #${inv.id} (${inv.poolTitle}): +$${addedYield.toFixed(2)} daily ROI (${inv.daysElapsed}/${inv.durationDays} days).`;
-      cycleLogs.push(accrualMsg);
-    }
+    seq++;
+    const step = processInvestmentRoiStep(inv, {
+      sourceCron: 'roi_accrual',
+      now,
+      minAutoCooldownMs: autoCooldownMs,
+      seqIndex: seq,
+    });
+    if (!step.processed) continue;
+    processedCount++;
+    yieldDistributedUsd = Number((yieldDistributedUsd + step.roiCreditedUsd).toFixed(2));
+    cycleLogs.push(...step.logLines);
+    if (step.settlementEvent) settledEvents.push(step.settlementEvent);
+    if (step.matured) maturedCount++;
   }
 
-  const roiJob = serverCronJobs.find((j) => j.id === 'roi_accrual');
   if (roiJob) {
     roiJob.lastRunAt = lastCronRunTimestamp;
     roiJob.runsCount = cronCyclesRun;
-    roiJob.lastSummary = `Accrued $${yieldDistributedUsd.toFixed(2)} ROI; ${maturedCount} plan(s) settled.`;
+    roiJob.lastSummary = `Credited $${yieldDistributedUsd.toFixed(2)} ROI; ${maturedCount} plan(s) settled.`;
   }
 
-  const summaryLog = `[${timeStr}] Cycle #${cronCyclesRun}: Accrued $${yieldDistributedUsd.toFixed(2)} ROI across running plans. ${maturedCount} plan(s) reached maturity & auto-settled.`;
+  const summaryLog = `[${timeStr}] Cycle #${cronCyclesRun}: Credited $${yieldDistributedUsd.toFixed(2)} ROI across ${processedCount} active plan(s). ${maturedCount} plan(s) reached maturity & returned capital to wallet.`;
   serverCronLogs.unshift(summaryLog);
   if (serverCronLogs.length > 60) serverCronLogs.length = 60;
+
+  if (processedCount > 0 || maturedCount > 0) {
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['investments', 'wallet', 'notifications', 'site_state']);
+  }
 
   return { maturedCount, yieldDistributedUsd, logs: [summaryLog, ...cycleLogs], settledEvents };
 }
@@ -3822,7 +3984,7 @@ setInterval(() => {
     const intervalMs = Math.max(1, Number(job.intervalMinutes) || 5) * 60000;
     const lastMs = job.lastRunAt ? new Date(job.lastRunAt).getTime() : 0;
     if (!lastMs || nowMs - lastMs >= intervalMs) {
-      void runSingleCronJobById(job.id);
+      void runSingleCronJobById(job.id, { isAuto: true });
     }
   }
 }, 30000);
@@ -3834,7 +3996,7 @@ setInterval(() => {
   if (roiCronJob && roiCronJob.enabled) {
     const lastMs = roiCronJob.lastRunAt ? new Date(roiCronJob.lastRunAt).getTime() : 0;
     if (!lastMs || Date.now() - lastMs >= 86400000) {
-      void runSingleCronJobById('investment-roi-cron');
+      void runSingleCronJobById('investment-roi-cron', { isAuto: true });
     }
   }
 }, 86400000);
@@ -3947,6 +4109,7 @@ app.post('/api/cron/config', authenticateToken, requireAdmin, (req, res) => {
       lastSummary: String(j.lastSummary || ''),
     }));
     persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['site_state']);
   }
   return res.json({ success: true, jobs: serverCronJobs });
 });
@@ -6639,6 +6802,8 @@ app.post('/api/investments/sync', authenticateToken, (req, res) => {
           dailyRoiRate,
           daysElapsed: existing ? existing.daysElapsed : 0,
           earnedDividendsUsd: existing ? existing.earnedDividendsUsd : 0,
+          roiCreditedToWalletUsd: existing ? existing.roiCreditedToWalletUsd : 0,
+          lastRoiAccrualAt: existing?.lastRoiAccrualAt,
           status: existing ? existing.status : 'running',
           capitalReturned: existing ? existing.capitalReturned : false,
           completedAt: existing?.completedAt,
@@ -6647,6 +6812,7 @@ app.post('/api/investments/sync', authenticateToken, (req, res) => {
       }
     });
     persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['investments']);
   }
 
   const all = Array.from(serverInvestments.values());
@@ -6670,12 +6836,14 @@ app.post('/api/investments/:id/unstake', authenticateToken, (req, res) => {
 
   const penalty = Number((inv.amountInvestedUsd * 0.05).toFixed(2));
   const principalRefund = Number(Math.max(0, inv.amountInvestedUsd - penalty).toFixed(2));
-  const dividendsRefund = Number(Math.max(0, inv.earnedDividendsUsd || 0).toFixed(2));
+  const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+  const dividendsRefund = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - alreadyCreditedRoi).toFixed(2));
   const totalRefund = Number((principalRefund + dividendsRefund).toFixed(2));
 
   inv.status = 'completed';
   inv.completedAt = new Date().toISOString();
   inv.capitalReturned = true;
+  inv.roiCreditedToWalletUsd = Number((alreadyCreditedRoi + dividendsRefund).toFixed(2));
 
   if (principalRefund > 0) {
     registerVerifiedDepositRecord({
@@ -6695,6 +6863,7 @@ app.post('/api/investments/:id/unstake', authenticateToken, (req, res) => {
       : getOrInitServerWallet(inv.userId);
 
   persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['investments', 'wallet']);
   return res.json({
     success: true,
     refundUsd: totalRefund,
@@ -6725,17 +6894,25 @@ app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (
   }
 
   inv.daysElapsed = inv.durationDays;
-  if (inv.totalExpectedRoiUsd > 0 && (inv.earnedDividendsUsd || 0) < inv.totalExpectedRoiUsd) {
-    inv.earnedDividendsUsd = Number(inv.totalExpectedRoiUsd.toFixed(2));
-  }
+  const finalTotalRoi =
+    inv.totalExpectedRoiUsd > 0
+      ? Number(Math.max(inv.earnedDividendsUsd || 0, inv.totalExpectedRoiUsd).toFixed(2))
+      : Number((inv.earnedDividendsUsd || 0).toFixed(2));
+  inv.earnedDividendsUsd = finalTotalRoi;
+
+  const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+  const remainingUncreditedRoi = Number(Math.max(0, finalTotalRoi - alreadyCreditedRoi).toFixed(2));
+  inv.roiCreditedToWalletUsd = finalTotalRoi;
+
   inv.status = 'completed';
   inv.completedAt = new Date().toISOString();
   inv.capitalReturned = true;
   inv.certificateId = `CERT-FORCE-${Date.now().toString(36).toUpperCase()}`;
 
-  const totalPayoutUsd = Number((inv.amountInvestedUsd + (inv.earnedDividendsUsd || 0)).toFixed(2));
+  const totalPayoutUsd = Number((inv.amountInvestedUsd + finalTotalRoi).toFixed(2));
+  const walletIncrementNow = Number((inv.amountInvestedUsd + remainingUncreditedRoi).toFixed(2));
 
-  // Update wallet with verified principal deposit record + yield credit
+  // Update wallet with 100% principal deposit record + only uncredited remaining ROI yield
   registerVerifiedDepositRecord({
     userId: inv.userId,
     currency: 'USD',
@@ -6746,7 +6923,10 @@ app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (
     source: 'investment_maturity',
     walletsMap: serverWallets,
   });
-  const wallet = creditVerifiedFreeWinBalance(inv.userId, inv.earnedDividendsUsd || 0, serverWallets);
+  const wallet =
+    remainingUncreditedRoi > 0
+      ? creditVerifiedFreeWinBalance(inv.userId, remainingUncreditedRoi, serverWallets)
+      : getOrInitServerWallet(inv.userId);
 
   const settlementEvent: ServerSettlementEvent = {
     id: `settle-${inv.id}-${Date.now()}`,
@@ -6756,7 +6936,7 @@ app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (
     userName: inv.userName,
     poolTitle: inv.poolTitle,
     principalUsd: inv.amountInvestedUsd,
-    roiUsd: inv.earnedDividendsUsd || 0,
+    roiUsd: finalTotalRoi,
     totalPayoutUsd,
     certificateId: inv.certificateId,
     settledAt: inv.completedAt,
@@ -6766,9 +6946,10 @@ app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (
 
   const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
   serverCronLogs.unshift(
-    `[${timeStr}] [ADMIN MATURITY SETTLED] Position #${inv.id}: $${totalPayoutUsd.toFixed(2)} credited to ${inv.userEmail}.`
+    `[${timeStr}] [ADMIN MATURITY SETTLED] Position #${inv.id}: $${walletIncrementNow.toFixed(2)} credited now ($${totalPayoutUsd.toFixed(2)} total lifecycle) to ${inv.userEmail}.`
   );
   persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['investments', 'wallet', 'notifications']);
 
   // Trigger maturity email
   dispatchMaturityEmail({
@@ -6776,7 +6957,7 @@ app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (
     userName: inv.userName,
     poolTitle: inv.poolTitle,
     principalUsd: inv.amountInvestedUsd,
-    roiUsd: inv.earnedDividendsUsd || 0,
+    roiUsd: finalTotalRoi,
     totalPayoutUsd,
     newWalletBalanceUsd: wallet.usd,
     investmentId: inv.id,
@@ -6785,7 +6966,7 @@ app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (
 
   return res.json({
     success: true,
-    message: `Investment #${id} successfully settled. $${totalPayoutUsd.toFixed(2)} credited to ${inv.userName}'s wallet. Notification email dispatched.`,
+    message: `Investment #${id} successfully settled. $${walletIncrementNow.toFixed(2)} credited to ${inv.userName}'s wallet. Notification email dispatched.`,
     investment: inv,
     settlementEvent,
     dispatchedEmails: serverDispatchedEmails.slice(0, 15),
@@ -6804,16 +6985,25 @@ app.post('/api/investments/:id/claim', authenticateToken, (req, res) => {
   if (caller?.role !== 'admin' && inv.userId !== caller?.id) {
     return res.status(403).json({ error: 'Forbidden: you do not own this investment position.' });
   }
-  const claimedUsd = Number((inv.earnedDividendsUsd || 0).toFixed(2));
-  if (claimedUsd <= 0) {
-    return res.status(400).json({ error: 'No dividends available to claim on this position.' });
+  const alreadyCredited = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+  const claimableUsd = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - alreadyCredited).toFixed(2));
+  if (claimableUsd <= 0) {
+    const currentWallet = getOrInitServerWallet(inv.userId);
+    return res.json({
+      success: true,
+      claimedUsd: 0,
+      alreadyCreditedByCron: true,
+      investment: inv,
+      wallet: currentWallet,
+    });
   }
-  inv.earnedDividendsUsd = 0;
-  const wallet = creditVerifiedFreeWinBalance(inv.userId, claimedUsd, serverWallets);
+  inv.roiCreditedToWalletUsd = Number((alreadyCredited + claimableUsd).toFixed(2));
+  const wallet = creditVerifiedFreeWinBalance(inv.userId, claimableUsd, serverWallets);
   persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['investments', 'wallet']);
   return res.json({
     success: true,
-    claimedUsd,
+    claimedUsd: claimableUsd,
     investment: inv,
     wallet,
   });
@@ -6892,29 +7082,94 @@ app.post('/api/wallet/:userId/credit', authenticateToken, requireAdmin, (req, re
   return res.json({ success: true, wallet });
 });
 
-// Server-Authoritative TSLA Spot Stock Trading & Engagement Claim Endpoints
+// Server-Authoritative Official APTF & TSLA Stock Catalog & Spot Trading Endpoints
+function getResolvedStockCatalogState(): {
+  tslaQuote: typeof INITIAL_TSLA_QUOTE;
+  aptfQuote: typeof INITIAL_APTF_QUOTE;
+  stockPlans: typeof INITIAL_FEATURED_STOCK_PLANS;
+} {
+  const st = readServerAdminState();
+  const deletedIds = new Set<string>(
+    Array.isArray(st.deletedStockPlanIds) ? st.deletedStockPlanIds.map((x: any) => String(x)) : []
+  );
+  const tslaQuote =
+    st.tsla_quote && typeof st.tsla_quote === 'object'
+      ? { ...INITIAL_TSLA_QUOTE, ...(st.tsla_quote as any), symbol: 'TSLA' as const }
+      : INITIAL_TSLA_QUOTE;
+  const aptfQuote =
+    st.aptf_quote && typeof st.aptf_quote === 'object'
+      ? { ...INITIAL_APTF_QUOTE, ...(st.aptf_quote as any), symbol: 'APTF' as const, isOfficialAppStock: true }
+      : INITIAL_APTF_QUOTE;
+
+  const storedPlans = Array.isArray(st.stock_plans) ? (st.stock_plans as any[]) : null;
+  let stockPlans = INITIAL_FEATURED_STOCK_PLANS;
+  if (storedPlans && storedPlans.length > 0) {
+    const existingIds = new Set(storedPlans.map((p) => String(p?.id || '')));
+    const missingAptfPlans = INITIAL_FEATURED_STOCK_PLANS.filter(
+      (p) => p.isOfficialAppStock && !existingIds.has(p.id) && !deletedIds.has(p.id)
+    );
+    stockPlans = [...missingAptfPlans, ...storedPlans] as typeof INITIAL_FEATURED_STOCK_PLANS;
+  }
+  return { tslaQuote, aptfQuote, stockPlans };
+}
+
+app.get('/api/stocks/overview', (_req, res) => {
+  const { tslaQuote, aptfQuote, stockPlans } = getResolvedStockCatalogState();
+  return res.json({
+    success: true,
+    quotes: {
+      TSLA: tslaQuote,
+      APTF: aptfQuote,
+    },
+    plans: stockPlans,
+  });
+});
+
 app.get('/api/stocks/holding', authenticateToken, (req, res) => {
   const caller = (req as any).user;
-  const holding = serverSpotHoldings.get(caller.id) || {
+  const rawSym = String(req.query?.symbol || 'TSLA').toUpperCase();
+  const symbol: 'TSLA' | 'APTF' = rawSym === 'APTF' ? 'APTF' : 'TSLA';
+  const tslaHolding = serverSpotHoldings.get(caller.id) || {
     userId: caller.id,
+    symbol: 'TSLA' as const,
     shares: 0,
     avgBuyPrice: 0,
     totalInvestedUsd: 0,
     lastUpdated: new Date().toISOString(),
   };
-  return res.json({ success: true, holding });
+  const aptfHolding = serverAptfSpotHoldings.get(caller.id) || {
+    userId: caller.id,
+    symbol: 'APTF' as const,
+    shares: 0,
+    avgBuyPrice: 0,
+    totalInvestedUsd: 0,
+    lastUpdated: new Date().toISOString(),
+  };
+  return res.json({
+    success: true,
+    symbol,
+    holding: symbol === 'APTF' ? aptfHolding : tslaHolding,
+    holdings: {
+      TSLA: tslaHolding,
+      APTF: aptfHolding,
+    },
+  });
 });
 
 app.post('/api/stocks/buy', authenticateToken, (req, res) => {
   const caller = (req as any).user;
+  const rawSym = String(req.body?.symbol || 'TSLA').toUpperCase();
+  const symbol: 'TSLA' | 'APTF' = rawSym === 'APTF' ? 'APTF' : 'TSLA';
+  const { tslaQuote, aptfQuote } = getResolvedStockCatalogState();
+  const activeQuote = symbol === 'APTF' ? aptfQuote : tslaQuote;
   const usdAmount = Number(req.body?.usdAmount);
-  const sharePrice = Number(req.body?.sharePriceUsd) || 316.07;
+  const sharePrice = Number(req.body?.sharePriceUsd) || activeQuote.price;
 
   if (!Number.isFinite(usdAmount) || usdAmount < 500 || usdAmount > 500000) {
-    return res.status(400).json({ error: 'Minimum TSLA spot buy is $500.00 USD (max $500,000).' });
+    return res.status(400).json({ error: `Minimum ${symbol} spot buy is $500.00 USD (max $500,000).` });
   }
-  if (!Number.isFinite(sharePrice) || sharePrice < 100 || sharePrice > 1500) {
-    return res.status(400).json({ error: 'Share price outside verified TSLA market band.' });
+  if (!Number.isFinite(sharePrice) || sharePrice < 10 || sharePrice > 2500) {
+    return res.status(400).json({ error: `Share price outside verified ${symbol} market band.` });
   }
 
   const sharesBought = Number((usdAmount / sharePrice).toFixed(4));
@@ -6924,7 +7179,7 @@ app.post('/api/stocks/buy', authenticateToken, (req, res) => {
     totalCostUsd: usdAmount,
     expectedMinimumUsd: usdAmount,
     requireDepositOnly: false,
-    notes: `TSLA Spot Buy (${sharesBought.toFixed(3)} shares @ $${sharePrice.toFixed(2)})`,
+    notes: `${symbol} Spot Buy (${sharesBought.toFixed(3)} shares @ $${sharePrice.toFixed(2)})`,
     walletsMap: serverWallets,
   });
   if (!validation.ok) {
@@ -6936,8 +7191,41 @@ app.post('/api/stocks/buy', authenticateToken, (req, res) => {
     });
   }
 
+  if (symbol === 'APTF') {
+    const prev = serverAptfSpotHoldings.get(caller.id) || {
+      userId: caller.id,
+      symbol: 'APTF' as const,
+      shares: 0,
+      avgBuyPrice: 0,
+      totalInvestedUsd: 0,
+      lastUpdated: new Date().toISOString(),
+    };
+    const nextShares = Number((prev.shares + sharesBought).toFixed(4));
+    const nextInvested = Number((prev.totalInvestedUsd + usdAmount).toFixed(2));
+    const nextHolding = {
+      userId: caller.id,
+      symbol: 'APTF' as const,
+      shares: nextShares,
+      avgBuyPrice: Number((nextInvested / nextShares).toFixed(2)),
+      totalInvestedUsd: nextInvested,
+      lastUpdated: new Date().toISOString(),
+    };
+    serverAptfSpotHoldings.set(caller.id, nextHolding);
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['wallet', 'site_state']);
+    return res.json({
+      success: true,
+      symbol: 'APTF',
+      sharesBought,
+      holding: nextHolding,
+      holdings: { TSLA: serverSpotHoldings.get(caller.id) || null, APTF: nextHolding },
+      wallet: validation.wallet,
+    });
+  }
+
   const prev = serverSpotHoldings.get(caller.id) || {
     userId: caller.id,
+    symbol: 'TSLA' as const,
     shares: 0,
     avgBuyPrice: 0,
     totalInvestedUsd: 0,
@@ -6947,6 +7235,7 @@ app.post('/api/stocks/buy', authenticateToken, (req, res) => {
   const nextInvested = Number((prev.totalInvestedUsd + usdAmount).toFixed(2));
   const nextHolding = {
     userId: caller.id,
+    symbol: 'TSLA' as const,
     shares: nextShares,
     avgBuyPrice: Number((nextInvested / nextShares).toFixed(2)),
     totalInvestedUsd: nextInvested,
@@ -6954,31 +7243,38 @@ app.post('/api/stocks/buy', authenticateToken, (req, res) => {
   };
   serverSpotHoldings.set(caller.id, nextHolding);
   persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['wallet', 'site_state']);
 
   return res.json({
     success: true,
+    symbol: 'TSLA',
     sharesBought,
     holding: nextHolding,
+    holdings: { TSLA: nextHolding, APTF: serverAptfSpotHoldings.get(caller.id) || null },
     wallet: validation.wallet,
   });
 });
 
 app.post('/api/stocks/sell', authenticateToken, (req, res) => {
   const caller = (req as any).user;
+  const rawSym = String(req.body?.symbol || 'TSLA').toUpperCase();
+  const symbol: 'TSLA' | 'APTF' = rawSym === 'APTF' ? 'APTF' : 'TSLA';
+  const { tslaQuote, aptfQuote } = getResolvedStockCatalogState();
+  const activeQuote = symbol === 'APTF' ? aptfQuote : tslaQuote;
   const sharesToSell = Number(req.body?.sharesToSell);
-  const sharePrice = Number(req.body?.sharePriceUsd) || 316.07;
+  const sharePrice = Number(req.body?.sharePriceUsd) || activeQuote.price;
 
   if (!Number.isFinite(sharesToSell) || sharesToSell <= 0) {
     return res.status(400).json({ error: 'Positive share quantity is required.' });
   }
-  if (!Number.isFinite(sharePrice) || sharePrice < 100 || sharePrice > 1500) {
-    return res.status(400).json({ error: 'Share price outside verified TSLA market band.' });
+  if (!Number.isFinite(sharePrice) || sharePrice < 10 || sharePrice > 2500) {
+    return res.status(400).json({ error: `Share price outside verified ${symbol} market band.` });
   }
 
-  const prev = serverSpotHoldings.get(caller.id);
+  const prev = symbol === 'APTF' ? serverAptfSpotHoldings.get(caller.id) : serverSpotHoldings.get(caller.id);
   if (!prev || prev.shares <= 0 || sharesToSell > prev.shares + 0.0001) {
     return res.status(400).json({
-      error: `Insufficient verified TSLA holdings. Available: ${(prev?.shares || 0).toFixed(4)} shares.`,
+      error: `Insufficient verified ${symbol} holdings. Available: ${(prev?.shares || 0).toFixed(4)} shares.`,
     });
   }
 
@@ -6987,8 +7283,32 @@ app.post('/api/stocks/sell', authenticateToken, (req, res) => {
   const remainingShares = Math.max(0, Number((prev.shares - actualShares).toFixed(4)));
   const remainingInvested = remainingShares > 0 ? Number((prev.avgBuyPrice * remainingShares).toFixed(2)) : 0;
 
+  if (symbol === 'APTF') {
+    const nextHolding = {
+      userId: caller.id,
+      symbol: 'APTF' as const,
+      shares: remainingShares,
+      avgBuyPrice: remainingShares > 0 ? prev.avgBuyPrice : 0,
+      totalInvestedUsd: remainingInvested,
+      lastUpdated: new Date().toISOString(),
+    };
+    serverAptfSpotHoldings.set(caller.id, nextHolding);
+    const wallet = creditVerifiedFreeWinBalance(caller.id, proceeds, serverWallets);
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['wallet', 'site_state']);
+    return res.json({
+      success: true,
+      symbol: 'APTF',
+      proceedsUsd: proceeds,
+      holding: nextHolding,
+      holdings: { TSLA: serverSpotHoldings.get(caller.id) || null, APTF: nextHolding },
+      wallet,
+    });
+  }
+
   const nextHolding = {
     userId: caller.id,
+    symbol: 'TSLA' as const,
     shares: remainingShares,
     avgBuyPrice: remainingShares > 0 ? prev.avgBuyPrice : 0,
     totalInvestedUsd: remainingInvested,
@@ -6997,11 +7317,14 @@ app.post('/api/stocks/sell', authenticateToken, (req, res) => {
   serverSpotHoldings.set(caller.id, nextHolding);
   const wallet = creditVerifiedFreeWinBalance(caller.id, proceeds, serverWallets);
   persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['wallet', 'site_state']);
 
   return res.json({
     success: true,
+    symbol: 'TSLA',
     proceedsUsd: proceeds,
     holding: nextHolding,
+    holdings: { TSLA: nextHolding, APTF: serverAptfSpotHoldings.get(caller.id) || null },
     wallet,
   });
 });
@@ -8399,8 +8722,17 @@ const escapeXml = (str: string) =>
 
 app.get('/api/admin/state', (req, res) => {
   const canonicalAuthSecurityConfig = getAuthSecurityConfig();
+  const resolvedStocks = getResolvedStockCatalogState();
+  const rawAdmin = readServerAdminState();
   const state = {
-    ...readServerAdminState(),
+    ...rawAdmin,
+    feature_toggles: {
+      ...DEFAULT_FEATURE_TOGGLES,
+      ...(rawAdmin.feature_toggles && typeof rawAdmin.feature_toggles === 'object' ? rawAdmin.feature_toggles : {}),
+    },
+    tsla_quote: resolvedStocks.tslaQuote,
+    aptf_quote: resolvedStocks.aptfQuote,
+    stock_plans: resolvedStocks.stockPlans,
     auth_security_config: canonicalAuthSecurityConfig,
     investment_activities: serverInvestmentActivities.slice(0, 150),
   };
@@ -8451,6 +8783,8 @@ app.get('/api/admin/state', (req, res) => {
     withdrawalRequests: _wreq,
     transactionAudits: _ta,
     serverWalletsFreeWin: _fw,
+    spotHoldings: _sh,
+    aptfSpotHoldings: _ash,
     streakStates: _ss,
     smtp_config: _sc,
     smtpConfig: _sc2,
@@ -8502,6 +8836,9 @@ app.get('/api/admin/state', (req, res) => {
       stripPrivateDigitalFields(p, { includePrivate: false, hasPurchased: false })
     );
   }
+  const { evArtCatalog, ebooksCatalog } = getStoredEvArtAndEbooksData();
+  publicState.ev_art_catalog = evArtCatalog;
+  publicState.ebooks_catalog = ebooksCatalog;
   if (rawSpinCfg && typeof rawSpinCfg === 'object') {
     const safeTrackers = caller?.id && rawSpinCfg.userTrackers?.[caller.id]
       ? { [caller.id]: rawSpinCfg.userTrackers[caller.id] }
@@ -9092,6 +9429,34 @@ app.post('/api/promo-popup/config', authenticateToken, requireAdmin, (req, res) 
     autoClaimOnSignup: requireTasks ? false : raw.autoClaimOnSignup !== false,
     taskGatingMigrated: true,
     campaignExpiresAt: String(raw.campaignExpiresAt || '').slice(0, 40),
+    animationPreset: ['spring_bounce', 'kinetic_float', 'hyper_pop', 'subtle_fade'].includes(raw.animationPreset)
+      ? raw.animationPreset
+      : existingCfg.animationPreset || 'spring_bounce',
+    textMotionStyle: ['gradient_wave', 'neon_shimmer', 'kinetic_bounce', 'none'].includes(raw.textMotionStyle)
+      ? raw.textMotionStyle
+      : existingCfg.textMotionStyle || 'gradient_wave',
+    bounceIntensity: ['gentle', 'medium', 'high'].includes(raw.bounceIntensity)
+      ? raw.bounceIntensity
+      : existingCfg.bounceIntensity || 'high',
+    glowTheme: ['crimson_gold', 'cyan_emerald', 'royal_violet', 'solar_amber'].includes(raw.glowTheme)
+      ? raw.glowTheme
+      : existingCfg.glowTheme || 'crimson_gold',
+    jackpotOfferLabel: stripControlChars(
+      String(raw.jackpotOfferLabel ?? existingCfg.jackpotOfferLabel ?? 'Welcome Jackpot Offer'),
+      90
+    ),
+    claimSpinsLabel: stripControlChars(
+      String(raw.claimSpinsLabel ?? existingCfg.claimSpinsLabel ?? 'Claim Free Spins'),
+      90
+    ),
+    enableSparkleBurst:
+      typeof raw.enableSparkleBurst === 'boolean'
+        ? raw.enableSparkleBurst
+        : existingCfg.enableSparkleBurst !== false,
+    enableBorderBeam:
+      typeof raw.enableBorderBeam === 'boolean'
+        ? raw.enableBorderBeam
+        : existingCfg.enableBorderBeam !== false,
     updatedAt: new Date().toISOString().slice(0, 10),
   };
   writeServerAdminState({ promo_popup_config: nextCfg, promo_quests: nextQuests });
@@ -12647,6 +13012,410 @@ app.post('/api/admin/digital-products/:id/ai-promote', aiEndpointLimiter, authen
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'AI promotion generation failed.' });
   }
+});
+
+// ============================================================================
+// EV INNOVATION ART CONCEPTS (6 PLATES), NFT EDITIONS & SUCCESS/FINANCE eBOOKS
+// ============================================================================
+function getStoredEvArtAndEbooksData(): {
+  evArtCatalog: EvArtConceptItem[];
+  ebooksCatalog: EbookItem[];
+} {
+  const st = readServerAdminState();
+  const evArtCatalog = seedOrHydrateEvArtCatalog(st.ev_art_catalog);
+  const ebooksCatalog = seedOrHydrateEbooksCatalog(st.ebooks_catalog);
+  if (
+    JSON.stringify(st.ev_art_catalog) !== JSON.stringify(evArtCatalog) ||
+    JSON.stringify(st.ebooks_catalog) !== JSON.stringify(ebooksCatalog)
+  ) {
+    writeServerAdminState({
+      ev_art_catalog: evArtCatalog,
+      ebooks_catalog: ebooksCatalog,
+    });
+  }
+  ensureEvArtAndEbookSvgAssets(evArtCatalog, ebooksCatalog);
+  return { evArtCatalog, ebooksCatalog };
+}
+
+function syncLinkedDigitalProductRecord(linkedProduct: DigitalProduct): DigitalProduct[] {
+  const { products } = getStoredDigitalData();
+  const existsIdx = products.findIndex((p) => p.id === linkedProduct.id);
+  const nextProducts =
+    existsIdx >= 0
+      ? products.map((p, idx) =>
+          idx === existsIdx
+            ? {
+                ...p,
+                ...linkedProduct,
+                salesCount: p.salesCount,
+                reviewsCount: p.reviewsCount,
+                sharesCount: p.sharesCount,
+                localFileName: linkedProduct.localFileName ?? p.localFileName,
+              }
+            : p
+        )
+      : [linkedProduct, ...products];
+  writeServerAdminState({ digital_products: nextProducts });
+  return nextProducts;
+}
+
+function removeLinkedDigitalProductRecord(linkedProductId: string): DigitalProduct[] {
+  const { products } = getStoredDigitalData();
+  const nextProducts = products.filter((p) => p.id !== linkedProductId);
+  writeServerAdminState({ digital_products: nextProducts });
+  return nextProducts;
+}
+
+try {
+  getStoredEvArtAndEbooksData();
+} catch {
+  // non-fatal on readonly FS
+}
+
+app.get('/api/ev-art', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const isAdmin = caller?.role === 'admin';
+  const { evArtCatalog } = getStoredEvArtAndEbooksData();
+  const items = isAdmin ? evArtCatalog : evArtCatalog.filter((x) => x.isActive !== false);
+  return res.json({ success: true, items });
+});
+
+app.post('/api/admin/ev-art', authenticateToken, requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const kind: 'ev_concept' | 'nft' = body.kind === 'nft' ? 'nft' : 'ev_concept';
+  const title = stripControlChars(body.title || '', 120);
+  if (!title) {
+    return res.status(400).json({ error: 'Art or NFT title is required.' });
+  }
+  const nowIso = new Date().toISOString();
+  const { evArtCatalog } = getStoredEvArtAndEbooksData();
+  const requestedId = String(body.id || '').trim();
+  const validRequestedId =
+    /^(art|nft)-[a-z0-9-]+$/i.test(requestedId) && !evArtCatalog.some((a) => a.id === requestedId)
+      ? requestedId
+      : '';
+  const id = validRequestedId || `${kind === 'nft' ? 'nft' : 'art'}-${Date.now().toString(36)}`;
+  const slug =
+    String(body.slug || title)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || id;
+  const rawCover = sanitizeSafeHttpUrl(String(body.coverImageUrl || ''), true);
+  const coverUrl = rawCover || `/ev-art/${id}-plate-1.svg`;
+  const rawPlates: any[] = Array.isArray(body.plates) ? body.plates : [];
+  const plates: EvArtGalleryPlate[] = Array.from({ length: Math.max(6, rawPlates.length) })
+    .slice(0, 8)
+    .map((_, idx) => {
+      const src = rawPlates[idx] || {};
+      const num = idx + 1;
+      const defaultPlateSvg = `/ev-art/${id}-plate-${num}.svg`;
+      const plateUrl = sanitizeSafeHttpUrl(String(src.imageUrl || ''), true) || (num === 1 ? coverUrl : defaultPlateSvg);
+      return {
+        id: stripControlChars(src.id || `${id}-plate-${num}`, 64),
+        plateNumber: num,
+        title: stripControlChars(src.title || `${title} — Plate 0${num}`, 120),
+        cameraAngle: stripControlChars(src.cameraAngle || `Angle Study 0${num}`, 90),
+        lightingNote: stripControlChars(src.lightingNote || '8K HDR Raytraced Studio Lighting', 140),
+        imageUrl: plateUrl,
+      };
+    });
+
+  const created: EvArtConceptItem = {
+    id,
+    slug,
+    kind,
+    title,
+    subtitle: stripControlChars(body.subtitle || `${title} · 8K Collector 6-Plate Series`, 160),
+    innovationTheme: stripControlChars(
+      body.innovationTheme || (kind === 'nft' ? '1/1 Collector EV Sculpture' : 'Next-Gen EV Architecture'),
+      120
+    ),
+    description: stripUnsafeHtmlTags(body.description || `${title} ultra-HD concept art series.`, 1600),
+    specs: Array.isArray(body.specs)
+      ? body.specs.map((s: any) => stripControlChars(String(s || ''), 120)).filter(Boolean).slice(0, 6)
+      : ['8K UHD Master', '6 Curated Plates', 'Compiled PDF Vault Edition'],
+    resolutionLabel: stripControlChars(body.resolutionLabel || '8K UHD · 6 Plates', 60),
+    priceUsd: Math.max(5, Math.min(9999, Number(body.priceUsd) || 29)),
+    originalPriceUsd: body.originalPriceUsd ? Math.max(5, Number(body.originalPriceUsd)) : undefined,
+    editionNumber: body.editionNumber ? stripControlChars(body.editionNumber, 48) : undefined,
+    tokenStandard: body.tokenStandard ? stripControlChars(body.tokenStandard, 32) : kind === 'nft' ? 'ERC-721' : undefined,
+    rarity: body.rarity || (kind === 'nft' ? 'Mythic 1/1' : 'Collector Edition'),
+    provenanceHash: body.provenanceHash ? stripControlChars(body.provenanceHash, 96) : undefined,
+    accentColor: stripControlChars(body.accentColor || (kind === 'nft' ? '#ec4899' : '#06b6d4'), 24),
+    coverImageUrl: plates[0]?.imageUrl || coverUrl,
+    plates,
+    linkedDigitalProductId: `dp-${id}`,
+    isFeatured: Boolean(body.isFeatured),
+    isActive: body.isActive !== false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  const nextCatalog = [created, ...evArtCatalog];
+  writeServerAdminState({ ev_art_catalog: nextCatalog });
+  ensureEvArtAndEbookSvgAssets([created], []);
+  const nextProducts = syncLinkedDigitalProductRecord(evArtConceptToDigitalProduct(created));
+
+  return res.status(201).json({
+    success: true,
+    item: created,
+    items: nextCatalog,
+    digitalProducts: nextProducts,
+  });
+});
+
+app.put('/api/admin/ev-art/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const body = req.body || {};
+  const { evArtCatalog } = getStoredEvArtAndEbooksData();
+  const existing = evArtCatalog.find((a) => a.id === id);
+  if (!existing) {
+    return res.status(404).json({ error: 'EV Art / NFT entry not found.' });
+  }
+
+  const nextTitle = body.title !== undefined ? stripControlChars(body.title, 120) || existing.title : existing.title;
+  const nextKind: 'ev_concept' | 'nft' =
+    body.kind === 'nft' || body.kind === 'ev_concept' ? body.kind : existing.kind;
+  const nextCover =
+    body.coverImageUrl !== undefined
+      ? sanitizeSafeHttpUrl(String(body.coverImageUrl || ''), true) || existing.coverImageUrl
+      : existing.coverImageUrl;
+
+  const nextPlates: EvArtGalleryPlate[] = Array.isArray(body.plates) && body.plates.length > 0
+    ? body.plates.slice(0, 8).map((p: any, idx: number) => ({
+        id: stripControlChars(p.id || `${id}-plate-${idx + 1}`, 64),
+        plateNumber: idx + 1,
+        title: stripControlChars(p.title || `${nextTitle} — Plate 0${idx + 1}`, 120),
+        cameraAngle: stripControlChars(p.cameraAngle || `Angle 0${idx + 1}`, 90),
+        lightingNote: stripControlChars(p.lightingNote || '8K HDR Studio Render', 140),
+        imageUrl: sanitizeSafeHttpUrl(String(p.imageUrl || ''), true) || nextCover,
+      }))
+    : existing.plates;
+
+  const updated: EvArtConceptItem = {
+    ...existing,
+    kind: nextKind,
+    title: nextTitle,
+    subtitle: body.subtitle !== undefined ? stripControlChars(body.subtitle, 160) : existing.subtitle,
+    innovationTheme:
+      body.innovationTheme !== undefined ? stripControlChars(body.innovationTheme, 120) : existing.innovationTheme,
+    description: body.description !== undefined ? stripUnsafeHtmlTags(body.description, 1600) : existing.description,
+    specs: Array.isArray(body.specs)
+      ? body.specs.map((s: any) => stripControlChars(String(s || ''), 120)).filter(Boolean).slice(0, 6)
+      : existing.specs,
+    resolutionLabel:
+      body.resolutionLabel !== undefined ? stripControlChars(body.resolutionLabel, 60) : existing.resolutionLabel,
+    priceUsd: body.priceUsd !== undefined ? Math.max(5, Math.min(9999, Number(body.priceUsd))) : existing.priceUsd,
+    originalPriceUsd:
+      body.originalPriceUsd !== undefined
+        ? body.originalPriceUsd
+          ? Math.max(5, Number(body.originalPriceUsd))
+          : undefined
+        : existing.originalPriceUsd,
+    editionNumber:
+      body.editionNumber !== undefined ? stripControlChars(body.editionNumber, 48) || undefined : existing.editionNumber,
+    tokenStandard:
+      body.tokenStandard !== undefined ? stripControlChars(body.tokenStandard, 32) || undefined : existing.tokenStandard,
+    rarity: body.rarity !== undefined ? body.rarity : existing.rarity,
+    provenanceHash:
+      body.provenanceHash !== undefined ? stripControlChars(body.provenanceHash, 96) || undefined : existing.provenanceHash,
+    accentColor: body.accentColor !== undefined ? stripControlChars(body.accentColor, 24) : existing.accentColor,
+    coverImageUrl: nextCover,
+    plates: nextPlates,
+    isFeatured: typeof body.isFeatured === 'boolean' ? body.isFeatured : existing.isFeatured,
+    isActive: typeof body.isActive === 'boolean' ? body.isActive : existing.isActive,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextCatalog = evArtCatalog.map((a) => (a.id === id ? updated : a));
+  writeServerAdminState({ ev_art_catalog: nextCatalog });
+  ensureEvArtAndEbookSvgAssets([updated], []);
+  const nextProducts = syncLinkedDigitalProductRecord(evArtConceptToDigitalProduct(updated));
+
+  return res.json({
+    success: true,
+    item: updated,
+    items: nextCatalog,
+    digitalProducts: nextProducts,
+  });
+});
+
+app.delete('/api/admin/ev-art/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { evArtCatalog } = getStoredEvArtAndEbooksData();
+  const target = evArtCatalog.find((a) => a.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'EV Art / NFT entry not found.' });
+  }
+  const nextCatalog = evArtCatalog.filter((a) => a.id !== id);
+  writeServerAdminState({ ev_art_catalog: nextCatalog });
+  const nextProducts = removeLinkedDigitalProductRecord(target.linkedDigitalProductId || `dp-${id}`);
+  return res.json({ success: true, items: nextCatalog, digitalProducts: nextProducts });
+});
+
+app.get('/api/ebooks', (req, res) => {
+  const caller = getAuthenticatedUser(req);
+  const isAdmin = caller?.role === 'admin';
+  const { ebooksCatalog } = getStoredEvArtAndEbooksData();
+  const items = isAdmin ? ebooksCatalog : ebooksCatalog.filter((b) => b.isActive !== false);
+  return res.json({ success: true, items });
+});
+
+app.post('/api/admin/ebooks', authenticateToken, requireAdmin, (req, res) => {
+  const body = req.body || {};
+  const title = stripControlChars(body.title || '', 120);
+  if (!title) {
+    return res.status(400).json({ error: 'eBook title is required.' });
+  }
+  const nowIso = new Date().toISOString();
+  const { ebooksCatalog } = getStoredEvArtAndEbooksData();
+  const requestedBookId = String(body.id || '').trim();
+  const validRequestedBookId =
+    /^ebook-[a-z0-9-]+$/i.test(requestedBookId) && !ebooksCatalog.some((b) => b.id === requestedBookId)
+      ? requestedBookId
+      : '';
+  const id = validRequestedBookId || `ebook-${Date.now().toString(36)}`;
+  const slug =
+    String(body.slug || title)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || id;
+  const topic: 'Success' | 'Financial' | 'Motivation' =
+    body.topic === 'Success' || body.topic === 'Motivation' ? body.topic : 'Financial';
+  const clampedPrice = Math.max(12, Math.min(85, Math.round(Number(body.priceUsd) || 29)));
+  const coverUrl =
+    sanitizeSafeHttpUrl(String(body.coverImageUrl || ''), true) || `/ebooks/${id}.svg`;
+
+  const created: EbookItem = {
+    id,
+    slug,
+    title,
+    subtitle: stripControlChars(body.subtitle || `${topic} Mastery Edition`, 160),
+    topic,
+    author: stripControlChars(body.author || 'Apex Press Editorial', 80),
+    pagesCount: Math.max(40, Math.min(1200, Number(body.pagesCount) || 180)),
+    readingTimeLabel: stripControlChars(body.readingTimeLabel || '4.5 hrs read', 40),
+    priceUsd: clampedPrice,
+    originalPriceUsd: body.originalPriceUsd ? Math.max(clampedPrice, Number(body.originalPriceUsd)) : undefined,
+    description: stripUnsafeHtmlTags(body.description || `${title} comprehensive PDF eBook.`, 1600),
+    chapters: Array.isArray(body.chapters)
+      ? body.chapters.map((c: any) => stripControlChars(String(c || ''), 140)).filter(Boolean).slice(0, 12)
+      : ['Chapter 1: Foundations & Focus', 'Chapter 2: Asymmetric Cashflow', 'Chapter 3: 90-Day Action Plan'],
+    keyTakeaways: Array.isArray(body.keyTakeaways)
+      ? body.keyTakeaways.map((k: any) => stripControlChars(String(k || ''), 160)).filter(Boolean).slice(0, 8)
+      : ['Actionable daily execution checklist', 'Verified wealth-building frameworks'],
+    accentColor: stripControlChars(body.accentColor || '#eab308', 24),
+    coverImageUrl: coverUrl,
+    localFileName: body.localFileName
+      ? path.basename(stripControlChars(String(body.localFileName), 140))
+      : undefined,
+    linkedDigitalProductId: `dp-${id}`,
+    rating: Math.max(3.5, Math.min(5, Number(body.rating) || 4.9)),
+    reviewsCount: Math.max(1, Number(body.reviewsCount) || 12),
+    isFeatured: Boolean(body.isFeatured),
+    isActive: body.isActive !== false,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  const nextCatalog = [created, ...ebooksCatalog];
+  writeServerAdminState({ ebooks_catalog: nextCatalog });
+  ensureEvArtAndEbookSvgAssets([], [created]);
+  const nextProducts = syncLinkedDigitalProductRecord(ebookToDigitalProduct(created));
+
+  return res.status(201).json({
+    success: true,
+    item: created,
+    items: nextCatalog,
+    digitalProducts: nextProducts,
+  });
+});
+
+app.put('/api/admin/ebooks/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const body = req.body || {};
+  const { ebooksCatalog } = getStoredEvArtAndEbooksData();
+  const existing = ebooksCatalog.find((b) => b.id === id);
+  if (!existing) {
+    return res.status(404).json({ error: 'eBook not found.' });
+  }
+
+  const nextPrice =
+    body.priceUsd !== undefined
+      ? Math.max(12, Math.min(85, Math.round(Number(body.priceUsd) || existing.priceUsd)))
+      : existing.priceUsd;
+  const nextTopic: 'Success' | 'Financial' | 'Motivation' =
+    body.topic === 'Success' || body.topic === 'Financial' || body.topic === 'Motivation'
+      ? body.topic
+      : existing.topic;
+
+  const updated: EbookItem = {
+    ...existing,
+    title: body.title !== undefined ? stripControlChars(body.title, 120) || existing.title : existing.title,
+    subtitle: body.subtitle !== undefined ? stripControlChars(body.subtitle, 160) : existing.subtitle,
+    topic: nextTopic,
+    author: body.author !== undefined ? stripControlChars(body.author, 80) : existing.author,
+    pagesCount:
+      body.pagesCount !== undefined ? Math.max(40, Math.min(1200, Number(body.pagesCount))) : existing.pagesCount,
+    readingTimeLabel:
+      body.readingTimeLabel !== undefined ? stripControlChars(body.readingTimeLabel, 40) : existing.readingTimeLabel,
+    priceUsd: nextPrice,
+    originalPriceUsd:
+      body.originalPriceUsd !== undefined
+        ? body.originalPriceUsd
+          ? Math.max(nextPrice, Number(body.originalPriceUsd))
+          : undefined
+        : existing.originalPriceUsd,
+    description: body.description !== undefined ? stripUnsafeHtmlTags(body.description, 1600) : existing.description,
+    chapters: Array.isArray(body.chapters)
+      ? body.chapters.map((c: any) => stripControlChars(String(c || ''), 140)).filter(Boolean).slice(0, 12)
+      : existing.chapters,
+    keyTakeaways: Array.isArray(body.keyTakeaways)
+      ? body.keyTakeaways.map((k: any) => stripControlChars(String(k || ''), 160)).filter(Boolean).slice(0, 8)
+      : existing.keyTakeaways,
+    accentColor: body.accentColor !== undefined ? stripControlChars(body.accentColor, 24) : existing.accentColor,
+    coverImageUrl:
+      body.coverImageUrl !== undefined
+        ? sanitizeSafeHttpUrl(String(body.coverImageUrl || ''), true) || existing.coverImageUrl
+        : existing.coverImageUrl,
+    localFileName:
+      body.localFileName !== undefined
+        ? body.localFileName
+          ? path.basename(stripControlChars(String(body.localFileName), 140))
+          : undefined
+        : existing.localFileName,
+    rating: body.rating !== undefined ? Math.max(3, Math.min(5, Number(body.rating))) : existing.rating,
+    isFeatured: typeof body.isFeatured === 'boolean' ? body.isFeatured : existing.isFeatured,
+    isActive: typeof body.isActive === 'boolean' ? body.isActive : existing.isActive,
+    updatedAt: new Date().toISOString(),
+  };
+
+  const nextCatalog = ebooksCatalog.map((b) => (b.id === id ? updated : b));
+  writeServerAdminState({ ebooks_catalog: nextCatalog });
+  ensureEvArtAndEbookSvgAssets([], [updated]);
+  const nextProducts = syncLinkedDigitalProductRecord(ebookToDigitalProduct(updated));
+
+  return res.json({
+    success: true,
+    item: updated,
+    items: nextCatalog,
+    digitalProducts: nextProducts,
+  });
+});
+
+app.delete('/api/admin/ebooks/:id', authenticateToken, requireAdmin, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  const { ebooksCatalog } = getStoredEvArtAndEbooksData();
+  const target = ebooksCatalog.find((b) => b.id === id);
+  if (!target) {
+    return res.status(404).json({ error: 'eBook not found.' });
+  }
+  const nextCatalog = ebooksCatalog.filter((b) => b.id !== id);
+  writeServerAdminState({ ebooks_catalog: nextCatalog });
+  const nextProducts = removeLinkedDigitalProductRecord(target.linkedDigitalProductId || `dp-${id}`);
+  return res.json({ success: true, items: nextCatalog, digitalProducts: nextProducts });
 });
 
 // Background InsideEVs Auto-Blog Scheduler (ticks every 60s; hydrates initial Tesla wire on empty state)

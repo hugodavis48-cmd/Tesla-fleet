@@ -1,4 +1,8 @@
 import type { DigitalProduct, DigitalProductCategory, ReviewItem } from '../types/index.ts';
+import {
+  INITIAL_EBOOK_DIGITAL_PRODUCTS,
+  INITIAL_EV_ART_DIGITAL_PRODUCTS,
+} from './evArtAndEbooks.ts';
 
 export const DIGITAL_PRODUCT_CATEGORIES: DigitalProductCategory[] = [
   'PDF Guides & Manuals',
@@ -7,6 +11,9 @@ export const DIGITAL_PRODUCT_CATEGORIES: DigitalProductCategory[] = [
   'PPF & Wrap Templates',
   'Fleet & Staking Calculators',
   'TSLA & Crypto Tax Kits',
+  'EV Innovation Art (PDF)',
+  'EV NFT Art Editions',
+  'Success & Finance eBooks',
 ];
 
 export const INITIAL_DIGITAL_PRODUCTS: DigitalProduct[] = [
@@ -1183,6 +1190,8 @@ export const INITIAL_DIGITAL_PRODUCTS: DigitalProduct[] = [
     updatedAt: '2026-11-28T09:30:00.000Z',
     licenseInstructions: 'Instant download access enabled after checkout.',
   },
+  ...INITIAL_EV_ART_DIGITAL_PRODUCTS,
+  ...INITIAL_EBOOK_DIGITAL_PRODUCTS,
 ];
 
 export const INITIAL_DIGITAL_REVIEWS: ReviewItem[] = [
