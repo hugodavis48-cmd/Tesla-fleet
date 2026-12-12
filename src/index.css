@@ -894,14 +894,124 @@ html.blue ::-webkit-scrollbar-thumb:hover {
   .apex-3d-spin-hero-title,
   .apex-3d-spin-hero-title::after,
   .apex-3d-spin-sub-kinetic,
-  .apex-3d-spin-sub-kinetic::after {
+  .apex-3d-spin-sub-kinetic::after,
+  .apex-drop-3d-float,
+  .apex-drop-3d-flip-in,
+  .apex-drop-holo-sweep::after {
     animation: none !important;
     transform: none !important;
     filter: none !important;
   }
-  .apex-3d-scratch-card:hover {
+  .apex-3d-scratch-card:hover,
+  .apex-drop-3d-card:hover,
+  .apex-drop-3d-spotlight:hover {
     transform: none !important;
   }
 }
+
+/* =========================================================
+   3D LIVE DROPS COMMAND STREAM (GPU-COMPOSITED PERSPECTIVE)
+   ========================================================= */
+@keyframes apexDrop3dFlipIn {
+  0% {
+    opacity: 0;
+    transform: perspective(1100px) rotateX(-16deg) rotateY(8deg) translate3d(0, 14px, -28px) scale(0.96);
+  }
+  65% {
+    opacity: 1;
+    transform: perspective(1100px) rotateX(2deg) rotateY(-1deg) translate3d(0, -2px, 10px) scale(1.01);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1100px) rotateX(0deg) rotateY(0deg) translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes apexDrop3dFloat {
+  0%, 100% {
+    transform: perspective(1000px) rotateX(0.5deg) rotateY(-1.2deg) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: perspective(1000px) rotateX(-1.4deg) rotateY(1.4deg) translate3d(0, -4px, 12px);
+  }
+}
+
+@keyframes apexDropHoloSweep {
+  0% {
+    transform: translate3d(-145%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.42;
+  }
+  60% {
+    transform: translate3d(250%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(250%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.apex-drop-3d-stage {
+  perspective: 1400px;
+  transform-style: preserve-3d;
+}
+
+.apex-drop-3d-spotlight {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+.apex-drop-3d-float {
+  transform-style: preserve-3d;
+  animation: apexDrop3dFloat 6.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.apex-drop-3d-flip-in {
+  transform-style: preserve-3d;
+  animation: apexDrop3dFlipIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.apex-drop-3d-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  will-change: transform;
+}
+
+.apex-drop-3d-card:hover {
+  transform: perspective(950px) rotateX(3deg) rotateY(-2.5deg) translate3d(0, -5px, 14px);
+}
+
+.apex-drop-holo-sweep {
+  position: relative;
+  overflow: hidden;
+}
+
+.apex-drop-holo-sweep::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.14), rgba(34, 211, 238, 0.12), transparent);
+  pointer-events: none;
+  animation: apexDropHoloSweep 5.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+html.light .apex-drop-holo-sweep::after {
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.45), rgba(59, 130, 246, 0.12), transparent);
+}
+
+html.blue .apex-drop-holo-sweep::after {
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.48), rgba(37, 99, 235, 0.14), transparent);
+}
+
 
 

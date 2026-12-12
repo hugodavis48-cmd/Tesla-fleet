@@ -2,6 +2,8 @@ import React, { useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { ScratchCardTier, SpinDifficultyLevel } from '../types';
 import { ScratchCardModal } from './ScratchCardModal';
+import { LiveDropsSection } from './LiveDropsSection';
+import { playWheelTickSound } from '../lib/audioFeedback';
 import confetti from 'canvas-confetti';
 import {
   Gift,
@@ -18,9 +20,6 @@ import {
   ChevronRight,
   SlidersHorizontal,
   Car,
-  TrendingUp,
-  Pause,
-  Play,
   Ticket,
   AlertTriangle,
 } from 'lucide-react';
@@ -35,7 +34,6 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
     currentUser,
     availableSpins,
     executeSpin,
-    recentWinners,
     purchaseScratchCard,
     balances,
     activeDepositBalanceUsd,
@@ -82,22 +80,6 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const scratchSliderRef = useRef<HTMLDivElement>(null);
 
-  // Live Community Win Ledger slider & filter state
-  const [winFilter, setWinFilter] = useState<'all' | 'staking' | 'stock' | 'vehicle' | 'spin_scratch'>('all');
-  const [winSlideIndex, setWinSlideIndex] = useState(0);
-  const [winAutoSlide, setWinAutoSlide] = useState(true);
-  const winSliderRef = useRef<HTMLDivElement>(null);
-
-  const filteredWinners = React.useMemo(() => {
-    if (winFilter === 'all') return recentWinners;
-    return recentWinners.filter((w) => {
-      if (winFilter === 'staking') return w.type === 'Staking ROI' || w.category === 'staking';
-      if (winFilter === 'stock') return w.type === 'TSLA Stock ROI' || w.category === 'stock';
-      if (winFilter === 'vehicle') return w.category === 'vehicle' || w.prize.toLowerCase().includes('tesla') || w.prize.toLowerCase().includes('cybertruck');
-      return w.category === 'spin_scratch' || w.type === 'Wheel Spin' || w.type === 'Scratch & Win';
-    });
-  }, [recentWinners, winFilter]);
-
   const scrollChildHorizontally = React.useCallback((container: HTMLElement | null, index: number) => {
     if (!container) return;
     const target = container.children[index] as HTMLElement | undefined;
@@ -109,18 +91,6 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
       behavior: 'smooth',
     });
   }, []);
-
-  React.useEffect(() => {
-    if (!winAutoSlide || filteredWinners.length <= 1) return;
-    const t = setInterval(() => {
-      setWinSlideIndex((prev) => {
-        const next = (prev + 1) % filteredWinners.length;
-        scrollChildHorizontally(winSliderRef.current, next);
-        return next;
-      });
-    }, 4500);
-    return () => clearInterval(t);
-  }, [winAutoSlide, filteredWinners.length, scrollChildHorizontally]);
 
   const resolvedSpinCtx = getResolvedSpinContext(useFreeSpinMode && availableSpins > 0);
   const [wheelDisplayLevel, setWheelDisplayLevel] = useState<SpinDifficultyLevel>(
@@ -156,23 +126,9 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
     return active.length > 0 ? active : levelPool;
   }, [spinSystemConfig.levels, wheelDisplayLevel, resolvedSpinCtx.slices]);
 
-  // Synthesized mechanical ticking sound for the wheel
+  // Synthesized mechanical ticking sound using shared AudioContext helper
   const playTickSound = () => {
-    try {
-      const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(800, audioCtx.currentTime);
-      gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.04);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + 0.04);
-    } catch {
-      // Audio fallback
-    }
+    playWheelTickSound();
   };
 
   const handleActivateSpinCoupon = (e: React.FormEvent) => {
@@ -1074,179 +1030,8 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
         )}
       </div>
 
-      {/* Section 3: Modern Interactive Live Community Win History & ROI Ledger Slider */}
-      <div className="apex-3d-stage rounded-3xl border border-zinc-800 bg-zinc-950 p-6 sm:p-8 space-y-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-yellow-400 shrink-0" />
-              <h3 className="apex-3d-text-kinetic font-heading font-bold text-xl text-white">
-                Live Community Win History, Staking &amp; TSLA Stock ROI Ledger
-              </h3>
-            </div>
-            <p className="apex-3d-sub text-xs text-zinc-400 mt-1">
-              High-frequency real-time drops across Spin-and-Win jackpots, Scratch cards, Fleet Staking ROI yields, and TSLA Stock dividends.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-600/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>Live Drops Every 6s</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setWinAutoSlide((v) => !v)}
-              className="px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-zinc-500 text-xs text-zinc-200 flex items-center gap-1.5 cursor-pointer"
-            >
-              {winAutoSlide ? <Pause className="w-3.5 h-3.5 text-amber-400" /> : <Play className="w-3.5 h-3.5 text-emerald-400" />}
-              <span>{winAutoSlide ? 'Auto-Slide On' : 'Paused'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = Math.max(0, winSlideIndex - 1);
-                setWinSlideIndex(next);
-                scrollChildHorizontally(winSliderRef.current, next);
-              }}
-              className="p-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-yellow-500 text-zinc-200 cursor-pointer"
-              aria-label="Previous win card"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = Math.min(filteredWinners.length - 1, winSlideIndex + 1);
-                setWinSlideIndex(next);
-                scrollChildHorizontally(winSliderRef.current, next);
-              }}
-              className="p-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-yellow-500 text-zinc-200 cursor-pointer"
-              aria-label="Next win card"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Ledger Filter Chips */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {(
-            [
-              { id: 'all', label: `All Drops (${recentWinners.length})` },
-              { id: 'staking', label: 'Staking ROI' },
-              { id: 'stock', label: 'TSLA Stock ROI' },
-              { id: 'vehicle', label: 'Tesla Vehicle Jackpots' },
-              { id: 'spin_scratch', label: 'Spin & Scratch' },
-            ] as const
-          ).map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              onClick={() => {
-                setWinFilter(chip.id);
-                setWinSlideIndex(0);
-              }}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold shrink-0 whitespace-nowrap border transition cursor-pointer ${
-                winFilter === chip.id
-                  ? 'bg-amber-500 border-amber-400 text-black'
-                  : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white'
-              }`}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Modern Horizontal Ledger Slider */}
-        <div
-          ref={winSliderRef}
-          className="flex gap-4 overflow-x-auto pb-3 snap-x snap-mandatory scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {filteredWinners.map((win, idx) => {
-            const isRoi = win.type === 'Staking ROI' || win.type === 'TSLA Stock ROI';
-            const isVehicle = win.category === 'vehicle' || win.prize.toLowerCase().includes('cybertruck') || win.prize.toLowerCase().includes('model');
-            return (
-              <div
-                key={win.id}
-                onClick={() => setWinSlideIndex(idx)}
-                className={`w-[260px] sm:w-[320px] max-w-[calc(100vw-3rem)] shrink-0 snap-start p-4 rounded-2xl border transition flex flex-col justify-between gap-3 cursor-pointer ${
-                  isRoi
-                    ? 'bg-gradient-to-br from-emerald-950/35 to-zinc-900 border-emerald-500/35 hover:border-emerald-400/60'
-                    : isVehicle
-                    ? 'bg-gradient-to-br from-red-950/40 to-zinc-900 border-red-500/40 hover:border-red-400'
-                    : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-700'
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <img
-                    src={win.avatar}
-                    alt={win.username}
-                    className="w-11 h-11 rounded-xl object-cover border border-red-500/30 shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-semibold text-xs text-white truncate">{win.username}</h4>
-                      <span className="text-[10px] text-zinc-500 shrink-0">{win.timestamp}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      <span
-                        className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full border ${
-                          win.type === 'Staking ROI'
-                            ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                            : win.type === 'TSLA Stock ROI'
-                            ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
-                            : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                        }`}
-                      >
-                        {win.type}
-                      </span>
-                      {win.roiPercent ? (
-                        <span className="text-[10px] font-mono font-bold text-emerald-400 flex items-center gap-0.5">
-                          <TrendingUp className="w-3 h-3" />+{win.roiPercent}%
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-
-                <div>
-                  <p className="font-heading font-bold text-sm text-yellow-400 line-clamp-1">
-                    {win.prize}
-                  </p>
-                  <div className="flex items-center justify-between mt-1.5 pt-2 border-t border-zinc-800/80 text-[11px] font-mono">
-                    <span className="text-white font-bold">
-                      +${win.valueUsd.toLocaleString()} USD
-                    </span>
-                    <span className="text-emerald-400 flex items-center gap-1">
-                      <ShieldCheck className="w-3 h-3" />
-                      {win.verifiedHash}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Slider Pagination Indicator */}
-        <div className="flex items-center justify-center gap-1.5">
-          {filteredWinners.slice(0, 10).map((w, idx) => (
-            <button
-              key={`wd-${w.id}`}
-              type="button"
-              onClick={() => {
-                setWinSlideIndex(idx);
-                scrollChildHorizontally(winSliderRef.current, idx);
-              }}
-              className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                winSlideIndex === idx ? 'w-6 bg-yellow-400' : 'w-1.5 bg-zinc-700'
-              }`}
-              aria-label={`Slide ${idx + 1}`}
-            />
-          ))}
-        </div>
-      </div>
+      {/* Section 3: Synchronized 3D Unlimited Live Drops Stream */}
+      <LiveDropsSection />
 
       {/* Scratch Card Interactive Modal */}
       {selectedScratchTier && (

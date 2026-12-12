@@ -38,8 +38,12 @@ import { PageSeoMeta } from '../types';
 import {
   inferAudioVariantFromMessage,
   isAudioFeedbackEnabled,
+  isDropSoundEnabled,
+  playDropSound,
   playSuccessSound,
   setAudioFeedbackEnabled,
+  setDropSoundEnabled,
+  unlockAndResumeAudio,
 } from '../lib/audioFeedback';
 import { normalizeFeatureToggles } from '../lib/featureVisibility';
 import { getMemorySessionToken, setMemorySessionToken } from '../lib/sessionMemory';
@@ -58,6 +62,7 @@ import {
   UserSession,
   WalletBalances,
   WinRecord,
+  LiveDropCategory,
   ReferredUser,
   UserKycData,
   SmtpConfig,
@@ -221,6 +226,20 @@ interface AppContextType {
   availableSpins: number;
   spinCostUsd: number;
   recentWinners: WinRecord[];
+  liveDrops: WinRecord[];
+  autoDropsEnabled: boolean;
+  setAutoDropsEnabled: React.Dispatch<React.SetStateAction<boolean>>;
+  autoDropIntervalMs: number;
+  setAutoDropIntervalMs: React.Dispatch<React.SetStateAction<number>>;
+  dropSoundEnabled: boolean;
+  toggleDropSoundEnabled: () => void;
+  totalLiveDropsCount: number;
+  totalLiveDropsVolumeUsd: number;
+  pushLiveDrop: (
+    drop: Omit<WinRecord, 'id' | 'timestamp'> & { id?: string; timestamp?: string },
+    opts?: { playSound?: boolean }
+  ) => WinRecord;
+  triggerAutoDropNow: (preferredCategory?: LiveDropCategory) => WinRecord;
   cart: { product: ProductItem; quantity: number }[];
   bookedRentals: { rentalId: string; vehicle: RentalVehicle; days: number; startDate: string; totalUsd: number }[];
   toastMessage: { text: string; type: 'success' | 'info' | 'error' } | null;
@@ -2529,7 +2548,102 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return Array.isArray(parsed) ? parsed : [];
   });
 
-  const [recentWinners, setRecentWinners] = useState<WinRecord[]>(MOCK_WINNERS);
+  const [liveDrops, setLiveDrops] = useState<WinRecord[]>(MOCK_WINNERS);
+  const recentWinners = liveDrops;
+  const [autoDropsEnabled, setAutoDropsEnabled] = useState<boolean>(true);
+  const [autoDropIntervalMs, setAutoDropIntervalMs] = useState<number>(4500);
+  const [dropSoundEnabled, setDropSoundEnabledState] = useState<boolean>(() => isDropSoundEnabled());
+  const [totalLiveDropsCount, setTotalLiveDropsCount] = useState<number>(() => 4820 + MOCK_WINNERS.length);
+  const [totalLiveDropsVolumeUsd, setTotalLiveDropsVolumeUsd] = useState<number>(() =>
+    Number((1842600 + MOCK_WINNERS.reduce((sum, item) => sum + (item.valueUsd || 0), 0)).toFixed(2))
+  );
+
+  const normalizeLiveDropCategory = useCallback((raw: Partial<WinRecord>): LiveDropCategory => {
+    if (
+      raw.dropKind === 'investment' ||
+      raw.dropKind === 'staking' ||
+      raw.dropKind === 'aptf' ||
+      raw.dropKind === 'engagement'
+    ) {
+      return raw.dropKind;
+    }
+    const text = `${raw.type || ''} ${raw.category || ''} ${raw.poolOrTicker || ''} ${raw.prize || ''}`.toLowerCase();
+    if (text.includes('aptf') || raw.type === 'APTF Stock ROI' || raw.category === 'aptf') return 'aptf';
+    if (text.includes('engagement') || text.includes('streak') || text.includes('share') || text.includes('read')) return 'engagement';
+    if (text.includes('staking') || text.includes('node') || text.includes('compound')) return 'staking';
+    return 'investment';
+  }, []);
+
+  const pushLiveDrop = useCallback(
+    (
+      drop: Omit<WinRecord, 'id' | 'timestamp'> & { id?: string; timestamp?: string },
+      opts?: { playSound?: boolean }
+    ): WinRecord => {
+      const dropKind = normalizeLiveDropCategory(drop);
+      const rawHash = drop.txHashFull || drop.verifiedHash || `0x${Math.random().toString(16).substring(2, 16)}${Math.random().toString(16).substring(2, 10)}`;
+      const shortHash = rawHash.includes('...')
+        ? rawHash
+        : rawHash.length > 12
+        ? `${rawHash.slice(0, 6)}...${rawHash.slice(-4)}`
+        : rawHash;
+      const typeMap: Record<LiveDropCategory, WinRecord['type']> = {
+        investment: 'Investment ROI',
+        staking: 'Staking ROI',
+        aptf: 'APTF Stock ROI',
+        engagement: 'Engagement ROI',
+      };
+      const defaultTabMap: Record<LiveDropCategory, NonNullable<WinRecord['targetTab']>> = {
+        investment: 'investment',
+        staking: 'investment',
+        aptf: 'stocks',
+        engagement: 'blog',
+      };
+
+      const entry: WinRecord = {
+        ...drop,
+        id: drop.id || `drop-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+        type: typeMap[dropKind],
+        category: dropKind,
+        dropKind,
+        sourceSystem: drop.sourceSystem || 'live_sync',
+        valueUsd: Number(Math.max(0.01, Number(drop.valueUsd) || 0).toFixed(2)),
+        timestamp: drop.timestamp || 'Just now',
+        verifiedHash: shortHash,
+        txHashFull: rawHash,
+        avatar: drop.avatar || '',
+        targetTab: drop.targetTab || defaultTabMap[dropKind],
+      };
+
+      setLiveDrops((prev) => {
+        if (prev.some((existing) => existing.id === entry.id)) return prev;
+        return [entry, ...prev].slice(0, 150);
+      });
+      setTotalLiveDropsCount((c) => c + 1);
+      setTotalLiveDropsVolumeUsd((v) => Number((v + entry.valueUsd).toFixed(2)));
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('apex:live-drop', { detail: entry }));
+      }
+      if (opts?.playSound !== false) {
+        playDropSound(dropKind, { fromUserAction: entry.sourceSystem === 'user_action' });
+      }
+      return entry;
+    },
+    [normalizeLiveDropCategory]
+  );
+
+  const toggleDropSoundEnabled = useCallback(() => {
+    unlockAndResumeAudio();
+    setDropSoundEnabledState((prev) => {
+      const next = !prev;
+      setDropSoundEnabled(next);
+      if (next) {
+        playDropSound('aptf', { fromUserAction: true });
+      }
+      return next;
+    });
+  }, []);
+
   const [cart, setCart] = useState<{ product: ProductItem; quantity: number }[]>([]);
   const [bookedRentals, setBookedRentals] = useState<
     { rentalId: string; vehicle: RentalVehicle; days: number; startDate: string; totalUsd: number }[]
@@ -2544,6 +2658,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isAudioFeedbackEnabled());
 
   const toggleSoundEnabled = useCallback(() => {
+    unlockAndResumeAudio();
     setSoundEnabled((prev) => {
       const next = !prev;
       setAudioFeedbackEnabled(next);
@@ -3444,6 +3559,284 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return [];
   });
 
+  // Keep fresh references to live pools, APTF quotes/plans, blog posts & user investments for unlimited synchronized Auto-Drops
+  const liveDropSyncDataRef = useRef({
+    investmentPools,
+    featuredStockPlans,
+    aptfQuote,
+    blogPosts,
+    engagementRewardConfig,
+    userInvestments,
+  });
+
+  useEffect(() => {
+    liveDropSyncDataRef.current = {
+      investmentPools,
+      featuredStockPlans,
+      aptfQuote,
+      blogPosts,
+      engagementRewardConfig,
+      userInvestments,
+    };
+  }, [investmentPools, featuredStockPlans, aptfQuote, blogPosts, engagementRewardConfig, userInvestments]);
+
+  // Initial real-data hydration: synchronize persisted non-TSLA investment activities + engagement rewards into liveDrops
+  const didHydrateLiveDropsRef = useRef(false);
+  useEffect(() => {
+    if (didHydrateLiveDropsRef.current) return;
+    didHydrateLiveDropsRef.current = true;
+
+    const syncedItems: WinRecord[] = [];
+    investmentActivities.slice(0, 12).forEach((act) => {
+      const upperTitle = `${act.assetTitle || ''} ${act.category || ''}`.toUpperCase();
+      if (upperTitle.includes('TSLA')) return;
+      const isAptf = upperTitle.includes('APTF');
+      const isStaking =
+        act.type === 'compound' ||
+        upperTitle.includes('NODE') ||
+        upperTitle.includes('STAK') ||
+        upperTitle.includes('ROBOTAXI');
+      const dropKind: LiveDropCategory = isAptf ? 'aptf' : isStaking ? 'staking' : 'investment';
+      syncedItems.push({
+        id: `sync-act-${act.id}`,
+        username: 'Apex_Treasury_Node',
+        prize: act.assetTitle,
+        type:
+          dropKind === 'aptf'
+            ? 'APTF Stock ROI'
+            : dropKind === 'staking'
+            ? 'Staking ROI'
+            : 'Investment ROI',
+        category: dropKind,
+        dropKind,
+        sourceSystem: 'live_sync',
+        actionLabel:
+          act.type === 'payout'
+            ? 'ROI Payout'
+            : act.type === 'compound'
+            ? 'Auto-Compound'
+            : 'Active Position',
+        poolOrTicker: act.category || act.assetTitle,
+        roiPercent: act.apyRate,
+        valueUsd: Number((act.amountUsd || 0).toFixed(2)),
+        timestamp: act.timestamp || 'Recent',
+        verifiedHash:
+          act.txHash && act.txHash.length > 12
+            ? `${act.txHash.slice(0, 6)}...${act.txHash.slice(-4)}`
+            : act.txHash || '0x7a1c...90ef',
+        txHashFull: act.txHash,
+        avatar: '',
+        targetTab: dropKind === 'aptf' ? 'stocks' : 'investment',
+      });
+    });
+
+    engagementRewardLogs.slice(0, 6).forEach((ev) => {
+      if ((ev.awardedUsd || 0) <= 0) return;
+      syncedItems.push({
+        id: `sync-eng-${ev.id}`,
+        username: ev.userName || 'Apex_Member',
+        prize: ev.postTitle || ev.description || 'Verified Engagement ROI Reward',
+        type: 'Engagement ROI',
+        category: 'engagement',
+        dropKind: 'engagement',
+        sourceSystem: 'live_sync',
+        actionLabel:
+          ev.actionType === 'share_article'
+            ? 'Social Share ROI'
+            : ev.actionType === 'daily_streak'
+            ? 'Streak Rewards'
+            : 'Read & Dwell ROI',
+        poolOrTicker: `${ev.userTier || 'Standard'} ${(ev.multiplier || 1).toFixed(1)}×`,
+        multiplierLabel: `${(ev.multiplier || 1).toFixed(1)}× ${ev.userTier || 'Standard'}`,
+        valueUsd: Number((ev.awardedUsd || 0).toFixed(2)),
+        timestamp: ev.createdAt ? ev.createdAt.replace('T', ' ').slice(0, 16) : 'Recent',
+        verifiedHash: `0x${ev.id.replace(/[^a-f0-9]/gi, '').slice(0, 4).padEnd(4, 'a')}...eng`,
+        avatar: '',
+        targetTab: ev.actionType === 'daily_streak' ? 'quests' : 'blog',
+      });
+    });
+
+    if (syncedItems.length > 0) {
+      setLiveDrops((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const additions = syncedItems.filter((item) => !seen.has(item.id));
+        return [...additions, ...prev].slice(0, 150);
+      });
+    }
+  }, [investmentActivities, engagementRewardLogs]);
+
+  const autoDropRotationRef = useRef(0);
+
+  const triggerAutoDropNow = useCallback(
+    (preferredCategory?: LiveDropCategory): WinRecord => {
+      const categories: LiveDropCategory[] = ['investment', 'staking', 'aptf', 'engagement'];
+      const chosenCat =
+        preferredCategory || categories[autoDropRotationRef.current++ % categories.length];
+
+      const handles = [
+        'Elena_QuantFund',
+        'Marcus_APTF_Vault',
+        'Aria_Infrastructure',
+        'Devon_DailyStreak',
+        'Kenji_Supercharger',
+        'Sophia_AustinTX',
+        'Viktor_Berlin_DE',
+        'Chloe_Dubai_UAE',
+        'Lucas_Toronto_CA',
+        'Hannah_SeattleEV',
+        'Dmitri_Zurich',
+        'Nadia_SingaporeEV',
+        'Owen_ChicagoFleet',
+        'Priya_MumbaiTech',
+      ];
+      const username = handles[Math.floor(Math.random() * handles.length)];
+      const { investmentPools: pools, featuredStockPlans: stockPlans, aptfQuote: liveAptf, blogPosts: posts, engagementRewardConfig: engCfg, userInvestments: activeInvs } =
+        liveDropSyncDataRef.current;
+
+      const randomHex = () =>
+        `0x${Math.random().toString(16).slice(2, 10)}${Math.random().toString(16).slice(2, 10)}${Math.random().toString(16).slice(2, 8)}`;
+
+      if (chosenCat === 'aptf') {
+        const aptfPlans = (stockPlans.length > 0 ? stockPlans : INITIAL_FEATURED_STOCK_PLANS).filter(
+          (p) => p.symbolGroup === 'APTF' || p.isOfficialAppStock || p.ticker.toUpperCase().includes('APTF')
+        );
+        const plan = aptfPlans[Math.floor(Math.random() * Math.max(1, aptfPlans.length))];
+        const isSpot = !plan || Math.random() < 0.4;
+        const apyVal = plan ? plan.apy : Math.max(12.4, Number(((liveAptf.changePercent || 4.8) * 3.1).toFixed(1)));
+        const payoutUsd = isSpot
+          ? Number((520 + Math.random() * 4400).toFixed(2))
+          : Number((780 + Math.random() * 6800).toFixed(2));
+        return pushLiveDrop({
+          username,
+          prize: isSpot
+            ? `APTF Spot Equity Gain @ $${(liveAptf?.price || 148.4).toFixed(2)}`
+            : `${plan.title} Dividend Drop`,
+          type: 'APTF Stock ROI',
+          category: 'aptf',
+          dropKind: 'aptf',
+          sourceSystem: 'auto_drop',
+          actionLabel: isSpot ? 'APTF Spot ROI' : 'APTF Fast-ROI',
+          poolOrTicker: isSpot ? 'APTF / Official App Stock' : `${plan.ticker} · ${plan.durationDays}d Cycle`,
+          roiPercent: apyVal,
+          valueUsd: payoutUsd,
+          verifiedHash: randomHex(),
+          avatar: '',
+          targetTab: 'stocks',
+        });
+      }
+
+      if (chosenCat === 'staking') {
+        const stakingPools = (pools.length > 0 ? pools : INVESTMENT_POOLS).filter(
+          (p) =>
+            p.category === 'Supercharger Mega-Node' ||
+            p.category === 'Autonomous Robotaxi Fleet' ||
+            p.title.toLowerCase().includes('node') ||
+            p.title.toLowerCase().includes('robotaxi')
+        );
+        const selectedPool =
+          (stakingPools.length > 0 ? stakingPools : pools)[
+            Math.floor(Math.random() * Math.max(1, (stakingPools.length > 0 ? stakingPools : pools).length))
+          ] || INVESTMENT_POOLS[0];
+        const payoutUsd = Number((420 + Math.random() * 3950).toFixed(2));
+        return pushLiveDrop({
+          username,
+          prize: `${selectedPool.title} Daily Auto-Compound Drop`,
+          type: 'Staking ROI',
+          category: 'staking',
+          dropKind: 'staking',
+          sourceSystem: 'auto_drop',
+          actionLabel: 'Staking Yield',
+          poolOrTicker: `${selectedPool.title} (${selectedPool.apy}% APY)`,
+          roiPercent: selectedPool.apy,
+          valueUsd: payoutUsd,
+          verifiedHash: randomHex(),
+          avatar: '',
+          targetTab: 'investment',
+        });
+      }
+
+      if (chosenCat === 'engagement') {
+        const publishedPosts = posts.filter((p) => p.status === 'published');
+        const post = publishedPosts[Math.floor(Math.random() * Math.max(1, publishedPosts.length))];
+        const tierList =
+          engCfg?.tierLevels && engCfg.tierLevels.length > 0
+            ? engCfg.tierLevels.map((t) => ({ name: t.name || t.mappedUserTier || 'Standard', multiplier: t.multiplier || 1.2 }))
+            : [
+                { name: 'Silver Ambassador', multiplier: 1.5 },
+                { name: 'Plaid Member', multiplier: 2.0 },
+                { name: 'Founders Club', multiplier: 2.5 },
+              ];
+        const pickedTier = tierList[Math.floor(Math.random() * tierList.length)] || {
+          name: 'Plaid Member',
+          multiplier: 2.0,
+        };
+        const modes = [
+          { label: 'Read & Dwell ROI', tab: 'blog' as const, usd: 18 + Math.random() * 44 },
+          { label: 'Social Share ROI', tab: 'blog' as const, usd: 26 + Math.random() * 68 },
+          { label: 'Quest Streak Bonus', tab: 'quests' as const, usd: 35 + Math.random() * 95 },
+        ];
+        const mode = modes[Math.floor(Math.random() * modes.length)];
+        return pushLiveDrop({
+          username,
+          prize:
+            mode.tab === 'quests'
+              ? `7-Day Streak + Engagement Rewards Settlement`
+              : `${(post?.title || 'EV Fleet Intelligence Brief').slice(0, 44)} · Reward Drop`,
+          type: 'Engagement ROI',
+          category: 'engagement',
+          dropKind: 'engagement',
+          sourceSystem: 'auto_drop',
+          actionLabel: mode.label,
+          poolOrTicker: `${pickedTier.multiplier.toFixed(1)}× ${pickedTier.name} Tier`,
+          multiplierLabel: `${pickedTier.multiplier.toFixed(1)}× ${pickedTier.name}`,
+          valueUsd: Number((mode.usd * pickedTier.multiplier).toFixed(2)),
+          verifiedHash: randomHex(),
+          avatar: '',
+          targetTab: mode.tab,
+        });
+      }
+
+      // Default: 'investment' synchronized with live pools / active user plans
+      const nonStockPools = (pools.length > 0 ? pools : INVESTMENT_POOLS).filter(
+        (p) => !p.title.toUpperCase().includes('TSLA')
+      );
+      const pool =
+        nonStockPools[Math.floor(Math.random() * Math.max(1, nonStockPools.length))] ||
+        INVESTMENT_POOLS[0];
+      const activeInv = activeInvs.find((inv) => !inv.poolTitle.toUpperCase().includes('TSLA'));
+      const useActive = activeInv && Math.random() < 0.25;
+      const payoutUsd = Number((1250 + Math.random() * 8900).toFixed(2));
+      return pushLiveDrop({
+        username,
+        prize: useActive
+          ? `${activeInv.poolTitle} Capital + ROI Distribution`
+          : `${pool.title} Treasury Settlement`,
+        type: 'Investment ROI',
+        category: 'investment',
+        dropKind: 'investment',
+        sourceSystem: 'auto_drop',
+        actionLabel: useActive ? 'Cron Distribution' : 'Investment Drop',
+        poolOrTicker: useActive ? activeInv.poolTitle : `${pool.title} (${pool.apy}% APY)`,
+        roiPercent: useActive ? activeInv.apy : pool.apy,
+        valueUsd: payoutUsd,
+        verifiedHash: randomHex(),
+        avatar: '',
+        targetTab: 'investment',
+      });
+    },
+    [pushLiveDrop]
+  );
+
+  // Unlimited Auto-Drops Stream Interval
+  useEffect(() => {
+    if (!autoDropsEnabled) return;
+    const cadence = Math.max(2200, Number(autoDropIntervalMs) || 4500);
+    const intervalId = window.setInterval(() => {
+      triggerAutoDropNow();
+    }, cadence);
+    return () => window.clearInterval(intervalId);
+  }, [autoDropsEnabled, autoDropIntervalMs, triggerAutoDropNow]);
+
   const activeRouteTabRef = useRef<string>(activeRouteTab);
   const currentTabDwellSecondsRef = useRef<number>(0);
 
@@ -4034,8 +4427,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (canAccessAdminFirestore()) {
         void saveAdminSectionToFirestore('investment_activities', nextSnapshot.slice(0, 120)).catch(() => {});
       }
+
+      const upperAsset = `${item.assetTitle || ''} ${item.category || ''}`.toUpperCase();
+      if (!upperAsset.includes('TSLA')) {
+        const isAptf = upperAsset.includes('APTF');
+        const isStaking =
+          item.type === 'compound' ||
+          upperAsset.includes('STAK') ||
+          upperAsset.includes('NODE') ||
+          upperAsset.includes('ROBOTAXI');
+        const dropKind: LiveDropCategory = isAptf ? 'aptf' : isStaking ? 'staking' : 'investment';
+        pushLiveDrop({
+          id: `live-act-${item.id}`,
+          username: currentUser?.name || 'Apex_Investor',
+          prize: item.assetTitle,
+          type:
+            dropKind === 'aptf'
+              ? 'APTF Stock ROI'
+              : dropKind === 'staking'
+              ? 'Staking ROI'
+              : 'Investment ROI',
+          category: dropKind,
+          dropKind,
+          sourceSystem: 'user_action',
+          actionLabel:
+            item.type === 'payout'
+              ? 'ROI Payout'
+              : item.type === 'compound'
+              ? 'Auto-Compound'
+              : 'New Stake',
+          poolOrTicker: item.category || item.assetTitle,
+          roiPercent: item.apyRate,
+          valueUsd: item.amountUsd,
+          verifiedHash: item.txHash,
+          avatar: '',
+          targetTab: dropKind === 'aptf' ? 'stocks' : 'investment',
+        });
+      }
     },
-    [canAccessAdminFirestore]
+    [canAccessAdminFirestore, currentUser?.name, pushLiveDrop]
   );
 
   // Derived segregated balances for active user
@@ -8293,6 +8723,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               },
               ...prev,
             ]);
+            if (!inv.poolTitle.toUpperCase().includes('TSLA')) {
+              const isAptf = inv.poolTitle.toUpperCase().includes('APTF');
+              pushLiveDrop({
+                username: currentUser?.name || 'Apex_Staker',
+                prize: `${inv.poolTitle} Staking Dividend Claim`,
+                type: isAptf ? 'APTF Stock ROI' : 'Staking ROI',
+                category: isAptf ? 'aptf' : 'staking',
+                dropKind: isAptf ? 'aptf' : 'staking',
+                sourceSystem: 'user_action',
+                actionLabel: 'Dividend Claim',
+                poolOrTicker: inv.poolTitle,
+                roiPercent: inv.apy,
+                valueUsd: claimed,
+                verifiedHash: txHash,
+                avatar: '',
+                targetTab: isAptf ? 'stocks' : 'investment',
+              });
+            }
             showToast(`Claimed $${claimed.toFixed(2)} dividends into your vault!`, 'success');
           }
         })
@@ -8306,6 +8754,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUserInvestments((prev) =>
       prev.map((i) => (i.id === investmentId ? { ...i, roiCreditedToWalletUsd: totalEarned } : i))
     );
+    const localTxHash = `0x${Math.random().toString(16).substring(2, 10)}...div`;
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
       type: 'dividend_claim',
@@ -8314,10 +8763,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       usdEquivalent: unclaimed,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
-      txHash: `0x${Math.random().toString(16).substring(2, 10)}...div`,
+      txHash: localTxHash,
       description: `Claimed $${unclaimed.toFixed(2)} dividends from ${inv.poolTitle}`,
     };
     setTransactions((prev) => [newTx, ...prev]);
+    if (!inv.poolTitle.toUpperCase().includes('TSLA')) {
+      const isAptf = inv.poolTitle.toUpperCase().includes('APTF');
+      pushLiveDrop({
+        username: currentUser?.name || 'Apex_Staker',
+        prize: `${inv.poolTitle} Staking Dividend Claim`,
+        type: isAptf ? 'APTF Stock ROI' : 'Staking ROI',
+        category: isAptf ? 'aptf' : 'staking',
+        dropKind: isAptf ? 'aptf' : 'staking',
+        sourceSystem: 'user_action',
+        actionLabel: 'Dividend Claim',
+        poolOrTicker: inv.poolTitle,
+        roiPercent: inv.apy,
+        valueUsd: unclaimed,
+        verifiedHash: localTxHash,
+        avatar: '',
+        targetTab: isAptf ? 'stocks' : 'investment',
+      });
+    }
     showToast(`Claimed $${unclaimed.toFixed(2)} dividends into your vault!`, 'success');
   };
 
@@ -8447,22 +8914,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
 
     showToast(`Settled $${incrementNow.toFixed(2)} (Capital + Remaining ROI) to wallet!`, 'success');
-    setRecentWinners((prev) => [
-      {
-        id: `win-mat-${Date.now()}`,
+    if (!inv.poolTitle.toUpperCase().includes('TSLA')) {
+      const isAptf = inv.poolTitle.toUpperCase().includes('APTF');
+      pushLiveDrop({
         username: currentUser?.name || 'Apex_Investor',
         prize: `${inv.poolTitle} Matured ROI Settlement`,
-        type: 'Staking ROI',
-        category: 'staking',
+        type: isAptf ? 'APTF Stock ROI' : 'Investment ROI',
+        category: isAptf ? 'aptf' : 'investment',
+        dropKind: isAptf ? 'aptf' : 'investment',
+        sourceSystem: 'user_action',
+        actionLabel: 'Matured Payout',
         poolOrTicker: inv.poolTitle,
         roiPercent: inv.apy,
         valueUsd: Number(totalReturn.toFixed(2)),
-        timestamp: 'Just now',
         verifiedHash: newTx.txHash || '0xmat...roi',
-        avatar: currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      },
-      ...prev.slice(0, 23),
-    ]);
+        avatar: '',
+        targetTab: isAptf ? 'stocks' : 'investment',
+      });
+    }
     return true;
   };
 
@@ -10977,21 +11446,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       setTransactions((prev) => [carTx, ...prev]);
 
-      setRecentWinners((prev) => [
-        {
-          id: `win-${Date.now()}`,
-          username: currentUser.name,
-          prize: `🚗 ${carTitle}`,
-          type: 'Wheel Spin',
-          category: 'vehicle',
-          valueUsd: finalValueUsd,
-          timestamp: 'Just now',
-          verifiedHash: hash,
-          avatar: currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-        },
-        ...prev,
-      ]);
-
       sendNotification({
         title: `🏆 You Won a Tesla: ${carTitle}!`,
         message: `Your wheel spin unlocked ${carTitle} (est. $${finalValueUsd.toLocaleString()}). Fill in your shipping address & deposit processing/doc/shipping fees in Dashboard -> Won Prizes to dispatch.`,
@@ -11023,21 +11477,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description: `Spin-and-Win Prize: ${won.prize} (+$${won.valueUsd.toLocaleString()} Auto-Credited)`,
     };
     setTransactions((prev) => [winTx, ...prev]);
-
-    setRecentWinners((prev) => [
-      {
-        id: `win-${Date.now()}`,
-        username: currentUser.name,
-        prize: won.prize,
-        type: 'Wheel Spin',
-        category: 'spin_scratch',
-        valueUsd: won.valueUsd,
-        timestamp: 'Just now',
-        verifiedHash: hash,
-        avatar: currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      },
-      ...prev,
-    ]);
 
     return won;
   };
@@ -11193,6 +11632,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setTransactions((prev) => [tx, ...prev]);
 
+    if (sym === 'APTF') {
+      pushLiveDrop({
+        username: currentUser?.name || 'APTF_Investor',
+        prize: `APTF Spot Position Opened (${sharesBought.toFixed(2)} shares)`,
+        type: 'APTF Stock ROI',
+        category: 'aptf',
+        dropKind: 'aptf',
+        sourceSystem: 'user_action',
+        actionLabel: 'APTF Spot Buy',
+        poolOrTicker: `APTF @ $${currentPrice.toFixed(2)}`,
+        roiPercent: Number((activeQuote.changePercent || 4.8).toFixed(2)),
+        valueUsd: usdAmount,
+        verifiedHash: tx.txHash,
+        avatar: '',
+        targetTab: 'stocks',
+      });
+    }
+
     showToast(`Successfully purchased ${sharesBought.toFixed(3)} ${sym} shares for $${usdAmount.toLocaleString()} USD!`, 'success');
     return true;
   };
@@ -11265,22 +11722,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     setTransactions((prev) => [tx, ...prev]);
 
-    setRecentWinners((prev) => [
-      {
-        id: `win-${sym.toLowerCase()}-${Date.now()}`,
-        username: currentUser?.name || `${sym}_Trader`,
-        prize: `${sym} Spot Sale (+$${proceeds.toLocaleString()})`,
-        type: sym === 'APTF' ? 'APTF Stock ROI' : 'TSLA Stock ROI',
-        category: 'stock',
-        poolOrTicker: `${sym} Spot`,
-        roiPercent: Number((activeQuote.changePercent || 4.2).toFixed(2)),
+    if (sym === 'APTF') {
+      pushLiveDrop({
+        username: currentUser?.name || 'APTF_Trader',
+        prize: `APTF Spot Equity Sale (+$${proceeds.toLocaleString()})`,
+        type: 'APTF Stock ROI',
+        category: 'aptf',
+        dropKind: 'aptf',
+        sourceSystem: 'user_action',
+        actionLabel: 'APTF Spot ROI',
+        poolOrTicker: `APTF @ $${activeQuote.price.toFixed(2)}`,
+        roiPercent: Number((activeQuote.changePercent || 4.8).toFixed(2)),
         valueUsd: proceeds,
-        timestamp: 'Just now',
         verifiedHash: tx.txHash,
-        avatar: currentUser?.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      },
-      ...prev.slice(0, 23),
-    ]);
+        avatar: '',
+        targetTab: 'stocks',
+      });
+    }
 
     showToast(`Liquidated ${sharesToSell.toFixed(3)} ${sym} shares. +$${proceeds.toLocaleString(undefined, { minimumFractionDigits: 2 })} credited to vault!`, 'success');
     return true;
@@ -12423,21 +12881,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       };
       setTransactions((prev) => [carTx, ...prev]);
 
-      setRecentWinners((prev) => [
-        {
-          id: `win-${Date.now()}`,
-          username: currentUser.name,
-          prize: `🚗 ${carTitle}`,
-          type: 'Scratch & Win',
-          category: 'vehicle',
-          valueUsd: wonPrizeEntry.estimatedValueUsd,
-          timestamp: 'Just now',
-          verifiedHash: hash,
-          avatar: currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-        },
-        ...prev,
-      ]);
-
       sendNotification({
         title: `🏆 Scratch Card Tesla Win: ${carTitle}!`,
         message: `Your ${tier.name} card won ${carTitle}. Submit destination shipping & deposit $${wonPrizeEntry.totalFeesUsd.toLocaleString()} for documentation/processing/shipping fees in Dashboard -> Won Prizes.`,
@@ -12489,21 +12932,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       description: `Scratch & Win [${tier.name}]: ${prizeLabel} (+$${boundedCash.toLocaleString()} Auto-Credited)`,
     };
     setTransactions((prev) => [winTx, ...prev]);
-
-    setRecentWinners((prev) => [
-      {
-        id: `win-${Date.now()}`,
-        username: currentUser.name,
-        prize: prizeLabel,
-        type: 'Scratch & Win',
-        category: 'spin_scratch',
-        valueUsd: boundedCash,
-        timestamp: 'Just now',
-        verifiedHash: hash,
-        avatar: currentUser.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
-      },
-      ...prev,
-    ]);
 
     showToast(
       `🎉 Scratch Win! Credited +$${boundedCash.toLocaleString()} USD (${prizeLabel}) to your vault!`,
@@ -15280,9 +15708,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           .catch(() => {});
       }
 
+      if (finalCents > 0 && awardedUsd > 0) {
+        const actionLabelMap: Record<EngagementActionType, string> = {
+          read_article: 'Read ROI Drop',
+          share_article: 'Share ROI Drop',
+          engagement_action: 'Engagement ROI Drop',
+          time_on_platform: 'Dwell ROI Drop',
+          daily_streak: 'Streak Bonus Drop',
+          admin_bonus: 'Rewards Bonus Drop',
+        };
+        pushLiveDrop({
+          username: targetUser.name || 'Apex_Member',
+          prize: params.postTitle ? `${params.postTitle.slice(0, 46)} · ${params.description}` : params.description,
+          type: 'Engagement ROI',
+          category: 'engagement',
+          dropKind: 'engagement',
+          sourceSystem: 'user_action',
+          actionLabel: actionLabelMap[params.actionType] || 'Engagement ROI',
+          poolOrTicker: `${multiplier.toFixed(1)}× ${targetUser.tier || 'Standard'} Tier`,
+          multiplierLabel: `${multiplier.toFixed(1)}× ${targetUser.tier || 'Standard'}`,
+          valueUsd: Number(awardedUsd.toFixed(2)),
+          verifiedHash: `0x${event.id.replace(/[^a-f0-9]/gi, '').slice(0, 8).padEnd(8, '4')}`,
+          avatar: '',
+          targetTab: params.actionType === 'daily_streak' ? 'quests' : 'blog',
+        });
+      }
+
       return { awardedCents: finalCents, awardedUsd };
     },
-    [currentUser, engagementRewardConfig, engagementRewardLogs, getUserTierMultiplier, getAuthHeaders, applyServerWallet]
+    [currentUser, engagementRewardConfig, engagementRewardLogs, getUserTierMultiplier, getAuthHeaders, applyServerWallet, pushLiveDrop]
   );
 
   // Flush uncredited dwell >= 10s cleanly on tab change
@@ -16723,6 +17177,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             description: `Shared ${params.itemTitle.slice(0, 42)} via ${String(params.platform).toUpperCase()} (+5% ref active)`,
           };
           setTransactions((prev) => [tx, ...prev]);
+          pushLiveDrop({
+            username: currentUser?.name || 'Apex_Ambassador',
+            prize: `Social Share ROI · ${params.itemTitle.slice(0, 42)}`,
+            type: 'Engagement ROI',
+            category: 'engagement',
+            dropKind: 'engagement',
+            sourceSystem: 'user_action',
+            actionLabel: 'Social Share ROI',
+            poolOrTicker: `${String(params.platform || 'share').toUpperCase()} +5% Active`,
+            multiplierLabel: `${(getUserTierMultiplier() || 1).toFixed(1)}× Tier`,
+            valueUsd: Number(awardedUsd.toFixed(2)),
+            verifiedHash: tx.txHash,
+            avatar: '',
+            targetTab: 'blog',
+          });
           showToast(
             `Shared "${params.itemTitle.slice(0, 32)}"! Earned +${awardedCents.toFixed(1)}¢ ($${awardedUsd.toFixed(2)}) + 5% sales commission link ready!`,
             'success'
@@ -16834,6 +17303,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         availableSpins,
         spinCostUsd,
         recentWinners,
+        liveDrops,
+        autoDropsEnabled,
+        setAutoDropsEnabled,
+        autoDropIntervalMs,
+        setAutoDropIntervalMs,
+        dropSoundEnabled,
+        toggleDropSoundEnabled,
+        totalLiveDropsCount,
+        totalLiveDropsVolumeUsd,
+        pushLiveDrop,
+        triggerAutoDropNow,
         cart,
         bookedRentals,
         toastMessage,

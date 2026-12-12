@@ -533,28 +533,48 @@ export interface ProductItem {
   inStock: boolean;
 }
 
+export type LiveDropCategory = 'investment' | 'staking' | 'aptf' | 'engagement';
+
 export interface WinRecord {
   id: string;
   username: string;
   prize: string;
-  type: 'Wheel Spin' | 'Scratch & Win' | 'Staking ROI' | 'TSLA Stock ROI' | 'APTF Stock ROI';
+  type:
+    | 'Wheel Spin'
+    | 'Scratch & Win'
+    | 'Staking ROI'
+    | 'TSLA Stock ROI'
+    | 'APTF Stock ROI'
+    | 'Investment ROI'
+    | 'Engagement ROI';
   category?:
     | 'Wheel Spin'
     | 'Scratch & Win'
     | 'Staking ROI'
     | 'TSLA Stock ROI'
     | 'APTF Stock ROI'
+    | 'Investment ROI'
+    | 'Engagement ROI'
     | 'Vehicle Jackpot'
+    | 'investment'
     | 'staking'
+    | 'aptf'
+    | 'engagement'
     | 'stock'
     | 'vehicle'
     | 'spin_scratch';
+  dropKind?: LiveDropCategory;
+  sourceSystem?: 'live_sync' | 'auto_drop' | 'cron_sync' | 'user_action';
+  actionLabel?: string;
   poolOrTicker?: string;
   roiPercent?: number;
+  multiplierLabel?: string;
   valueUsd: number;
   timestamp: string;
   verifiedHash: string;
+  txHashFull?: string;
   avatar: string;
+  targetTab?: 'investment' | 'stocks' | 'blog' | 'quests' | 'dashboard';
 }
 
 export interface ScratchPrizeOption {
