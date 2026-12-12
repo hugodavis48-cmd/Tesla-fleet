@@ -18,6 +18,7 @@ import { InvestmentActivityTable } from './InvestmentActivityTable';
 import { UserInvestmentBoard } from './UserInvestmentBoard';
 import { ImageLightbox } from './ImageLightbox';
 import { ShareEarnBar } from './ShareEarnBar';
+import { LiveDropsSection } from './LiveDropsSection';
 import {
   TrendingUp,
   Zap,
@@ -1307,6 +1308,9 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
           onOpenDeposit={onOpenDeposit}
         />
       </div>
+
+      {/* Synchronized Unlimited Live Payouts 3D Slider */}
+      <LiveDropsSection initialFilter="investment" />
 
       {/* Staking Action Modal */}
       {activePoolToStake && (

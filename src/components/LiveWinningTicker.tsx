@@ -183,18 +183,19 @@ export const LiveWinningTicker: React.FC<LiveWinningTickerProps> = ({
           <AnimatePresence mode="wait">
             <motion.div
               key={`${activeSlide?.id || 'slide'}-${activeSlide?.id === 'live_auto_drop' ? latestDrop?.id || '0' : 'static'}`}
+              style={{ transformPerspective: 900 }}
               initial={
                 prefersReducedMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, rotateX: -18, y: 6 }
+                  : { opacity: 0, rotateX: -22, scale: 0.97, y: 7 }
               }
-              animate={{ opacity: 1, rotateX: 0, y: 0 }}
+              animate={{ opacity: 1, rotateX: 0, scale: 1, y: 0 }}
               exit={
                 prefersReducedMotion
                   ? { opacity: 0 }
-                  : { opacity: 0, rotateX: 16, y: -6 }
+                  : { opacity: 0, rotateX: 20, scale: 0.97, y: -7 }
               }
-              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
               className="w-full flex items-center justify-center truncate"
             >
               {activeSlide?.id === 'announcement' && (
@@ -273,7 +274,7 @@ export const LiveWinningTicker: React.FC<LiveWinningTickerProps> = ({
                       <span>+{aptfQuote.changePercent}%</span>
                     </span>
                     <span className="text-zinc-400 hidden sm:inline">
-                      · Spot &amp; Fast-ROI Drops Synchronized
+                      · Spot &amp; Fast-ROI Payouts Synchronized
                     </span>
                   </span>
 
@@ -425,7 +426,7 @@ export const LiveWinningTicker: React.FC<LiveWinningTickerProps> = ({
         {/* Right Controls: Total Drops Counter, Drop Audio Toggle, Indicators & APTF Hub */}
         <div className="flex items-center gap-2 shrink-0">
           <span className="hidden xl:inline-block text-[10px] font-mono text-zinc-400 tabular-nums">
-            {totalLiveDropsCount.toLocaleString()} drops
+            {totalLiveDropsCount.toLocaleString()} verified payouts
           </span>
 
           <button
@@ -435,8 +436,8 @@ export const LiveWinningTicker: React.FC<LiveWinningTickerProps> = ({
               toggleDropSoundEnabled();
             }}
             className="p-1 rounded-md bg-zinc-900/90 hover:bg-zinc-800 text-zinc-300 hover:text-cyan-400 transition cursor-pointer"
-            aria-label={dropSoundEnabled ? 'Mute 3D drop audio' : 'Enable 3D drop audio'}
-            title={dropSoundEnabled ? '3D Drop Audio On' : '3D Drop Audio Muted'}
+            aria-label={dropSoundEnabled ? 'Mute 3D Audio' : 'Enable 3D Audio'}
+            title={dropSoundEnabled ? '3D Audio' : '3D Audio Muted'}
           >
             {dropSoundEnabled ? (
               <Volume2 className="w-3.5 h-3.5 text-cyan-400" />
@@ -473,6 +474,18 @@ export const LiveWinningTicker: React.FC<LiveWinningTickerProps> = ({
           )}
         </div>
       </div>
+
+      {/* Subtle GPU-composited slide cadence line */}
+      {!isPaused && !prefersReducedMotion && (
+        <motion.div
+          key={`ticker-progress-${currentSlide % slides.length}`}
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 3.6, ease: 'linear' }}
+          style={{ transformOrigin: 'left center' }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] bg-gradient-to-r from-cyan-500/80 via-emerald-400/80 to-violet-500/80"
+        />
+      )}
     </div>
   );
 };

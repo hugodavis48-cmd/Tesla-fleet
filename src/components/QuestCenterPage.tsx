@@ -15,6 +15,7 @@ import {
   ListChecks,
 } from 'lucide-react';
 import { PromoQuestItem } from '../types';
+import { LiveDropsSection } from './LiveDropsSection';
 
 interface QuestCenterPageProps {
   onNavigate: (tab: string) => void;
@@ -460,6 +461,9 @@ export const QuestCenterPage: React.FC<QuestCenterPageProps> = ({ onNavigate, on
           </button>
         </div>
       </div>
+
+      {/* Synchronized Unlimited Live Payouts 3D Slider */}
+      <LiveDropsSection initialFilter="engagement" />
     </section>
   );
 };

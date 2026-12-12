@@ -1013,5 +1013,43 @@ html.blue .apex-drop-holo-sweep::after {
   background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.48), rgba(37, 99, 235, 0.14), transparent);
 }
 
+.apex-payout-coverflow-stage {
+  perspective: 1600px;
+  transform-style: preserve-3d;
+}
+
+.apex-payout-wing-left {
+  transform: perspective(1200px) rotateY(15deg) rotateX(1.5deg) translate3d(0, 4px, -36px) scale(0.91);
+  transform-origin: right center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  will-change: transform, opacity;
+}
+
+.apex-payout-wing-left:hover {
+  transform: perspective(1200px) rotateY(8deg) rotateX(0deg) translate3d(4px, 0, -14px) scale(0.95);
+}
+
+.apex-payout-wing-right {
+  transform: perspective(1200px) rotateY(-15deg) rotateX(1.5deg) translate3d(0, 4px, -36px) scale(0.91);
+  transform-origin: left center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  will-change: transform, opacity;
+}
+
+.apex-payout-wing-right:hover {
+  transform: perspective(1200px) rotateY(-8deg) rotateX(0deg) translate3d(-4px, 0, -14px) scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apex-payout-wing-left,
+  .apex-payout-wing-right,
+  .apex-payout-wing-left:hover,
+  .apex-payout-wing-right:hover {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+
 
 

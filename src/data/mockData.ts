@@ -943,8 +943,8 @@ export const FAQ_ITEMS: FaqItem[] = [
     category: 'Staking & Yields',
     order: 24,
     isPublished: true,
-    question: 'How are Investment, Staking, APTF Stock, and Engagement ROI drops verified in the Live Drops Ledger?',
-    answer: 'Every real payout and auto-synchronized drop across Investment pools, Staking yields, APTF Official App Stock positions, and Engagement ROI rewards emits a cryptographic hash displayed live in real time inside the Homepage 3D Live Drops command stream.',
+    question: 'How are Investment, Staking, APTF Stock, and Engagement ROI verified payouts tracked?',
+    answer: 'Every payout across Investment treasuries, Staking yield pools, APTF Official App Stock positions, and Engagement ROI rewards emits a cryptographic hash synchronized live across the 3D Live Payouts Slider and global ticker.',
   },
 ];
 

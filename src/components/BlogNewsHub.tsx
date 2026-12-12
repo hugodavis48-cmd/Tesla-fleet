@@ -10,6 +10,7 @@ import {
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 import { AdSlotBanner } from './AdSlotBanner';
 import { ImageLightbox, LightboxImageItem } from './ImageLightbox';
+import { LiveDropsSection } from './LiveDropsSection';
 import {
   BookOpen,
   Clock,
@@ -1788,6 +1789,9 @@ export const BlogNewsHub: React.FC = () => {
           )}
         </div>
       )}
+
+      {/* Synchronized Unlimited Live Payouts 3D Slider */}
+      <LiveDropsSection initialFilter="engagement" />
 
       {/* Admin-Controlled Blog & Article Gallery Lightbox */}
       <ImageLightbox

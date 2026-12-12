@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 import { FeaturedStockPlan, StockCandleTimeframe } from '../types';
 import { StockCandlestickChart } from './StockCandlestickChart';
 import { ShareEarnBar } from './ShareEarnBar';
+import { LiveDropsSection } from './LiveDropsSection';
 import {
   TrendingUp,
   Activity,
@@ -694,6 +695,9 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
           </div>
         </div>
       )}
+
+      {/* Synchronized Unlimited Live Payouts 3D Slider */}
+      <LiveDropsSection initialFilter="aptf" />
 
       {/* MODAL: INVEST IN FEATURED FAST-ROI PLAN */}
       {selectedPlanForInvest && (
