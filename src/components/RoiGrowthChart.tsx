@@ -253,8 +253,8 @@ export const RoiGrowthChart: React.FC<RoiGrowthChartProps> = ({
 
       {/* Main Visual Growth Chart Area */}
       <div className="pt-6">
-        <div className="h-[320px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+        <div className="h-[320px] w-full min-w-0">
+          <ResponsiveContainer width="100%" height={320} minWidth={0}>
             <AreaChart
               data={chartData}
               margin={{ top: 10, right: 10, left: 0, bottom: 0 }}

@@ -1149,6 +1149,7 @@ export const AdminDashboard: React.FC = () => {
 
   const [editingStockPlan, setEditingStockPlan] = useState<FeaturedStockPlan | null>(null);
   const [confirmDeleteStockPlanId, setConfirmDeleteStockPlanId] = useState<string | null>(null);
+  const [confirmDeleteCarId, setConfirmDeleteCarId] = useState<string | null>(null);
   const [isAddingStockPlan, setIsAddingStockPlan] = useState(false);
   const [stockPlanForm, setStockPlanForm] = useState<Omit<FeaturedStockPlan, 'id' | 'subscribersCount'>>({
     title: 'APTF Sovereign Treasury Yield Vault',
@@ -5527,19 +5528,37 @@ export const AdminDashboard: React.FC = () => {
                             <Edit3 className="w-3.5 h-3.5" />
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (confirm(`Remove ${car.model} ${car.trim} from the sales catalog?`)) {
-                                deleteTeslaCarListing(car.id);
-                                showToast(`Removed ${car.model} from catalog.`, 'info');
-                              }
-                            }}
-                            className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/80 text-zinc-400 hover:text-red-400"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {confirmDeleteCarId === car.id ? (
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteTeslaCarListing(car.id);
+                                  setConfirmDeleteCarId(null);
+                                  showToast(`Removed ${car.model} from catalog.`, 'info');
+                                }}
+                                className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteCarId(null)}
+                                className="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteCarId(car.id)}
+                              className="p-1.5 rounded-lg bg-zinc-900 hover:bg-red-950/80 text-zinc-400 hover:text-red-400"
+                              title={`Remove ${car.model} ${car.trim}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     </div>

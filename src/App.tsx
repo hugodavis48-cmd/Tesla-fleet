@@ -399,9 +399,9 @@ const MainAppContent: React.FC = () => {
                   <Lock className="w-8 h-8" />
                 </div>
                 <div className="space-y-2">
-                  <h2 className="font-heading text-2xl font-black">
+                  <h1 className="font-heading text-2xl font-black">
                     {TAB_DISPLAY_LABELS[activeTab] || 'Section'} is Temporarily Paused
-                  </h2>
+                  </h1>
                   <p className={`text-sm ${isLight ? 'text-slate-600' : 'text-zinc-400'}`}>
                     This module has been toggled off in the Administrator Feature &amp; Page Controls. Check back soon or explore active sections from Home.
                   </p>
@@ -567,10 +567,19 @@ const MainAppContent: React.FC = () => {
         )}
 
         {activeTab === 'tracking' && (
-          <div className="max-w-4xl mx-auto px-4 py-12 text-center">
+          <div className="max-w-2xl mx-auto px-4 py-16 text-center space-y-5">
+            <div className="space-y-2">
+              <h1 className="font-heading text-3xl font-black tracking-tight">
+                Live Order &amp; Shipment Tracking
+              </h1>
+              <p className={`text-sm ${isLight ? 'text-slate-600' : 'text-zinc-400'}`}>
+                Inspect real-time dispatch checkpoints, carrier telemetry, and VIN custody updates for your active orders.
+              </p>
+            </div>
             <button
-              onClick={() => setIsOrderTrackingOpen(true)}
-              className="px-6 py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm shadow-xl"
+              type="button"
+              onClick={() => openTrackingModalGated()}
+              className="px-6 py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-500 text-white font-bold text-sm shadow-xl transition"
             >
               Open Live Order Tracking Portal
             </button>
@@ -699,6 +708,32 @@ const MainAppContent: React.FC = () => {
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
           />
+        )}
+
+        {!BUILTIN_TABS.has(activeTab) && !matchedCustomPage && (
+          <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-5">
+            <div className="w-16 h-16 rounded-3xl bg-red-500/10 border border-red-500/30 flex items-center justify-center mx-auto text-red-400">
+              <AlertCircle className="w-8 h-8" />
+            </div>
+            <div className="space-y-2">
+              <h1 className="font-heading text-2xl sm:text-3xl font-black">
+                Page Not Found
+              </h1>
+              <p className={`text-sm ${isLight ? 'text-slate-600' : 'text-zinc-400'}`}>
+                The requested section is unavailable or has moved. Return to the main hub to explore active services and fleet markets.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className={`inline-flex items-center gap-2 px-6 py-3 rounded-2xl text-white font-bold text-xs shadow-lg transition ${
+                isBlue ? 'bg-blue-600 hover:bg-blue-700' : 'bg-red-600 hover:bg-red-500'
+              }`}
+            >
+              <Home className="w-4 h-4" />
+              <span>Return Home</span>
+            </button>
+          </div>
         )}
               </>
             )}

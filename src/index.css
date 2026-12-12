@@ -398,6 +398,34 @@ html.light .text-white {
   color: #090d16 !important;
 }
 
+/* Preserve crisp white typography inside primary solid accent buttons & badges in light mode */
+html.light button.bg-red-600,
+html.light button.bg-red-600 *,
+html.light a.bg-red-600,
+html.light a.bg-red-600 *,
+html.light .bg-red-600.text-white,
+html.light .bg-red-600 .text-white,
+html.light .bg-blue-600,
+html.light .bg-blue-600 *,
+html.light .bg-blue-700,
+html.light .bg-blue-700 *,
+html.light .bg-emerald-600,
+html.light .bg-emerald-600 *,
+html.light .bg-cyan-600,
+html.light .bg-cyan-600 *,
+html.light .bg-indigo-600,
+html.light .bg-indigo-600 *,
+html.light .from-red-600.text-white,
+html.light .from-red-600 .text-white,
+html.light .from-emerald-600.text-white,
+html.light .from-emerald-600 .text-white,
+html.light .from-cyan-600.text-white,
+html.light .from-cyan-600 .text-white,
+html.light .from-indigo-600.text-white,
+html.light .from-indigo-600 .text-white {
+  color: #ffffff !important;
+}
+
 html.light .text-slate-100,
 html.light .text-zinc-100 {
   color: #0f172a !important;

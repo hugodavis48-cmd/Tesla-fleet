@@ -477,8 +477,8 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
             </button>
           </div>
 
-          <div className="h-[265px] w-full">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="h-[265px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height={265} minWidth={0}>
               <AreaChart data={resolvedAptf30dChartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="aptfPriceFill" x1="0" y1="0" x2="0" y2="1">
