@@ -69,6 +69,10 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
   // Aggregate metrics
   const totalActivePrincipal = runningPositions.reduce((acc, i) => acc + i.amountInvestedUsd, 0);
   const totalAccruedYield = runningPositions.reduce((acc, i) => acc + (i.earnedDividendsUsd || 0), 0);
+  const totalUnclaimedYield = runningPositions.reduce(
+    (acc, i) => acc + Math.max(0, (i.earnedDividendsUsd || 0) - (i.roiCreditedToWalletUsd || 0)),
+    0
+  );
   const totalCompletedPaidOut = completedPositions.reduce(
     (acc, i) => acc + i.amountInvestedUsd + (i.earnedDividendsUsd || 0),
     0
@@ -343,30 +347,40 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
                 )}
 
                 {/* Financial Figures Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 text-xs font-mono">
-                  <div>
-                    <span className="text-[10px] text-zinc-500 uppercase block font-medium">Principal</span>
-                    <span className="text-white font-bold text-sm">
-                      ${inv.amountInvestedUsd.toLocaleString()}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-zinc-500 uppercase block font-medium">
-                      {isRunning ? 'Unclaimed ROI' : 'Total ROI Earned'}
-                    </span>
-                    <span className="text-emerald-400 font-bold text-sm">
-                      +${(inv.earnedDividendsUsd || 0).toFixed(2)}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-zinc-500 uppercase block font-medium">
-                      {isRunning ? 'Exp. Final Return' : 'Total Settled'}
-                    </span>
-                    <span className="text-yellow-400 font-bold text-sm">
-                      ${(inv.amountInvestedUsd + (inv.earnedDividendsUsd || 0)).toFixed(2)}
-                    </span>
-                  </div>
-                </div>
+                {(() => {
+                  const totalEarned = Number(inv.earnedDividendsUsd || 0);
+                  const alreadyCredited = Number(inv.roiCreditedToWalletUsd || 0);
+                  const unclaimedRoi = Number(Math.max(0, totalEarned - alreadyCredited).toFixed(2));
+                  return (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800/80 text-xs font-mono">
+                      <div>
+                        <span className="text-[10px] text-zinc-500 uppercase block font-medium">Principal</span>
+                        <span className="text-white font-bold text-sm">
+                          ${inv.amountInvestedUsd.toLocaleString()}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-zinc-500 uppercase block font-medium">
+                          {isRunning ? (unclaimedRoi > 0 ? 'Claimable ROI' : 'Credited ROI') : 'Total ROI Earned'}
+                        </span>
+                        <span className="text-emerald-400 font-bold text-sm">
+                          +${(isRunning && unclaimedRoi > 0 ? unclaimedRoi : totalEarned).toFixed(2)}
+                        </span>
+                        {isRunning && totalEarned > 0 && unclaimedRoi <= 0 && (
+                          <span className="text-[9px] text-emerald-500/80 block">Auto-Credited by Cron</span>
+                        )}
+                      </div>
+                      <div>
+                        <span className="text-[10px] text-zinc-500 uppercase block font-medium">
+                          {isRunning ? 'Exp. Final Return' : 'Total Settled'}
+                        </span>
+                        <span className="text-yellow-400 font-bold text-sm">
+                          ${(inv.amountInvestedUsd + totalEarned).toFixed(2)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* TX Hash & Certificate details */}
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-400 pt-1">
@@ -424,11 +438,20 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
 
                         <button
                           onClick={() => claimDividends(inv.id)}
-                          disabled={(inv.earnedDividendsUsd || 0) <= 0}
+                          disabled={Math.max(0, (inv.earnedDividendsUsd || 0) - (inv.roiCreditedToWalletUsd || 0)) <= 0}
                           className="px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 text-white font-bold text-xs shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center gap-1.5"
+                          title={
+                            Math.max(0, (inv.earnedDividendsUsd || 0) - (inv.roiCreditedToWalletUsd || 0)) <= 0
+                              ? 'Accrued ROI already credited to wallet by Cron'
+                              : 'Claim uncredited dividends'
+                          }
                         >
                           <DollarSign className="w-3.5 h-3.5" />
-                          <span>Claim Dividends</span>
+                          <span>
+                            {Math.max(0, (inv.earnedDividendsUsd || 0) - (inv.roiCreditedToWalletUsd || 0)) > 0
+                              ? 'Claim Dividends'
+                              : 'ROI Auto-Credited'}
+                          </span>
                         </button>
                       </>
                     ) : (

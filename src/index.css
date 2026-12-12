@@ -627,3 +627,253 @@ html.blue ::-webkit-scrollbar-thumb {
 html.blue ::-webkit-scrollbar-thumb:hover {
   background: #2563eb;
 }
+
+/* =========================================================
+   3D ULTRA-ADVANCED LIVE ANIMATIONS (GPU-Composited Only)
+   ========================================================= */
+@keyframes apex3dFloatTilt {
+  0%, 100% {
+    transform: perspective(900px) rotateX(0deg) rotateY(0deg) translate3d(0, 0, 0);
+  }
+  25% {
+    transform: perspective(900px) rotateX(2.5deg) rotateY(-2.5deg) translate3d(0, -3px, 8px);
+  }
+  50% {
+    transform: perspective(900px) rotateX(0deg) rotateY(2deg) translate3d(0, -1px, 12px);
+  }
+  75% {
+    transform: perspective(900px) rotateX(-2deg) rotateY(1.5deg) translate3d(0, -3px, 6px);
+  }
+}
+
+@keyframes apex3dKineticHeadline {
+  0%, 100% {
+    transform: perspective(1000px) rotateX(0deg) rotateY(-1deg) translate3d(0, 0, 0);
+    filter: drop-shadow(0 8px 18px rgba(232, 33, 39, 0.22));
+  }
+  50% {
+    transform: perspective(1000px) rotateX(3deg) rotateY(1.2deg) translate3d(0, -2px, 14px);
+    filter: drop-shadow(0 14px 28px rgba(245, 158, 11, 0.34));
+  }
+}
+
+@keyframes apex3dSubDepth {
+  0%, 100% {
+    transform: perspective(800px) translate3d(0, 0, 0) scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: perspective(800px) translate3d(0, -1.5px, 10px) scale(1.01);
+    opacity: 1;
+  }
+}
+
+@keyframes apex3dFoilSweep {
+  0% {
+    transform: translate3d(-135%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.38;
+  }
+  55% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes apex3dRingOrbit {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.apex-3d-stage {
+  perspective: 1200px;
+  transform-style: preserve-3d;
+}
+
+.apex-3d-pill-float {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  animation: apex3dFloatTilt 6.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.apex-3d-pill-float::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  pointer-events: none;
+  animation: apex3dFoilSweep 4.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.apex-3d-text-kinetic {
+  display: inline-block;
+  transform-style: preserve-3d;
+  animation: apex3dKineticHeadline 5.6s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+.apex-3d-sub {
+  transform-style: preserve-3d;
+  animation: apex3dSubDepth 6.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.apex-3d-badge {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  animation: apex3dFloatTilt 7.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.apex-3d-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 38%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  pointer-events: none;
+  animation: apex3dFoilSweep 5.5s ease-in-out infinite;
+}
+
+.apex-3d-scratch-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s ease;
+}
+
+.apex-3d-scratch-card:hover {
+  transform: perspective(1000px) rotateX(2.5deg) rotateY(-2deg) translate3d(0, -4px, 12px);
+}
+
+.apex-3d-foil-header {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+}
+
+.apex-3d-foil-header::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  pointer-events: none;
+  animation: apex3dFoilSweep 4.4s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.apex-3d-wheel-aura::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, rgba(232, 33, 39, 0.7), rgba(245, 158, 11, 0.55), rgba(16, 185, 129, 0.45), rgba(232, 33, 39, 0.7));
+  opacity: 0.6;
+  pointer-events: none;
+  animation: apex3dRingOrbit 12s linear infinite;
+  will-change: transform;
+}
+
+@keyframes apex3dSpinHeroDepth {
+  0%, 100% {
+    transform: perspective(1200px) rotateX(1.5deg) rotateY(-1.8deg) translate3d(0, 0, 0) scale(1);
+    filter: drop-shadow(0 8px 20px rgba(232, 33, 39, 0.28)) drop-shadow(0 2px 8px rgba(245, 158, 11, 0.2));
+  }
+  33% {
+    transform: perspective(1200px) rotateX(-2.2deg) rotateY(1.8deg) translate3d(0, -3px, 18px) scale(1.016);
+    filter: drop-shadow(0 16px 32px rgba(245, 158, 11, 0.42)) drop-shadow(0 4px 12px rgba(232, 33, 39, 0.34));
+  }
+  66% {
+    transform: perspective(1200px) rotateX(2.4deg) rotateY(0.9deg) translate3d(0, -1.5px, 10px) scale(1.008);
+    filter: drop-shadow(0 12px 24px rgba(16, 185, 129, 0.3)) drop-shadow(0 2px 10px rgba(245, 158, 11, 0.28));
+  }
+}
+
+@keyframes apex3dSpinSubDepth {
+  0%, 100% {
+    transform: perspective(950px) rotateX(0deg) rotateY(0.8deg) translate3d(0, 0, 0);
+    opacity: 0.92;
+  }
+  50% {
+    transform: perspective(950px) rotateX(1.8deg) rotateY(-0.9deg) translate3d(0, -2px, 12px);
+    opacity: 1;
+  }
+}
+
+.apex-3d-spin-hero-title {
+  position: relative;
+  overflow: hidden;
+  display: inline-block;
+  transform-style: preserve-3d;
+  animation: apex3dSpinHeroDepth 5.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform, filter;
+}
+
+.apex-3d-spin-hero-title::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
+  width: 36%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.28), rgba(251, 191, 36, 0.18), transparent);
+  pointer-events: none;
+  animation: apex3dFoilSweep 4.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.apex-3d-spin-sub-kinetic {
+  position: relative;
+  overflow: hidden;
+  transform-style: preserve-3d;
+  animation: apex3dSpinSubDepth 5.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.apex-3d-spin-sub-kinetic::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.14), transparent);
+  pointer-events: none;
+  animation: apex3dFoilSweep 5.4s ease-in-out 1.1s infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apex-3d-pill-float,
+  .apex-3d-pill-float::after,
+  .apex-3d-text-kinetic,
+  .apex-3d-sub,
+  .apex-3d-badge,
+  .apex-3d-badge::after,
+  .apex-3d-foil-header::after,
+  .apex-3d-wheel-aura::before,
+  .apex-3d-spin-hero-title,
+  .apex-3d-spin-hero-title::after,
+  .apex-3d-spin-sub-kinetic,
+  .apex-3d-spin-sub-kinetic::after {
+    animation: none !important;
+    transform: none !important;
+    filter: none !important;
+  }
+  .apex-3d-scratch-card:hover {
+    transform: none !important;
+  }
+}
+
+

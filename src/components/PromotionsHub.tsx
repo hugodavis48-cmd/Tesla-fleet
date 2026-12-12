@@ -27,9 +27,10 @@ import {
 
 interface PromotionsHubProps {
   onOpenDeposit: () => void;
+  isStandalonePage?: boolean;
 }
 
-export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) => {
+export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isStandalonePage = false }) => {
   const {
     currentUser,
     availableSpins,
@@ -308,15 +309,21 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
   return (
     <div id="promotions" className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-16">
       {/* Promotion Title */}
-      <div className="text-center max-w-3xl mx-auto space-y-3">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/30 text-yellow-400 text-xs font-semibold uppercase tracking-wider">
-          <Trophy className="w-3.5 h-3.5" />
+      <div className="apex-3d-stage text-center max-w-3xl mx-auto space-y-2.5">
+        <div className="apex-3d-badge inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/35 text-yellow-300 text-xs font-semibold uppercase tracking-wider shadow-lg shadow-amber-950/20">
+          <Trophy className="w-3.5 h-3.5 text-yellow-400" />
           <span>Provably Fair Platform Promotions & Giveaways</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white">
-          {siteSettings.promoBannerTitle}
-        </h2>
-        <p className="text-zinc-400 text-sm sm:text-base">
+        {isStandalonePage ? (
+          <h1 className="apex-3d-text-kinetic block font-heading font-black text-3xl sm:text-5xl text-white">
+            {siteSettings.promoBannerTitle}
+          </h1>
+        ) : (
+          <h2 className="apex-3d-text-kinetic block font-heading font-black text-3xl sm:text-5xl text-white">
+            {siteSettings.promoBannerTitle}
+          </h2>
+        )}
+        <p className="apex-3d-sub text-zinc-400 text-sm sm:text-base">
           {siteSettings.promoBannerSubtitle}
         </p>
       </div>
@@ -347,27 +354,28 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
         </div>
       )}
 
-      {/* Section 1: The Interactive Spin Wheel */}
-      <div className="rounded-3xl border border-zinc-800 bg-gradient-to-b from-zinc-950 via-zinc-900/60 to-zinc-950 p-6 sm:p-10 shadow-2xl relative overflow-hidden">
+      {/* Section 1: Ultra-Advanced Compact 3D Spin Wheel Cockpit */}
+      <div className="apex-3d-stage rounded-3xl border border-zinc-800/90 bg-gradient-to-br from-zinc-950 via-zinc-900/75 to-zinc-950 p-4 sm:p-6 shadow-2xl relative overflow-hidden">
         {/* Ambient background glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-red-600/10 rounded-full blur-[140px] pointer-events-none" />
+        <div className="absolute top-1/2 left-1/3 -translate-x-1/2 -translate-y-1/2 w-[380px] h-[380px] bg-red-600/12 rounded-full blur-[120px] pointer-events-none" />
+        <div className="absolute top-1/3 right-1/4 w-[260px] h-[260px] bg-amber-500/10 rounded-full blur-[110px] pointer-events-none" />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-          {/* Left: Interactive Wheel Canvas/SVG representation */}
-          <div className="lg:col-span-7 flex flex-col items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-center relative z-10">
+          {/* Left: Compact Wheel + Anchored Primary Spin CTA */}
+          <div className="lg:col-span-6 flex flex-col items-center gap-3.5">
             {/* The Wheel Container */}
-            <div className="relative w-[248px] h-[248px] sm:w-[360px] sm:h-[360px] lg:w-[420px] lg:h-[420px] max-w-full aspect-square flex items-center justify-center">
-              {/* Outer Glowing Metallic Rim */}
-              <div className="absolute inset-0 rounded-full border-8 border-zinc-800 shadow-[0_0_50px_rgba(232,33,39,0.3)] bg-zinc-950" />
+            <div className="relative w-[220px] h-[220px] sm:w-[276px] sm:h-[276px] lg:w-[320px] lg:h-[320px] max-w-full aspect-square flex items-center justify-center">
+              {/* Outer 3D Rotating Conic Metallic Aura */}
+              <div className="apex-3d-wheel-aura absolute inset-0 rounded-full border-4 sm:border-[6px] border-zinc-800 shadow-[0_0_45px_rgba(232,33,39,0.34)] bg-zinc-950" />
 
               {/* Top Pointer Indicator */}
-              <div className="absolute -top-3 z-30 flex flex-col items-center">
-                <div className="w-6 h-8 bg-gradient-to-b from-yellow-300 via-amber-500 to-red-600 clip-triangle shadow-lg animate-bounce" style={{ clipPath: 'polygon(50% 100%, 0 0, 100% 0)' }} />
+              <div className="absolute -top-2.5 z-30 flex flex-col items-center">
+                <div className="w-5 h-7 sm:w-6 sm:h-8 bg-gradient-to-b from-yellow-300 via-amber-500 to-red-600 shadow-lg animate-bounce" style={{ clipPath: 'polygon(50% 100%, 0 0, 100% 0)' }} />
               </div>
 
               {/* The Spinning Rotating Disc */}
               <div
-                className="w-[94%] h-[94%] rounded-full overflow-hidden relative shadow-inner transition-transform"
+                className="w-[93%] h-[93%] rounded-full overflow-hidden relative shadow-inner transition-transform z-10"
                 style={{
                   transform: `rotate(${wheelRotation}deg)`,
                   transitionDuration: isSpinning ? '4.2s' : '0s',
@@ -475,57 +483,108 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                 </svg>
               </div>
 
-              {/* Center Hub Emblem */}
-              <div className="absolute z-20 w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-br from-zinc-900 via-black to-zinc-900 border-4 border-red-500 shadow-xl flex items-center justify-center cursor-pointer select-none">
+              {/* Interactive Center Hub Emblem (also triggers spin when idle) */}
+              <button
+                type="button"
+                onClick={handleSpinClick}
+                disabled={isSpinning}
+                aria-label="Spin the wheel"
+                className="absolute z-20 w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-zinc-900 via-black to-zinc-900 border-[3px] border-red-500 shadow-xl flex items-center justify-center cursor-pointer select-none hover:scale-105 transition disabled:opacity-75"
+              >
                 <div className="text-center">
-                  <Zap className="w-6 h-6 text-red-500 fill-red-500 mx-auto" />
-                  <span className="text-[9px] font-mono font-bold text-white block -mt-0.5">APEX</span>
+                  <Zap className={`w-5 h-5 text-red-500 fill-red-500 mx-auto ${isSpinning ? 'animate-pulse' : ''}`} />
+                  <span className="text-[8px] font-mono font-bold text-white block -mt-0.5">
+                    {isSpinning ? 'LIVE' : 'SPIN'}
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            {/* Compact Docked Spin Action Bar directly adjacent to Wheel */}
+            <div className="w-full max-w-sm space-y-2">
+              <div className="px-3.5 py-2 rounded-xl bg-zinc-900/95 border border-zinc-800 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[10px] text-zinc-400 block font-mono uppercase truncate">
+                    {resolvedSpinCtx.isUsingFreeSpin
+                      ? resolvedSpinCtx.isNewFreeSpinBoost
+                        ? 'New Member Free Spin'
+                        : 'Free Bonus Spin'
+                      : stakeProfile.isMaxStake
+                      ? `Max Jackpot Spin ($${Math.round(stakeProfile.maxJackpotUsd / 1000)}k + Tesla)`
+                      : 'Selected Spin Stake'}
+                  </span>
+                  <span className="font-heading font-black text-lg sm:text-xl text-amber-400 tabular-nums">
+                    {resolvedSpinCtx.isUsingFreeSpin
+                      ? '$0.00'
+                      : `$${effectivePaidCostUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}{' '}
+                    <span className="text-[11px] font-normal text-zinc-300">
+                      {resolvedSpinCtx.isUsingFreeSpin ? 'Free Spin' : '/ Spin'}
+                    </span>
+                  </span>
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-red-600/20 text-red-300 border border-red-500/35 font-mono font-bold inline-block">
+                    {currentUser ? 'READY' : 'SIGN IN'}
+                  </span>
+                  {currentUser ? (
+                    <span className="text-[10px] text-zinc-400 font-mono tabular-nums block mt-0.5">
+                      Bal: ${balances.usd.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => window.dispatchEvent(new CustomEvent('apex:require-auth', { detail: 'view your wallet and spin the wheel' }))}
+                      className="text-[10px] font-semibold text-amber-400 hover:text-amber-300 underline cursor-pointer block mt-0.5"
+                    >
+                      View wallet
+                    </button>
+                  )}
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* Right: Spin Controls & Information */}
-          <div className="lg:col-span-5 space-y-5">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs uppercase font-mono font-bold text-yellow-400 tracking-wider">
-                  Multi-Tier Cryptographic Wheel
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-black uppercase border ${
-                    wheelDisplayLevel === 'super_hard'
-                      ? 'bg-red-600/20 border-red-500/50 text-red-300'
-                      : wheelDisplayLevel === 'hard'
-                      ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                      : 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
-                  }`}
-                >
-                  Level: {wheelDisplayLevel.replace('_', ' ').toUpperCase()}
-                </span>
-              </div>
-              <h3 className="font-heading font-black text-2xl sm:text-3xl text-white">
-                SPIN TO WIN UP TO ${spinSystemConfig.maxCashWinUsd.toLocaleString()} OR A TESLA
-              </h3>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Choose your spin stake from <strong className="text-zinc-200">${minPaidSpinCost.toLocaleString()}</strong> up to{' '}
-                <strong className="text-amber-400">${maxPaidSpinCost.toLocaleString()} USD</strong>, or{' '}
-                {promoPopupConfig.requireTaskCompletionForFreeSpins !== false ? (
+              <button
+                onClick={handleSpinClick}
+                disabled={isSpinning}
+                className="apex-3d-pill-float w-full py-3 sm:py-3.5 px-4 rounded-2xl bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-heading font-black text-sm sm:text-base shadow-xl shadow-red-950/70 flex items-center justify-center gap-2 transition hover:scale-[1.01] disabled:opacity-65 cursor-pointer border border-amber-400/30"
+              >
+                {isSpinning ? (
                   <>
-                    unlock <strong className="text-emerald-300">{welcomeFreeSpinsCount} Free Welcome Spins</strong> by completing email OTP verification &amp; promo quests.
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>WHEEL IS SPINNING...</span>
+                  </>
+                ) : resolvedSpinCtx.isUsingFreeSpin ? (
+                  <>
+                    <Gift className="w-4 h-4 text-yellow-300" />
+                    <span>USE FREE BONUS SPIN</span>
                   </>
                 ) : (
                   <>
-                    redeem your <strong className="text-emerald-300">{welcomeFreeSpinsCount} Free Welcome Spins</strong> on sign up.
+                    <Coins className="w-4 h-4 text-yellow-300" />
+                    <span>SPIN WHEEL (${effectivePaidCostUsd.toLocaleString()} USD)</span>
                   </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Right: Compact Spin Cockpit Controls & Live Result */}
+          <div className="lg:col-span-6 space-y-3">
+            <div className="apex-3d-stage space-y-1.5">
+              <h3 className="apex-3d-spin-hero-title block font-heading font-black text-xl sm:text-2xl text-white leading-tight [text-wrap:balance]">
+                SPIN TO WIN UP TO ${spinSystemConfig.maxCashWinUsd.toLocaleString()} OR A TESLA
+              </h3>
+              <p className="apex-3d-spin-sub-kinetic text-[11px] sm:text-xs text-zinc-300 leading-snug rounded-lg px-2 py-1 -mx-2">
+                Stake <strong className="text-zinc-100">${minPaidSpinCost.toLocaleString()}</strong>–<strong className="text-amber-400">${maxPaidSpinCost.toLocaleString()}</strong> or{' '}
+                {promoPopupConfig.requireTaskCompletionForFreeSpins !== false ? (
+                  <>unlock <strong className="text-emerald-300">{welcomeFreeSpinsCount} Free Spins</strong> via verification &amp; quests.</>
+                ) : (
+                  <>use <strong className="text-emerald-300">{welcomeFreeSpinsCount} Free Spins</strong> on sign up.</>
                 )}{' '}
-                <strong className="text-emerald-400">${maxPaidSpinCost.toLocaleString()} Max Spins</strong> and{' '}
-                <strong className="text-emerald-300">Task-Unlocked Free Spins</strong> unlock live Tesla vehicles and the{' '}
-                <strong className="text-emerald-400">${Number(promoPopupConfig.highlightJackpotAmountUsd || spinSystemConfig.maxCashWinUsd).toLocaleString()} Grand Jackpot</strong>.
+                <strong className="text-emerald-400">${maxPaidSpinCost.toLocaleString()} Max</strong> &amp; task-unlocked spins activate
               </p>
 
-              {/* Active Level & Eligibility Specs */}
-              <div className="flex flex-wrap gap-1.5 pt-1">
+              {/* Active Level & Eligibility Chips */}
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
                 <span
                   className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${
                     canWinVehicleThisSpin
@@ -536,15 +595,15 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                   <Car className="w-3 h-3" />
                   {canWinVehicleThisSpin
                     ? resolvedSpinCtx.isNewFreeSpinBoost
-                      ? `Task-Unlocked Boost · ${wheelSlices.filter((s) => s.type === 'car').length} Tesla Vehicle Slices Active`
-                      : `${wheelSlices.filter((s) => s.type === 'car').length} Tesla Vehicle Slices Active (${stakeProfile.vehicleWeightMultiplier}x)`
+                      ? `Task-Unlocked · ${wheelSlices.filter((s) => s.type === 'car').length} Tesla Slices`
+                      : `${wheelSlices.filter((s) => s.type === 'car').length} Tesla Slices Active (${stakeProfile.vehicleWeightMultiplier}x)`
                     : !vehicleWinEligibility.eligible
-                    ? 'Car Limit Reached (1/Wk · Ship Prior First)'
-                    : `Vehicles Unlock at $${maxPaidSpinCost.toLocaleString()} Max Spin`}
+                    ? '1/Wk Limit · Ship Prior Car'
+                    : `Cars unlock at $${maxPaidSpinCost.toLocaleString()}`}
                 </span>
                 {resolvedSpinCtx.isNewFreeSpinBoost && (
                   <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
-                    Task-Unlocked VIP Vehicle Eligibility
+                    VIP Vehicle Eligibility
                   </span>
                 )}
               </div>
@@ -552,7 +611,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
 
             {/* Interactive Stake Slider ($150 Min -> $2,500 Max) */}
             {!resolvedSpinCtx.isUsingFreeSpin && (
-              <div className="p-4 rounded-2xl bg-zinc-900/95 border border-zinc-800 space-y-3">
+              <div className="p-3 rounded-2xl bg-zinc-900/95 border border-zinc-800 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-white">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-amber-400" />
@@ -568,14 +627,14 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                     }`}
                   >
                     {stakeProfile.isMaxStake
-                      ? '$25,000 Max Jackpot & Tesla Live'
+                      ? `$${stakeProfile.maxJackpotUsd.toLocaleString()} Jackpot & Tesla Live`
                       : stakeProfile.isMinOrFree
-                      ? `$${minPaidSpinCost} Standard Stake`
-                      : `Progressive ${Math.round(stakeProfile.stakeRatio * 100)}% Tier`}
+                      ? `$${minPaidSpinCost} Standard`
+                      : `Progressive ${Math.round(stakeProfile.stakeRatio * 100)}%`}
                   </span>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <input
                     type="range"
                     min={minPaidSpinCost}
@@ -611,17 +670,17 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
-                  <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800">
-                    <span className="text-[10px] font-mono text-zinc-500 block">MAX CASH PAYOUT</span>
+                  <div className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+                    <span className="text-[9px] font-mono text-zinc-500 block">MAX CASH PAYOUT</span>
                     <span className={`font-heading font-black text-sm tabular-nums ${stakeProfile.isMaxStake ? 'text-emerald-400' : 'text-amber-300'}`}>
                       ${stakeProfile.maxAllowedCashUsd.toLocaleString()} USD
                     </span>
-                    <span className="text-[9px] text-zinc-400 block">
-                      {stakeProfile.canWinJackpotByStake ? 'Top $25k Jackpot Eligible' : `Max Jackpot unlocks at $${maxPaidSpinCost.toLocaleString()}`}
+                    <span className="text-[9px] text-zinc-400 block truncate">
+                      {stakeProfile.canWinJackpotByStake ? `Top $${Math.round(stakeProfile.maxJackpotUsd / 1000)}k Jackpot Live` : `Max unlocks at $${maxPaidSpinCost.toLocaleString()}`}
                     </span>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800">
-                    <span className="text-[10px] font-mono text-zinc-500 block">TESLA VEHICLE ODDS</span>
+                  <div className="p-2 rounded-xl bg-zinc-950 border border-zinc-800">
+                    <span className="text-[9px] font-mono text-zinc-500 block">TESLA VEHICLE ODDS</span>
                     <span className={`font-heading font-black text-sm ${canWinVehicleThisSpin ? 'text-emerald-400' : 'text-zinc-400'}`}>
                       {!vehicleWinEligibility.eligible
                         ? 'LOCKED'
@@ -629,14 +688,14 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                         ? `${stakeProfile.vehicleWeightMultiplier}x Boosted`
                         : 'MAX STAKE ONLY'}
                     </span>
-                    <span className="text-[9px] text-zinc-400 block">
+                    <span className="text-[9px] text-zinc-400 block truncate">
                       {!vehicleWinEligibility.eligible
                         ? vehicleWinEligibility.reasonCode === 'UNSHIPPED_VEHICLE_PENDING'
                           ? 'Pay & ship won car first'
                           : '1 vehicle / week limit'
                         : stakeProfile.canWinVehicleByStake
                         ? `${stakeProfile.winBoostMultiplier}x High-Win Scaling`
-                        : `Select $${maxPaidSpinCost.toLocaleString()} Max Spin to unlock`}
+                        : `Select $${maxPaidSpinCost.toLocaleString()} to unlock`}
                     </span>
                   </div>
                 </div>
@@ -645,15 +704,15 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
 
             {/* Spin Mode Toggle (Free Spins vs Paid $150+) */}
             {availableSpins > 0 && (
-              <div className="p-3 rounded-2xl bg-zinc-900/90 border border-emerald-500/35 space-y-2">
+              <div className="p-2.5 rounded-2xl bg-zinc-900/90 border border-emerald-500/35 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-emerald-300 flex items-center gap-1.5">
-                    <Gift className="w-4 h-4" />
-                    <span>{availableSpins} Free Bonus Spin(s) Available</span>
+                    <Gift className="w-3.5 h-3.5" />
+                    <span>{availableSpins} Free Bonus Spin(s)</span>
                   </span>
                   {resolvedSpinCtx.isNewFreeSpinBoost && (
-                    <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">
-                      TESLA VEHICLE ELIGIBLE
+                    <span className="font-mono text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-bold">
+                      TESLA ELIGIBLE
                     </span>
                   )}
                 </div>
@@ -661,18 +720,18 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                   <button
                     type="button"
                     onClick={() => setUseFreeSpinMode(true)}
-                    className={`py-2 px-3 rounded-xl font-bold border transition cursor-pointer ${
+                    className={`py-1.5 px-2.5 rounded-xl font-bold border transition cursor-pointer ${
                       useFreeSpinMode
                         ? 'bg-emerald-600 border-emerald-400 text-white'
                         : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
                     }`}
                   >
-                    {resolvedSpinCtx.isNewFreeSpinBoost ? 'Use Free Spin (Tesla Boost)' : 'Use Free Bonus Spin'}
+                    {resolvedSpinCtx.isNewFreeSpinBoost ? 'Free Spin (Tesla Boost)' : 'Free Bonus Spin'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setUseFreeSpinMode(false)}
-                    className={`py-2 px-3 rounded-xl font-bold border transition cursor-pointer ${
+                    className={`py-1.5 px-2.5 rounded-xl font-bold border transition cursor-pointer ${
                       !useFreeSpinMode
                         ? 'bg-amber-500 border-amber-400 text-black'
                         : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
@@ -681,10 +740,10 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                     Paid Spin (${effectivePaidCostUsd.toLocaleString()})
                   </button>
                 </div>
-                <p className="text-[10px] text-zinc-400">
+                <p className="text-[10px] text-zinc-400 leading-snug">
                   {resolvedSpinCtx.isNewFreeSpinBoost
-                    ? 'New member welcome & coupon free spins unlock boosted Tesla vehicle odds and $25,000 jackpot eligibility — spin to claim and schedule delivery in your Dashboard.'
-                    : `Play your free bonus spin now or switch to Paid Spin ($${effectivePaidCostUsd.toLocaleString()}) with customizable stakes up to $${maxPaidSpinCost.toLocaleString()}.`}
+                    ? `Free spins unlock Tesla vehicle odds & $${stakeProfile.maxJackpotUsd.toLocaleString()} jackpot eligibility.`
+                    : `Play your free spin or switch to Paid Spin up to $${maxPaidSpinCost.toLocaleString()}.`}
                 </p>
               </div>
             )}
@@ -697,7 +756,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                   type="text"
                   value={spinCouponCode}
                   onChange={(e) => setSpinCouponCode(e.target.value.toUpperCase())}
-                  placeholder="Enter Free Spin Coupon (e.g. FREESPINS5)"
+                  placeholder="Free Spin Coupon (e.g. FREESPINS5)"
                   className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white font-mono outline-none focus:border-amber-500"
                 />
               </div>
@@ -709,72 +768,30 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
               </button>
             </form>
 
-            {/* Spin cost & wallet banner */}
-            <div className="p-4 rounded-2xl bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] text-zinc-400 block font-mono uppercase">
-                  {resolvedSpinCtx.isUsingFreeSpin
-                    ? resolvedSpinCtx.isNewFreeSpinBoost
-                      ? 'New Member Free Bonus Spin'
-                      : 'Free Bonus Spin Mode'
-                    : stakeProfile.isMaxStake
-                    ? 'Max Jackpot Spin Stake ($25k + Tesla)'
-                    : 'Selected Paid Spin Stake'}
-                </span>
-                <span className="font-heading font-black text-2xl text-amber-400 tabular-nums">
-                  {resolvedSpinCtx.isUsingFreeSpin ? '$0.00' : `$${effectivePaidCostUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}{' '}
-                  <span className="text-xs font-normal text-zinc-300">
-                    {resolvedSpinCtx.isUsingFreeSpin ? 'USD (1 Free Spin)' : 'USD / Spin'}
-                  </span>
-                </span>
-              </div>
-              <div className="text-right">
-                <span className="text-[10px] px-2.5 py-1 rounded-full bg-red-600/20 text-red-400 border border-red-500/30 font-mono font-bold block mb-1">
-                  {currentUser ? 'READY TO SPIN' : 'SIGN IN REQUIRED'}
-                </span>
-                {currentUser ? (
-                  <span className="text-[10px] text-zinc-400 font-mono tabular-nums">
-                    Deposits: ${activeDepositBalanceUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} · Wins: ${freeWinBalanceUsd.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => window.dispatchEvent(new CustomEvent('apex:require-auth', { detail: 'view your wallet and spin the wheel' }))}
-                    className="text-[11px] font-semibold text-amber-400 hover:text-amber-300 underline cursor-pointer"
-                  >
-                    Sign in to view wallet balance
-                  </button>
-                )}
-              </div>
-            </div>
-
             {/* Last Won Prize Callout */}
             {lastWonPrize && (
               lastWonPrize.type === 'try_again' ? (
-                <div className="p-4 rounded-2xl bg-zinc-900 border border-zinc-700 space-y-1 animate-in zoom-in-95">
+                <div className="p-3 rounded-2xl bg-zinc-900 border border-zinc-700 space-y-1 animate-in zoom-in-95">
                   <div className="flex items-center gap-2 text-zinc-300 text-xs font-bold uppercase tracking-wider">
-                    <RefreshCw className="w-4 h-4 text-zinc-400" />
-                    <span>WHEEL RESULT: TRY AGAIN</span>
+                    <RefreshCw className="w-3.5 h-3.5 text-zinc-400" />
+                    <span>RESULT: TRY AGAIN</span>
                   </div>
-                  <h4 className="font-heading font-black text-xl text-white">
+                  <h4 className="font-heading font-black text-base text-white">
                     {lastWonPrize.prize}
                   </h4>
-                  <p className="text-zinc-400 text-xs">
-                    No prize credited this round ($0.00 USD) — spin again to land on a cash jackpot or Tesla vehicle!
+                  <p className="text-zinc-400 text-[11px]">
+                    No prize credited ($0.00) — spin again for cash or a Tesla!
                   </p>
                 </div>
               ) : lastWonPrize.type === 'car' ? (
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-zinc-900 to-amber-950/60 border border-emerald-500/60 space-y-2.5 animate-in zoom-in-95">
+                <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-950/80 via-zinc-900 to-amber-950/60 border border-emerald-500/60 space-y-2 animate-in zoom-in-95">
                   <div className="flex items-center gap-2 text-yellow-300 text-xs font-bold uppercase tracking-wider">
                     <Car className="w-4 h-4 text-emerald-400" />
                     <span>TESLA VEHICLE JACKPOT WON!</span>
                   </div>
-                  <h4 className="font-heading font-black text-xl text-white">
+                  <h4 className="font-heading font-black text-base text-white">
                     {lastWonPrize.vehicleModel || lastWonPrize.prize}
                   </h4>
-                  <p className="text-emerald-300 text-xs font-semibold">
-                    Added to Won Prizes &amp; Shipping in Dashboard (Est. Value ${lastWonPrize.valueUsd.toLocaleString()}). Fill in your shipping address and deposit processing, documentation &amp; shipping fees to dispatch.
-                  </p>
                   <button
                     type="button"
                     onClick={() => {
@@ -786,61 +803,31 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                       window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'dashboard' }));
                       window.dispatchEvent(new CustomEvent('apex:dashboard-tab', { detail: 'won_prizes' }));
                     }}
-                    className="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-lg"
+                    className="w-full py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition cursor-pointer shadow-lg"
                   >
-                    <Car className="w-4 h-4" />
-                    <span>Enter Shipping Address &amp; Deposit Fees in Dashboard</span>
+                    <Car className="w-3.5 h-3.5" />
+                    <span>Enter Shipping &amp; Fees in Dashboard</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               ) : (
-                <div className="p-4 rounded-2xl bg-gradient-to-r from-red-950/60 to-zinc-900 border border-red-500/50 space-y-1 animate-in zoom-in-95">
-                  <div className="flex items-center gap-2 text-yellow-400 text-xs font-bold uppercase tracking-wider">
-                    <Trophy className="w-4 h-4 text-yellow-400" />
+                <div className="p-3 rounded-2xl bg-gradient-to-r from-red-950/60 to-zinc-900 border border-red-500/50 space-y-0.5 animate-in zoom-in-95">
+                  <div className="flex items-center gap-2 text-yellow-400 text-[11px] font-bold uppercase tracking-wider">
+                    <Trophy className="w-3.5 h-3.5 text-yellow-400" />
                     <span>JUST WON ON WHEEL</span>
                   </div>
-                  <h4 className="font-heading font-black text-xl text-white">
-                    {lastWonPrize.prize}
-                  </h4>
-                  <p className="text-emerald-400 text-xs font-semibold">
-                    +${lastWonPrize.valueUsd.toLocaleString()} USD auto-added to your dashboard balance!
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-heading font-black text-base text-white">{lastWonPrize.prize}</h4>
+                    <span className="text-emerald-400 text-xs font-mono font-bold">+${lastWonPrize.valueUsd.toLocaleString()}</span>
+                  </div>
                 </div>
               )
             )}
 
-            {/* Spin CTA Button */}
-            <button
-              onClick={handleSpinClick}
-              disabled={isSpinning}
-              className="w-full py-4 rounded-2xl bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 hover:from-red-500 hover:to-amber-500 text-white font-heading font-black text-base shadow-2xl shadow-red-950/70 flex items-center justify-center gap-2 transition hover:scale-[1.01] disabled:opacity-60 cursor-pointer"
-            >
-              {isSpinning ? (
-                <>
-                  <RefreshCw className="w-5 h-5 animate-spin" />
-                  <span>WHEEL IS SPINNING...</span>
-                </>
-              ) : resolvedSpinCtx.isUsingFreeSpin ? (
-                <>
-                  <Gift className="w-5 h-5 text-yellow-300" />
-                  <span>USE FREE BONUS SPIN</span>
-                </>
-              ) : (
-                <>
-                  <Coins className="w-5 h-5 text-yellow-300" />
-                  <span>SPIN WHEEL (${effectivePaidCostUsd.toLocaleString()} USD)</span>
-                </>
-              )}
-            </button>
-
-            <div className="flex items-start justify-between gap-2 text-[11px] text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-xl p-2.5">
-              <div className="flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span>
-                  {!vehicleWinEligibility.eligible
-                    ? vehicleWinEligibility.message
-                    : '1 Tesla vehicle win limit per week across Spins & Scratch Cards. Winning another vehicle requires paying, processing, and shipping your previously won vehicle in Dashboard.'}
-                </span>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2">
+              <div className="flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>HMAC-SHA256 Server Verified • 1 Tesla/Wk Limit</span>
               </div>
               {vehicleWinEligibility.reasonCode === 'UNSHIPPED_VEHICLE_PENDING' && (
                 <button
@@ -854,27 +841,22 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                     window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'dashboard' }));
                     window.dispatchEvent(new CustomEvent('apex:dashboard-tab', { detail: 'won_prizes' }));
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[10px] shrink-0 cursor-pointer"
+                  className="px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-400 text-black font-bold text-[10px] shrink-0 cursor-pointer"
                 >
                   Open Shipping
                 </button>
               )}
-            </div>
-
-            <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
-              <span>Cryptographic Randomness (HMAC-SHA256 Server Verified)</span>
             </div>
           </div>
         </div>
       </div>
 
       {/* Section 2: Purchasable Scratch & Win Cards */}
-      <div className="space-y-6">
+      <div className="apex-3d-stage space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-800 pb-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-amber-400 uppercase tracking-wider">
+              <div className="apex-3d-badge inline-flex items-center gap-1.5 text-xs font-mono font-bold text-amber-400 uppercase tracking-wider">
                 <Flame className="w-4 h-4 text-amber-500" />
                 <span>Purchasable Foil Scratch Cards ($50 Min — ${siteSettings.maxScratchPrizeUsd.toLocaleString()} Max)</span>
               </div>
@@ -884,10 +866,10 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                 </span>
               )}
             </div>
-            <h3 className="font-heading font-black text-2xl sm:text-3xl text-white">
+            <h3 className="apex-3d-text-kinetic block font-heading font-black text-2xl sm:text-3xl text-white">
               SCRATCH & WIN JACKPOTS
             </h3>
-            <p className="text-xs text-zinc-400 max-w-xl">
+            <p className="apex-3d-sub text-xs text-zinc-400 max-w-xl">
               Instant gratification. Slide through tiers and scratch off the metallic foil with your mouse or finger to uncover cash vault jackpots and Tesla vehicles (1 vehicle / week limit after prior shipment).
             </p>
             {currentUser && !vehicleWinEligibility.eligible && (
@@ -929,7 +911,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                 <button
                   type="button"
                   onClick={() => window.dispatchEvent(new CustomEvent('apex:require-auth', { detail: 'view your wallet and play scratch cards' }))}
-                  className="px-3.5 py-1.5 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-amber-500 text-xs font-semibold text-amber-300 transition cursor-pointer"
+                  className="apex-3d-pill-float px-3.5 py-1.5 rounded-xl bg-zinc-900 border border-amber-500/40 hover:border-amber-400 text-xs font-semibold text-amber-300 transition cursor-pointer"
                 >
                   Sign in to view wallet &amp; play
                 </button>
@@ -939,7 +921,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
             {/* Slider Navigation Arrows */}
             {scratchCardTiers.length > 0 && (
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono text-zinc-400 mr-1">
+                <span className="apex-3d-sub text-[11px] font-mono text-zinc-400 mr-1">
                   <strong className="text-amber-400">{Math.min(activeSlideIndex + 1, scratchCardTiers.length)}</strong> of {scratchCardTiers.length}
                 </span>
                 <button
@@ -992,7 +974,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                   setActiveSlideIndex(idx);
                 }
               }}
-              className="flex gap-6 overflow-x-auto pb-4 pt-1 snap-x snap-mandatory scroll-smooth no-scrollbar scrollbar-none"
+              className="flex gap-6 overflow-x-auto pb-4 pt-2 snap-x snap-mandatory scroll-smooth no-scrollbar scrollbar-none"
               style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             >
               {scratchCardTiers.map((tier, idx) => {
@@ -1001,25 +983,25 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
                   <div
                     key={tier.id}
                     onClick={() => setActiveSlideIndex(idx)}
-                    className={`w-[260px] sm:w-[320px] lg:w-[340px] max-w-[calc(100vw-3rem)] shrink-0 snap-start rounded-3xl border bg-zinc-950 p-5 sm:p-6 flex flex-col justify-between shadow-2xl transition-all duration-300 group ${
+                    className={`apex-3d-scratch-card w-[260px] sm:w-[320px] lg:w-[340px] max-w-[calc(100vw-3rem)] shrink-0 snap-start rounded-3xl border bg-zinc-950 p-5 sm:p-6 flex flex-col justify-between shadow-2xl group ${
                       isCurrent
-                        ? 'border-amber-500/80 ring-2 ring-amber-500/20 scale-[1.01]'
-                        : 'border-zinc-800 hover:border-zinc-700 opacity-90'
+                        ? 'border-amber-500/80 ring-2 ring-amber-500/20'
+                        : 'border-zinc-800 hover:border-zinc-700 opacity-95'
                     }`}
                   >
                     <div className="space-y-4">
                       {/* Header card badge */}
-                      <div className={`p-4 rounded-2xl bg-gradient-to-r ${tier.gradient} text-white shadow-lg relative overflow-hidden`}>
+                      <div className={`apex-3d-foil-header p-4 rounded-2xl bg-gradient-to-r ${tier.gradient} text-white shadow-lg relative overflow-hidden`}>
                         <div className="flex justify-between items-start relative z-10">
                           <span className="text-[10px] uppercase font-mono font-bold tracking-wider opacity-90">
                             Apex Scratch Card
                           </span>
                           <Trophy className="w-4 h-4 text-yellow-300" />
                         </div>
-                        <h4 className="font-heading font-black text-xl mt-1 relative z-10">{tier.name}</h4>
+                        <h4 className="apex-3d-sub font-heading font-black text-xl mt-1 relative z-10">{tier.name}</h4>
                         <div className="mt-2 text-right relative z-10">
                           <span className="text-[10px] block opacity-80 font-mono">MAX JACKPOT</span>
-                          <span className="font-heading font-black text-2xl text-yellow-300">
+                          <span className="apex-3d-text-kinetic font-heading font-black text-2xl text-yellow-300">
                             ${tier.maxPrizeUsd.toLocaleString()}
                           </span>
                         </div>
@@ -1032,7 +1014,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
 
                       {/* Possible wins list */}
                       <div className="space-y-1.5 text-[11px] text-zinc-400 border-t border-zinc-800/80 pt-3">
-                        <span className="text-[10px] uppercase font-mono text-zinc-500 block mb-1">
+                        <span className="text-[10px] uppercase font-mono text-amber-400/90 font-bold block mb-1">
                           Top Prize Payouts:
                         </span>
                         {tier.possiblePrizes.slice(0, 3).map((p, i) => (
@@ -1093,16 +1075,16 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit }) =
       </div>
 
       {/* Section 3: Modern Interactive Live Community Win History & ROI Ledger Slider */}
-      <div className="rounded-3xl border border-zinc-800 bg-zinc-950 p-6 sm:p-8 space-y-6">
+      <div className="apex-3d-stage rounded-3xl border border-zinc-800 bg-zinc-950 p-6 sm:p-8 space-y-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-yellow-400" />
-              <h3 className="font-heading font-bold text-xl text-white">
+              <Trophy className="w-5 h-5 text-yellow-400 shrink-0" />
+              <h3 className="apex-3d-text-kinetic font-heading font-bold text-xl text-white">
                 Live Community Win History, Staking &amp; TSLA Stock ROI Ledger
               </h3>
             </div>
-            <p className="text-xs text-zinc-400 mt-1">
+            <p className="apex-3d-sub text-xs text-zinc-400 mt-1">
               High-frequency real-time drops across Spin-and-Win jackpots, Scratch cards, Fleet Staking ROI yields, and TSLA Stock dividends.
             </p>
           </div>

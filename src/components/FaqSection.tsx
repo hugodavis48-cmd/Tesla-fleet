@@ -57,9 +57,9 @@ export const FaqSection: React.FC = () => {
             <HelpCircle className="w-3.5 h-3.5" />
             <span>Interactive Knowledge Deck ({publishedFaqs.length} Verified Guides)</span>
           </div>
-          <h2 className="font-heading font-black text-3xl sm:text-4xl text-white">
+          <h1 className="font-heading font-black text-3xl sm:text-4xl text-white">
             PLATFORM PROTOCOLS &amp; FREQUENTLY ASKED QUESTIONS
-          </h2>
+          </h1>
           <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
             Slide through comprehensive policies covering EV servicing, Robotaxi staking yields, TSLA Fast-ROI stock dividends, and international prize vehicle shipping.
           </p>

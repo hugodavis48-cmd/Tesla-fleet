@@ -239,7 +239,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     'investment::pools': 'Autonomous Robotaxi & V4 Supercharger daily yield vaults',
     'investment::calculator': 'Customize APTF holder APR boosts & inspect 30-day return curve',
     'quests::': 'Complete verified onboarding, app & streak tasks',
-    'promotions::': 'Provably fair Tesla wheel & $50,000 scratch jackpots',
+    'promotions::': 'Provably fair Tesla wheel & $80,000 scratch jackpots',
     'coupons::': 'Checkout discounts, free shipping & bonus spins',
     'referrals::': 'Earn 5% commission on sales & tiered referral bonuses',
     'banners::': 'Shareable 4K ambassador banners & spotlight reels',

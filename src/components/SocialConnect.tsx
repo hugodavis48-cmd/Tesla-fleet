@@ -223,9 +223,9 @@ export const SocialConnect: React.FC = () => {
           <Globe className="w-3.5 h-3.5" />
           <span>Connected Ecosystem & Global Network</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white tracking-tight">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white tracking-tight">
           CONNECT WITH APEX TESLA
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
           Join over 750,000 Tesla drivers, performance builders, and crypto investors across our verified social channels. Get instant announcements, share your builds, and access exclusive community perks.
         </p>
@@ -242,7 +242,7 @@ export const SocialConnect: React.FC = () => {
               <span>Share Apex Tesla Hub With Friends</span>
             </div>
             <p className="text-xs text-zinc-400 max-w-xl">
-              Spread the word about our zero-fee crypto payments, certified maintenance bays, and $8,000 scratch card giveaways.
+              Spread the word about our zero-fee crypto payments, certified maintenance bays, and $80,000 scratch card giveaways.
             </p>
           </div>
 

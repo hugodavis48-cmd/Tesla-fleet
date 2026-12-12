@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-12T02:07:58.382Z",
+  "updatedAt": "2026-12-12T03:22:54.373Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -443,11 +443,11 @@
     "heroBadge": "APEX TESLA ECOSYSTEM 2026 • Mobile Ranger & Center Bays Active",
     "heroHeadline": "THE ULTIMATE TESLA VEHICLE HUB",
     "heroSubtitle": "Certified maintenance & diagnostics, bespoke vinyl color wraps, high-downforce custom accessories, exotic fleet rentals, and decentralized vehicle yield pools with seamless crypto funding.",
-    "announcementBanner": "⚡ Flash Promotion: Zero deposit fees across BTC, USDT, XRP & BNB • $150 Spin & Win + $8,000 Scratch Jackpots Open!",
-    "promoBannerTitle": "SPIN & WIN • $8,000 SCRATCH JACKPOTS",
-    "promoBannerSubtitle": "Cost-to-spin wheel featuring high-tier Tesla prizes. Purchasable scratch and win cards valued from $50 minimum up to $8,000 max.",
+    "announcementBanner": "⚡ Flash Promotion: Zero deposit fees across BTC, USDT, XRP & BNB • $150 Spin & Win + $80,000 Scratch Jackpots Open!",
+    "promoBannerTitle": "SPIN & WIN • $80,000 SCRATCH JACKPOTS",
+    "promoBannerSubtitle": "Cost-to-spin wheel featuring high-tier Tesla prizes. Purchasable scratch and win cards valued from $50 minimum up to $8,000 max with $80,000 grand jackpots.",
     "spinCostUsd": 150,
-    "maxScratchPrizeUsd": 8000,
+    "maxScratchPrizeUsd": 80000,
     "hourlyBayRateUsd": 185,
     "maintenanceMode": false,
     "enableCryptoDeposits": true
@@ -721,7 +721,7 @@
       "iconName": "Gift",
       "isSystem": true,
       "parentGroup": "rewards",
-      "description": "Provably fair Tesla wheel & $50,000 scratch jackpots"
+      "description": "Provably fair Tesla wheel & $80,000 scratch jackpots"
     },
     {
       "id": "menu-coupons",
@@ -2942,10 +2942,10 @@
       "id": "scratch-tier-diamond",
       "name": "Founders Roadster Apex Grand",
       "priceUsd": 8000,
-      "maxPrizeUsd": 50000,
+      "maxPrizeUsd": 80000,
       "gradient": "from-cyan-400 via-blue-500 to-indigo-800",
       "textColor": "text-cyan-200",
-      "description": "Luxury $8,000 diamond scratch card with jackpots up to $50,000 USD and VIP slots to win 1 Tesla vehicle.",
+      "description": "Luxury $8,000 diamond scratch card with jackpots up to $80,000 USD and VIP slots to win 1 Tesla vehicle.",
       "possiblePrizes": [
         {
           "amountUsd": 200000,
@@ -2969,13 +2969,13 @@
           "vehicleModel": "2026 Tesla Cybertruck Cyberbeast"
         },
         {
-          "amountUsd": 50000,
-          "label": "$50,000 Rare Max Jackpot",
+          "amountUsd": 80000,
+          "label": "$80,000 Grand Max Jackpot",
           "weight": 3
         },
         {
-          "amountUsd": 25000,
-          "label": "$25,000 Founders Vault",
+          "amountUsd": 35000,
+          "label": "$35,000 Founders Vault",
           "weight": 12
         },
         {
@@ -4001,7 +4001,7 @@
   "spinSystemConfig": {
     "minSpinCostUsd": 150,
     "maxSpinCostUsd": 2500,
-    "maxCashWinUsd": 25000,
+    "maxCashWinUsd": 80000,
     "minStakeCashCapUsd": 2000,
     "adminMode": "auto",
     "autoSuperHardWinThreshold": 2,
@@ -4024,10 +4024,10 @@
         },
         {
           "id": "ez-2",
-          "label": "$25,000 Max Cash Jackpot",
-          "text": "$25,000 USD",
-          "valueUsd": 25000,
-          "value": 25000,
+          "label": "$80,000 Max Cash Jackpot",
+          "text": "$80,000 USD",
+          "valueUsd": 80000,
+          "value": 80000,
           "type": "crypto",
           "color": "#16a34a",
           "textColor": "white",
@@ -4172,10 +4172,10 @@
         },
         {
           "id": "hd-3",
-          "label": "$15,000 Max Cash Jackpot",
-          "text": "$15,000 USD",
-          "valueUsd": 15000,
-          "value": 15000,
+          "label": "$35,000 Max Cash Jackpot",
+          "text": "$35,000 USD",
+          "valueUsd": 35000,
+          "value": 35000,
           "type": "crypto",
           "color": "#16a34a",
           "textColor": "white",
@@ -4306,10 +4306,10 @@
         },
         {
           "id": "sh-3",
-          "label": "$8,000 Max Cash Jackpot",
-          "text": "$8,000 USD",
-          "valueUsd": 8000,
-          "value": 8000,
+          "label": "$12,000 Max Cash Jackpot",
+          "text": "$12,000 USD",
+          "valueUsd": 12000,
+          "value": 12000,
           "type": "crypto",
           "color": "#16a34a",
           "textColor": "white",
@@ -4559,8 +4559,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T02:07:34.561Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-12T03:22:54.335Z",
+      "runsCount": 203,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -4569,8 +4569,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T02:07:34.577Z",
-      "runsCount": 69,
+      "lastRunAt": "2026-12-12T03:22:54.347Z",
+      "runsCount": 71,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4579,8 +4579,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T02:06:34.522Z",
-      "runsCount": 151,
+      "lastRunAt": "2026-12-12T03:18:24.330Z",
+      "runsCount": 154,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4589,8 +4589,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-12T02:06:34.533Z",
-      "runsCount": 66,
+      "lastRunAt": "2026-12-12T03:17:54.341Z",
+      "runsCount": 68,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4599,9 +4599,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T02:06:34.544Z",
-      "runsCount": 174,
-      "lastSummary": "Synced Official APTF ($185.81) & NASDAQ: TSLA ($327.53) telemetry feeds."
+      "lastRunAt": "2026-12-12T03:18:24.343Z",
+      "runsCount": 177,
+      "lastSummary": "Synced Official APTF ($186.36) & NASDAQ: TSLA ($326.81) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -4609,8 +4609,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T02:06:34.567Z",
-      "runsCount": 69,
+      "lastRunAt": "2026-12-12T03:22:24.334Z",
+      "runsCount": 83,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4619,8 +4619,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T02:07:34.665Z",
-      "runsCount": 11,
+      "lastRunAt": "2026-12-12T03:22:54.360Z",
+      "runsCount": 13,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4629,8 +4629,8 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-12T01:52:26.202Z",
-      "runsCount": 6,
+      "lastRunAt": "2026-12-12T03:07:24.411Z",
+      "runsCount": 7,
       "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
     },
     {
@@ -4639,8 +4639,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T02:06:34.579Z",
-      "runsCount": 18,
+      "lastRunAt": "2026-12-12T03:18:24.379Z",
+      "runsCount": 21,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4649,8 +4649,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-12T01:52:26.226Z",
-      "runsCount": 7,
+      "lastRunAt": "2026-12-12T03:07:24.439Z",
+      "runsCount": 8,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -4669,8 +4669,8 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T02:07:34.666Z",
-      "runsCount": 2,
+      "lastRunAt": "2026-12-12T03:22:54.360Z",
+      "runsCount": 4,
       "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
     }
   ],
@@ -4822,13 +4822,13 @@
           "vehicleModel": "2026 Tesla Cybertruck Cyberbeast AWD"
         },
         {
-          "amountUsd": 50000,
-          "label": "$50,000 Rare Max Jackpot",
+          "amountUsd": 80000,
+          "label": "$80,000 Grand Max Jackpot",
           "weight": 3
         },
         {
-          "amountUsd": 25000,
-          "label": "$25,000 Founders Vault",
+          "amountUsd": 35000,
+          "label": "$35,000 Founders Vault",
           "weight": 12
         },
         {
@@ -6712,7 +6712,7 @@
   "spin_system_config": {
     "minSpinCostUsd": 150,
     "maxSpinCostUsd": 2500,
-    "maxCashWinUsd": 25000,
+    "maxCashWinUsd": 80000,
     "minStakeCashCapUsd": 2000,
     "adminMode": "auto",
     "autoSuperHardWinThreshold": 2,
@@ -6735,10 +6735,10 @@
         },
         {
           "id": "ez-2",
-          "label": "$25,000 Max Cash Jackpot",
-          "text": "$25,000 USD",
-          "valueUsd": 25000,
-          "value": 25000,
+          "label": "$80,000 Max Cash Jackpot",
+          "text": "$80,000 USD",
+          "valueUsd": 80000,
+          "value": 80000,
           "type": "crypto",
           "color": "#16a34a",
           "textColor": "white",
@@ -6883,10 +6883,10 @@
         },
         {
           "id": "hd-3",
-          "label": "$15,000 Max Cash Jackpot",
-          "text": "$15,000 USD",
-          "valueUsd": 15000,
-          "value": 15000,
+          "label": "$35,000 Max Cash Jackpot",
+          "text": "$35,000 USD",
+          "valueUsd": 35000,
+          "value": 35000,
           "type": "crypto",
           "color": "#16a34a",
           "textColor": "white",
@@ -7017,10 +7017,10 @@
         },
         {
           "id": "sh-3",
-          "label": "$8,000 Max Cash Jackpot",
-          "text": "$8,000 USD",
-          "valueUsd": 8000,
-          "value": 8000,
+          "label": "$12,000 Max Cash Jackpot",
+          "text": "$12,000 USD",
+          "valueUsd": 12000,
+          "value": 12000,
           "type": "crypto",
           "color": "#16a34a",
           "textColor": "white",
@@ -7351,8 +7351,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T02:07:34.561Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-12T03:22:54.335Z",
+      "runsCount": 203,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -7361,8 +7361,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T02:07:34.577Z",
-      "runsCount": 69,
+      "lastRunAt": "2026-12-12T03:22:54.347Z",
+      "runsCount": 71,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -7371,8 +7371,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T02:06:34.522Z",
-      "runsCount": 151,
+      "lastRunAt": "2026-12-12T03:18:24.330Z",
+      "runsCount": 154,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -7381,8 +7381,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-12T02:06:34.533Z",
-      "runsCount": 66,
+      "lastRunAt": "2026-12-12T03:17:54.341Z",
+      "runsCount": 68,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -7391,9 +7391,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T02:06:34.544Z",
-      "runsCount": 174,
-      "lastSummary": "Synced Official APTF ($185.81) & NASDAQ: TSLA ($327.53) telemetry feeds."
+      "lastRunAt": "2026-12-12T03:18:24.343Z",
+      "runsCount": 177,
+      "lastSummary": "Synced Official APTF ($186.36) & NASDAQ: TSLA ($326.81) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -7401,8 +7401,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T02:06:34.567Z",
-      "runsCount": 69,
+      "lastRunAt": "2026-12-12T03:22:24.334Z",
+      "runsCount": 83,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -7411,8 +7411,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T02:07:34.665Z",
-      "runsCount": 11,
+      "lastRunAt": "2026-12-12T03:22:54.360Z",
+      "runsCount": 13,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -7421,8 +7421,8 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-12T01:52:26.202Z",
-      "runsCount": 6,
+      "lastRunAt": "2026-12-12T03:07:24.411Z",
+      "runsCount": 7,
       "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
     },
     {
@@ -7431,8 +7431,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T02:06:34.579Z",
-      "runsCount": 18,
+      "lastRunAt": "2026-12-12T03:18:24.379Z",
+      "runsCount": 21,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -7441,8 +7441,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-12T01:52:26.226Z",
-      "runsCount": 7,
+      "lastRunAt": "2026-12-12T03:07:24.439Z",
+      "runsCount": 8,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -7461,8 +7461,8 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T02:07:34.666Z",
-      "runsCount": 2,
+      "lastRunAt": "2026-12-12T03:22:54.360Z",
+      "runsCount": 4,
       "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
     }
   ],
@@ -11666,11 +11666,22 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-12T01:52:27.086Z",
+    "lastSyncAt": "2026-12-12T03:07:25.048Z",
     "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
     "totalSyncedCount": 45
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxju3oqg",
+      "timestamp": "2026-12-12T03:07:25.048Z",
+      "status": "success",
+      "fetchedCount": 25,
+      "importedCount": 0,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "message": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
+      "importedTitles": []
+    },
     {
       "id": "ablog-mxjrfa32",
       "timestamp": "2026-12-12T01:52:27.086Z",
@@ -12905,6 +12916,104 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1797045744334-k2kw",
+      "timestamp": "2026-12-12T03:22:24.334Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045684334-v9nm",
+      "timestamp": "2026-12-12T03:21:24.334Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045594343-g4gb",
+      "timestamp": "2026-12-12T03:19:54.343Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045504368-r28v",
+      "timestamp": "2026-12-12T03:18:24.368Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045444329-wsg9",
+      "timestamp": "2026-12-12T03:17:24.329Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045384329-qfag",
+      "timestamp": "2026-12-12T03:16:24.329Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045324329-gz58",
+      "timestamp": "2026-12-12T03:15:24.329Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045264329-gzrt",
+      "timestamp": "2026-12-12T03:14:24.329Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045204328-fcru",
+      "timestamp": "2026-12-12T03:13:24.328Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045144326-6084",
+      "timestamp": "2026-12-12T03:12:24.326Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797045084326-zf0y",
+      "timestamp": "2026-12-12T03:11:24.326Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797044994336-1qjc",
+      "timestamp": "2026-12-12T03:09:54.336Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797044934324-ef68",
+      "timestamp": "2026-12-12T03:08:54.324Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1797044844399-509d",
+      "timestamp": "2026-12-12T03:07:24.399Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1797041194567-og4t",
       "timestamp": "2026-12-12T02:06:34.567Z",
@@ -19503,7 +19612,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-12T01:52:26.226Z",
+    "lastVerifiedAt": "2026-12-12T03:07:24.439Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -19601,12 +19710,12 @@
     "welcomeFreeSpinsCount": 10,
     "jackpotHeadline": "10 FREE SPINS + TESLA JACKPOT CHANCE",
     "title": "Claim 10 Free Welcome Spins on Sign Up",
-    "subtitle": "Register your free Apex Tesla Hub account today and instantly unlock 10 complimentary promotional spins — with live shots at up to $25,000 USD cash jackpots and factory-direct Tesla vehicles.",
+    "subtitle": "Register your free Apex Tesla Hub account today and instantly unlock 10 complimentary promotional spins — with live shots at up to $80,000 USD cash jackpots and factory-direct Tesla vehicles.",
     "badgeText": "WELCOME JACKPOT OFFER",
     "ctaButtonText": "Claim 10 Free Spins & Spin Now",
     "secondaryButtonText": "Dismiss for Now",
-    "highlightPrizeLabel": "2026 Tesla Cybertruck / Model 3 + $25,000 Cash",
-    "highlightJackpotAmountUsd": 25000,
+    "highlightPrizeLabel": "2026 Tesla Cybertruck / Model 3 + $80,000 Cash",
+    "highlightJackpotAmountUsd": 80000,
     "requireSignupToSpin": true,
     "requireTaskCompletionForFreeSpins": true,
     "welcomeTaskChecklist": [
@@ -19787,16 +19896,16 @@
   "auth_security_config": {
     "requireEmailVerificationForNewUsers": false,
     "requireEmailVerificationForExistingUsers": false,
-    "requireEmailVerifyForRewards": false,
+    "requireEmailVerifyForRewards": true,
     "maxPasswordAttempts": 5,
     "lockoutMinutes": 15,
     "verificationCodeTtlMinutes": 20,
     "sessionTimeoutMinutes": 1440,
     "sessionIdleTimeoutMinutes": 120,
-    "passwordResetEnabled": false,
+    "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-12T02:07:20.136Z",
-    "updatedBy": "admin.ops@apex-tesla.io"
+    "updatedAt": "2026-12-12T03:06:54.023Z",
+    "updatedBy": "system"
   },
   "app_popup_config": {
     "enabled": false,
@@ -21882,10 +21991,10 @@
     "exchange": "NASDAQ",
     "isOfficialAppStock": false,
     "dividendYieldPercent": 0,
-    "price": 327.55,
-    "changeUsd": 11.48,
-    "changePercent": 3.63,
-    "change24h": 1.97,
+    "price": 326.81,
+    "changeUsd": 1.21,
+    "changePercent": 0.37,
+    "change24h": 0.37,
     "high24h": 334.8,
     "low24h": 319.2,
     "dayHigh": 334.8,
@@ -21895,20 +22004,8 @@
     "peRatio": 92.4,
     "week52High": 358.64,
     "week52Low": 138.8,
-    "updatedAt": "2026-12-12T02:07:56.297Z",
+    "updatedAt": "2026-12-12T03:18:24.343Z",
     "history": [
-      {
-        "time": "10:30",
-        "price": 323.8
-      },
-      {
-        "time": "11:00",
-        "price": 322.4
-      },
-      {
-        "time": "11:30",
-        "price": 325.6
-      },
       {
         "time": "12:00",
         "price": 324.9
@@ -21952,6 +22049,18 @@
       {
         "time": "03:07 AM",
         "price": 327.55
+      },
+      {
+        "time": "03:07",
+        "price": 326.84
+      },
+      {
+        "time": "03:12",
+        "price": 325.97
+      },
+      {
+        "time": "03:18",
+        "price": 326.81
       }
     ]
   },
@@ -21961,10 +22070,10 @@
     "exchange": "APEX / NYSE",
     "isOfficialAppStock": true,
     "dividendYieldPercent": 6.4,
-    "price": 185.97,
-    "changeUsd": 9.91,
-    "changePercent": 5.63,
-    "change24h": 4.71,
+    "price": 186.36,
+    "changeUsd": 6.56,
+    "changePercent": 3.65,
+    "change24h": 3.65,
     "high24h": 187.2,
     "low24h": 175.9,
     "dayHigh": 187.2,
@@ -21974,20 +22083,8 @@
     "peRatio": 38.4,
     "week52High": 192.4,
     "week52Low": 102.15,
-    "updatedAt": "2026-12-12T02:07:56.297Z",
+    "updatedAt": "2026-12-12T03:18:24.343Z",
     "history": [
-      {
-        "time": "10:30",
-        "price": 178.9
-      },
-      {
-        "time": "11:00",
-        "price": 178.15
-      },
-      {
-        "time": "11:30",
-        "price": 179.8
-      },
       {
         "time": "12:00",
         "price": 180.6
@@ -22031,6 +22128,18 @@
       {
         "time": "03:07 AM",
         "price": 185.97
+      },
+      {
+        "time": "03:07",
+        "price": 186.26
+      },
+      {
+        "time": "03:12",
+        "price": 186.69
+      },
+      {
+        "time": "03:18",
+        "price": 186.36
       }
     ]
   },

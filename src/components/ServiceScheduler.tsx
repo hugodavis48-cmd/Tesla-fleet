@@ -163,9 +163,9 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
             <Wrench className="w-3.5 h-3.5" />
             <span>Tesla Certified Maintenance & Repair Scheduling</span>
           </div>
-          <h2 className="font-heading font-black text-3xl sm:text-4xl text-white">
+          <h1 className="font-heading font-black text-3xl sm:text-4xl text-white">
             SCHEDULE SERVICE & FIXES
-          </h2>
+          </h1>
           <p className="text-zinc-400 text-sm max-w-xl mt-1">
             Book certified master technicians at our specialized Apex Bays or request high-torque Mobile Ranger dispatch directly to your driveway.
           </p>

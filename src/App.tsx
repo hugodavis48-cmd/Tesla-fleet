@@ -531,7 +531,7 @@ const MainAppContent: React.FC = () => {
         {activeTab === 'promotions' && (
           <>
             <AdSlotBanner placement="promotions" currentTab="promotions" className="pt-4" />
-            <PromotionsHub onOpenDeposit={openDepositModalGated} />
+            <PromotionsHub onOpenDeposit={openDepositModalGated} isStandalonePage />
           </>
         )}
 

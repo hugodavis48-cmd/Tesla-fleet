@@ -30,9 +30,9 @@ export const ContactSection: React.FC = () => {
           <Mail className="w-3.5 h-3.5" />
           <span>Get in Touch</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           CONNECT WITH APEX TESLA SPECIALISTS
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base">
           Our master technicians and wrap artisans are ready to answer your technical questions, schedule emergency mobile dispatches, or review custom project specs.
         </p>

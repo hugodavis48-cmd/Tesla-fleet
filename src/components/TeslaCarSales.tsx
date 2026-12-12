@@ -277,9 +277,15 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
               <Car className="w-3.5 h-3.5" />
               <span>Official Tesla Vehicle Sales & Direct Delivery</span>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-black font-heading tracking-tight text-white">
-              NEW & PERFORMANCE TESLA INVENTORY
-            </h2>
+            {isHomeTeaser ? (
+              <h2 className="text-3xl sm:text-4xl font-black font-heading tracking-tight text-white">
+                NEW & PERFORMANCE TESLA INVENTORY
+              </h2>
+            ) : (
+              <h1 className="text-3xl sm:text-4xl font-black font-heading tracking-tight text-white">
+                NEW & PERFORMANCE TESLA INVENTORY
+              </h1>
+            )}
             <p className="text-zinc-400 text-sm max-w-2xl">
               Factory original Tesla specifications with guaranteed MSRP pricing. Complete with enclosed nationwide carrier delivery to your door and our ironclad 7-Day / 1,000-Mile 100% Money-Back Guarantee.
             </p>

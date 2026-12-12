@@ -132,9 +132,9 @@ export const CustomStudio: React.FC<CustomStudioProps> = ({ onNavigateToServices
           <Palette className="w-3.5 h-3.5" />
           <span>Apex Bespoke Customization Studio</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           TESLA BODY WRAPS & CUSTOM FIXES
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base">
           Engineer your Tesla's exterior styling with aerospace 3M & Avery Dennison vinyl cast films, ceramic self-healing PPF, and lightweight aerodynamic carbon upgrades.
         </p>

@@ -1802,6 +1802,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 2500,
     investedAt: '2026-10-15',
     earnedDividendsUsd: 142.6,
+    roiCreditedToWalletUsd: 142.6,
     apy: 18.4,
     nextPayoutHours: 4,
     status: 'running',
@@ -1822,6 +1823,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 1500,
     investedAt: '2026-10-25',
     earnedDividendsUsd: 68.4,
+    roiCreditedToWalletUsd: 68.4,
     apy: 14.8,
     nextPayoutHours: 12,
     status: 'running',
@@ -1842,6 +1844,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 2000,
     investedAt: '2026-08-01',
     earnedDividendsUsd: 452.0,
+    roiCreditedToWalletUsd: 452.0,
     apy: 22.6,
     nextPayoutHours: 0,
     status: 'completed',
@@ -1864,6 +1867,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 1000,
     investedAt: '2026-10-24',
     earnedDividendsUsd: 74.2,
+    roiCreditedToWalletUsd: 74.2,
     apy: 18.4,
     nextPayoutHours: 6,
     status: 'running',
@@ -1884,6 +1888,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 3000,
     investedAt: '2026-10-28',
     earnedDividendsUsd: 198.5,
+    roiCreditedToWalletUsd: 198.5,
     apy: 22.6,
     nextPayoutHours: 10,
     status: 'running',
@@ -1904,6 +1909,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 8500,
     investedAt: '2026-10-12',
     earnedDividendsUsd: 512.8,
+    roiCreditedToWalletUsd: 512.8,
     apy: 18.4,
     nextPayoutHours: 3,
     status: 'running',
@@ -1924,6 +1930,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 5000,
     investedAt: '2026-10-20',
     earnedDividendsUsd: 245.1,
+    roiCreditedToWalletUsd: 245.1,
     apy: 14.8,
     nextPayoutHours: 8,
     status: 'running',
@@ -1944,6 +1951,7 @@ const INITIAL_INVESTMENTS: UserInvestment[] = [
     amountInvestedUsd: 12000,
     investedAt: '2026-10-05',
     earnedDividendsUsd: 890.4,
+    roiCreditedToWalletUsd: 890.4,
     apy: 22.6,
     nextPayoutHours: 5,
     status: 'running',
@@ -2140,7 +2148,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [userInvestments, setUserInvestments] = useState<UserInvestment[]>(() => {
     const saved = localStorage.getItem('apex_investments');
-    return safeJsonParse<UserInvestment[]>(saved, INITIAL_INVESTMENTS);
+    const parsed = safeJsonParse<UserInvestment[]>(saved, INITIAL_INVESTMENTS);
+    return parsed.map((inv) => {
+      if (inv.status === 'completed' || inv.capitalReturned || /^inv-0[1-8]$/.test(inv.id)) {
+        return {
+          ...inv,
+          roiCreditedToWalletUsd:
+            typeof inv.roiCreditedToWalletUsd === 'number'
+              ? inv.roiCreditedToWalletUsd
+              : Number(inv.earnedDividendsUsd || 0),
+        };
+      }
+      return {
+        ...inv,
+        roiCreditedToWalletUsd: typeof inv.roiCreditedToWalletUsd === 'number' ? inv.roiCreditedToWalletUsd : 0,
+      };
+    });
   });
 
   const [transactions, setTransactions] = useState<Transaction[]>(() => {
@@ -2164,13 +2187,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const normalizeSpinSystemConfig = (parsed: Partial<SpinSystemConfig>): SpinSystemConfig => {
     const rawMaxCash = Number(parsed.maxCashWinUsd);
     const upgradedMaxCash =
-      !Number.isFinite(rawMaxCash) || rawMaxCash === 20000
-        ? 25000
-        : Math.min(25000, Math.max(1000, rawMaxCash));
+      !Number.isFinite(rawMaxCash) || rawMaxCash === 20000 || rawMaxCash === 25000
+        ? 80000
+        : Math.min(80000, Math.max(1000, rawMaxCash));
     const rawEasy = parsed.levels?.easy || DEFAULT_SPIN_LEVEL_REWARDS.easy;
     const upgradedEasy = rawEasy.map((s) =>
-      s.id === 'ez-2' && Number(s.valueUsd ?? s.value ?? 0) === 20000
-        ? { ...s, label: '$25,000 Max Jackpot', text: '$25,000', valueUsd: 25000, value: 25000 }
+      s.id === 'ez-2' && (Number(s.valueUsd ?? s.value ?? 0) === 20000 || Number(s.valueUsd ?? s.value ?? 0) === 25000)
+        ? { ...s, label: '$80,000 Max Cash Jackpot', text: '$80,000', valueUsd: 80000, value: 80000 }
         : s
     );
     return {
@@ -2541,9 +2564,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
     const saved = localStorage.getItem('apex_site_settings');
     const parsed = safeJsonParse<Partial<SiteSettings> | null>(saved, null);
-    return parsed && typeof parsed === 'object'
-      ? { ...DEFAULT_SITE_SETTINGS, ...stripUndefined(parsed) }
-      : DEFAULT_SITE_SETTINGS;
+    if (parsed && typeof parsed === 'object') {
+      const merged = { ...DEFAULT_SITE_SETTINGS, ...stripUndefined(parsed) };
+      if (
+        typeof merged.promoBannerTitle === 'string' &&
+        (merged.promoBannerTitle.includes('$8,000') ||
+          merged.promoBannerTitle.includes('$25K') ||
+          merged.promoBannerTitle.includes('$25,000') ||
+          merged.promoBannerTitle.includes('$50,000'))
+      ) {
+        merged.promoBannerTitle = DEFAULT_SITE_SETTINGS.promoBannerTitle;
+      }
+      if (merged.maxScratchPrizeUsd === 50000 || merged.maxScratchPrizeUsd === 8000 || merged.maxScratchPrizeUsd === 25000) {
+        merged.maxScratchPrizeUsd = 80000;
+      }
+      return merged;
+    }
+    return DEFAULT_SITE_SETTINGS;
   });
 
   // Webmaster Verifications (Google, Bing, Yandex, Pinterest, Baidu, Custom)
@@ -2578,9 +2615,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [promoPopupConfig, setPromoPopupConfig] = useState<PromoPopupConfig>(() => {
     const saved = localStorage.getItem('apex_promo_popup_config_v1');
     const parsed = safeJsonParse<Partial<PromoPopupConfig> | null>(saved, null);
-    return parsed && typeof parsed === 'object'
-      ? { ...DEFAULT_PROMO_POPUP_CONFIG, ...stripUndefined(parsed) }
-      : DEFAULT_PROMO_POPUP_CONFIG;
+    if (parsed && typeof parsed === 'object') {
+      const merged = { ...DEFAULT_PROMO_POPUP_CONFIG, ...stripUndefined(parsed) };
+      if (merged.highlightJackpotAmountUsd === 25000 || merged.highlightJackpotAmountUsd === 8000 || merged.highlightJackpotAmountUsd === 50000) {
+        merged.highlightJackpotAmountUsd = 80000;
+      }
+      if (typeof merged.subtitle === 'string' && /\$25,000|\$8,000|\$50,000/.test(merged.subtitle)) {
+        merged.subtitle = merged.subtitle.replace(/\$25,000|\$8,000|\$50,000/g, '$80,000');
+      }
+      if (typeof merged.highlightPrizeLabel === 'string' && /\$25,000|\$8,000|\$50,000/.test(merged.highlightPrizeLabel)) {
+        merged.highlightPrizeLabel = merged.highlightPrizeLabel.replace(/\$25,000|\$8,000|\$50,000/g, '$80,000');
+      }
+      return merged;
+    }
+    return DEFAULT_PROMO_POPUP_CONFIG;
   });
   const [promoQuests, setPromoQuests] = useState<PromoQuestItem[]>(() => {
     const saved = localStorage.getItem('apex_promo_quests_v1');
@@ -2913,13 +2961,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return PRODUCTS_CATALOG;
   });
 
-  // Editable Scratch & Win Card Tiers (clean v5 defaults)
+  // Editable Scratch & Win Card Tiers (clean v5 + $80k jackpot normalization)
   const [scratchCardTiers, setScratchCardTiers] = useState<ScratchCardTier[]>(() => {
     const saved = localStorage.getItem('apex_scratch_tiers');
     const parsed = safeJsonParse<ScratchCardTier[] | null>(saved, null);
     const migratedV5 = localStorage.getItem('apex_scratch_v5_migrated');
     if (migratedV5 && Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      return parsed.map((tier) => {
+        if (tier.id === 'scratch-tier-diamond' && (tier.maxPrizeUsd === 8000 || tier.maxPrizeUsd === 25000 || tier.maxPrizeUsd === 50000)) {
+          return {
+            ...tier,
+            maxPrizeUsd: 80000,
+            description: tier.description.replace(/\$50,000|\$25,000|\$8,000/g, '$80,000'),
+            possiblePrizes: (tier.possiblePrizes || []).map((p) => {
+              if (p.amountUsd === 50000 || p.amountUsd === 8000 || p.amountUsd === 25000) {
+                return { ...p, amountUsd: 80000, label: '$80,000 Rare Max Jackpot' };
+              }
+              if (p.amountUsd === 25000 || p.amountUsd === 4000) {
+                return { ...p, amountUsd: 40000, label: '$40,000 Founders Vault' };
+              }
+              return p;
+            }),
+          };
+        }
+        return tier;
+      });
     }
     localStorage.setItem('apex_scratch_v5_migrated', 'true');
     return SCRATCH_CARD_TIERS;
@@ -3080,13 +3146,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as SeoMetadataConfig;
+        const mergedPageMeta = {
+          ...(DEFAULT_SEO_CONFIG.pageMeta || {}),
+          ...(parsed.pageMeta || {}),
+        };
+        if (mergedPageMeta.promotions) {
+          mergedPageMeta.promotions = {
+            ...mergedPageMeta.promotions,
+            metaTitle: String(mergedPageMeta.promotions.metaTitle || '').replace(/\$8,000|\$25,000/g, '$80,000'),
+            metaDescription: String(mergedPageMeta.promotions.metaDescription || '').replace(/\$8,000|\$25,000/g, '$80,000'),
+            ogTitle: String(mergedPageMeta.promotions.ogTitle || '').replace(/\$8,000|\$25,000/g, '$80,000'),
+          };
+        }
         return {
           ...DEFAULT_SEO_CONFIG,
           ...parsed,
-          pageMeta: {
-            ...(DEFAULT_SEO_CONFIG.pageMeta || {}),
-            ...(parsed.pageMeta || {}),
-          },
+          pageMeta: mergedPageMeta,
         };
       } catch {
         return DEFAULT_SEO_CONFIG;
@@ -4160,9 +4235,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : pageOverride?.ogImageUrl || seoSettings.ogImageUrl;
 
       document.title = resolvedTitle;
-      const setMeta = (selector: string, content: string) => {
-        const el = document.querySelector(selector);
-        if (el) el.setAttribute('content', content);
+      const upsertMeta = (attrName: 'name' | 'property', key: string, content: string) => {
+        if (!content) return;
+        let el = document.querySelector(`meta[${attrName}="${key}"]`);
+        if (!el) {
+          el = document.createElement('meta');
+          el.setAttribute(attrName, key);
+          document.head.appendChild(el);
+        }
+        el.setAttribute('content', content);
       };
       const normalizedRoute = String(activeRouteTab || 'home').replace(/^\/+/, '').toLowerCase();
       const matchingSitemap = sitemapEntries.find(
@@ -4182,30 +4263,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'index, nofollow'
         : seoSettings.robotsDirective || 'index, follow';
 
-      setMeta('meta[name="description"]', resolvedDescription);
-      setMeta('meta[name="keywords"]', resolvedKeywords);
-      if (document.querySelector('meta[name="robots"]')) {
-        setMeta('meta[name="robots"]', resolvedRobots);
-      } else {
-        const robotsEl = document.createElement('meta');
-        robotsEl.setAttribute('name', 'robots');
-        robotsEl.setAttribute('content', resolvedRobots);
-        document.head.appendChild(robotsEl);
-      }
-      setMeta('meta[property="og:title"]', resolvedOgTitle);
-      setMeta('meta[property="og:description"]', resolvedDescription);
-      setMeta('meta[property="og:image"]', resolvedOgImage);
-      setMeta('meta[property="og:type"]', activeArticle ? 'article' : 'website');
-      setMeta('meta[name="twitter:image"]', resolvedOgImage);
+      const base = (seoSettings.canonicalUrl || 'https://apex-tesla.io').replace(/\/+$/, '');
+      const resolvedCanonicalHref = activeArticle
+        ? `${base}/?tab=blog&post=${encodeURIComponent(activeArticle.slug)}`
+        : activeRouteTab === 'home'
+        ? `${base}/`
+        : `${base}/?tab=${encodeURIComponent(activeRouteTab)}`;
+      const resolvedAbsoluteOgImage =
+        resolvedOgImage && resolvedOgImage.startsWith('/') ? `${base}${resolvedOgImage}` : resolvedOgImage;
+
+      upsertMeta('name', 'description', resolvedDescription);
+      upsertMeta('name', 'keywords', resolvedKeywords);
+      upsertMeta('name', 'robots', resolvedRobots);
+      upsertMeta('property', 'og:title', resolvedOgTitle);
+      upsertMeta('property', 'og:description', resolvedDescription);
+      upsertMeta('property', 'og:image', resolvedAbsoluteOgImage);
+      upsertMeta('property', 'og:type', activeArticle ? 'article' : 'website');
+      upsertMeta('property', 'og:url', resolvedCanonicalHref);
+      upsertMeta('property', 'og:site_name', seoSettings.siteName || 'Apex Tesla Hub');
+      upsertMeta('name', 'twitter:title', resolvedOgTitle);
+      upsertMeta('name', 'twitter:description', resolvedDescription);
+      upsertMeta('name', 'twitter:image', resolvedAbsoluteOgImage);
 
       const canonicalEl = document.getElementById('canonical-link');
       if (canonicalEl && seoSettings.canonicalUrl) {
-        const base = seoSettings.canonicalUrl.replace(/\/+$/, '');
-        if (activeArticle) {
-          canonicalEl.setAttribute('href', `${base}/?tab=blog&post=${encodeURIComponent(activeArticle.slug)}`);
-        } else {
-          canonicalEl.setAttribute('href', activeRouteTab === 'home' ? `${base}/` : `${base}/?tab=${encodeURIComponent(activeRouteTab)}`);
-        }
+        canonicalEl.setAttribute('href', resolvedCanonicalHref);
       }
 
       const faviconEl = document.getElementById('site-favicon') as HTMLLinkElement | null;
@@ -4328,6 +4410,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ) {
         setSiteSettings((prev) => {
           const next = { ...DEFAULT_SITE_SETTINGS, ...prev, ...stripUndefined(sections.site_settings) };
+          if (
+            typeof next.promoBannerTitle === 'string' &&
+            (next.promoBannerTitle.includes('$8,000') ||
+              next.promoBannerTitle.includes('$25K') ||
+              next.promoBannerTitle.includes('$25,000') ||
+              next.promoBannerTitle.includes('$50,000'))
+          ) {
+            next.promoBannerTitle = DEFAULT_SITE_SETTINGS.promoBannerTitle;
+          }
+          if (next.maxScratchPrizeUsd === 50000 || next.maxScratchPrizeUsd === 8000 || next.maxScratchPrizeUsd === 25000) {
+            next.maxScratchPrizeUsd = 80000;
+          }
           siteSettingsRef.current = next;
           try {
             lastSyncedSectionJsonRef.current.site_settings = JSON.stringify(next);
@@ -4579,11 +4673,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (rawSpinCfg && !isRecentlyMutatedLocally('spin_system_config')) {
         const sc = stripUndefined(rawSpinCfg as Partial<SpinSystemConfig>);
         setSpinSystemConfig((prev) => {
+          const incomingMax = Number(sc.maxCashWinUsd ?? prev.maxCashWinUsd);
+          const normalizedMax =
+            !Number.isFinite(incomingMax) || incomingMax === 20000 || incomingMax === 25000
+              ? 80000
+              : Math.min(80000, Math.max(1000, incomingMax));
           const next = {
             ...prev,
             ...sc,
             minSpinCostUsd: Math.max(150, Number(sc.minSpinCostUsd ?? prev.minSpinCostUsd) || 150),
-            maxCashWinUsd: Math.min(25000, Math.max(1000, Number(sc.maxCashWinUsd ?? prev.maxCashWinUsd) || 25000)),
+            maxCashWinUsd: normalizedMax,
             levels: { ...prev.levels, ...(sc.levels || {}) },
             userLevelOverrides: { ...prev.userLevelOverrides, ...(sc.userLevelOverrides || {}) },
             userTrackers: { ...prev.userTrackers, ...(sc.userTrackers || {}) },
@@ -4653,6 +4752,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...prev,
             ...pp,
           };
+          if (next.highlightJackpotAmountUsd === 25000 || next.highlightJackpotAmountUsd === 8000 || next.highlightJackpotAmountUsd === 50000) {
+            next.highlightJackpotAmountUsd = 80000;
+          }
+          if (typeof next.subtitle === 'string' && /\$25,000|\$8,000|\$50,000/.test(next.subtitle)) {
+            next.subtitle = next.subtitle.replace(/\$25,000|\$8,000|\$50,000/g, '$80,000');
+          }
+          if (typeof next.highlightPrizeLabel === 'string' && /\$25,000|\$8,000|\$50,000/.test(next.highlightPrizeLabel)) {
+            next.highlightPrizeLabel = next.highlightPrizeLabel.replace(/\$25,000|\$8,000|\$50,000/g, '$80,000');
+          }
           promoPopupConfigRef.current = next;
           return next;
         });
@@ -7979,6 +8087,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const stakeInPool = (poolId: string, amountUsd: number): boolean => {
     if (!requireSignedIn('stake in autonomous fleet yield pools')) return false;
+    if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
+      showToast('Enter a valid positive staking amount.', 'error');
+      return false;
+    }
     if (balances.usd < amountUsd) {
       showToast(`Insufficient USD balance ($${balances.usd.toFixed(2)}). Please deposit funds.`, 'error');
       return false;
@@ -7987,29 +8099,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const pool = investmentPools.find((p) => p.id === poolId) || INVESTMENT_POOLS.find((p) => p.id === poolId);
     if (!pool) return false;
 
-    // Deduct balance & sync server wallet
+    const uid = currentUser?.id || 'usr-apex-001';
     const currentUsdSnap = balances.usd;
     const currentDepSnap = activeDepositBalanceUsd;
-    deductSpendableUsd(amountUsd, currentUser?.id);
-    if (currentUser?.id && amountUsd > 0) {
-      fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}/consume`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          amountUsd,
-          category: 'staking_payment',
-          notes: `Staked in ${pool.title}`,
-          clientWalletUsd: currentUsdSnap,
-          clientDepositUsd: currentDepSnap,
-        }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.wallet) applyServerWallet(d.wallet, currentUser.id);
-        })
-        .catch(() => {});
-    }
-
+    const prevFreeSnap = freeWinByUserId[uid] ?? 0;
     const durationDays = pool.lockPeriodDays || 30;
     const now = new Date();
     const startDate = now.toISOString().substring(0, 10);
@@ -8017,15 +8110,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const maturityDate = maturity.toISOString().substring(0, 10);
     const totalExpectedRoiUsd = Number(((amountUsd * (pool.apy / 100) * (durationDays / 365))).toFixed(2));
     const dailyRoiRate = Number(((amountUsd * (pool.apy / 100)) / 365).toFixed(2));
+    const invId = `inv-${Date.now()}`;
+    const txHash = `0x${Math.random().toString(16).substring(2, 10)}...${Math.random().toString(16).substring(2, 6)}`;
 
     const newInvestment: UserInvestment = {
-      id: `inv-${Date.now()}`,
-      userId: currentUser?.id || 'usr-apex-001',
+      id: invId,
+      userId: uid,
       poolId,
       poolTitle: pool.title,
       amountInvestedUsd: amountUsd,
       investedAt: startDate,
       earnedDividendsUsd: 0,
+      roiCreditedToWalletUsd: 0,
+      lastRoiAccrualAt: now.toISOString(),
       apy: pool.apy,
       nextPayoutHours: 24,
       status: 'running',
@@ -8036,26 +8133,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       totalExpectedRoiUsd,
       dailyRoiRate,
       autoCompound: true,
-      txHash: `0x${Math.random().toString(16).substring(2, 10)}...${Math.random().toString(16).substring(2, 6)}`,
+      txHash,
     };
 
+    deductSpendableUsd(amountUsd, uid);
     setUserInvestments((prev) => [newInvestment, ...prev]);
 
-    // Sync newly created stake to server.ts automated ROI cron store
-    fetch('/api/investments/sync', {
-      method: 'POST',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        investments: [
-          {
-            ...newInvestment,
-            userId: currentUser?.id || 'usr-apex-001',
-            userEmail: currentUser?.email || 'member@apex-tesla.io',
-            userName: currentUser?.name || 'Apex Member',
-          },
-        ],
-      }),
-    }).catch(() => {});
+    const tok = getMemorySessionToken() || sessionToken;
+    if (currentUser?.id && tok) {
+      fetch('/api/investments/stake', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          id: invId,
+          poolId,
+          poolTitle: pool.title,
+          category: pool.category,
+          amountUsd,
+          apy: pool.apy,
+          durationDays,
+          totalExpectedRoiUsd,
+          dailyRoiRate,
+          txHash,
+          notes: `Smart contract staking into ${pool.title} (${pool.apy}% APY lockup).`,
+          clientWalletUsd: currentUsdSnap,
+          clientDepositUsd: currentDepSnap,
+        }),
+      })
+        .then(async (r) => {
+          const d = await r.json().catch(() => null);
+          if (!r.ok) {
+            setUserInvestments((prev) => prev.filter((item) => item.id !== invId));
+            if (d?.wallet) {
+              applyServerWallet(d.wallet, uid);
+            } else {
+              setBalances((prev) => ({ ...prev, usd: currentUsdSnap }));
+              setFreeWinByUserId((prev) => ({ ...prev, [uid]: prevFreeSnap }));
+              setActiveDepositByUserId((prev) => ({ ...prev, [uid]: currentDepSnap }));
+            }
+            showToast(d?.error || 'Staking transaction declined by server.', 'error');
+            return;
+          }
+          if (d?.wallet) applyServerWallet(d.wallet, uid);
+          if (d?.investment) {
+            setUserInvestments((prev) => prev.map((item) => (item.id === invId ? { ...item, ...d.investment } : item)));
+          }
+          if (d?.activity) {
+            mergeInvestmentActivities([d.activity as InvestmentActivityItem]);
+          }
+        })
+        .catch(() => {});
+    }
 
     // Record transaction
     const newTx: Transaction = {
@@ -8066,7 +8195,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       usdEquivalent: amountUsd,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
-      txHash: newInvestment.txHash || `0x${Math.random().toString(16).substring(2, 10)}`,
+      txHash,
       description: `Staked in ${pool.title} @ ${pool.apy}% APY (${durationDays}-Day Plan)`,
     };
     setTransactions((prev) => [newTx, ...prev]);
@@ -8082,10 +8211,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       apyRate: pool.apy,
       timestamp: now.toISOString().replace('T', ' ').substring(0, 16),
       status: 'confirmed',
-      txHash: newInvestment.txHash || newTx.txHash || `0x${Math.random().toString(16).substring(2, 10)}`,
+      txHash,
       notes: `Smart contract staking into ${pool.title} (${pool.apy}% APY lockup).`,
-      userId: currentUser?.id || 'usr-apex-001',
-      investmentId: newInvestment.id,
+      userId: uid,
+      investmentId: invId,
     };
     appendInvestmentActivity(stakeActivity);
 
@@ -8096,33 +8225,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const claimDividends = (investmentId: string) => {
     if (!requireSignedIn('claim staking dividends')) return;
     const inv = userInvestments.find((i) => i.id === investmentId);
-    if (!inv || inv.earnedDividendsUsd <= 0) {
-      showToast('No dividends available to claim yet.', 'info');
+    if (!inv || inv.status !== 'running' || inv.capitalReturned) {
+      showToast('This investment position is already completed or settled.', 'info');
       return;
     }
 
-    const amount = inv.earnedDividendsUsd;
-    const tok = getMemorySessionToken() || sessionToken;
+    const totalEarned = Number(inv.earnedDividendsUsd || 0);
+    const alreadyCredited = Number(inv.roiCreditedToWalletUsd || 0);
+    const unclaimed = Number(Math.max(0, totalEarned - alreadyCredited).toFixed(2));
+    if (unclaimed <= 0) {
+      showToast(
+        totalEarned > 0
+          ? `All accrued ROI ($${totalEarned.toFixed(2)}) has already been credited to your wallet by Cron!`
+          : 'No dividends available to claim yet.',
+        'info'
+      );
+      return;
+    }
 
+    const tok = getMemorySessionToken() || sessionToken;
     if (tok) {
       fetch(`/api/investments/${encodeURIComponent(investmentId)}/claim`, {
         method: 'POST',
         credentials: 'include',
         headers: getAuthHeaders(),
       })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
+        .then(async (r) => {
+          const d = await r.json().catch(() => null);
+          if (!r.ok) {
+            if (d?.investment) {
+              setUserInvestments((prev) =>
+                prev.map((i) => (i.id === investmentId ? { ...i, ...d.investment } : i))
+              );
+            }
+            showToast(d?.error || 'Unable to claim dividends for this investment.', 'info');
+            return;
+          }
           if (d?.wallet) {
             applyServerWallet(d.wallet, currentUser?.id);
           }
+          if (d?.investment) {
+            setUserInvestments((prev) =>
+              prev.map((i) => (i.id === investmentId ? { ...i, ...d.investment } : i))
+            );
+          }
           if (d?.alreadyCreditedByCron) {
             showToast(
-              `Your accrued ROI ($${amount.toFixed(2)}) was already auto-credited to your wallet by Cron!`,
+              `Your accrued ROI ($${totalEarned.toFixed(2)}) was already auto-credited to your wallet by Cron!`,
               'info'
             );
             return;
           }
-          const claimed = typeof d?.claimedUsd === 'number' ? d.claimedUsd : amount;
+          const claimed = typeof d?.claimedUsd === 'number' ? d.claimedUsd : unclaimed;
           if (claimed > 0) {
             const txHash = `0x${Math.random().toString(16).substring(2, 10)}...div`;
             setTransactions((prev) => [
@@ -8148,23 +8302,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    creditFreeWinUsd(amount, currentUser?.id);
+    creditFreeWinUsd(unclaimed, currentUser?.id);
     setUserInvestments((prev) =>
-      prev.map((i) => (i.id === investmentId ? { ...i, earnedDividendsUsd: 0 } : i))
+      prev.map((i) => (i.id === investmentId ? { ...i, roiCreditedToWalletUsd: totalEarned } : i))
     );
     const newTx: Transaction = {
       id: `tx-${Date.now()}`,
       type: 'dividend_claim',
       currency: 'USD',
-      amount,
-      usdEquivalent: amount,
+      amount: unclaimed,
+      usdEquivalent: unclaimed,
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
       txHash: `0x${Math.random().toString(16).substring(2, 10)}...div`,
-      description: `Claimed $${amount.toFixed(2)} dividends from ${inv.poolTitle}`,
+      description: `Claimed $${unclaimed.toFixed(2)} dividends from ${inv.poolTitle}`,
     };
     setTransactions((prev) => [newTx, ...prev]);
-    showToast(`Claimed $${amount.toFixed(2)} dividends into your vault!`, 'success');
+    showToast(`Claimed $${unclaimed.toFixed(2)} dividends into your vault!`, 'success');
   };
 
   // User Investment Management Handlers (Admin & User)
@@ -8178,18 +8332,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Force Mature Investment & Auto-Credit Wallet Capital + Uncredited ROI
   const forceMatureInvestment = (investmentId: string): boolean => {
     const inv = userInvestments.find((i) => i.id === investmentId);
-    if (!inv || inv.capitalReturned) return false;
+    if (!inv || inv.capitalReturned || inv.status === 'completed') {
+      showToast('This investment position is already matured and settled.', 'info');
+      return false;
+    }
 
     const finalRoi = Number(
       Math.max(inv.earnedDividendsUsd || 0, inv.totalExpectedRoiUsd || 0).toFixed(2)
     );
-    const alreadyCreditedRoi = Number(Math.max(0, (inv as any).roiCreditedToWalletUsd || 0).toFixed(2));
+    const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
     const uncreditedRoi = Number(Math.max(0, finalRoi - alreadyCreditedRoi).toFixed(2));
     const totalReturn = Number((inv.amountInvestedUsd + finalRoi).toFixed(2));
     const incrementNow = Number((inv.amountInvestedUsd + uncreditedRoi).toFixed(2));
 
-    // Optimistic update while authoritative server settlement confirms
     const targetUserId = inv.userId;
+    const tok = getMemorySessionToken() || sessionToken;
+    const prevSnapshot = inv;
+
     if (!targetUserId || targetUserId === currentUser?.id) {
       setBalances((prev) => ({ ...prev, usd: Number((prev.usd + incrementNow).toFixed(2)) }));
     } else {
@@ -8217,7 +8376,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const completionDate = new Date().toISOString().substring(0, 10);
     const certificateId = `APEX-CERT-${completionDate.replace(/-/g, '')}-${inv.id.substring(4, 8).toUpperCase()}`;
 
-    // Mark as completed
     setUserInvestments((prev) =>
       prev.map((i) =>
         i.id === investmentId
@@ -8226,6 +8384,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               status: 'completed',
               daysElapsed: i.durationDays,
               earnedDividendsUsd: finalRoi,
+              roiCreditedToWalletUsd: finalRoi,
+              nextPayoutHours: 0,
               completedAt: completionDate,
               capitalReturned: true,
               certificateId,
@@ -8233,6 +8393,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           : i
       )
     );
+
+    if (tok) {
+      fetch(`/api/investments/${encodeURIComponent(investmentId)}/force-mature`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      })
+        .then(async (r) => {
+          const d = await r.json().catch(() => null);
+          if (!r.ok) {
+            setUserInvestments((prev) =>
+              prev.map((i) => (i.id === investmentId ? prevSnapshot : i))
+            );
+            if (d?.wallet && targetUserId) applyServerWallet(d.wallet, targetUserId);
+            showToast(d?.error || 'Investment maturity was already settled on server.', 'info');
+            return;
+          }
+          if (d?.dispatchedEmails) setDispatchedCronEmails(d.dispatchedEmails);
+          if (d?.wallet) applyServerWallet(d.wallet, targetUserId);
+          if (d?.investment) {
+            setUserInvestments((prev) =>
+              prev.map((i) => (i.id === investmentId ? { ...i, ...d.investment } : i))
+            );
+          }
+        })
+        .catch(() => {});
+    }
 
     const newTx: Transaction = {
       id: `tx-mature-${Date.now()}`,
@@ -8276,18 +8463,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       },
       ...prev.slice(0, 23),
     ]);
-    // Dispatch maturity email & mark settled authoritatively on server.ts
-    fetch(`/api/investments/${encodeURIComponent(investmentId)}/force-mature`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: getAuthHeaders(),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.dispatchedEmails) setDispatchedCronEmails(d.dispatchedEmails);
-        if (d?.wallet) applyServerWallet(d.wallet, inv.userId);
-      })
-      .catch(() => {});
     return true;
   };
 
@@ -8295,6 +8470,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setUserInvestments((prev) =>
       prev.map((i) => {
         if (i.id === investmentId) {
+          if (i.status === 'completed' || i.capitalReturned) return i;
           const nextStatus = i.status === 'running' ? 'paused' : 'running';
           showToast(`Investment #${investmentId} status set to ${nextStatus}.`, 'info');
           const updated = { ...i, status: nextStatus as any };
@@ -8312,27 +8488,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const cancelInvestmentEarly = (investmentId: string): boolean => {
     const inv = userInvestments.find((i) => i.id === investmentId);
-    if (!inv) return false;
+    if (!inv || inv.status !== 'running' || inv.capitalReturned) {
+      showToast('This investment position cannot be unstaked because it is already closed or settled.', 'info');
+      return false;
+    }
 
-    // Early withdrawal penalty 5%
     const penalty = inv.amountInvestedUsd * 0.05;
     const principalRefund = Number(Math.max(0, inv.amountInvestedUsd - penalty).toFixed(2));
-    const dividendsRefund = Number(Math.max(0, inv.earnedDividendsUsd || 0).toFixed(2));
-    const refund = Number((principalRefund + dividendsRefund).toFixed(2));
+    const totalEarned = Number(Math.max(0, inv.earnedDividendsUsd || 0).toFixed(2));
+    const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+    const unclaimedDividendsRefund = Number(Math.max(0, totalEarned - alreadyCreditedRoi).toFixed(2));
+    const refund = Number((principalRefund + unclaimedDividendsRefund).toFixed(2));
 
     const targetUid = inv.userId || currentUser?.id;
-    fetch(`/api/investments/${encodeURIComponent(investmentId)}/unstake`, {
-      method: 'POST',
-      credentials: 'include',
-      headers: getAuthHeaders(),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d?.wallet && targetUid) applyServerWallet(d.wallet, targetUid);
-      })
-      .catch(() => {});
+    const prevSnapshot = inv;
 
-    setBalances((prev) => ({ ...prev, usd: Number((prev.usd + refund).toFixed(2)) }));
+    if (!targetUid || targetUid === currentUser?.id) {
+      setBalances((prev) => ({ ...prev, usd: Number((prev.usd + refund).toFixed(2)) }));
+    }
     if (targetUid) {
       if (principalRefund > 0) {
         setActiveDepositByUserId((prev) => ({
@@ -8340,10 +8513,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           [targetUid]: Number(((prev[targetUid] || 0) + principalRefund).toFixed(2)),
         }));
       }
-      if (dividendsRefund > 0) {
+      if (unclaimedDividendsRefund > 0) {
         setFreeWinByUserId((prev) => ({
           ...prev,
-          [targetUid]: Number(((prev[targetUid] || 0) + dividendsRefund).toFixed(2)),
+          [targetUid]: Number(((prev[targetUid] || 0) + unclaimedDividendsRefund).toFixed(2)),
         }));
       }
     }
@@ -8354,12 +8527,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ? {
               ...i,
               status: 'completed',
+              nextPayoutHours: 0,
+              roiCreditedToWalletUsd: totalEarned,
               completedAt: new Date().toISOString().substring(0, 10),
               capitalReturned: true,
             }
           : i
       )
     );
+
+    const tok = getMemorySessionToken() || sessionToken;
+    if (tok) {
+      fetch(`/api/investments/${encodeURIComponent(investmentId)}/unstake`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      })
+        .then(async (r) => {
+          const d = await r.json().catch(() => null);
+          if (!r.ok) {
+            setUserInvestments((prev) =>
+              prev.map((i) => (i.id === investmentId ? prevSnapshot : i))
+            );
+            if (d?.wallet && targetUid) applyServerWallet(d.wallet, targetUid);
+            showToast(d?.error || 'Investment early unstake rejected by server.', 'info');
+            return;
+          }
+          if (d?.wallet && targetUid) applyServerWallet(d.wallet, targetUid);
+          if (d?.investment) {
+            setUserInvestments((prev) =>
+              prev.map((i) => (i.id === investmentId ? { ...i, ...d.investment } : i))
+            );
+          }
+        })
+        .catch(() => {});
+    }
 
     const cancelTx: Transaction = {
       id: `tx-cancel-${Date.now()}`,
@@ -8427,6 +8629,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           return {
             ...localInv,
             earnedDividendsUsd: typeof srv.earnedDividendsUsd === 'number' ? srv.earnedDividendsUsd : localInv.earnedDividendsUsd,
+            roiCreditedToWalletUsd:
+              typeof srv.roiCreditedToWalletUsd === 'number'
+                ? srv.roiCreditedToWalletUsd
+                : localInv.roiCreditedToWalletUsd,
+            lastRoiAccrualAt: srv.lastRoiAccrualAt || localInv.lastRoiAccrualAt,
+            nextPayoutHours: typeof srv.nextPayoutHours === 'number' ? srv.nextPayoutHours : localInv.nextPayoutHours,
             daysElapsed: typeof srv.daysElapsed === 'number' ? srv.daysElapsed : localInv.daysElapsed,
             status: srv.status || localInv.status,
             completedAt: srv.completedAt ? String(srv.completedAt).substring(0, 10) : localInv.completedAt,
@@ -10080,13 +10288,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { success: true, message: serverMessage };
   };
 
-  // Compute dynamic spin stake scaling profile ($150 min -> $2,000 cap & no car/jackpot; $2,500 max or new-user free spin -> $25,000 jackpot & Tesla vehicles unlocked)
+  // Compute dynamic spin stake scaling profile ($150 min -> $2,000 cap & no car/jackpot; $2,500 max or new-user free spin -> $80,000 jackpot & Tesla vehicles unlocked)
   const getSpinStakeProfile = useCallback(
     (stakeUsd: number, isFree = false, isNewUserFreeSpinBoost = false) => {
       const effectiveMin = Math.max(150, spinSystemConfig.minSpinCostUsd || spinCostUsd || 150);
       const effectiveMax = Math.max(effectiveMin + 100, Math.min(2500, spinSystemConfig.maxSpinCostUsd || 2500));
       const minStakeCap = Math.min(2000, Number(spinSystemConfig.minStakeCashCapUsd) || 2000);
-      const maxJackpot = Math.min(25000, Math.max(5000, spinSystemConfig.maxCashWinUsd || 25000));
+      const maxJackpot = Math.min(80000, Math.max(5000, spinSystemConfig.maxCashWinUsd || 80000));
       const stake = isFree ? 0 : Math.min(effectiveMax, Math.max(effectiveMin, Number(stakeUsd) || effectiveMin));
       const isMinStake = !isFree && stake <= effectiveMin;
       const isMaxStake = !isFree && stake >= effectiveMax;
@@ -10355,7 +10563,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ]
   );
 
-  // Spin & Win Execution Engine ($150 min to $2,500 max stake; vehicles & $25k jackpot ONLY at $2,500 max or new-user free/coupon spins)
+  // Spin & Win Execution Engine ($150 min to $2,500 max stake; vehicles & $80k jackpot ONLY at $2,500 max or new-user free/coupon spins)
   const executeSpin = async (
     useFreeSpin?: boolean,
     customSpinCostUsd?: number
@@ -10604,7 +10812,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
         status: 'completed',
         txHash: `0x${Math.random().toString(16).substring(2, 10)}...spin`,
-        description: `Wheel Spin Execution [${resolvedLevel.toUpperCase().replace('_', ' ')}] ($${costChargedUsd.toLocaleString()} Stake)`,
+        description: `Wheel Spin Execution ($${costChargedUsd.toLocaleString()} Stake)`,
       };
       setTransactions((prev) => [costTx, ...prev]);
     }
@@ -10670,7 +10878,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
         status: 'completed',
         txHash: hash,
-        description: `Spin Result [${resolvedLevel.toUpperCase()}]: ${selectedSlice.label} ($0)`,
+        description: `Spin Result: ${selectedSlice.label} ($0)`,
       };
       setTransactions((prev) => [tryTx, ...prev]);
       return won;
@@ -10765,7 +10973,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
         status: 'completed',
         txHash: hash,
-        description: `🚗 Wheel Jackpot Tesla Win [${resolvedLevel.toUpperCase()}]: ${carTitle} (VIN: ${vin})`,
+        description: `🚗 Wheel Jackpot Tesla Win: ${carTitle} (VIN: ${vin})`,
       };
       setTransactions((prev) => [carTx, ...prev]);
 
@@ -10812,7 +11020,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
       status: 'completed',
       txHash: hash,
-      description: `Spin-and-Win Prize [${resolvedLevel.toUpperCase()}]: ${won.prize} (+$${won.valueUsd.toLocaleString()} Auto-Credited)`,
+      description: `Spin-and-Win Prize: ${won.prize} (+$${won.valueUsd.toLocaleString()} Auto-Credited)`,
     };
     setTransactions((prev) => [winTx, ...prev]);
 
@@ -11091,7 +11299,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
     const minRequired = Math.max(500, plan.minInvestmentUsd || 500);
-    if (amountUsd < minRequired) {
+    if (!Number.isFinite(amountUsd) || amountUsd < minRequired) {
       showToast(`Minimum investment for ${plan.title} is $${minRequired.toLocaleString()} USD ($500+ required).`, 'error');
       return false;
     }
@@ -11100,70 +11308,90 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
 
+    const uid = currentUser?.id || 'usr-apex-001';
     const currentUsdSnap = balances.usd;
     const currentDepSnap = activeDepositBalanceUsd;
-    deductSpendableUsd(amountUsd, currentUser?.id);
-    if (currentUser?.id && amountUsd > 0) {
-      fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}/consume`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          amountUsd,
-          category: 'stock_plan',
-          notes: `Invested in ${plan.title}`,
-          clientWalletUsd: currentUsdSnap,
-          clientDepositUsd: currentDepSnap,
-        }),
-      })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (d?.wallet) applyServerWallet(d.wallet, currentUser.id);
-        })
-        .catch(() => {});
-    }
-
+    const prevFreeSnap = freeWinByUserId[uid] ?? 0;
     const dailyRoiUsd = (amountUsd * (plan.apy / 100)) / 365;
     const totalExpectedRoiUsd = dailyRoiUsd * plan.durationDays;
     const invId = `inv-stock-${Date.now()}`;
+    const txHash = `0x${Math.random().toString(16).substring(2, 14)}`;
+    const nowIso = new Date().toISOString();
 
     const newInv: UserInvestment = {
       id: invId,
-      userId: currentUser?.id || 'usr-apex-001',
+      userId: uid,
       poolId: plan.id,
       poolTitle: `${plan.title} (${plan.ticker})`,
       amountInvestedUsd: amountUsd,
-      investedAt: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      investedAt: nowIso.replace('T', ' ').substring(0, 16),
       earnedDividendsUsd: 0,
+      roiCreditedToWalletUsd: 0,
+      lastRoiAccrualAt: nowIso,
       apy: plan.apy,
       nextPayoutHours: 24,
       status: 'running',
       durationDays: plan.durationDays,
       daysElapsed: 0,
-      startDate: new Date().toISOString(),
+      startDate: nowIso,
       maturityDate: new Date(Date.now() + plan.durationDays * 86400000).toISOString(),
       totalExpectedRoiUsd: Number(totalExpectedRoiUsd.toFixed(2)),
       dailyRoiRate: Number(dailyRoiUsd.toFixed(2)),
-      txHash: `0x${Math.random().toString(16).substring(2, 14)}`,
+      txHash,
     };
 
+    deductSpendableUsd(amountUsd, uid);
     setUserInvestments((prev) => [newInv, ...prev]);
 
-    // Sync new Fast ROI plan stake to server.ts automated ROI cron store
-    fetch('/api/investments/sync', {
-      method: 'POST',
-      credentials: 'include',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        investments: [
-          {
-            ...newInv,
-            userId: currentUser?.id || 'usr-apex-001',
-            userEmail: currentUser?.email || 'member@apex-tesla.io',
-            userName: currentUser?.name || 'Apex Member',
-          },
-        ],
-      }),
-    }).catch(() => {});
+    const tok = getMemorySessionToken() || sessionToken;
+    if (currentUser?.id && tok) {
+      fetch('/api/investments/stake', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          id: invId,
+          poolId: plan.id,
+          poolTitle: `${plan.title} (${plan.ticker})`,
+          category: plan.isOfficialAppStock || plan.symbolGroup === 'APTF' ? 'APTF Official Stock' : 'TSLA Fast ROI',
+          amountUsd,
+          apy: plan.apy,
+          durationDays: plan.durationDays,
+          totalExpectedRoiUsd: Number(totalExpectedRoiUsd.toFixed(2)),
+          dailyRoiRate: Number(dailyRoiUsd.toFixed(2)),
+          txHash,
+          notes: `Subscribed $${amountUsd.toLocaleString()} to ${plan.title} (${plan.durationDays}d auto-cron ROI + 100% principal return).`,
+          clientWalletUsd: currentUsdSnap,
+          clientDepositUsd: currentDepSnap,
+        }),
+      })
+        .then(async (r) => {
+          const d = await r.json().catch(() => null);
+          if (!r.ok) {
+            setUserInvestments((prev) => prev.filter((item) => item.id !== invId));
+            setFeaturedStockPlans((prev) =>
+              prev.map((p) => (p.id === planId ? { ...p, totalSubscribedUsd: Math.max(0, p.totalSubscribedUsd - amountUsd) } : p))
+            );
+            if (d?.wallet) {
+              applyServerWallet(d.wallet, uid);
+            } else {
+              setBalances((prev) => ({ ...prev, usd: currentUsdSnap }));
+              setFreeWinByUserId((prev) => ({ ...prev, [uid]: prevFreeSnap }));
+              setActiveDepositByUserId((prev) => ({ ...prev, [uid]: currentDepSnap }));
+            }
+            showToast(d?.error || 'Stock ROI subscription declined by server.', 'error');
+            return;
+          }
+          if (d?.wallet) applyServerWallet(d.wallet, uid);
+          if (d?.investment) {
+            setUserInvestments((prev) => prev.map((item) => (item.id === invId ? { ...item, ...d.investment } : item)));
+          }
+          if (d?.activity) {
+            mergeInvestmentActivities([d.activity as InvestmentActivityItem]);
+          }
+        })
+        .catch(() => {});
+    }
 
     setFeaturedStockPlans((prev) =>
       prev.map((p) => (p.id === planId ? { ...p, totalSubscribedUsd: p.totalSubscribedUsd + amountUsd } : p))
@@ -11175,9 +11403,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currency: 'USD',
       amount: amountUsd,
       usdEquivalent: amountUsd,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      timestamp: nowIso.replace('T', ' ').substring(0, 16),
       status: 'completed',
-      txHash: newInv.txHash || '0x...',
+      txHash,
       description: `Invested $${amountUsd.toLocaleString()} in ${plan.title} (${plan.apy}% APY, ${plan.durationDays}-Day Fast ROI)`,
     };
     setTransactions((prev) => [tx, ...prev]);
@@ -11191,12 +11419,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       amountUsd,
       cryptoFormatted: `${plan.ticker} @ ${plan.apy}% APY`,
       apyRate: plan.apy,
-      timestamp: new Date().toISOString().replace('T', ' ').substring(0, 16),
+      timestamp: nowIso.replace('T', ' ').substring(0, 16),
       status: 'confirmed',
-      txHash: newInv.txHash || tx.txHash,
+      txHash,
       notes: `Subscribed $${amountUsd.toLocaleString()} to ${plan.title} (${plan.durationDays}d auto-cron ROI + 100% principal return).`,
-      userId: currentUser?.id || 'usr-apex-001',
-      investmentId: newInv.id,
+      userId: uid,
+      investmentId: invId,
     });
 
     showToast(`Invested $${amountUsd.toLocaleString()} in ${plan.title}! Fast ROI: +$${totalExpectedRoiUsd.toFixed(2)} USD`, 'success');
@@ -11574,7 +11802,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         : prevSnapshot.minStakeCashCapUsd || 2000;
     const nextMaxCash =
       typeof updates.maxCashWinUsd === 'number'
-        ? Math.min(25000, Math.max(500, updates.maxCashWinUsd))
+        ? Math.min(80000, Math.max(500, updates.maxCashWinUsd))
         : prevSnapshot.maxCashWinUsd;
     const next: SpinSystemConfig = {
       ...prevSnapshot,
@@ -11610,7 +11838,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const levelList = prevSnapshot.levels[level] || [];
     const updatedList = levelList.map((r) => {
       if (r.id !== sliceId) return r;
-      const maxWinCap = level === 'easy' ? 25000 : level === 'hard' ? 15000 : 8000;
+      const maxWinCap = level === 'easy' ? 80000 : level === 'hard' ? 35000 : 15000;
       const rawVal = updates.valueUsd ?? updates.value ?? r.valueUsd ?? r.value ?? 0;
       const mergedVal =
         (updates.type || r.type) === 'car'
@@ -11647,7 +11875,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const addWheelSliceForLevel = (level: SpinDifficultyLevel, reward: Omit<WheelReward, 'id'>) => {
     const prevSnapshot = spinSystemConfigRef.current;
-    const maxWinCap = level === 'easy' ? 25000 : level === 'hard' ? 15000 : 8000;
+    const maxWinCap = level === 'easy' ? 80000 : level === 'hard' ? 35000 : 15000;
     const rawVal = reward.valueUsd ?? reward.value ?? 0;
     const val = reward.type === 'car' ? rawVal : reward.type === 'try_again' ? 0 : Math.min(maxWinCap, Math.max(0, rawVal));
     const wt = reward.weight ?? reward.probabilityWeight ?? 10;
@@ -12243,7 +12471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return;
     }
 
-    const tierMaxCap = Math.max(500, Number(tier.maxPrizeUsd) || 50000);
+    const tierMaxCap = Math.max(500, Number(tier.maxPrizeUsd) || 80000);
     const boundedCash = Math.min(tierMaxCap, Math.max(0, Number(prizeAmountUsd) || 0));
     if (boundedCash > 0 && !extras?.alreadySettledOnServer) {
       creditFreeWinUsd(boundedCash, currentUser.id);
@@ -12890,7 +13118,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             });
             showToast(
               promoProfile.isNewUserForFreeSpin
-                ? `Activated ${verifiedSpinsAdded} Free Wheel Spins (${upper})! New member spins include Tesla vehicle & $25,000 jackpot eligibility.`
+                ? `Activated ${verifiedSpinsAdded} Free Wheel Spins (${upper})! New member spins include Tesla vehicle & $80,000 jackpot eligibility.`
                 : `Activated ${verifiedSpinsAdded} Free Wheel Spins (${upper})!`,
               'success'
             );
@@ -14992,9 +15220,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 : undefined,
             }),
           })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => {
-              if (d?.wallet) applyServerWallet(d.wallet, targetUser.id);
+            .then(async (r) => {
+              const d = await r.json().catch(() => null);
+              if (d?.wallet) {
+                applyServerWallet(d.wallet, targetUser.id);
+              } else if (!r.ok) {
+                setBalances((prev) => ({
+                  ...prev,
+                  usd: Number(Math.max(0, prev.usd - awardedUsd).toFixed(4)),
+                }));
+                setFreeWinByUserId((prev) => ({
+                  ...prev,
+                  [targetUser.id]: Number(Math.max(0, (prev[targetUser.id] || 0) - awardedUsd).toFixed(4)),
+                }));
+              }
             })
             .catch(() => {});
         }
@@ -16177,8 +16416,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           message: data.message,
         };
       }
+      const errMsg = data?.error || data?.message || 'Daily check-in already claimed or rejected.';
+      if (data?.state) setUserStreakStatesById((prev) => ({ ...prev, [uid]: data.state }));
+      showToast(errMsg, 'info');
+      return {
+        success: false,
+        alreadyClaimed: Boolean(data?.alreadyClaimed || res.status === 409),
+        pointsAwarded: 0,
+        centsAwarded: 0,
+        milestoneSpins: 0,
+        message: errMsg,
+      };
     } catch {
-      // Resilient local fallback
+      // Resilient offline fallback only when server is unreachable
     }
 
     const now = new Date();

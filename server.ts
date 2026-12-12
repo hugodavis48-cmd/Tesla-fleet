@@ -239,7 +239,7 @@ Apex Tesla Hub is a premier all-in-one ecosystem for Tesla owners and enthusiast
 2. Customization & Styling: Bespoke color wraps (Stealth Satin Black, Liquid Silver Chrome, Miami Blue, British Racing Green, Forged Carbon), full-body Paint Protection Film (PPF), ceramic coatings, forged wheels, aero spoilers, yoke steering wheel retrofits.
 3. Fleet Rentals: High-performance Tesla fleet including Cybertruck Cyberbeast, Model S Plaid (1,020 HP), Roadster Founders Edition, Model X Tri-Motor, and Model Y Performance.
 4. Vehicle & Fleet Investment: Decentralized fleet revenue-sharing pools, Supercharger node staking with up to 18.5% APY, daily crypto dividend distributions.
-5. Promotions: Daily Spin-and-Win Wheel (credits, Tesla merchandise, car giveaways) and Purchasable Scratch & Win cards ($50 to $8,000 max winnings).
+5. Promotions: Daily Spin-and-Win Wheel (credits, Tesla merchandise, car giveaways up to $80,000 cash) and Purchasable Scratch & Win cards ($50 to $80,000 max jackpot winnings).
 6. Treasury Deposits: Admin-verified manual settlements via Bank Wire, CashApp, Zelle, BTC Cold Vault, and USDT (TRC20) Cold Vault — credited directly after administrator confirmation.
 7. Ambassador & Referral Rewards: Every registered customer gets a unique invite link and custom referral code. When a friend signs up and completes their first deposit, the referrer receives tier-based Platform Credits from $25 minimum up to $200 maximum ($25 Standard, $75 Silver Ambassador, $125 Plaid Member, $200 Founders Club) directly into their vault plus 2 Free Wheel Spins. The friend receives a $25 welcome service credit and 5 Free Spins upon sign up.
 
@@ -1455,6 +1455,8 @@ function seedServerInvestments() {
       durationDays: 30,
       daysElapsed: 28,
       earnedDividendsUsd: 71.03,
+      roiCreditedToWalletUsd: 71.03,
+      lastRoiAccrualAt: new Date(Date.now() - 86400000).toISOString(),
       totalExpectedRoiUsd: 76.03,
       dailyRoiRate: 2.53,
       startDate: new Date(Date.now() - 28 * 86400000).toISOString(),
@@ -1475,6 +1477,8 @@ function seedServerInvestments() {
       durationDays: 60,
       daysElapsed: 42,
       earnedDividendsUsd: 253.15,
+      roiCreditedToWalletUsd: 253.15,
+      lastRoiAccrualAt: new Date(Date.now() - 86400000).toISOString(),
       totalExpectedRoiUsd: 361.64,
       dailyRoiRate: 6.03,
       startDate: new Date(Date.now() - 42 * 86400000).toISOString(),
@@ -1495,6 +1499,7 @@ function seedServerInvestments() {
       durationDays: 45,
       daysElapsed: 45,
       earnedDividendsUsd: 241.64,
+      roiCreditedToWalletUsd: 241.64,
       totalExpectedRoiUsd: 241.64,
       dailyRoiRate: 5.37,
       startDate: new Date(Date.now() - 50 * 86400000).toISOString(),
@@ -2060,7 +2065,7 @@ const DEFAULT_SERVER_STREAK_CONFIG = {
 const DEFAULT_SERVER_SPIN_LEVELS: Record<'easy' | 'hard' | 'super_hard', any[]> = {
   easy: [
     { id: 'ez-1', label: 'Tesla Model 3 Highland', text: 'Model 3 Win', valueUsd: 42490, value: 42490, type: 'car', vehicleModel: '2026 Tesla Model 3 Highland AWD', color: '#dc2626', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
-    { id: 'ez-2', label: '$25,000 Max Cash Jackpot', text: '$25,000 USD', valueUsd: 25000, value: 25000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 5, probabilityWeight: 5, isActive: true },
+    { id: 'ez-2', label: '$80,000 Max Cash Jackpot', text: '$80,000 USD', valueUsd: 80000, value: 80000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 5, probabilityWeight: 5, isActive: true },
     { id: 'ez-3', label: '$2,500 USDT Vault', text: '$2,500 USDT', valueUsd: 2500, value: 2500, type: 'crypto', color: '#2563eb', textColor: 'white', weight: 16, probabilityWeight: 16, isActive: true },
     { id: 'ez-4', label: 'Tesla Model Y Performance', text: 'Model Y Win', valueUsd: 52490, value: 52490, type: 'car', vehicleModel: '2026 Tesla Model Y Performance', color: '#ea580c', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
     { id: 'ez-5', label: '$10,000 Cash Prize', text: '$10,000 USD', valueUsd: 10000, value: 10000, type: 'credits', color: '#ca8a04', textColor: 'white', weight: 9, probabilityWeight: 9, isActive: true },
@@ -2073,7 +2078,7 @@ const DEFAULT_SERVER_SPIN_LEVELS: Record<'easy' | 'hard' | 'super_hard', any[]> 
   hard: [
     { id: 'hd-1', label: 'Tesla Model 3 Highland', text: 'Model 3 Win', valueUsd: 42490, value: 42490, type: 'car', vehicleModel: '2026 Tesla Model 3 Highland AWD', color: '#dc2626', textColor: 'white', weight: 2, probabilityWeight: 2, isActive: true },
     { id: 'hd-2', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#1e293b', textColor: 'white', weight: 18, probabilityWeight: 18, isActive: true },
-    { id: 'hd-3', label: '$15,000 High Cash Jackpot', text: '$15,000 USD', valueUsd: 15000, value: 15000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
+    { id: 'hd-3', label: '$35,000 High Cash Jackpot', text: '$35,000 USD', valueUsd: 35000, value: 35000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
     { id: 'hd-4', label: '$2,500 USDT Vault', text: '$2,500 USDT', valueUsd: 2500, value: 2500, type: 'crypto', color: '#2563eb', textColor: 'white', weight: 10, probabilityWeight: 10, isActive: true },
     { id: 'hd-5', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#334155', textColor: 'white', weight: 17, probabilityWeight: 17, isActive: true },
     { id: 'hd-6', label: '$7,500 Cash Payout', text: '$7,500 USD', valueUsd: 7500, value: 7500, type: 'credits', color: '#ca8a04', textColor: 'white', weight: 6, probabilityWeight: 6, isActive: true },
@@ -2085,7 +2090,7 @@ const DEFAULT_SERVER_SPIN_LEVELS: Record<'easy' | 'hard' | 'super_hard', any[]> 
   super_hard: [
     { id: 'sh-1', label: 'Tesla Model 3 RWD', text: 'Model 3 Win', valueUsd: 38990, value: 38990, type: 'car', vehicleModel: '2026 Tesla Model 3 Standard Range RWD', color: '#dc2626', textColor: 'white', weight: 1, probabilityWeight: 1, isActive: true },
     { id: 'sh-2', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#1e293b', textColor: 'white', weight: 19, probabilityWeight: 19, isActive: true },
-    { id: 'sh-3', label: '$8,000 Cash Jackpot', text: '$8,000 USD', valueUsd: 8000, value: 8000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 3, probabilityWeight: 3, isActive: true },
+    { id: 'sh-3', label: '$12,000 Cash Prize', text: '$12,000 USD', valueUsd: 12000, value: 12000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 3, probabilityWeight: 3, isActive: true },
     { id: 'sh-4', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#334155', textColor: 'white', weight: 19, probabilityWeight: 19, isActive: true },
     { id: 'sh-5', label: '$4,000 Cash Payout', text: '$4,000 USD', valueUsd: 4000, value: 4000, type: 'crypto', color: '#2563eb', textColor: 'white', weight: 6, probabilityWeight: 6, isActive: true },
     { id: 'sh-6', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#0f172a', textColor: 'white', weight: 18, probabilityWeight: 18, isActive: true },
@@ -2099,7 +2104,7 @@ const DEFAULT_SERVER_SPIN_LEVELS: Record<'easy' | 'hard' | 'super_hard', any[]> 
 const DEFAULT_SERVER_SPIN_SYSTEM_CONFIG = {
   minSpinCostUsd: 150,
   maxSpinCostUsd: 2500,
-  maxCashWinUsd: 25000,
+  maxCashWinUsd: 80000,
   minStakeCashCapUsd: 2000,
   adminMode: 'auto' as 'auto' | 'easy' | 'hard' | 'super_hard',
   autoSuperHardWinThreshold: 2,
@@ -2289,21 +2294,21 @@ let serverSpinSystemConfig: typeof DEFAULT_SERVER_SPIN_SYSTEM_CONFIG = (() => {
       const raw = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.apex_admin_state.json'), 'utf-8'));
       if (raw.spinSystemConfig) {
         const mergedLevels = { ...DEFAULT_SERVER_SPIN_LEVELS, ...(raw.spinSystemConfig.levels || {}) };
-        // Upgrade legacy $20,000 easy jackpot slice to $25,000 max jackpot
+        // Upgrade legacy <= $25,000 easy jackpot slice to $80,000 max jackpot
         if (Array.isArray(mergedLevels.easy)) {
           mergedLevels.easy = mergedLevels.easy.map((s: any) =>
-            s?.id === 'ez-2' && Number(s.valueUsd) === 20000
-              ? { ...s, label: '$25,000 Max Cash Jackpot', text: '$25,000 USD', valueUsd: 25000, value: 25000 }
+            s?.id === 'ez-2' && Number(s.valueUsd) <= 25000
+              ? { ...s, label: '$80,000 Max Cash Jackpot', text: '$80,000 USD', valueUsd: 80000, value: 80000 }
               : s
           );
         }
-        const rawMaxWin = Number(raw.spinSystemConfig.maxCashWinUsd) || 25000;
+        const rawMaxWin = Number(raw.spinSystemConfig.maxCashWinUsd) || 80000;
         return {
           ...DEFAULT_SERVER_SPIN_SYSTEM_CONFIG,
           ...raw.spinSystemConfig,
           minSpinCostUsd: Math.max(150, Number(raw.spinSystemConfig.minSpinCostUsd) || 150),
           maxSpinCostUsd: Math.min(2500, Math.max(150, Number(raw.spinSystemConfig.maxSpinCostUsd) || 2500)),
-          maxCashWinUsd: rawMaxWin <= 20000 ? 25000 : Math.min(25000, rawMaxWin),
+          maxCashWinUsd: rawMaxWin <= 25000 ? 80000 : Math.min(80000, rawMaxWin),
           minStakeCashCapUsd: Math.min(2000, Math.max(250, Number(raw.spinSystemConfig.minStakeCashCapUsd) || 2000)),
           levels: mergedLevels,
           userLevelOverrides: raw.spinSystemConfig.userLevelOverrides || {},
@@ -2388,14 +2393,14 @@ const DEFAULT_SERVER_SCRATCH_TIERS = [
     id: 'scratch-tier-diamond',
     name: 'Founders Roadster Apex Grand',
     priceUsd: 8000,
-    maxPrizeUsd: 50000,
+    maxPrizeUsd: 80000,
     possiblePrizes: [
       { amountUsd: 200000, label: 'Win 1 Tesla Roadster Founders', weight: 1, isTeslaCar: true, vehicleModel: '2026 Tesla Roadster Founders Edition' },
       { amountUsd: 89990, label: 'Win 1 Tesla Model S Plaid', weight: 2, isTeslaCar: true, vehicleModel: '2026 Tesla Model S Plaid Tri-Motor' },
       { amountUsd: 99990, label: 'Win 1 Tesla Cyberbeast AWD', weight: 2, isTeslaCar: true, vehicleModel: '2026 Tesla Cybertruck Cyberbeast AWD' },
-      { amountUsd: 50000, label: '$50,000 Rare Max Jackpot', weight: 3 },
-      { amountUsd: 25000, label: '$25,000 Founders Vault', weight: 12 },
-      { amountUsd: 12000, label: '$12,000 Cash Payout', weight: 45 },
+      { amountUsd: 80000, label: '$80,000 Rare Max Jackpot', weight: 3 },
+      { amountUsd: 40000, label: '$40,000 Founders Vault', weight: 12 },
+      { amountUsd: 15000, label: '$15,000 Cash Payout', weight: 45 },
       { amountUsd: 6000, label: '$6,000 Cash Return', weight: 135 },
       { amountUsd: 3000, label: '$3,000 Rebate Credit', weight: 200 },
       { amountUsd: 0, label: 'Try Again ($0)', weight: 600, isTryAgain: true },
@@ -2750,9 +2755,22 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
     }
     if (Array.isArray(raw.investmentsList) && raw.investmentsList.length > 0) {
       serverInvestments.clear();
+      const seededIds = new Set(['inv-alex-robotaxi', 'inv-alex-supercharger', 'inv-alex-plaid']);
       for (const inv of raw.investmentsList) {
         if (inv && inv.id) {
-          serverInvestments.set(String(inv.id), inv as ServerInvestment);
+          const normInv: ServerInvestment = { ...(inv as ServerInvestment) };
+          const earned = Number(normInv.earnedDividendsUsd || 0);
+          if (normInv.capitalReturned || normInv.status === 'completed') {
+            normInv.status = 'completed';
+            normInv.capitalReturned = true;
+            normInv.roiCreditedToWalletUsd =
+              typeof normInv.roiCreditedToWalletUsd === 'number'
+                ? Number(Math.max(normInv.roiCreditedToWalletUsd, earned).toFixed(2))
+                : Number(earned.toFixed(2));
+          } else if (seededIds.has(String(normInv.id)) && typeof normInv.roiCreditedToWalletUsd !== 'number') {
+            normInv.roiCreditedToWalletUsd = Number(earned.toFixed(2));
+          }
+          serverInvestments.set(String(normInv.id), normInv);
         }
       }
     }
@@ -2887,13 +2905,20 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
     }
     if (raw.spinSystemConfig && typeof raw.spinSystemConfig === 'object') {
       const mergedLevels = { ...DEFAULT_SERVER_SPIN_LEVELS, ...(raw.spinSystemConfig.levels || {}) };
-      const rawMaxWin = Number(raw.spinSystemConfig.maxCashWinUsd) || 25000;
+      if (Array.isArray(mergedLevels.easy)) {
+        mergedLevels.easy = mergedLevels.easy.map((s: any) =>
+          s?.id === 'ez-2' && Number(s.valueUsd) <= 25000
+            ? { ...s, label: '$80,000 Max Cash Jackpot', text: '$80,000 USD', valueUsd: 80000, value: 80000 }
+            : s
+        );
+      }
+      const rawMaxWin = Number(raw.spinSystemConfig.maxCashWinUsd) || 80000;
       serverSpinSystemConfig = {
         ...DEFAULT_SERVER_SPIN_SYSTEM_CONFIG,
         ...raw.spinSystemConfig,
         minSpinCostUsd: Math.max(150, Number(raw.spinSystemConfig.minSpinCostUsd) || 150),
         maxSpinCostUsd: Math.min(2500, Math.max(150, Number(raw.spinSystemConfig.maxSpinCostUsd) || 2500)),
-        maxCashWinUsd: rawMaxWin <= 20000 ? 25000 : Math.min(25000, rawMaxWin),
+        maxCashWinUsd: rawMaxWin <= 25000 ? 80000 : Math.min(80000, rawMaxWin),
         minStakeCashCapUsd: Math.min(2000, Math.max(250, Number(raw.spinSystemConfig.minStakeCashCapUsd) || 2000)),
         levels: mergedLevels,
         userLevelOverrides: raw.spinSystemConfig.userLevelOverrides || {},
@@ -2901,7 +2926,25 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
       };
     }
     if (Array.isArray(raw.scratchTiers) && raw.scratchTiers.length > 0) {
-      serverScratchTiers = raw.scratchTiers;
+      serverScratchTiers = raw.scratchTiers.map((t: any) => {
+        if (t?.id === 'scratch-tier-diamond' && Number(t.maxPrizeUsd || 0) < 80000) {
+          return {
+            ...t,
+            maxPrizeUsd: 80000,
+            description: 'Luxury $8,000 diamond scratch card with jackpots up to $80,000 USD and VIP slots to win 1 Tesla vehicle.',
+            possiblePrizes: Array.isArray(t.possiblePrizes)
+              ? t.possiblePrizes.map((p: any) =>
+                  !p.isTeslaCar && Number(p.amountUsd) === 50000
+                    ? { ...p, amountUsd: 80000, label: '$80,000 Rare Max Jackpot' }
+                    : !p.isTeslaCar && Number(p.amountUsd) === 25000
+                    ? { ...p, amountUsd: 40000, label: '$40,000 Founders Vault' }
+                    : p
+                )
+              : t.possiblePrizes,
+          };
+        }
+        return t;
+      });
     }
     if (Array.isArray(raw.cronJobs) && raw.cronJobs.length > 0) {
       const byId = new Map<string, any>();
@@ -3541,6 +3584,9 @@ function runWonPrizeLogisticsJob(): { advancedCount: number; summary: string } {
   return { advancedCount, summary };
 }
 
+const processingInvestmentOps = new Set<string>();
+const inFlightRewardLocks = new Set<string>();
+
 function processInvestmentRoiStep(
   inv: ServerInvestment,
   opts: {
@@ -3562,211 +3608,238 @@ function processInvestmentRoiStep(
   if (!inv || inv.status !== 'running' || inv.capitalReturned) {
     return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
   }
-
-  const nowMs = opts.now.getTime();
-  const minCooldown = opts.minAutoCooldownMs || 0;
-  if (minCooldown > 0 && inv.lastRoiAccrualAt) {
-    const lastTs = new Date(inv.lastRoiAccrualAt).getTime();
-    if (!Number.isNaN(lastTs) && nowMs - lastTs < minCooldown) {
-      return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
-    }
-  }
-
-  const nowIso = opts.now.toISOString();
-  const timestampFormatted = nowIso.replace('T', ' ').substring(0, 16);
-  const timeStr = nowIso.replace('T', ' ').substring(0, 19);
-  const addedYield = computeDailyRoiUsd(inv);
-  if (addedYield <= 0) {
+  if (processingInvestmentOps.has(inv.id)) {
     return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
   }
+  processingInvestmentOps.add(inv.id);
+  try {
+    const nowMs = opts.now.getTime();
+    const minCooldown = opts.minAutoCooldownMs || 0;
+    const effectiveDailyCooldownMs = minCooldown > 0 ? Math.max(minCooldown, 85800000) : 0; // Enforce >=23h50m between automatic daily ROI accruals
+    const maturityMs = inv.maturityDate ? new Date(inv.maturityDate).getTime() : NaN;
+    const isPastMaturityDate = Number.isFinite(maturityMs) && nowMs >= maturityMs;
+    const alreadyReachedDuration = (inv.daysElapsed || 0) >= inv.durationDays;
 
-  // Track ROI already credited to user wallet so repeated runs / maturities never double-credit
-  const prevCredited = typeof inv.roiCreditedToWalletUsd === 'number' ? inv.roiCreditedToWalletUsd : 0;
-  inv.dailyRoiRate = addedYield;
-  inv.earnedDividendsUsd = Number(((inv.earnedDividendsUsd || 0) + addedYield).toFixed(2));
-  inv.daysElapsed = Math.min(inv.durationDays, (inv.daysElapsed || 0) + 1);
-  inv.lastRoiAccrualAt = nowIso;
-
-  let roiCreditedNow = 0;
-  let lastWalletBalanceUsd = getOrInitServerWallet(inv.userId).usd;
-
-  if (inv.daysElapsed < inv.durationDays) {
-    // Daily automated ROI payout straight to wallet
-    const wDaily = creditVerifiedFreeWinBalance(inv.userId, addedYield, serverWallets);
-    lastWalletBalanceUsd = wDaily.usd;
-    roiCreditedNow = addedYield;
-    inv.roiCreditedToWalletUsd = Number((prevCredited + addedYield).toFixed(2));
-  }
-
-  const txHash = `0x${crypto
-    .createHash('sha256')
-    .update(`${opts.sourceCron}:${inv.id}:${nowIso}:${opts.seqIndex}`)
-    .digest('hex')
-    .slice(0, 28)}`;
-
-  const activityRecord: ServerInvestmentActivityItem = {
-    id: `act-cron-${inv.id}-${Date.now()}-${opts.seqIndex}`,
-    type: 'payout',
-    assetId: inv.poolId,
-    assetTitle: inv.poolTitle,
-    category: inferActivityCategory(inv.poolTitle),
-    amountUsd: addedYield,
-    cryptoFormatted: `+${addedYield.toFixed(2)} USD`,
-    apyRate: inv.apy,
-    timestamp: timestampFormatted,
-    status: 'settled',
-    txHash,
-    notes: `${opts.sourceCron} daily ROI payout (Day ${inv.daysElapsed}/${inv.durationDays}) credited to wallet.`,
-    userId: inv.userId,
-    investmentId: inv.id,
-    sourceCron: opts.sourceCron,
-  };
-
-  serverInvestmentActivities.unshift(activityRecord);
-  if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
-
-  let matured = false;
-  let settlementEvent: ServerSettlementEvent | undefined;
-
-  if (inv.daysElapsed >= inv.durationDays) {
-    const targetTotalRoi =
-      inv.totalExpectedRoiUsd > 0
-        ? Number(Math.max(inv.earnedDividendsUsd, inv.totalExpectedRoiUsd).toFixed(2))
-        : Number(inv.earnedDividendsUsd.toFixed(2));
-    inv.earnedDividendsUsd = targetTotalRoi;
-
-    // Credit only any remaining uncredited ROI so wallet never gets double-credited
-    const uncreditedRoiUsd = Number(Math.max(0, targetTotalRoi - prevCredited).toFixed(2));
-    roiCreditedNow = uncreditedRoiUsd;
-    if (uncreditedRoiUsd > 0) {
-      const wRoiFinal = creditVerifiedFreeWinBalance(inv.userId, uncreditedRoiUsd, serverWallets);
-      lastWalletBalanceUsd = wRoiFinal.usd;
+    if (effectiveDailyCooldownMs > 0 && !alreadyReachedDuration && !isPastMaturityDate) {
+      const refIso = inv.lastRoiAccrualAt || ((inv.daysElapsed || 0) === 0 ? inv.startDate : undefined);
+      if (refIso) {
+        const lastTs = new Date(refIso).getTime();
+        if (!Number.isNaN(lastTs) && nowMs - lastTs < effectiveDailyCooldownMs) {
+          return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
+        }
+      }
     }
-    inv.roiCreditedToWalletUsd = targetTotalRoi;
 
-    matured = true;
-    inv.status = 'completed';
-    inv.completedAt = nowIso;
-    inv.capitalReturned = true;
-    inv.certificateId = `CERT-${Date.now().toString(36).toUpperCase()}-${inv.id.slice(-4).toUpperCase()}`;
+    const nowIso = opts.now.toISOString();
+    const timestampFormatted = nowIso.replace('T', ' ').substring(0, 16);
+    const timeStr = nowIso.replace('T', ' ').substring(0, 19);
+    const addedYield = computeDailyRoiUsd(inv);
+    if (addedYield <= 0) {
+      return { processed: false, roiCreditedUsd: 0, matured: false, logLines };
+    }
 
-    // Return 100% of Principal Capital to User Wallet
-    const principalReturn = registerVerifiedDepositRecord({
-      userId: inv.userId,
-      currency: 'USD',
-      amount: inv.amountInvestedUsd,
-      usdEquivalent: inv.amountInvestedUsd,
-      txHash: inv.certificateId,
-      gatewayName: `${opts.sourceCron} Maturity Capital Return`,
-      source: 'investment_maturity',
-      walletsMap: serverWallets,
-    });
-    lastWalletBalanceUsd = principalReturn.wallet.usd;
+    // Track ROI already credited to user wallet so repeated runs / maturities never double-credit
+    const prevCredited = Number(Math.max(0, typeof inv.roiCreditedToWalletUsd === 'number' ? inv.roiCreditedToWalletUsd : 0).toFixed(2));
+    inv.dailyRoiRate = addedYield;
 
-    const totalPayoutUsd = Number((inv.amountInvestedUsd + inv.earnedDividendsUsd).toFixed(2));
-    settlementEvent = {
-      id: `settle-${inv.id}-${Date.now()}`,
-      investmentId: inv.id,
-      userId: inv.userId,
-      userEmail: inv.userEmail,
-      userName: inv.userName,
-      poolTitle: inv.poolTitle,
-      principalUsd: inv.amountInvestedUsd,
-      roiUsd: inv.earnedDividendsUsd,
-      totalPayoutUsd,
-      certificateId: inv.certificateId,
-      settledAt: nowIso,
-      emailDispatched: true,
+    let roiCreditedNow = 0;
+    let lastWalletBalanceUsd = getOrInitServerWallet(inv.userId).usd;
+
+    if (!alreadyReachedDuration && !isPastMaturityDate) {
+      inv.daysElapsed = Math.min(inv.durationDays, (inv.daysElapsed || 0) + 1);
+      inv.earnedDividendsUsd = Number(((inv.earnedDividendsUsd || 0) + addedYield).toFixed(2));
+      inv.lastRoiAccrualAt = nowIso;
+    } else if (isPastMaturityDate && inv.daysElapsed < inv.durationDays) {
+      inv.daysElapsed = inv.durationDays;
+      inv.lastRoiAccrualAt = nowIso;
+    }
+
+    if (inv.daysElapsed < inv.durationDays) {
+      // Only credit any uncredited accrued amount (prevents partial double payouts)
+      const uncreditedAccrual = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - prevCredited).toFixed(2));
+      const dailyPayout = Math.min(addedYield, uncreditedAccrual > 0 ? uncreditedAccrual : addedYield);
+      if (dailyPayout > 0) {
+        const wDaily = creditVerifiedFreeWinBalance(inv.userId, dailyPayout, serverWallets);
+        lastWalletBalanceUsd = wDaily.usd;
+        roiCreditedNow = dailyPayout;
+        inv.roiCreditedToWalletUsd = Number((prevCredited + dailyPayout).toFixed(2));
+      }
+    }
+
+    const txHash = `0x${crypto
+      .createHash('sha256')
+      .update(`${opts.sourceCron}:${inv.id}:${nowIso}:${opts.seqIndex}`)
+      .digest('hex')
+      .slice(0, 28)}`;
+
+    let activityRecord: ServerInvestmentActivityItem | undefined;
+    if (roiCreditedNow > 0 && inv.daysElapsed < inv.durationDays) {
+      activityRecord = {
+        id: `act-cron-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+        type: 'payout',
+        assetId: inv.poolId,
+        assetTitle: inv.poolTitle,
+        category: inferActivityCategory(inv.poolTitle),
+        amountUsd: roiCreditedNow,
+        cryptoFormatted: `+${roiCreditedNow.toFixed(2)} USD`,
+        apyRate: inv.apy,
+        timestamp: timestampFormatted,
+        status: 'settled',
+        txHash,
+        notes: `${opts.sourceCron} daily ROI payout (Day ${inv.daysElapsed}/${inv.durationDays}) credited to wallet.`,
+        userId: inv.userId,
+        investmentId: inv.id,
+        sourceCron: opts.sourceCron,
+      };
+      serverInvestmentActivities.unshift(activityRecord);
+      if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
+    }
+
+    let matured = false;
+    let settlementEvent: ServerSettlementEvent | undefined;
+
+    if (inv.daysElapsed >= inv.durationDays) {
+      const expectedTotal =
+        inv.totalExpectedRoiUsd > 0 ? Number(inv.totalExpectedRoiUsd.toFixed(2)) : Number((inv.earnedDividendsUsd || 0).toFixed(2));
+      const targetTotalRoi = Number(Math.max(prevCredited, expectedTotal).toFixed(2));
+      inv.earnedDividendsUsd = targetTotalRoi;
+
+      // Credit only any remaining uncredited ROI so wallet never gets double-credited
+      const uncreditedRoiUsd = Number(Math.max(0, targetTotalRoi - prevCredited).toFixed(2));
+      roiCreditedNow = uncreditedRoiUsd;
+      if (uncreditedRoiUsd > 0) {
+        const wRoiFinal = creditVerifiedFreeWinBalance(inv.userId, uncreditedRoiUsd, serverWallets);
+        lastWalletBalanceUsd = wRoiFinal.usd;
+      }
+      inv.roiCreditedToWalletUsd = targetTotalRoi;
+
+      matured = true;
+      inv.status = 'completed';
+      inv.completedAt = nowIso;
+      inv.capitalReturned = true;
+      inv.certificateId = `CERT-${Date.now().toString(36).toUpperCase()}-${inv.id.slice(-4).toUpperCase()}`;
+
+      // Return 100% of Principal Capital to User Wallet
+      const principalReturn = registerVerifiedDepositRecord({
+        userId: inv.userId,
+        currency: 'USD',
+        amount: inv.amountInvestedUsd,
+        usdEquivalent: inv.amountInvestedUsd,
+        txHash: inv.certificateId,
+        gatewayName: `${opts.sourceCron} Maturity Capital Return`,
+        source: 'investment_maturity',
+        walletsMap: serverWallets,
+      });
+      lastWalletBalanceUsd = principalReturn.wallet.usd;
+
+      const totalPayoutUsd = Number((inv.amountInvestedUsd + inv.earnedDividendsUsd).toFixed(2));
+      settlementEvent = {
+        id: `settle-${inv.id}-${Date.now()}`,
+        investmentId: inv.id,
+        userId: inv.userId,
+        userEmail: inv.userEmail,
+        userName: inv.userName,
+        poolTitle: inv.poolTitle,
+        principalUsd: inv.amountInvestedUsd,
+        roiUsd: inv.earnedDividendsUsd,
+        totalPayoutUsd,
+        certificateId: inv.certificateId,
+        settledAt: nowIso,
+        emailDispatched: true,
+      };
+      serverSettlementEvents.unshift(settlementEvent);
+      if (serverSettlementEvents.length > 50) serverSettlementEvents.length = 50;
+
+      // Log principal return activity
+      const returnActivity: ServerInvestmentActivityItem = {
+        id: `act-capret-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+        type: 'milestone',
+        assetId: inv.poolId,
+        assetTitle: inv.poolTitle,
+        category: inferActivityCategory(inv.poolTitle),
+        amountUsd: Number((inv.amountInvestedUsd + uncreditedRoiUsd).toFixed(2)),
+        cryptoFormatted: `+${inv.amountInvestedUsd.toFixed(2)} USD Capital`,
+        apyRate: inv.apy,
+        timestamp: timestampFormatted,
+        status: 'settled',
+        txHash: inv.certificateId,
+        milestoneTitle: '100% Principal Capital + Final ROI Returned to Wallet',
+        notes: `Matured contract returned $${inv.amountInvestedUsd.toFixed(2)} principal + $${uncreditedRoiUsd.toFixed(2)} final ROI (Total ROI: $${inv.earnedDividendsUsd.toFixed(2)}). Wallet: $${lastWalletBalanceUsd.toFixed(2)}.`,
+        userId: inv.userId,
+        investmentId: inv.id,
+        sourceCron: opts.sourceCron,
+      };
+      activityRecord = returnActivity;
+      serverInvestmentActivities.unshift(returnActivity);
+      if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
+
+      serverUserNotifications.unshift({
+        id: `notif-mature-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+        title: `Matured & Capital Returned: +$${(inv.amountInvestedUsd + uncreditedRoiUsd).toFixed(2)} USD`,
+        message: `"${inv.poolTitle}" completed (${inv.durationDays}/${inv.durationDays} days). 100% principal ($${inv.amountInvestedUsd.toFixed(2)}) and final ROI returned to your wallet. Certificate #${inv.certificateId}.`,
+        type: 'payout',
+        priority: 'urgent',
+        targetType: 'individual',
+        targetUserId: inv.userId,
+        targetUserEmail: inv.userEmail,
+        createdAt: timestampFormatted,
+        readBy: [],
+        dismissedBy: [],
+        actionUrl: 'investments',
+        actionLabel: 'View Wallet & Certificate',
+      });
+      if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+      const logMsg = `[CRON MATURITY SETTLED] Position #${inv.id} (${inv.poolTitle}): $${inv.amountInvestedUsd.toFixed(2)} principal + $${inv.earnedDividendsUsd.toFixed(2)} ROI settled to wallet (${inv.userEmail}).`;
+      logLines.push(logMsg);
+      serverCronLogs.unshift(`[${timeStr}] ${logMsg}`);
+      if (serverCronLogs.length > 60) serverCronLogs.length = 60;
+
+      dispatchMaturityEmail({
+        toEmail: inv.userEmail,
+        userName: inv.userName,
+        poolTitle: inv.poolTitle,
+        principalUsd: inv.amountInvestedUsd,
+        roiUsd: inv.earnedDividendsUsd,
+        totalPayoutUsd,
+        newWalletBalanceUsd: lastWalletBalanceUsd,
+        investmentId: inv.id,
+        certificateId: inv.certificateId,
+      }).catch((e) => console.warn('Email dispatch error:', e));
+    } else if (roiCreditedNow > 0) {
+      serverUserNotifications.unshift({
+        id: `notif-roi-cron-${inv.id}-${Date.now()}-${opts.seqIndex}`,
+        title: `Daily ROI Credited: +$${roiCreditedNow.toFixed(2)} USD`,
+        message: `${opts.sourceCron} credited $${roiCreditedNow.toFixed(2)} USD daily ROI from "${inv.poolTitle}" (Day ${inv.daysElapsed}/${inv.durationDays}) to your wallet.`,
+        type: 'payout',
+        priority: 'normal',
+        targetType: 'individual',
+        targetUserId: inv.userId,
+        targetUserEmail: inv.userEmail,
+        createdAt: timestampFormatted,
+        readBy: [],
+        dismissedBy: [],
+        actionUrl: 'investments',
+        actionLabel: 'View Yield Ledger',
+      });
+      if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+      const accrualMsg = `[YIELD ACCRUED] #${inv.id} (${inv.poolTitle}): +$${roiCreditedNow.toFixed(2)} daily ROI credited to wallet (${inv.daysElapsed}/${inv.durationDays} days).`;
+      logLines.push(accrualMsg);
+    }
+
+    return {
+      processed: true,
+      roiCreditedUsd: roiCreditedNow,
+      matured,
+      activityRecord,
+      settlementEvent,
+      walletBalanceUsd: lastWalletBalanceUsd,
+      logLines,
     };
-    serverSettlementEvents.unshift(settlementEvent);
-    if (serverSettlementEvents.length > 50) serverSettlementEvents.length = 50;
-
-    // Log principal return activity
-    const returnActivity: ServerInvestmentActivityItem = {
-      id: `act-capret-${inv.id}-${Date.now()}-${opts.seqIndex}`,
-      type: 'milestone',
-      assetId: inv.poolId,
-      assetTitle: inv.poolTitle,
-      category: inferActivityCategory(inv.poolTitle),
-      amountUsd: inv.amountInvestedUsd,
-      cryptoFormatted: `+${inv.amountInvestedUsd.toFixed(2)} USD Capital`,
-      apyRate: inv.apy,
-      timestamp: timestampFormatted,
-      status: 'settled',
-      txHash: inv.certificateId,
-      milestoneTitle: '100% Principal Capital + Final ROI Returned to Wallet',
-      notes: `Matured contract returned $${inv.amountInvestedUsd.toFixed(2)} principal + $${uncreditedRoiUsd.toFixed(2)} final ROI (Total ROI: $${inv.earnedDividendsUsd.toFixed(2)}). Wallet: $${lastWalletBalanceUsd.toFixed(2)}.`,
-      userId: inv.userId,
-      investmentId: inv.id,
-      sourceCron: opts.sourceCron,
-    };
-    serverInvestmentActivities.unshift(returnActivity);
-    if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
-
-    serverUserNotifications.unshift({
-      id: `notif-mature-${inv.id}-${Date.now()}-${opts.seqIndex}`,
-      title: `Matured & Capital Returned: +$${(inv.amountInvestedUsd + uncreditedRoiUsd).toFixed(2)} USD`,
-      message: `"${inv.poolTitle}" completed (${inv.durationDays}/${inv.durationDays} days). 100% principal ($${inv.amountInvestedUsd.toFixed(2)}) and final ROI returned to your wallet. Certificate #${inv.certificateId}.`,
-      type: 'payout',
-      priority: 'urgent',
-      targetType: 'individual',
-      targetUserId: inv.userId,
-      targetUserEmail: inv.userEmail,
-      createdAt: timestampFormatted,
-      readBy: [],
-      dismissedBy: [],
-      actionUrl: 'investments',
-      actionLabel: 'View Wallet & Certificate',
-    });
-    if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
-
-    const logMsg = `[CRON MATURITY SETTLED] Position #${inv.id} (${inv.poolTitle}): $${inv.amountInvestedUsd.toFixed(2)} principal + $${inv.earnedDividendsUsd.toFixed(2)} ROI settled to wallet (${inv.userEmail}).`;
-    logLines.push(logMsg);
-    serverCronLogs.unshift(`[${timeStr}] ${logMsg}`);
-    if (serverCronLogs.length > 60) serverCronLogs.length = 60;
-
-    dispatchMaturityEmail({
-      toEmail: inv.userEmail,
-      userName: inv.userName,
-      poolTitle: inv.poolTitle,
-      principalUsd: inv.amountInvestedUsd,
-      roiUsd: inv.earnedDividendsUsd,
-      totalPayoutUsd,
-      newWalletBalanceUsd: lastWalletBalanceUsd,
-      investmentId: inv.id,
-      certificateId: inv.certificateId,
-    }).catch((e) => console.warn('Email dispatch error:', e));
-  } else {
-    serverUserNotifications.unshift({
-      id: `notif-roi-cron-${inv.id}-${Date.now()}-${opts.seqIndex}`,
-      title: `Daily ROI Credited: +$${addedYield.toFixed(2)} USD`,
-      message: `${opts.sourceCron} credited $${addedYield.toFixed(2)} USD daily ROI from "${inv.poolTitle}" (Day ${inv.daysElapsed}/${inv.durationDays}) to your wallet.`,
-      type: 'payout',
-      priority: 'normal',
-      targetType: 'individual',
-      targetUserId: inv.userId,
-      targetUserEmail: inv.userEmail,
-      createdAt: timestampFormatted,
-      readBy: [],
-      dismissedBy: [],
-      actionUrl: 'investments',
-      actionLabel: 'View Yield Ledger',
-    });
-    if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
-
-    const accrualMsg = `[YIELD ACCRUED] #${inv.id} (${inv.poolTitle}): +$${addedYield.toFixed(2)} daily ROI credited to wallet (${inv.daysElapsed}/${inv.durationDays} days).`;
-    logLines.push(accrualMsg);
+  } finally {
+    processingInvestmentOps.delete(inv.id);
   }
-
-  return {
-    processed: true,
-    roiCreditedUsd: roiCreditedNow,
-    matured,
-    activityRecord,
-    settlementEvent,
-    walletBalanceUsd: lastWalletBalanceUsd,
-    logLines,
-  };
 }
 
 function runInvestmentRoiCronJob(isAuto = false): {
@@ -4161,7 +4234,8 @@ function runServerCronCycle(isAuto = false): {
   cronCyclesRun += 1;
 
   const roiJob = serverCronJobs.find((j) => j.id === 'roi_accrual');
-  const autoCooldownMs = isAuto ? Math.max(60000, (Number(roiJob?.intervalMinutes) || 60) * 60000) : 0;
+  // Enforce >=23h50m daily accrual guard on automatic cycles so hourly audits only advance plans due for their 24h step or matured contracts
+  const autoCooldownMs = isAuto ? Math.max(85800000, (Number(roiJob?.intervalMinutes) || 60) * 60000) : 0;
 
   let maturedCount = 0;
   let yieldDistributedUsd = 0;
@@ -4217,18 +4291,6 @@ setInterval(() => {
     }
   }
 }, 30000);
-
-// Dedicated Daily Trigger for investment-roi-cron (every 24 hours)
-setInterval(() => {
-  if (!cronActive) return;
-  const roiCronJob = serverCronJobs.find((j) => j.id === 'investment-roi-cron');
-  if (roiCronJob && roiCronJob.enabled) {
-    const lastMs = roiCronJob.lastRunAt ? new Date(roiCronJob.lastRunAt).getTime() : 0;
-    if (!lastMs || Date.now() - lastMs >= 86400000) {
-      void runSingleCronJobById('investment-roi-cron', { isAuto: true });
-    }
-  }
-}, 86400000);
 
 // Cron Job REST API Endpoints
 app.get('/api/cron/status', (req, res) => {
@@ -4397,8 +4459,11 @@ app.post('/api/cron/stocks-bulk-roi/run', authenticateToken, requireAdmin, (req,
     symbolFilter,
     mode,
     processedCount,
+    accruedCount: processedCount,
     maturedCount,
+    settledCount: maturedCount,
     totalRoiCreditedUsd,
+    totalPaidUsd: Number((totalRoiCreditedUsd + totalCapitalReturnedUsd).toFixed(2)),
     totalCapitalReturnedUsd,
     summary: `Bulk ROI (${symbolFilter}): credited $${totalRoiCreditedUsd.toFixed(2)} ROI and returned $${totalCapitalReturnedUsd.toFixed(2)} capital across ${processedCount} position(s).`,
     jobs: serverCronJobs,
@@ -4561,7 +4626,12 @@ app.post('/api/streak/checkin', authenticateToken, requireSelfOrAdmin, (req, res
   if (!serverStreakConfig.enabled) {
     return res.status(400).json({ error: 'Daily Streak Tracker is currently paused by administration.' });
   }
-
+  const streakLockKey = `streak:${userId}`;
+  if (inFlightRewardLocks.has(streakLockKey)) {
+    return res.status(409).json({ error: 'Streak check-in already processing.' });
+  }
+  inFlightRewardLocks.add(streakLockKey);
+  try {
   const now = new Date();
   const todayUtc = getUtcDateKey(now);
   const yesterdayUtc = getUtcDateKey(new Date(now.getTime() - 86400000));
@@ -4692,6 +4762,9 @@ app.post('/api/streak/checkin', authenticateToken, requireSelfOrAdmin, (req, res
     activeOfferSpinsRemaining: serverSpinSystemConfig.userTrackers?.[userId]?.activeOfferSpinsRemaining || 0,
     message: `Day ${nextStreak} Streak Verified! +${pointsAwarded} pts & +${centsAwarded}¢ added to your promotional rewards.`,
   });
+  } finally {
+    inFlightRewardLocks.delete(streakLockKey);
+  }
 });
 
 app.post('/api/streak/admin-update', authenticateToken, requireAdmin, (req, res) => {
@@ -4787,14 +4860,14 @@ function computeSpinStakeProfile(
   spinCostUsd: number,
   minCost = 150,
   maxCost = 2500,
-  maxJackpotUsd = 25000,
+  maxJackpotUsd = 80000,
   usingFree = false,
   isNewUserFreeSpinBoost = false
 ) {
   const effectiveMin = Math.max(150, minCost);
   const effectiveMax = Math.max(effectiveMin + 100, Math.min(2500, maxCost));
   const minStakeCap = Math.min(2000, Number(serverSpinSystemConfig.minStakeCashCapUsd) || 2000);
-  const maxJackpot = Math.min(25000, Math.max(5000, maxJackpotUsd || 25000));
+  const maxJackpot = Math.min(80000, Math.max(5000, maxJackpotUsd || 80000));
   const stake = usingFree ? 0 : Math.min(effectiveMax, Math.max(effectiveMin, Number(spinCostUsd) || effectiveMin));
   const isMinStake = !usingFree && stake <= effectiveMin;
   const isMaxStake = !usingFree && stake >= effectiveMax;
@@ -4806,14 +4879,14 @@ function computeSpinStakeProfile(
     ? 1
     : Math.min(1, Math.max(0, (stake - effectiveMin) / Math.max(1, effectiveMax - effectiveMin)));
 
-  // Min stake ($150) & returning free spins cap strictly at <= $2,000; intermediate < $2,500 caps below max jackpot; ONLY max stake ($2,500) & new-user free spins unlock vehicles + $25k jackpot
+  // Min stake ($150) & returning free spins cap strictly at <= $2,000; intermediate < $2,500 caps below max jackpot; ONLY max stake ($2,500) & new-user free spins unlock vehicles + $80k jackpot
   const maxAllowedCashUsd = isMinOrFree
     ? minStakeCap
     : isMaxStake || isNewFreeBoost
     ? maxJackpot
     : Math.min(
-        maxJackpot - 1000,
-        Math.round((minStakeCap + Math.pow(stakeRatio, 1.05) * (maxJackpot - minStakeCap - 2000)) / 100) * 100
+        maxJackpot - 2000,
+        Math.round((minStakeCap + Math.pow(stakeRatio, 1.05) * (maxJackpot - minStakeCap - 4000)) / 100) * 100
       );
 
   const canWinVehicleByStake = isMaxStake || isNewFreeBoost;
@@ -4960,7 +5033,7 @@ app.post('/api/promotions/spin-config', authenticateToken, requireAdmin, (req, r
       ...config,
       minSpinCostUsd: nextMinCost,
       maxSpinCostUsd: nextMaxCost,
-      maxCashWinUsd: Math.min(25000, Math.max(2000, Number(config.maxCashWinUsd ?? serverSpinSystemConfig.maxCashWinUsd) || 25000)),
+      maxCashWinUsd: Math.min(80000, Math.max(2000, Number(config.maxCashWinUsd ?? serverSpinSystemConfig.maxCashWinUsd) || 80000)),
       minStakeCashCapUsd: Math.min(2000, Math.max(250, Number(config.minStakeCashCapUsd ?? serverSpinSystemConfig.minStakeCashCapUsd) || 2000)),
       autoSuperHardWinThreshold: Math.max(1, Number(config.autoSuperHardWinThreshold ?? serverSpinSystemConfig.autoSuperHardWinThreshold) || 2),
       freeSpinMaxWinsPerOffer: Math.max(1, Number(config.freeSpinMaxWinsPerOffer ?? serverSpinSystemConfig.freeSpinMaxWinsPerOffer) || 1),
@@ -5134,6 +5207,12 @@ app.post('/api/promotions/tasks/:questId/claim', publicWriteLimiter, authenticat
   const userId = caller?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required.' });
   const questId = String(req.params.questId || '').trim();
+  const questLockKey = `quest:${userId}:${questId}`;
+  if (inFlightRewardLocks.has(questLockKey)) {
+    return res.status(409).json({ error: 'Quest reward claim already processing.', code: 'QUEST_CLAIM_IN_FLIGHT' });
+  }
+  inFlightRewardLocks.add(questLockKey);
+  try {
 
   const quests = getStoredPromoQuests();
   const quest = quests.find((q) => q.id === questId && q.isActive !== false);
@@ -5256,6 +5335,9 @@ app.post('/api/promotions/tasks/:questId/claim', publicWriteLimiter, authenticat
     progressByQuestId,
     message: `Unlocked +${spinsAwarded} Free Spins${usdAwarded > 0 ? ` & +$${usdAwarded.toFixed(2)} USD` : ''} for completing "${quest.title}"!`,
   });
+  } finally {
+    inFlightRewardLocks.delete(questLockKey);
+  }
 });
 
 app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) => {
@@ -5344,7 +5426,7 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
     serverUserNotifications.unshift({
       id: `notif-welc-spins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: `${spinsAdded} Free Welcome Spins Unlocked!`,
-      message: `Your account completed onboarding verification and has been credited with ${spinsAdded} complimentary promotional spins! Open Promotions -> Spin & Win for a chance at $25,000 USD cash jackpots & Tesla vehicles.`,
+      message: `Your account completed onboarding verification and has been credited with ${spinsAdded} complimentary promotional spins! Open Promotions -> Spin & Win for a chance at $80,000 USD cash jackpots & Tesla vehicles.`,
       type: 'success',
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
       targetType: 'user',
@@ -5488,7 +5570,7 @@ app.post('/api/promotions/spin', authenticateToken, requireSelfOrAdmin, (req, re
   const minCost = Math.max(150, Number(serverSpinSystemConfig.minSpinCostUsd) || 150);
   const maxCost = Math.max(minCost + 100, Math.min(2500, Number(serverSpinSystemConfig.maxSpinCostUsd) || 2500));
   const effectiveCost = Math.min(maxCost, Math.max(minCost, Number(spinCostUsd) || minCost));
-  const maxCashWin = Math.min(25000, Number(serverSpinSystemConfig.maxCashWinUsd) || 25000);
+  const maxCashWin = Math.min(80000, Number(serverSpinSystemConfig.maxCashWinUsd) || 80000);
   const wantFree = Boolean(useFreeSpin);
 
   if (wantFree && (tracker.activeOfferSpinsRemaining || 0) <= 0) {
@@ -5630,7 +5712,7 @@ app.post('/api/promotions/spin', authenticateToken, requireSelfOrAdmin, (req, re
 
     let effectiveSliceVal = rawVal;
     if (stakeProfile.canWinJackpotByStake && isJackpotTier) {
-      effectiveSliceVal = stakeProfile.maxJackpotUsd; // Full $25,000 jackpot unlocked at max $2,500 spin cost or new-user free spin
+      effectiveSliceVal = stakeProfile.maxJackpotUsd; // Full $80,000 jackpot unlocked at max $2,500 spin cost or new-user free spin
     } else if (rawVal > stakeProfile.maxAllowedCashUsd) {
       return { ...s, weight: 0, probabilityWeight: 0 };
     } else if (stakeProfile.stakeRatio > 0 && rawVal < 8000) {
@@ -5918,10 +6000,10 @@ app.post('/api/promotions/scratch', authenticateToken, requireSelfOrAdmin, (req,
   } else {
     const cap =
       authoritativeTier.id === 'scratch-tier-diamond'
-        ? 50000
+        ? 80000
         : authoritativeTier.id === 'scratch-tier-gold'
         ? 15000
-        : Math.max(500, Number(authoritativeTier.maxPrizeUsd) || 50000);
+        : Math.max(500, Number(authoritativeTier.maxPrizeUsd) || 80000);
     awardedCashUsd = Math.min(cap, Math.max(0, Number(chosen.amountUsd) || 0));
     if (awardedCashUsd > 0) {
       creditVerifiedFreeWinBalance(userId, awardedCashUsd, serverWallets);
@@ -7108,6 +7190,134 @@ app.post('/api/investments/activities', authenticateToken, (req, res) => {
   return res.json({ success: true, activity: item, activities: serverInvestmentActivities.slice(0, 150) });
 });
 
+app.post('/api/investments/stake', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const userId = caller?.id;
+  if (!userId) return res.status(401).json({ error: 'Authentication required.' });
+
+  const {
+    id,
+    poolId,
+    poolTitle,
+    amountInvestedUsd,
+    apy,
+    durationDays,
+    clientWalletUsd,
+    clientDepositUsd,
+    category,
+  } = req.body || {};
+
+  const stakeId = stripControlChars(id || `inv-${Date.now()}`, 120);
+  if (serverInvestments.has(stakeId)) {
+    return res.status(409).json({
+      error: 'Duplicate stake request detected.',
+      code: 'DUPLICATE_STAKE',
+      investment: serverInvestments.get(stakeId),
+      wallet: getOrInitServerWallet(userId),
+    });
+  }
+  const opKey = `stake:${userId}:${stakeId}`;
+  if (processingInvestmentOps.has(opKey)) {
+    return res.status(409).json({ error: 'Stake is already processing.' });
+  }
+  processingInvestmentOps.add(opKey);
+  try {
+    const amountInvested = Math.max(50, Math.min(1000000, Number(amountInvestedUsd) || 0));
+    const cleanDuration = Math.max(1, Math.min(1095, Math.round(Number(durationDays) || 30)));
+    const cleanApy = Math.max(0, Math.min(120, Number(apy) || 12));
+    const cleanTitle = stripUnsafeHtmlTags(poolTitle || 'Fleet Staking Pool', 160);
+
+    const validation = validateAndConsumePayment({
+      userId,
+      category: category || 'staking_payment',
+      totalCostUsd: amountInvested,
+      expectedMinimumUsd: 50,
+      requireDepositOnly: false,
+      clientClaimedDepositUsd: typeof clientDepositUsd === 'number' ? clientDepositUsd : undefined,
+      clientClaimedWalletUsd: typeof clientWalletUsd === 'number' ? clientWalletUsd : undefined,
+      notes: `Atomic investment stake in ${cleanTitle} ($${amountInvested.toFixed(2)})`,
+      walletsMap: serverWallets,
+    });
+    if (!validation.ok) {
+      persistServerGameAndCronState();
+      return res.status(validation.statusCode).json({
+        error: validation.error,
+        code: validation.code,
+        wallet: validation.wallet,
+        audit: validation.audit,
+      });
+    }
+
+    const totalExpectedRoiUsd = Number(((amountInvested * (cleanApy / 100) * cleanDuration) / 365).toFixed(2));
+    const dailyRoiRate = Number((totalExpectedRoiUsd / cleanDuration).toFixed(2));
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const txHash = `0x${crypto.randomBytes(14).toString('hex')}`;
+
+    const newInv: ServerInvestment = {
+      id: stakeId,
+      userId,
+      userEmail: caller.email || 'member@apex-tesla.io',
+      userName: caller.name || 'Apex Member',
+      poolId: stripControlChars(poolId || 'pool-robotaxi-01', 120),
+      poolTitle: cleanTitle,
+      amountInvestedUsd: amountInvested,
+      apy: cleanApy,
+      status: 'running',
+      durationDays: cleanDuration,
+      daysElapsed: 0,
+      earnedDividendsUsd: 0,
+      roiCreditedToWalletUsd: 0,
+      totalExpectedRoiUsd,
+      dailyRoiRate,
+      startDate: nowIso,
+      maturityDate: new Date(now.getTime() + cleanDuration * 86400000).toISOString(),
+      capitalReturned: false,
+      txHash,
+    };
+    serverInvestments.set(stakeId, newInv);
+
+    const depAct: ServerInvestmentActivityItem = {
+      id: `act-stake-${stakeId}-${Date.now()}`,
+      type: 'deposit',
+      assetId: newInv.poolId,
+      assetTitle: newInv.poolTitle,
+      category: inferActivityCategory(newInv.poolTitle),
+      amountUsd: amountInvested,
+      cryptoFormatted: `${amountInvested.toLocaleString()} USD`,
+      apyRate: cleanApy,
+      timestamp: nowIso.replace('T', ' ').substring(0, 16),
+      status: 'confirmed',
+      txHash,
+      notes: `Server-verified stake in ${cleanTitle} (${cleanApy}% APY, ${cleanDuration}d automated daily cron).`,
+      userId,
+      investmentId: stakeId,
+    };
+    serverInvestmentActivities.unshift(depAct);
+    if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
+
+    creditReferralMarketingCommission({
+      buyerUserId: userId,
+      saleCategory: 'investment',
+      itemTitle: cleanTitle,
+      amountUsd: amountInvested,
+      orderId: `inv-${stakeId}`,
+    });
+
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['investments', 'wallet']);
+
+    return res.json({
+      success: true,
+      investment: newInv,
+      wallet: validation.wallet,
+      activity: depAct,
+    });
+  } finally {
+    processingInvestmentOps.delete(opKey);
+  }
+});
+
 app.post('/api/investments/sync', authenticateToken, (req, res) => {
   const caller = (req as any).user;
   const isAdmin = caller?.role === 'admin';
@@ -7121,10 +7331,7 @@ app.post('/api/investments/sync', authenticateToken, (req, res) => {
 
       const existing = serverInvestments.get(cleanId);
       if (!isAdmin) {
-        if (existing && existing.userId !== caller?.id) {
-          return;
-        }
-        if (inv.userId && inv.userId !== caller?.id) {
+        if (!existing || existing.userId !== caller?.id) {
           return;
         }
       }
@@ -7151,52 +7358,13 @@ app.post('/api/investments/sync', authenticateToken, (req, res) => {
           userEmail: inv.userEmail || existing?.userEmail || caller.email,
           userName: inv.userName || existing?.userName || caller.name,
         });
-      } else {
-        // Non-admin sync cannot inflate earnedDividendsUsd or forge capitalReturned
-        const amountInvested = existing
-          ? existing.amountInvestedUsd
-          : Math.max(50, Math.min(1000000, Number(inv.amountInvestedUsd) || 0));
-        const durationDays = existing
-          ? existing.durationDays
-          : Math.max(1, Math.min(1095, Number(inv.durationDays) || 30));
-        const apy = existing ? existing.apy : Math.max(0, Math.min(120, Number(inv.apy) || 12));
-        const totalExpectedRoiUsd = existing
-          ? existing.totalExpectedRoiUsd
-          : Number(((amountInvested * (apy / 100) * durationDays) / 365).toFixed(2));
-        const dailyRoiRate = existing
-          ? existing.dailyRoiRate
-          : Number((totalExpectedRoiUsd / durationDays).toFixed(2));
-
+      } else if (existing) {
+        // Non-admin sync can only toggle running/paused on owned uncompleted investments — never forge financial totals or create unpaid stakes
+        const nextStatus = inv.status === 'paused' ? 'paused' : 'running';
         serverInvestments.set(cleanId, {
-          ...inv,
-          id: cleanId,
-          userId: caller.id,
-          userEmail: caller.email,
-          userName: caller.name,
-          poolTitle: stripUnsafeHtmlTags(inv.poolTitle || existing?.poolTitle || 'Fleet Staking Pool', 160),
-          amountInvestedUsd: amountInvested,
-          durationDays,
-          apy,
-          totalExpectedRoiUsd,
-          dailyRoiRate,
-          daysElapsed: existing ? existing.daysElapsed : 0,
-          earnedDividendsUsd: existing ? existing.earnedDividendsUsd : 0,
-          roiCreditedToWalletUsd: existing ? existing.roiCreditedToWalletUsd : 0,
-          lastRoiAccrualAt: existing?.lastRoiAccrualAt,
-          status: existing ? existing.status : 'running',
-          capitalReturned: existing ? existing.capitalReturned : false,
-          completedAt: existing?.completedAt,
-          certificateId: existing?.certificateId,
+          ...existing,
+          status: nextStatus,
         });
-        if (!existing && amountInvested > 0) {
-          creditReferralMarketingCommission({
-            buyerUserId: caller.id,
-            saleCategory: 'investment',
-            itemTitle: stripUnsafeHtmlTags(inv.poolTitle || 'Fleet / Stock Investment', 160),
-            amountUsd: amountInvested,
-            orderId: `inv-${cleanId}`,
-          });
-        }
       }
     });
     persistServerGameAndCronState();
@@ -7211,190 +7379,267 @@ app.post('/api/investments/sync', authenticateToken, (req, res) => {
 app.post('/api/investments/:id/unstake', authenticateToken, (req, res) => {
   const { id } = req.params;
   const caller = (req as any).user;
-  const inv = serverInvestments.get(id);
-  if (!inv) {
-    return res.status(404).json({ error: 'Investment position not found.' });
+  if (processingInvestmentOps.has(id)) {
+    return res.status(409).json({ error: 'Operation already in progress for this investment.' });
   }
-  if (caller?.role !== 'admin' && inv.userId !== caller?.id) {
-    return res.status(403).json({ error: 'Forbidden: you do not own this investment position.' });
-  }
-  if (inv.status !== 'running' || inv.capitalReturned) {
-    return res.status(409).json({ error: 'This investment position is already settled or closed.' });
-  }
+  processingInvestmentOps.add(id);
+  try {
+    const inv = serverInvestments.get(id);
+    if (!inv) {
+      return res.status(404).json({ error: 'Investment position not found.' });
+    }
+    if (caller?.role !== 'admin' && inv.userId !== caller?.id) {
+      return res.status(403).json({ error: 'Forbidden: you do not own this investment position.' });
+    }
+    if (inv.status !== 'running' || inv.capitalReturned) {
+      return res.status(409).json({ error: 'This investment position is already settled or closed.' });
+    }
 
-  const penalty = Number((inv.amountInvestedUsd * 0.05).toFixed(2));
-  const principalRefund = Number(Math.max(0, inv.amountInvestedUsd - penalty).toFixed(2));
-  const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
-  const dividendsRefund = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - alreadyCreditedRoi).toFixed(2));
-  const totalRefund = Number((principalRefund + dividendsRefund).toFixed(2));
+    const penalty = Number((inv.amountInvestedUsd * 0.05).toFixed(2));
+    const principalRefund = Number(Math.max(0, inv.amountInvestedUsd - penalty).toFixed(2));
+    const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+    const dividendsRefund = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - alreadyCreditedRoi).toFixed(2));
+    const totalRefund = Number((principalRefund + dividendsRefund).toFixed(2));
+    const nowIso = new Date().toISOString();
 
-  inv.status = 'completed';
-  inv.completedAt = new Date().toISOString();
-  inv.capitalReturned = true;
-  inv.roiCreditedToWalletUsd = Number((alreadyCreditedRoi + dividendsRefund).toFixed(2));
+    inv.status = 'completed';
+    inv.completedAt = nowIso;
+    inv.capitalReturned = true;
+    inv.roiCreditedToWalletUsd = Number((alreadyCreditedRoi + dividendsRefund).toFixed(2));
 
-  if (principalRefund > 0) {
-    registerVerifiedDepositRecord({
+    if (principalRefund > 0) {
+      registerVerifiedDepositRecord({
+        userId: inv.userId,
+        currency: 'USD',
+        amount: principalRefund,
+        usdEquivalent: principalRefund,
+        txHash: `UNSTAKE-${inv.id}-${Date.now()}`,
+        gatewayName: `Early Unstake Principal (${inv.poolTitle})`,
+        source: 'investment_maturity',
+        walletsMap: serverWallets,
+      });
+    }
+    const wallet =
+      dividendsRefund > 0
+        ? creditVerifiedFreeWinBalance(inv.userId, dividendsRefund, serverWallets)
+        : getOrInitServerWallet(inv.userId);
+
+    const unstakeAct: ServerInvestmentActivityItem = {
+      id: `act-unstake-${inv.id}-${Date.now()}`,
+      type: 'milestone',
+      assetId: inv.poolId,
+      assetTitle: inv.poolTitle,
+      category: inferActivityCategory(inv.poolTitle),
+      amountUsd: totalRefund,
+      cryptoFormatted: `+${totalRefund.toFixed(2)} USD Unstake`,
+      apyRate: inv.apy,
+      timestamp: nowIso.replace('T', ' ').substring(0, 16),
+      status: 'settled',
+      txHash: `UNSTAKE-${inv.id}`,
+      milestoneTitle: 'Early Unstake Principal & Unclaimed ROI Refunded',
+      notes: `Returned $${principalRefund.toFixed(2)} principal (after 5% fee) + $${dividendsRefund.toFixed(2)} unclaimed ROI.`,
       userId: inv.userId,
-      currency: 'USD',
-      amount: principalRefund,
-      usdEquivalent: principalRefund,
-      txHash: `UNSTAKE-${inv.id}-${Date.now()}`,
-      gatewayName: `Early Unstake Principal (${inv.poolTitle})`,
-      source: 'investment_maturity',
-      walletsMap: serverWallets,
-    });
-  }
-  const wallet =
-    dividendsRefund > 0
-      ? creditVerifiedFreeWinBalance(inv.userId, dividendsRefund, serverWallets)
-      : getOrInitServerWallet(inv.userId);
+      investmentId: inv.id,
+    };
+    serverInvestmentActivities.unshift(unstakeAct);
+    if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
 
-  persistServerGameAndCronState();
-  broadcastLiveSyncEvent(['investments', 'wallet']);
-  return res.json({
-    success: true,
-    refundUsd: totalRefund,
-    principalRefund,
-    dividendsRefund,
-    investment: inv,
-    wallet,
-  });
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['investments', 'wallet']);
+    return res.json({
+      success: true,
+      refundUsd: totalRefund,
+      principalRefund,
+      dividendsRefund,
+      investment: inv,
+      wallet,
+    });
+  } finally {
+    processingInvestmentOps.delete(id);
+  }
 });
 
 app.post('/api/investments/:id/force-mature', authenticateToken, requireAdmin, (req, res) => {
   const { id } = req.params;
-  const inv = serverInvestments.get(id);
-
-  if (!inv) {
-    return res.status(404).json({ error: 'Investment position not found.' });
+  if (processingInvestmentOps.has(id)) {
+    return res.status(409).json({ error: 'Settlement already in progress for this investment.' });
   }
+  processingInvestmentOps.add(id);
+  try {
+    const inv = serverInvestments.get(id);
 
-  if (inv.capitalReturned) {
-    const existingWallet = getOrInitServerWallet(inv.userId);
+    if (!inv) {
+      return res.status(404).json({ error: 'Investment position not found.' });
+    }
+
+    if (inv.capitalReturned || inv.status === 'completed') {
+      const existingWallet = getOrInitServerWallet(inv.userId);
+      return res.json({
+        success: true,
+        alreadySettled: true,
+        message: `Investment #${id} already settled.`,
+        investment: inv,
+        wallet: existingWallet,
+        newWalletBalanceUsd: existingWallet.usd,
+      });
+    }
+
+    inv.daysElapsed = inv.durationDays;
+    const expectedTotal =
+      inv.totalExpectedRoiUsd > 0 ? Number(inv.totalExpectedRoiUsd.toFixed(2)) : Number((inv.earnedDividendsUsd || 0).toFixed(2));
+    const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+    const finalTotalRoi = Number(Math.max(alreadyCreditedRoi, expectedTotal).toFixed(2));
+    inv.earnedDividendsUsd = finalTotalRoi;
+
+    const remainingUncreditedRoi = Number(Math.max(0, finalTotalRoi - alreadyCreditedRoi).toFixed(2));
+    inv.roiCreditedToWalletUsd = finalTotalRoi;
+
+    inv.status = 'completed';
+    inv.completedAt = new Date().toISOString();
+    inv.capitalReturned = true;
+    inv.certificateId = `CERT-FORCE-${Date.now().toString(36).toUpperCase()}`;
+
+    const totalPayoutUsd = Number((inv.amountInvestedUsd + finalTotalRoi).toFixed(2));
+    const walletIncrementNow = Number((inv.amountInvestedUsd + remainingUncreditedRoi).toFixed(2));
+
+    // Update wallet with 100% principal deposit record + only uncredited remaining ROI yield
+    registerVerifiedDepositRecord({
+      userId: inv.userId,
+      currency: 'USD',
+      amount: inv.amountInvestedUsd,
+      usdEquivalent: inv.amountInvestedUsd,
+      txHash: inv.certificateId || `CERT-FORCE-${inv.id}-${Date.now()}`,
+      gatewayName: 'Admin Force-Matured Settlement',
+      source: 'investment_maturity',
+      walletsMap: serverWallets,
+    });
+    const wallet =
+      remainingUncreditedRoi > 0
+        ? creditVerifiedFreeWinBalance(inv.userId, remainingUncreditedRoi, serverWallets)
+        : getOrInitServerWallet(inv.userId);
+
+    const settlementEvent: ServerSettlementEvent = {
+      id: `settle-${inv.id}-${Date.now()}`,
+      investmentId: inv.id,
+      userId: inv.userId,
+      userEmail: inv.userEmail,
+      userName: inv.userName,
+      poolTitle: inv.poolTitle,
+      principalUsd: inv.amountInvestedUsd,
+      roiUsd: finalTotalRoi,
+      totalPayoutUsd,
+      certificateId: inv.certificateId,
+      settledAt: inv.completedAt,
+      emailDispatched: true,
+    };
+    serverSettlementEvents.unshift(settlementEvent);
+
+    const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+    serverCronLogs.unshift(
+      `[${timeStr}] [ADMIN MATURITY SETTLED] Position #${inv.id}: $${walletIncrementNow.toFixed(2)} credited now ($${totalPayoutUsd.toFixed(2)} total lifecycle) to ${inv.userEmail}.`
+    );
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['investments', 'wallet', 'notifications']);
+
+    // Trigger maturity email
+    dispatchMaturityEmail({
+      toEmail: inv.userEmail,
+      userName: inv.userName,
+      poolTitle: inv.poolTitle,
+      principalUsd: inv.amountInvestedUsd,
+      roiUsd: finalTotalRoi,
+      totalPayoutUsd,
+      newWalletBalanceUsd: wallet.usd,
+      investmentId: inv.id,
+      certificateId: inv.certificateId,
+    }).catch((e) => console.warn('Email dispatch error:', e));
+
     return res.json({
       success: true,
-      message: `Investment #${id} already settled.`,
+      message: `Investment #${id} successfully settled. $${walletIncrementNow.toFixed(2)} credited to ${inv.userName}'s wallet. Notification email dispatched.`,
       investment: inv,
-      wallet: existingWallet,
-      newWalletBalanceUsd: existingWallet.usd,
+      settlementEvent,
+      dispatchedEmails: serverDispatchedEmails.slice(0, 15),
+      wallet,
+      newWalletBalanceUsd: wallet.usd,
     });
+  } finally {
+    processingInvestmentOps.delete(id);
   }
-
-  inv.daysElapsed = inv.durationDays;
-  const finalTotalRoi =
-    inv.totalExpectedRoiUsd > 0
-      ? Number(Math.max(inv.earnedDividendsUsd || 0, inv.totalExpectedRoiUsd).toFixed(2))
-      : Number((inv.earnedDividendsUsd || 0).toFixed(2));
-  inv.earnedDividendsUsd = finalTotalRoi;
-
-  const alreadyCreditedRoi = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
-  const remainingUncreditedRoi = Number(Math.max(0, finalTotalRoi - alreadyCreditedRoi).toFixed(2));
-  inv.roiCreditedToWalletUsd = finalTotalRoi;
-
-  inv.status = 'completed';
-  inv.completedAt = new Date().toISOString();
-  inv.capitalReturned = true;
-  inv.certificateId = `CERT-FORCE-${Date.now().toString(36).toUpperCase()}`;
-
-  const totalPayoutUsd = Number((inv.amountInvestedUsd + finalTotalRoi).toFixed(2));
-  const walletIncrementNow = Number((inv.amountInvestedUsd + remainingUncreditedRoi).toFixed(2));
-
-  // Update wallet with 100% principal deposit record + only uncredited remaining ROI yield
-  registerVerifiedDepositRecord({
-    userId: inv.userId,
-    currency: 'USD',
-    amount: inv.amountInvestedUsd,
-    usdEquivalent: inv.amountInvestedUsd,
-    txHash: inv.certificateId || `CERT-FORCE-${inv.id}-${Date.now()}`,
-    gatewayName: 'Admin Force-Matured Settlement',
-    source: 'investment_maturity',
-    walletsMap: serverWallets,
-  });
-  const wallet =
-    remainingUncreditedRoi > 0
-      ? creditVerifiedFreeWinBalance(inv.userId, remainingUncreditedRoi, serverWallets)
-      : getOrInitServerWallet(inv.userId);
-
-  const settlementEvent: ServerSettlementEvent = {
-    id: `settle-${inv.id}-${Date.now()}`,
-    investmentId: inv.id,
-    userId: inv.userId,
-    userEmail: inv.userEmail,
-    userName: inv.userName,
-    poolTitle: inv.poolTitle,
-    principalUsd: inv.amountInvestedUsd,
-    roiUsd: finalTotalRoi,
-    totalPayoutUsd,
-    certificateId: inv.certificateId,
-    settledAt: inv.completedAt,
-    emailDispatched: true,
-  };
-  serverSettlementEvents.unshift(settlementEvent);
-
-  const timeStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
-  serverCronLogs.unshift(
-    `[${timeStr}] [ADMIN MATURITY SETTLED] Position #${inv.id}: $${walletIncrementNow.toFixed(2)} credited now ($${totalPayoutUsd.toFixed(2)} total lifecycle) to ${inv.userEmail}.`
-  );
-  persistServerGameAndCronState();
-  broadcastLiveSyncEvent(['investments', 'wallet', 'notifications']);
-
-  // Trigger maturity email
-  dispatchMaturityEmail({
-    toEmail: inv.userEmail,
-    userName: inv.userName,
-    poolTitle: inv.poolTitle,
-    principalUsd: inv.amountInvestedUsd,
-    roiUsd: finalTotalRoi,
-    totalPayoutUsd,
-    newWalletBalanceUsd: wallet.usd,
-    investmentId: inv.id,
-    certificateId: inv.certificateId,
-  }).catch((e) => console.warn('Email dispatch error:', e));
-
-  return res.json({
-    success: true,
-    message: `Investment #${id} successfully settled. $${walletIncrementNow.toFixed(2)} credited to ${inv.userName}'s wallet. Notification email dispatched.`,
-    investment: inv,
-    settlementEvent,
-    dispatchedEmails: serverDispatchedEmails.slice(0, 15),
-    wallet,
-    newWalletBalanceUsd: wallet.usd,
-  });
 });
 
 app.post('/api/investments/:id/claim', authenticateToken, (req, res) => {
   const { id } = req.params;
   const caller = (req as any).user;
-  const inv = serverInvestments.get(id);
-  if (!inv) {
-    return res.status(404).json({ error: 'Investment position not found.' });
+  if (processingInvestmentOps.has(id)) {
+    return res.status(409).json({ error: 'Dividend claim already in progress for this investment.' });
   }
-  if (caller?.role !== 'admin' && inv.userId !== caller?.id) {
-    return res.status(403).json({ error: 'Forbidden: you do not own this investment position.' });
-  }
-  const alreadyCredited = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
-  const claimableUsd = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - alreadyCredited).toFixed(2));
-  if (claimableUsd <= 0) {
-    const currentWallet = getOrInitServerWallet(inv.userId);
+  processingInvestmentOps.add(id);
+  try {
+    const inv = serverInvestments.get(id);
+    if (!inv) {
+      return res.status(404).json({ error: 'Investment position not found.' });
+    }
+    if (caller?.role !== 'admin' && inv.userId !== caller?.id) {
+      return res.status(403).json({ error: 'Forbidden: you do not own this investment position.' });
+    }
+    if (inv.status !== 'running' || inv.capitalReturned) {
+      const currentWallet = getOrInitServerWallet(inv.userId);
+      return res.status(409).json({
+        error: 'This investment plan is already completed and settled. All ROI has been disbursed.',
+        code: 'INVESTMENT_ALREADY_SETTLED',
+        alreadyCreditedByCron: true,
+        alreadySettled: true,
+        claimedUsd: 0,
+        investment: inv,
+        wallet: currentWallet,
+      });
+    }
+    const alreadyCredited = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+    const claimableUsd = Number(Math.max(0, (inv.earnedDividendsUsd || 0) - alreadyCredited).toFixed(2));
+    if (claimableUsd <= 0) {
+      const currentWallet = getOrInitServerWallet(inv.userId);
+      return res.json({
+        success: true,
+        claimedUsd: 0,
+        alreadyCreditedByCron: true,
+        investment: inv,
+        wallet: currentWallet,
+      });
+    }
+    inv.roiCreditedToWalletUsd = Number((alreadyCredited + claimableUsd).toFixed(2));
+    const wallet = creditVerifiedFreeWinBalance(inv.userId, claimableUsd, serverWallets);
+    const nowIso = new Date().toISOString();
+    const claimAct: ServerInvestmentActivityItem = {
+      id: `act-claim-${inv.id}-${Date.now()}`,
+      type: 'payout',
+      assetId: inv.poolId,
+      assetTitle: inv.poolTitle,
+      category: inferActivityCategory(inv.poolTitle),
+      amountUsd: claimableUsd,
+      cryptoFormatted: `+${claimableUsd.toFixed(2)} USD Claim`,
+      apyRate: inv.apy,
+      timestamp: nowIso.replace('T', ' ').substring(0, 16),
+      status: 'settled',
+      txHash: `0x${crypto.randomBytes(12).toString('hex')}`,
+      notes: `Member claimed $${claimableUsd.toFixed(2)} uncredited ROI dividends into wallet.`,
+      userId: inv.userId,
+      investmentId: inv.id,
+    };
+    serverInvestmentActivities.unshift(claimAct);
+    if (serverInvestmentActivities.length > 200) serverInvestmentActivities.length = 200;
+
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['investments', 'wallet']);
     return res.json({
       success: true,
-      claimedUsd: 0,
-      alreadyCreditedByCron: true,
+      claimedUsd: claimableUsd,
       investment: inv,
-      wallet: currentWallet,
+      wallet,
     });
+  } finally {
+    processingInvestmentOps.delete(id);
   }
-  inv.roiCreditedToWalletUsd = Number((alreadyCredited + claimableUsd).toFixed(2));
-  const wallet = creditVerifiedFreeWinBalance(inv.userId, claimableUsd, serverWallets);
-  persistServerGameAndCronState();
-  broadcastLiveSyncEvent(['investments', 'wallet']);
-  return res.json({
-    success: true,
-    claimedUsd: claimableUsd,
-    investment: inv,
-    wallet,
-  });
 });
 
 // User Wallet API (Reconciled against verified deposit records)
@@ -7951,6 +8196,12 @@ app.post('/api/engagement/reset-limits', authenticateToken, requireAdmin, (req, 
 app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, res) => {
   if (!requireEmailVerifiedForBenefits(req, res, 'Content Engagement & Blog Rewards')) return;
   const caller = (req as any).user;
+  const engLockKey = `engagement:${caller.id}`;
+  if (inFlightRewardLocks.has(engLockKey)) {
+    return res.status(409).json({ error: 'Engagement reward claim already processing.' });
+  }
+  inFlightRewardLocks.add(engLockKey);
+  try {
   const { actionType, rawBaseCents, actionKey, itemId, itemType } = req.body || {};
   const allowedActions = new Set([
     'read_article',
@@ -8110,6 +8361,9 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
     wallet,
     limits: getUserEngagementLimitsSummary(caller.id),
   });
+  } finally {
+    inFlightRewardLocks.delete(engLockKey);
+  }
 });
 
 app.post('/api/wallet/:userId/adjust', authenticateToken, requireAdmin, (req, res) => {
@@ -8234,6 +8488,187 @@ interface ServerCarListing {
 const adminStateFilePath = path.join(process.cwd(), '.apex_admin_state.json');
 let serverAdminStateMemoryCache: Record<string, any> | null = null;
 
+function upgradeJackpotText(value: unknown): string {
+  return String(value ?? '')
+    .replace(/\$50,000|\$25,000/g, '$80,000')
+    .replace(/\$8,000(\s+(?:SCRATCH\s+JACKPOTS?|Scratch\s+Jackpots?|Max\s+Cash\s+Jackpot|Grand\s+Jackpot))/gi, '$80,000$1')
+    .replace(/up to \$8,000/gi, 'up to $80,000');
+}
+
+function normalizeScratchTiersList(tiers: any): any {
+  if (!Array.isArray(tiers)) return tiers;
+  return tiers.map((t: any) => {
+    if (t?.id === 'scratch-tier-diamond' && Number(t.maxPrizeUsd || 0) < 80000) {
+      return {
+        ...t,
+        maxPrizeUsd: 80000,
+        description: 'Luxury $8,000 diamond scratch card with jackpots up to $80,000 USD and VIP slots to win 1 Tesla vehicle.',
+        possiblePrizes: Array.isArray(t.possiblePrizes)
+          ? t.possiblePrizes.map((p: any) => {
+              if (!p?.isTeslaCar && (Number(p?.amountUsd) === 50000 || Number(p?.amountUsd) === 8000)) {
+                return { ...p, amountUsd: 80000, label: '$80,000 Grand Max Jackpot' };
+              }
+              if (!p?.isTeslaCar && Number(p?.amountUsd) === 25000) {
+                return { ...p, amountUsd: 35000, label: '$35,000 Founders Vault' };
+              }
+              return p;
+            })
+          : t.possiblePrizes,
+      };
+    }
+    return t;
+  });
+}
+
+function normalizeSpinSystemObject(cfg: any): any {
+  if (!cfg || typeof cfg !== 'object') return cfg;
+  const levels = cfg.levels && typeof cfg.levels === 'object' ? { ...cfg.levels } : {};
+  if (Array.isArray(levels.easy)) {
+    levels.easy = levels.easy.map((s: any) =>
+      s?.id === 'ez-2' && Number(s.valueUsd ?? s.value ?? 0) <= 25000
+        ? { ...s, label: '$80,000 Max Cash Jackpot', text: '$80,000 USD', valueUsd: 80000, value: 80000 }
+        : s
+    );
+  }
+  if (Array.isArray(levels.hard)) {
+    levels.hard = levels.hard.map((s: any) =>
+      s?.id === 'hd-3' && Number(s.valueUsd ?? s.value ?? 0) <= 15000
+        ? { ...s, label: '$35,000 Max Cash Jackpot', text: '$35,000 USD', valueUsd: 35000, value: 35000 }
+        : s
+    );
+  }
+  if (Array.isArray(levels.super_hard)) {
+    levels.super_hard = levels.super_hard.map((s: any) =>
+      s?.id === 'sh-3' && Number(s.valueUsd ?? s.value ?? 0) <= 8000
+        ? { ...s, label: '$12,000 Max Cash Jackpot', text: '$12,000 USD', valueUsd: 12000, value: 12000 }
+        : s
+    );
+  }
+  const rawMax = Number(cfg.maxCashWinUsd) || 80000;
+  return {
+    ...cfg,
+    maxCashWinUsd: rawMax <= 25000 || rawMax === 50000 ? 80000 : rawMax,
+    levels,
+  };
+}
+
+function normalizeLoadedAdminState(raw: Record<string, any>): { state: Record<string, any>; changed: boolean } {
+  let changed = false;
+  const next = { ...raw };
+
+  const normalizeSiteObj = (obj: any) => {
+    if (!obj || typeof obj !== 'object') return obj;
+    const out = { ...obj };
+    if (typeof out.promoBannerTitle === 'string' && /\$8,000|\$25,000|\$50,000/.test(out.promoBannerTitle)) {
+      out.promoBannerTitle = 'SPIN & WIN • $80,000 SCRATCH JACKPOTS';
+      changed = true;
+    }
+    if (Number(out.maxScratchPrizeUsd || 0) > 0 && Number(out.maxScratchPrizeUsd) < 80000) {
+      out.maxScratchPrizeUsd = 80000;
+      changed = true;
+    }
+    if (typeof out.announcementBanner === 'string') {
+      const upgraded = upgradeJackpotText(out.announcementBanner);
+      if (upgraded !== out.announcementBanner) {
+        out.announcementBanner = upgraded;
+        changed = true;
+      }
+    }
+    if (typeof out.promoBannerSubtitle === 'string') {
+      const upgraded = out.promoBannerSubtitle.includes('$80,000')
+        ? out.promoBannerSubtitle
+        : out.promoBannerSubtitle.replace(/up to \$8,000 max\.?/i, 'up to $8,000 max with $80,000 grand jackpots.');
+      if (upgraded !== out.promoBannerSubtitle) {
+        out.promoBannerSubtitle = upgraded;
+        changed = true;
+      }
+    }
+    return out;
+  };
+
+  if (next.site_settings) next.site_settings = normalizeSiteObj(next.site_settings);
+  if (next.siteSettings) next.siteSettings = normalizeSiteObj(next.siteSettings);
+
+  for (const key of ['spinSystemConfig', 'spin_system_config']) {
+    if (next[key] && typeof next[key] === 'object') {
+      const prevMax = Number(next[key].maxCashWinUsd || 0);
+      const normalized = normalizeSpinSystemObject(next[key]);
+      if (prevMax !== normalized.maxCashWinUsd || JSON.stringify(normalized) !== JSON.stringify(next[key])) {
+        next[key] = normalized;
+        changed = true;
+      }
+    }
+  }
+
+  for (const key of ['scratchTiers', 'scratch_card_tiers']) {
+    if (Array.isArray(next[key])) {
+      const normalized = normalizeScratchTiersList(next[key]);
+      if (JSON.stringify(normalized) !== JSON.stringify(next[key])) {
+        next[key] = normalized;
+        changed = true;
+      }
+    }
+  }
+
+  if (next.promo_popup_config && typeof next.promo_popup_config === 'object') {
+    const pp = { ...next.promo_popup_config };
+    if (Number(pp.highlightJackpotAmountUsd || 0) > 0 && Number(pp.highlightJackpotAmountUsd) < 80000) {
+      pp.highlightJackpotAmountUsd = 80000;
+      changed = true;
+    }
+    for (const field of ['subtitle', 'highlightPrizeLabel', 'jackpotHeadline']) {
+      if (typeof pp[field] === 'string') {
+        const up = upgradeJackpotText(pp[field]);
+        if (up !== pp[field]) {
+          pp[field] = up;
+          changed = true;
+        }
+      }
+    }
+    next.promo_popup_config = pp;
+  }
+
+  if (Array.isArray(next.menu_items)) {
+    next.menu_items = next.menu_items.map((m: any) => {
+      if (m?.id === 'menu-promotions' && typeof m.description === 'string') {
+        const up = upgradeJackpotText(m.description);
+        if (up !== m.description) {
+          changed = true;
+          return { ...m, description: up };
+        }
+      }
+      return m;
+    });
+  }
+
+  if (Array.isArray(next.sitemapEntries)) {
+    next.sitemapEntries = next.sitemapEntries.map((e: any) => {
+      if (e?.path === 'promotions' && typeof e.title === 'string') {
+        const up = upgradeJackpotText(e.title);
+        if (up !== e.title) {
+          changed = true;
+          return { ...e, title: up };
+        }
+      }
+      return e;
+    });
+  }
+
+  if (Array.isArray(next.rssFeedItems)) {
+    next.rssFeedItems = next.rssFeedItems.map((r: any) => {
+      const titleUp = upgradeJackpotText(r?.title);
+      const descUp = upgradeJackpotText(r?.description);
+      if (titleUp !== r?.title || descUp !== r?.description) {
+        changed = true;
+        return { ...r, title: titleUp, description: descUp };
+      }
+      return r;
+    });
+  }
+
+  return { state: next, changed };
+}
+
 function readServerAdminState(): Record<string, unknown> {
   if (serverAdminStateMemoryCache) {
     return serverAdminStateMemoryCache;
@@ -8242,8 +8677,16 @@ function readServerAdminState(): Record<string, unknown> {
     if (fs.existsSync(adminStateFilePath)) {
       const parsed = JSON.parse(fs.readFileSync(adminStateFilePath, 'utf-8'));
       if (parsed && typeof parsed === 'object') {
-        serverAdminStateMemoryCache = parsed;
-        return parsed;
+        const { state: normalized, changed } = normalizeLoadedAdminState(parsed);
+        serverAdminStateMemoryCache = normalized;
+        if (changed) {
+          try {
+            fs.writeFileSync(adminStateFilePath, JSON.stringify(normalized, null, 2), 'utf-8');
+          } catch {
+            // non-fatal
+          }
+        }
+        return normalized;
       }
     }
   } catch {
@@ -9369,7 +9812,7 @@ let serverSitemapEntries: Array<{
   { path: 'services', title: 'Certified Tesla Service & Ranger', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { path: 'wraps', title: 'Custom 3M Wrap Studio', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { path: 'rentals', title: 'Exotic Tesla Rental Fleet', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
-  { path: 'promotions', title: 'Spin & Win + Scratch Cards', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
+  { path: 'promotions', title: 'Spin & Win + $80,000 Scratch Cards', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-12-11' },
   { path: 'banners', title: '3D/HD Banners & Short Promo Videos', priority: 0.8, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
   { path: 'about', title: 'About Apex Tesla Hub', priority: 0.85, changeFreq: 'monthly', isActive: true, lastMod: '2026-11-15' },
   { path: 'certificates', title: 'Business & License Certificates', priority: 0.8, changeFreq: 'monthly', isActive: true, lastMod: '2026-11-12' },
@@ -9522,6 +9965,7 @@ app.get('/api/admin/state', (req, res) => {
     digitalPurchases: _dpurch2,
     digital_products: rawDigitalProducts,
     spinSystemConfig: rawSpinCfg,
+    spin_system_config: _rawSpinCfgSnake,
     ...publicState
   } = state as Record<string, any>;
   publicState.auth_security_config = canonicalAuthSecurityConfig;
@@ -9550,16 +9994,20 @@ app.get('/api/admin/state', (req, res) => {
   publicState.ev_art_catalog = evArtCatalog;
   publicState.ebooks_catalog = ebooksCatalog;
   if (rawSpinCfg && typeof rawSpinCfg === 'object') {
-    const safeTrackers = caller?.id && rawSpinCfg.userTrackers?.[caller.id]
-      ? { [caller.id]: rawSpinCfg.userTrackers[caller.id] }
-      : {};
-    const safeOverrides = caller?.id && rawSpinCfg.userLevelOverrides?.[caller.id]
-      ? { [caller.id]: rawSpinCfg.userLevelOverrides[caller.id] }
-      : {};
+    const safeTrackers: Record<string, any> = {};
+    if (caller?.id && rawSpinCfg.userTrackers?.[caller.id]) {
+      const { lastResolvedLevel: _lrl, lastReason: _lr, ...publicTracker } = rawSpinCfg.userTrackers[caller.id];
+      safeTrackers[caller.id] = publicTracker;
+    }
+    const {
+      adminMode: _am,
+      userLevelOverrides: _ulo,
+      autoSuperHardWinThreshold: _aswt,
+      ...publicSpinCfg
+    } = rawSpinCfg;
     publicState.spinSystemConfig = {
-      ...rawSpinCfg,
+      ...publicSpinCfg,
       userTrackers: safeTrackers,
-      userLevelOverrides: safeOverrides,
     };
   }
   return res.json({
@@ -9832,7 +10280,8 @@ app.get('/rss.xml', (req, res) => {
   const baseUrl = (serverSeoState.canonicalUrl || `${req.protocol}://${req.get('host')}/`).replace(/\/+$/, '');
   const state = readServerAdminState();
   const blogPosts = Array.isArray(state.blog_posts) ? state.blog_posts.filter((p: any) => p.status === 'published') : [];
-  const published = serverRssItems.filter((item) => item.isPublished !== false);
+  const rawRss = Array.isArray(state.rssFeedItems) && state.rssFeedItems.length > 0 ? (state.rssFeedItems as typeof serverRssItems) : serverRssItems;
+  const published = rawRss.filter((item) => item.isPublished !== false);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
@@ -10170,8 +10619,8 @@ app.post('/api/promo-popup/config', authenticateToken, requireAdmin, (req, res) 
     badgeText: String(raw.badgeText || existingCfg.badgeText || 'TASK-UNLOCKED JACKPOT').slice(0, 80),
     ctaButtonText: String(raw.ctaButtonText || existingCfg.ctaButtonText || 'Complete Tasks & Unlock Spins').slice(0, 80),
     secondaryButtonText: String(raw.secondaryButtonText || 'Dismiss for Now').slice(0, 80),
-    highlightPrizeLabel: String(raw.highlightPrizeLabel || '2026 Tesla Cybertruck / Model 3 + $25,000 Cash').slice(0, 140),
-    highlightJackpotAmountUsd: Math.max(100, Math.min(500000, Number(raw.highlightJackpotAmountUsd ?? 25000))),
+    highlightPrizeLabel: String(raw.highlightPrizeLabel || '2026 Tesla Cybertruck / Model 3 + $80,000 Cash').slice(0, 140),
+    highlightJackpotAmountUsd: Math.max(100, Math.min(500000, Number(raw.highlightJackpotAmountUsd ?? 80000))),
     requireSignupToSpin: raw.requireSignupToSpin !== false,
     requireTaskCompletionForFreeSpins: requireTasks,
     welcomeTaskChecklist: Array.isArray(raw.welcomeTaskChecklist)
@@ -10473,7 +10922,7 @@ const serverVisitorLogs: ServerVisitorLog[] = [
     os: 'iOS 18',
     action: 'Activated Spin & Win Wheel Session',
     pageTab: 'promotions',
-    details: 'Browsed $8,000 Scratch & Win Jackpot tiers',
+    details: 'Browsed $80,000 Scratch & Win Jackpot tiers',
     userName: 'Kenji Takahashi',
     userEmail: 'kenji@tokyo-ev.jp',
     screenSize: '390x844',

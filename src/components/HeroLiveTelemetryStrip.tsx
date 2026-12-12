@@ -504,7 +504,7 @@ export const HeroLiveTelemetryStrip: React.FC<HeroLiveTelemetryStripProps> = ({ 
         </>
       )}
 
-      {/* 4. Spin & Win $8,000 Scratch Jackpots Open */}
+      {/* 4. Spin & Win $80,000 Scratch Jackpots Open */}
       <motion.button
         type="button"
         onClick={() => onNavigate('promotions')}

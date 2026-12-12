@@ -200,9 +200,9 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigateToCertific
           <Award className="w-3.5 h-3.5" />
           <span>About Apex Tesla Hub</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white [text-wrap:balance]">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white [text-wrap:balance]">
           THE APEX EV ENGINEERING PHILOSOPHY
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
           Founded by seasoned Tesla master technicians and high-voltage performance specialists, Apex Tesla Hub merges automotive excellence with decentralized Web3 financial infrastructure.
         </p>

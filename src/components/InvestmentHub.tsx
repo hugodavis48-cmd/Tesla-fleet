@@ -417,9 +417,9 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
           <TrendingUp className="w-3.5 h-3.5" />
           <span>Decentralized Tesla Fleet Yield & Asset Staking</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           VEHICLE INVESTMENT MANAGEMENT
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base">
           Put your crypto to work. Stake capital into commercial autonomous Tesla Robotaxis, Megawatt Supercharger nodes, and Official <strong className="text-amber-400">$APTF Stock</strong> yield vaults with daily dividend distribution and automated principal return.
         </p>

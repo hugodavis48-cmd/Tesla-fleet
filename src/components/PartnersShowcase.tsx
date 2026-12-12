@@ -78,15 +78,15 @@ export const PartnersShowcase: React.FC<PartnersShowcaseProps> = ({ onOpenPartne
     >
       <div className="rounded-3xl bg-gradient-to-br from-zinc-950 via-zinc-900/90 to-zinc-950 border border-zinc-800/90 p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-400">
+          <div className="apex-3d-stage space-y-1.5">
+            <div className="apex-3d-badge inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs font-bold uppercase tracking-widest text-amber-400">
               <ShieldCheck className="w-4 h-4" />
               <span>Global Ecosystem &amp; Liquidity Partners</span>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-heading font-extrabold text-white tracking-tight">
+            <h2 className="apex-3d-text-kinetic block text-2xl sm:text-3xl font-heading font-extrabold text-white tracking-tight">
               Backed by Crypto Networks, Media Giants &amp; EV Leaders
             </h2>
-            <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
+            <p className="apex-3d-sub text-xs sm:text-sm text-zinc-400 max-w-2xl">
               Over <span className="text-emerald-400 font-bold font-mono">${(totalPortfolioM / 1_000_000).toFixed(1)}M+</span> in institutional liquidity, custody infrastructure, and media velocity partnered across Apex Tesla Hub.
             </p>
           </div>

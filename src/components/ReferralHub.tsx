@@ -614,9 +614,9 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
           <Gift className="w-3.5 h-3.5" />
           <span>Apex Tesla Ambassador & Referral Protocol</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           INVITE FRIENDS • EARN <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">$25–$200 CREDITS</span>
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
           Share your unique invite link with Tesla owners and crypto enthusiasts. Earn tier-scaled rewards from $25 (Standard) up to $200 (Founders Club) directly into your dashboard vault whenever a referred user completes their first deposit.
         </p>

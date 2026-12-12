@@ -123,9 +123,9 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
               <Percent className="w-3.5 h-3.5" />
               <span>Verified Apex Tesla Promotions & Vouchers</span>
             </div>
-            <h2 className="text-3xl sm:text-5xl font-black font-heading tracking-tight text-white">
+            <h1 className="text-3xl sm:text-5xl font-black font-heading tracking-tight text-white">
               DISCOUNT CODES & FREE REWARDS
-            </h2>
+            </h1>
             <p className="text-zinc-400 text-xs sm:text-sm leading-relaxed">
               Unlock instant percentage savings, free promotional wheel spins, $1,000 vehicle discounts, and complimentary enclosed nationwide delivery. Click any code to copy or apply directly to your active order.
             </p>

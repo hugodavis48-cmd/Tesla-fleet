@@ -325,16 +325,16 @@ export const SCRATCH_CARD_TIERS: ScratchCardTier[] = [
     id: 'scratch-tier-diamond',
     name: 'Founders Roadster Apex Grand',
     priceUsd: 8000,
-    maxPrizeUsd: 50000,
+    maxPrizeUsd: 80000,
     gradient: 'from-cyan-400 via-blue-500 to-indigo-800',
     textColor: 'text-cyan-200',
-    description: 'Luxury $8,000 diamond scratch card with jackpots up to $50,000 USD and VIP slots to win 1 Tesla vehicle.',
+    description: 'Luxury $8,000 diamond scratch card with jackpots up to $80,000 USD and VIP slots to win 1 Tesla vehicle.',
     possiblePrizes: [
       { amountUsd: 200000, label: '2026 Tesla Roadster Founders (1 Vehicle)', weight: 1, isTeslaCar: true, vehicleModel: '2026 Tesla Roadster Founders Edition' },
       { amountUsd: 89990, label: '2026 Tesla Model S Plaid (1 Vehicle)', weight: 2, isTeslaCar: true, vehicleModel: '2026 Tesla Model S Plaid Tri-Motor' },
       { amountUsd: 79990, label: '2026 Tesla Cybertruck Cyberbeast (1 Vehicle)', weight: 2, isTeslaCar: true, vehicleModel: '2026 Tesla Cybertruck Cyberbeast' },
-      { amountUsd: 50000, label: '$50,000 Rare Max Jackpot', weight: 3 },
-      { amountUsd: 25000, label: '$25,000 Founders Vault', weight: 12 },
+      { amountUsd: 80000, label: '$80,000 Rare Max Jackpot', weight: 3 },
+      { amountUsd: 40000, label: '$40,000 Founders Vault', weight: 12 },
       { amountUsd: 12000, label: '$12,000 Cash Payout', weight: 45 },
       { amountUsd: 6000, label: '$6,000 Cash Return', weight: 135 },
       { amountUsd: 3000, label: '$3,000 Vault Credit', weight: 200 },
@@ -347,10 +347,10 @@ export const MOCK_WINNERS: WinRecord[] = [
   {
     id: 'win-1',
     username: 'Marcus_V_Plaid',
-    prize: '$8,000 Grand Jackpot Cash',
+    prize: '$80,000 Grand Jackpot Cash',
     type: 'Scratch & Win',
     category: 'Scratch & Win',
-    valueUsd: 8000,
+    valueUsd: 80000,
     timestamp: 'Just now',
     verifiedHash: '0x8f2a...9c41',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80',
@@ -762,7 +762,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     order: 6,
     isPublished: true,
     question: 'How does the Spin-and-Win Wheel & Max Scratch Card Tesla jackpots work?',
-    answer: 'Registered members can spin the provably fair wheel (featuring two grand Tesla vehicle slices—Model 3 Highland & Cybertruck—plus cash rewards and Try Again slices) or purchase metallic Scratch & Win foils ranging from $50 up to the $8,000 Founders Roadster tier, which gives verified odds at winning a 2026 Tesla Roadster Founders or Model S Plaid.',
+    answer: 'Registered members can spin the provably fair wheel (featuring two grand Tesla vehicle slices—Model 3 Highland & Cybertruck—plus cash jackpots up to $80,000 and Try Again slices) or purchase metallic Scratch & Win foils ranging from $50 up to the $8,000 Founders Roadster tier ($80,000 top cash jackpot), which gives verified odds at winning a 2026 Tesla Roadster Founders or Model S Plaid.',
   },
   {
     id: 'faq-07',
@@ -967,7 +967,7 @@ export const INITIAL_SITE_PAGES: SitePage[] = [
     id: 'page-promotions',
     slug: 'promotions',
     title: 'Promotions Hub & Provably Fair Jackpots',
-    content: 'Spin-and-Win Wheel ($150 paid spins) and verified Scratch & Win cards with up to $8,000 maximum jackpot tiers.',
+    content: 'Spin-and-Win Wheel ($150–$2,500 spins, up to $80,000 cash & Tesla vehicles) and verified Scratch & Win cards with up to $80,000 maximum jackpot tiers.',
     displayLocation: 'both',
     order: 6,
     isSystem: true,
@@ -2255,10 +2255,10 @@ export const INITIAL_FEATURED_STOCK_PLANS: FeaturedStockPlan[] = [
 ];
 
 export const DEFAULT_SPIN_LEVEL_REWARDS: Record<SpinDifficultyLevel, WheelReward[]> = {
-  // Easy: 1 Try Again slice, 3 Tesla vehicle slices, other slices cash/value up to $20,000
+  // Easy: 1 Try Again slice, 3 Tesla vehicle slices, other slices cash/value up to $80,000
   easy: [
     { id: 'ez-1', label: 'Tesla Model 3 Highland', text: 'Model 3 Win', valueUsd: 42490, value: 42490, type: 'car', vehicleModel: '2026 Tesla Model 3 Highland AWD', color: '#dc2626', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
-    { id: 'ez-2', label: '$25,000 Max Cash Jackpot', text: '$25,000 USD', valueUsd: 25000, value: 25000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 5, probabilityWeight: 5, isActive: true },
+    { id: 'ez-2', label: '$80,000 Max Cash Jackpot', text: '$80,000 USD', valueUsd: 80000, value: 80000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 5, probabilityWeight: 5, isActive: true },
     { id: 'ez-3', label: '$2,500 USDT Vault', text: '$2,500 USDT', valueUsd: 2500, value: 2500, type: 'crypto', color: '#2563eb', textColor: 'white', weight: 16, probabilityWeight: 16, isActive: true },
     { id: 'ez-4', label: 'Tesla Model Y Performance', text: 'Model Y Win', valueUsd: 52490, value: 52490, type: 'car', vehicleModel: '2026 Tesla Model Y Performance', color: '#ea580c', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
     { id: 'ez-5', label: '$10,000 Cash Prize', text: '$10,000 USD', valueUsd: 10000, value: 10000, type: 'credits', color: '#ca8a04', textColor: 'white', weight: 9, probabilityWeight: 9, isActive: true },
@@ -2268,11 +2268,11 @@ export const DEFAULT_SPIN_LEVEL_REWARDS: Record<SpinDifficultyLevel, WheelReward
     { id: 'ez-9', label: '$1,500 Cash Credit', text: '$1,500 USD', valueUsd: 1500, value: 1500, type: 'credits', color: '#7c3aed', textColor: 'white', weight: 17, probabilityWeight: 17, isActive: true },
     { id: 'ez-10', label: '$500 Wallet Bonus', text: '$500 USD', valueUsd: 500, value: 500, type: 'credits', color: '#475569', textColor: 'white', weight: 16, probabilityWeight: 16, isActive: true },
   ],
-  // Hard: 3 Try Again slices, 2 Tesla vehicle slices, other slices cash/value up to $15,000 (or $25,000 jackpot at max $2,500 spin)
+  // Hard: 3 Try Again slices, 2 Tesla vehicle slices, other slices cash/value up to $35,000 (or $80,000 jackpot at max $2,500 spin)
   hard: [
     { id: 'hd-1', label: 'Tesla Model 3 Highland', text: 'Model 3 Win', valueUsd: 42490, value: 42490, type: 'car', vehicleModel: '2026 Tesla Model 3 Highland AWD', color: '#dc2626', textColor: 'white', weight: 2, probabilityWeight: 2, isActive: true },
     { id: 'hd-2', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#1e293b', textColor: 'white', weight: 18, probabilityWeight: 18, isActive: true },
-    { id: 'hd-3', label: '$15,000 High Cash Jackpot', text: '$15,000 USD', valueUsd: 15000, value: 15000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
+    { id: 'hd-3', label: '$35,000 High Cash Jackpot', text: '$35,000 USD', valueUsd: 35000, value: 35000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 4, probabilityWeight: 4, isActive: true },
     { id: 'hd-4', label: '$2,500 USDT Vault', text: '$2,500 USDT', valueUsd: 2500, value: 2500, type: 'crypto', color: '#2563eb', textColor: 'white', weight: 10, probabilityWeight: 10, isActive: true },
     { id: 'hd-5', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#334155', textColor: 'white', weight: 17, probabilityWeight: 17, isActive: true },
     { id: 'hd-6', label: '$7,500 Cash Payout', text: '$7,500 USD', valueUsd: 7500, value: 7500, type: 'credits', color: '#ca8a04', textColor: 'white', weight: 6, probabilityWeight: 6, isActive: true },
@@ -2281,11 +2281,11 @@ export const DEFAULT_SPIN_LEVEL_REWARDS: Record<SpinDifficultyLevel, WheelReward
     { id: 'hd-9', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#0f172a', textColor: 'white', weight: 17, probabilityWeight: 17, isActive: true },
     { id: 'hd-10', label: '$500 Wallet Bonus', text: '$500 USD', valueUsd: 500, value: 500, type: 'credits', color: '#7c3aed', textColor: 'white', weight: 11, probabilityWeight: 11, isActive: true },
   ],
-  // Super Hard: 4 Try Again slices, 1 Tesla vehicle slice, other slices cash/value up to $8,000
+  // Super Hard: 4 Try Again slices, 1 Tesla vehicle slice, other slices cash/value up to $12,000
   super_hard: [
     { id: 'sh-1', label: 'Tesla Model 3 RWD', text: 'Model 3 Win', valueUsd: 38990, value: 38990, type: 'car', vehicleModel: '2026 Tesla Model 3 Standard Range RWD', color: '#dc2626', textColor: 'white', weight: 1, probabilityWeight: 1, isActive: true },
     { id: 'sh-2', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#1e293b', textColor: 'white', weight: 19, probabilityWeight: 19, isActive: true },
-    { id: 'sh-3', label: '$8,000 Cash Jackpot', text: '$8,000 USD', valueUsd: 8000, value: 8000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 3, probabilityWeight: 3, isActive: true },
+    { id: 'sh-3', label: '$12,000 Cash Jackpot', text: '$12,000 USD', valueUsd: 12000, value: 12000, type: 'crypto', color: '#16a34a', textColor: 'white', weight: 3, probabilityWeight: 3, isActive: true },
     { id: 'sh-4', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#334155', textColor: 'white', weight: 19, probabilityWeight: 19, isActive: true },
     { id: 'sh-5', label: '$4,000 Cash Payout', text: '$4,000 USD', valueUsd: 4000, value: 4000, type: 'crypto', color: '#2563eb', textColor: 'white', weight: 6, probabilityWeight: 6, isActive: true },
     { id: 'sh-6', label: 'Try Again', text: 'Try Again', valueUsd: 0, value: 0, type: 'try_again', color: '#0f172a', textColor: 'white', weight: 18, probabilityWeight: 18, isActive: true },
@@ -2301,7 +2301,7 @@ export const INITIAL_WHEEL_REWARDS: WheelReward[] = DEFAULT_SPIN_LEVEL_REWARDS.h
 export const DEFAULT_SPIN_SYSTEM_CONFIG: SpinSystemConfig = {
   minSpinCostUsd: 150,
   maxSpinCostUsd: 2500,
-  maxCashWinUsd: 25000,
+  maxCashWinUsd: 80000,
   minStakeCashCapUsd: 2000,
   adminMode: 'auto',
   autoSuperHardWinThreshold: 2,
@@ -3005,12 +3005,12 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   heroSubtitle:
     'Certified maintenance & diagnostics, bespoke vinyl color wraps, high-downforce custom accessories, exotic fleet rentals, and decentralized vehicle yield pools with seamless crypto funding.',
   announcementBanner:
-    '⚡ Flash Promotion: Zero deposit fees across BTC, USDT, XRP & BNB • $150–$2,500 Spin & Win (Up to $25k Cash + Tesla Vehicles) & $50,000 Scratch Jackpots Open!',
-  promoBannerTitle: 'SPIN & WIN ($25K MAX) • $50,000 SCRATCH JACKPOTS',
+    '⚡ Flash Promotion: Zero deposit fees across BTC, USDT, XRP & BNB • $150–$2,500 Spin & Win (Up to $80,000 Cash + Tesla Vehicles) & $80,000 Scratch Jackpots Open!',
+  promoBannerTitle: 'SPIN & WIN • $80,000 SCRATCH JACKPOTS',
   promoBannerSubtitle:
-    'Spin from $150 to $2,500 per round for up to $25,000 cash & Tesla vehicles, plus welcome/coupon free spins and Founders $50,000 scratch jackpots.',
+    'Spin from $150 to $2,500 per round for up to $80,000 cash & Tesla vehicles, plus welcome/coupon free spins and Founders $80,000 scratch jackpots.',
   spinCostUsd: 150,
-  maxScratchPrizeUsd: 50000,
+  maxScratchPrizeUsd: 80000,
   hourlyBayRateUsd: 185,
   maintenanceMode: false,
   enableCryptoDeposits: true,
@@ -3225,7 +3225,7 @@ export const INITIAL_NAVIGATION_MENUS: NavigationMenuItem[] = [
     targetTab: 'promotions',
     location: 'dropdown',
     parentGroup: 'rewards',
-    description: 'Provably fair Tesla wheel & $50,000 scratch jackpots',
+    description: 'Provably fair Tesla wheel & $80,000 scratch jackpots',
     order: 2,
     isVisible: true,
     iconName: 'Gift',
@@ -3432,8 +3432,8 @@ export const DEFAULT_SEO_CONFIG: SeoMetadataConfig = {
     promotions: {
       pageKey: 'promotions',
       pageLabel: 'Spin & Scratch Promotions',
-      metaTitle: 'Provably Fair Spin Wheel & $8,000 Scratch Cards | Apex Tesla Hub',
-      metaDescription: 'Spin to win a Tesla Model 3, Cybertruck Cyberbeast, crypto rewards, or scratch verified foils up to $8,000 USD max payout.',
+      metaTitle: 'Provably Fair Spin Wheel & $80,000 Scratch Cards | Apex Tesla Hub',
+      metaDescription: 'Spin to win a Tesla Model 3, Cybertruck Cyberbeast, crypto rewards up to $80,000, or scratch verified foils up to $80,000 USD max payout.',
       keywords: 'Spin and Win Tesla, Tesla Scratch Cards, Win Cybertruck, Provably Fair EV Promotions',
     },
     quests: {
@@ -3572,7 +3572,7 @@ export const INITIAL_SITEMAP_ENTRIES: SitemapEntry[] = [
   { id: 'sm-services', path: 'services', title: 'Certified Tesla Service & Mobile Ranger', description: 'HV battery diagnostics, drive unit calibration, brakes, HEPA filtration, and doorstep dispatch.', category: 'Service', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { id: 'sm-wraps', path: 'wraps', title: 'Custom 3M Wrap Studio & Ceramic PPF', description: 'Clean-room vinyl color wraps, Stealth Black PPF, and forged aero styling studio.', category: 'Service', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { id: 'sm-rentals', path: 'rentals', title: 'Exotic Tesla Rental Fleet', description: 'Rent Cybertruck Cyberbeast, Model S Plaid, and Roadster Founders with unlimited Supercharging.', category: 'Showroom', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
-  { id: 'sm-promotions', path: 'promotions', title: 'Spin & Win + $8,000 Scratch Cards', description: 'Provably fair Spin Wheel (Model 3 & Cybertruck prizes) and Max Scratch Cards.', category: 'Promotions', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
+  { id: 'sm-promotions', path: 'promotions', title: 'Spin & Win + $80,000 Scratch Cards', description: 'Provably fair Spin Wheel (Model 3, Cybertruck & $80,000 cash jackpots) and $80,000 Max Scratch Cards.', category: 'Promotions', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-12-11' },
   { id: 'sm-quests', path: 'quests', title: 'Quest Center & Free Spin Tasks', description: 'Server-verified onboarding, companion app, streak, and engagement tasks to unlock bonus spins.', category: 'Promotions', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-12-11' },
   { id: 'sm-banners', path: 'banners', title: '3D/HD Promotional Banners & Short Videos', description: 'Interactive multi-slide 3D/HD promo banners & AI/studio short video ambassador kit.', category: 'Promotions', priority: 0.8, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
   { id: 'sm-shop', path: 'shop', title: 'Tesla Hardware, Forged Rims & Aero Store', description: 'Shop Monoblock forged wheels, Carbon-Ceramic brakes, Yoke wheels, and Wall Connectors.', category: 'Showroom', priority: 0.8, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-10' },
@@ -4823,12 +4823,12 @@ export const DEFAULT_PROMO_POPUP_CONFIG: import('../types').PromoPopupConfig = {
   jackpotHeadline: 'COMPLETE TASKS -> UNLOCK 10 FREE SPINS',
   title: 'Complete Onboarding Tasks to Unlock 10 Free Spins',
   subtitle:
-    'Register your Apex Tesla Hub account, verify your email OTP, and activate your promo pass to unlock 10 complimentary promotional spins — with live shots at up to $25,000 USD cash jackpots and factory-direct Tesla vehicles.',
+    'Register your Apex Tesla Hub account, verify your email OTP, and activate your promo pass to unlock 10 complimentary promotional spins — with live shots at up to $80,000 USD cash jackpots and factory-direct Tesla vehicles.',
   badgeText: 'TASK-UNLOCKED JACKPOT',
   ctaButtonText: 'Complete Tasks & Unlock 10 Spins',
   secondaryButtonText: 'Dismiss for Now',
-  highlightPrizeLabel: '2026 Tesla Cybertruck / Model 3 + $25,000 Cash',
-  highlightJackpotAmountUsd: 25000,
+  highlightPrizeLabel: '2026 Tesla Cybertruck / Model 3 + $80,000 Cash',
+  highlightJackpotAmountUsd: 80000,
   requireSignupToSpin: true,
   requireTaskCompletionForFreeSpins: true,
   welcomeTaskChecklist: [

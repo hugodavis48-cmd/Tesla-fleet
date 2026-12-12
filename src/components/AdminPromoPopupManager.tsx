@@ -109,7 +109,7 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
       welcomeFreeSpinsCount: Math.max(0, Math.min(100, Number(form.welcomeFreeSpinsCount ?? 10))),
       delaySeconds: Math.max(0, Math.min(60, Number(form.delaySeconds ?? 2))),
       cooldownHours: Math.max(0, Math.min(720, Number(form.cooldownHours ?? 24))),
-      highlightJackpotAmountUsd: Math.max(0, Math.min(1000000, Number(form.highlightJackpotAmountUsd ?? 25000))),
+      highlightJackpotAmountUsd: Math.max(0, Math.min(1000000, Number(form.highlightJackpotAmountUsd ?? 80000))),
     });
     setIsSavingPopup(false);
   };
@@ -273,7 +273,7 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
                 min={100}
                 max={1000000}
                 step={500}
-                value={form.highlightJackpotAmountUsd ?? 25000}
+                value={form.highlightJackpotAmountUsd ?? 80000}
                 onChange={(e) =>
                   setForm({ ...form, highlightJackpotAmountUsd: Math.max(0, Number(e.target.value) || 0) })
                 }
@@ -649,7 +649,7 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
                           </div>
                         </div>
                         <span className="font-heading font-black text-base text-emerald-400 shrink-0 tabular-nums apex-text-neon-shimmer">
-                          ${Number(form.highlightJackpotAmountUsd || 25000).toLocaleString()}
+                          ${Number(form.highlightJackpotAmountUsd || 80000).toLocaleString()}
                         </span>
                       </div>
 
@@ -975,7 +975,7 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
               Stake: <strong className="text-amber-400">${Math.max(150, spinSystemConfig.minSpinCostUsd || spinCostUsd || 150).toLocaleString()} – ${Math.min(2500, spinSystemConfig.maxSpinCostUsd || 2500).toLocaleString()}</strong>
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200">
-              Max Cash Win: <strong className="text-emerald-400">${Math.min(25000, spinSystemConfig.maxCashWinUsd || 25000).toLocaleString()}</strong>
+              Max Cash Win: <strong className="text-emerald-400">${Math.min(80000, spinSystemConfig.maxCashWinUsd || 80000).toLocaleString()}</strong>
             </span>
             <span className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-200">
               Slices: <strong className="text-white">{totalSlices}</strong> ({easyCount}E / {hardCount}H / {superHardCount}SH)

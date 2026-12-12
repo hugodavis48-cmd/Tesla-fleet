@@ -55,9 +55,9 @@ export const RentalFleet: React.FC<RentalFleetProps> = ({ onOpenDeposit, onNavig
           <Car className="w-3.5 h-3.5" />
           <span>Apex Luxury & Exotic Tesla Fleet</span>
         </div>
-        <h2 className="font-heading font-black text-3xl sm:text-5xl text-white">
+        <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           EXPERIENCE HIGH-PERFORMANCE TESLAS
-        </h2>
+        </h1>
         <p className="text-zinc-400 text-sm sm:text-base">
           Rent the 845 HP Cybertruck Cyberbeast, Roadster Founders Edition, or 1,020 HP Model S Plaid. Every rental includes unlimited Supercharging and Full Self-Driving (Supervised).
         </p>

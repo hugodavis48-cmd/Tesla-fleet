@@ -343,11 +343,11 @@ export const Hero: React.FC<HeroProps> = ({ onNavigate }) => {
           </p>
 
           {/* Action CTAs */}
-          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-3">
+          <div className="apex-3d-stage flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pt-3">
             {featureToggles.teslaStocksEnabled && (
               <button
                 onClick={() => onNavigate('stocks')}
-                className="w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 text-white font-heading font-bold text-xs sm:text-sm shadow-xl shadow-emerald-950/60 flex items-center justify-center gap-2 transition hover:scale-[1.02] cursor-pointer"
+                className="apex-3d-pill-float w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 text-white font-heading font-bold text-xs sm:text-sm shadow-xl shadow-emerald-950/60 flex items-center justify-center gap-2 transition hover:scale-[1.03] cursor-pointer border border-emerald-400/35"
               >
                 <TrendingUp className="w-4 h-4 text-emerald-200 shrink-0" />
                 <span>{t('hero.exploreStocks', 'Trade APTF & TSLA • Candlesticks')}</span>
@@ -382,7 +382,7 @@ export const Hero: React.FC<HeroProps> = ({ onNavigate }) => {
 
             <button
               onClick={() => onNavigate('promotions')}
-              className="w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-r from-yellow-500/20 to-amber-600/20 hover:from-yellow-500/30 hover:to-amber-600/30 border border-yellow-500/40 text-yellow-300 font-heading font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition hover:scale-[1.02] cursor-pointer"
+              className="apex-3d-pill-float w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-r from-yellow-500/25 via-amber-500/25 to-amber-600/25 hover:from-yellow-500/35 hover:to-amber-600/35 border border-yellow-500/50 text-yellow-200 font-heading font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition hover:scale-[1.03] shadow-lg shadow-amber-950/30 cursor-pointer"
             >
               <Sparkles className="w-4 h-4 text-yellow-400 shrink-0" />
               <span>{t('hero.spinWin', 'Spin & Win Rewards')}</span>

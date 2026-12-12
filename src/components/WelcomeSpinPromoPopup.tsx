@@ -466,7 +466,7 @@ export const WelcomeSpinPromoPopup: React.FC<WelcomeSpinPromoPopupProps> = ({
                         prefersReducedMotion ? '' : 'apex-text-neon-shimmer'
                       }`}
                     >
-                      ${Number(promoPopupConfig.highlightJackpotAmountUsd || 25000).toLocaleString()}
+                      ${Number(promoPopupConfig.highlightJackpotAmountUsd || 80000).toLocaleString()}
                     </span>
                   </div>
 

@@ -181,19 +181,19 @@ Apex Engineering Division`,
   },
   {
     id: 'tmpl-spin-scratch',
-    name: '$8,000 Scratch Jackpots & Spin Promotion',
+    name: '$80,000 Scratch Jackpots & Spin Promotion',
     category: 'Giveaways & Vault',
-    subject: '🎁 High Roller Scratch Cards Active: Win up to $8,000 Max Payout!',
+    subject: '🎁 High Roller Scratch Cards Active: Win up to $80,000 Max Payout!',
     previewText: 'Try your luck on verified cryptographic scratch foils.',
     content: `Hello Driver,
 
-The Apex Promotions Hub has loaded new provably fair scratch cards valued from $50 minimum up to $8,000 max payout. 
+The Apex Promotions Hub has loaded new provably fair scratch cards valued from $50 minimum up to $80,000 max payout. 
 
 Available Tiers:
 • Cyber Starter Foil ($50)
 • Satin Silver Plaid ($250)
 • Giga Gold Plaid VIP ($1,000)
-• Founders Roadster Apex Grand ($8,000)
+• Founders Roadster Apex Grand ($80,000)
 
 Log in to your dashboard to inspect live winning history and provably fair outcomes.
 
@@ -1179,7 +1179,7 @@ export const AdminDashboard: React.FC = () => {
   const [localMaxSpinCost, setLocalMaxSpinCost] = useState<number>(Math.min(2500, spinSystemConfig.maxSpinCostUsd || 2500));
   const [localMinStakeCap, setLocalMinStakeCap] = useState<number>(Math.min(2000, spinSystemConfig.minStakeCashCapUsd || 2000));
   const [activeSpinLevelTab, setActiveSpinLevelTab] = useState<SpinDifficultyLevel>('easy');
-  const [localMaxCashWin, setLocalMaxCashWin] = useState<number>(Math.min(25000, spinSystemConfig.maxCashWinUsd || 25000));
+  const [localMaxCashWin, setLocalMaxCashWin] = useState<number>(Math.min(80000, spinSystemConfig.maxCashWinUsd || 80000));
   const [localAutoSuperHardThreshold, setLocalAutoSuperHardThreshold] = useState<number>(spinSystemConfig.autoSuperHardWinThreshold || 2);
   const [localFreeSpinMaxWins, setLocalFreeSpinMaxWins] = useState<number>(spinSystemConfig.freeSpinMaxWinsPerOffer || 1);
   const [localSpinAdminMode, setLocalSpinAdminMode] = useState<SpinAdminMode>(spinSystemConfig.adminMode || 'auto');
@@ -1276,7 +1276,7 @@ export const AdminDashboard: React.FC = () => {
     setLocalSpinCost(Math.max(150, spinSystemConfig.minSpinCostUsd || spinCostUsd || 150));
     setLocalMaxSpinCost(Math.min(2500, Math.max(250, spinSystemConfig.maxSpinCostUsd || 2500)));
     setLocalMinStakeCap(Math.min(2000, spinSystemConfig.minStakeCashCapUsd || 2000));
-    setLocalMaxCashWin(Math.min(25000, spinSystemConfig.maxCashWinUsd || 25000));
+    setLocalMaxCashWin(Math.min(80000, spinSystemConfig.maxCashWinUsd || 80000));
     setLocalAutoSuperHardThreshold(spinSystemConfig.autoSuperHardWinThreshold || 2);
     setLocalFreeSpinMaxWins(spinSystemConfig.freeSpinMaxWinsPerOffer || 1);
     setLocalSpinAdminMode(spinSystemConfig.adminMode || 'auto');
@@ -7723,7 +7723,7 @@ export const AdminDashboard: React.FC = () => {
                   Multi-Level Spin Engine ($150–$2,500 Stake) &amp; Difficulty Overrides CMS
                 </h3>
                 <p className="text-xs text-zinc-400 mt-1">
-                  Configure progressive stakes ($150 min w/ $2,000 cap &amp; no jackpot/vehicle; $2,500 max unlocks $25,000 jackpot &amp; Tesla vehicles), first-time free/coupon spin Easy vehicle boost, weekly 1-vehicle limit + prior ship enforcement, and Super Hard auto-switch criteria.
+                  Configure progressive stakes ($150 min w/ $2,000 cap &amp; no jackpot/vehicle; $2,500 max unlocks $80,000 jackpot &amp; Tesla vehicles), first-time free/coupon spin Easy vehicle boost, weekly 1-vehicle limit + prior ship enforcement, and Super Hard auto-switch criteria.
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
@@ -7781,13 +7781,13 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-zinc-300 font-bold block mb-1">Max Cash Jackpot ($25k Max)</label>
+                <label className="text-zinc-300 font-bold block mb-1">Max Cash Jackpot ($80k Max)</label>
                 <input
                   type="number"
                   min={500}
-                  max={25000}
+                  max={80000}
                   value={localMaxCashWin}
-                  onChange={(e) => setLocalMaxCashWin(Math.min(25000, Math.max(500, Number(e.target.value) || 25000)))}
+                  onChange={(e) => setLocalMaxCashWin(Math.min(80000, Math.max(500, Number(e.target.value) || 80000)))}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-emerald-400 font-mono"
                 />
               </div>
@@ -7829,7 +7829,7 @@ export const AdminDashboard: React.FC = () => {
                     minSpinCostUsd: clampedMinCost,
                     maxSpinCostUsd: clampedMaxCost,
                     minStakeCashCapUsd: Math.min(2000, Math.max(500, localMinStakeCap)),
-                    maxCashWinUsd: Math.min(25000, Math.max(500, localMaxCashWin)),
+                    maxCashWinUsd: Math.min(80000, Math.max(500, localMaxCashWin)),
                     adminMode: localSpinAdminMode,
                     autoSuperHardWinThreshold: Math.max(1, localAutoSuperHardThreshold),
                     freeSpinMaxWinsPerOffer: Math.max(1, localFreeSpinMaxWins),
@@ -7852,7 +7852,7 @@ export const AdminDashboard: React.FC = () => {
                   <span>Difficulty Wheel Slices ({levelSlices.length} Slices on {activeSpinLevelTab.replace('_', ' ').toUpperCase()})</span>
                 </h4>
                 <p className="text-xs text-zinc-400">
-                  Easy: 3 Cars (up to $25k on max stake / first-time free spins) · Hard: 2 Cars (up to $15k) · Super Hard: 1 Car (up to $8k).
+                  Easy: 3 Cars (up to $80k on max stake / first-time free spins) · Hard: 2 Cars (up to $35k) · Super Hard: 1 Car (up to $15k).
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -8054,12 +8054,12 @@ export const AdminDashboard: React.FC = () => {
                         <label className="text-zinc-300 font-bold block mb-1">Prize Value ($USD)</label>
                         <input
                           type="number"
-                          max={20000}
+                          max={80000}
                           disabled={newRewardForm.type === 'try_again'}
                           value={newRewardForm.valueUsd ?? newRewardForm.value ?? 0}
                           onChange={(e) => {
                             const raw = Math.max(0, Number(e.target.value) || 0);
-                            const v = newRewardForm.type === 'car' ? raw : Math.min(20000, raw);
+                            const v = newRewardForm.type === 'car' ? raw : Math.min(80000, raw);
                             setNewRewardForm({ ...newRewardForm, value: v, valueUsd: v });
                           }}
                           className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono disabled:opacity-50"
@@ -8566,7 +8566,7 @@ export const AdminDashboard: React.FC = () => {
                 {
                   key: 'scratchCardsEnabled' as const,
                   label: 'Scratch Card Foils & Jackpots',
-                  desc: 'Instant foil reveals with $8,000 jackpot potential.',
+                  desc: 'Instant foil reveals with $80,000 jackpot potential.',
                   icon: Sparkles,
                 },
                 {

@@ -393,7 +393,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'withdraw.submit': '确认提交提现',
 
     'scratch.title': '金属彩箔刮刮乐奖池',
-    'scratch.subtitle': '即刮即开，奖金直入金库。可刮出最高 8,000 美元现金、定制整车改色膜及加密货币大奖。',
+    'scratch.subtitle': '即刮即开，奖金直入金库。可刮出最高 80,000 美元现金、定制整车改色膜及加密货币大奖。',
     'scratch.sliderView': '滑块轮播模式',
     'scratch.gridView': '平铺网格模式',
     'scratch.buyAndScratch': '购买并刮开（单价',
@@ -468,7 +468,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'withdraw.submit': '出金を申請する',
 
     'scratch.title': 'スクラッチカード＆ジャックポット',
-    'scratch.subtitle': '即時当選。指やマウスでホイルを削り、最大8,000ドルの現金やフルラッピング、暗号資産を当てよう。',
+    'scratch.subtitle': '即時当選。指やマウスでホイルを削り、最大80,000ドルの現金やフルラッピング、暗号資産を当てよう。',
     'scratch.sliderView': 'スライダー表示',
     'scratch.gridView': 'グリッド表示',
     'scratch.buyAndScratch': '購入して削る',
@@ -543,7 +543,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'withdraw.submit': 'تأكيد طلب السحب',
 
     'scratch.title': 'بطاقات الكشط والجوائز الكبرى',
-    'scratch.subtitle': 'اربح فوراً. اكشط الغلاف المعدني لاكتشاف جوائز نقدية تصل إلى 8,000 دولار وتجليد مجاني.',
+    'scratch.subtitle': 'اربح فوراً. اكشط الغلاف المعدني لاكتشاف جوائز نقدية تصل إلى 80,000 دولار وتجليد مجاني.',
     'scratch.sliderView': 'عرض الشرائح',
     'scratch.gridView': 'عرض الشبكة',
     'scratch.buyAndScratch': 'شراء وكشط بقيمة',
