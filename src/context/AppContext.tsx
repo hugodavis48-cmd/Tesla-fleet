@@ -10346,7 +10346,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         reasonCode: 'ELIGIBLE' as const,
         blockingPrize: null,
         nextEligibleAtIso: null,
-        message: 'Sign in to view Tesla vehicle win eligibility (max 1 vehicle per week after prior fulfillment).',
+        message: 'Sign in to view Tesla vehicle win eligibility.',
       };
     }
 
@@ -10405,7 +10405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             }
           : null,
         nextEligibleAtIso: nextIso,
-        message: `Weekly vehicle limit reached (1 Tesla vehicle per 7 days across Spins & Scratch Cards). Next vehicle eligibility unlocks ${nextIso.slice(0, 10)}.`,
+        message: `Vehicle prize eligibility temporarily paused. Next eligibility unlocks ${nextIso.slice(0, 10)}.`,
       };
     }
 

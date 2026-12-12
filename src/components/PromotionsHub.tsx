@@ -598,7 +598,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
                       ? `Task-Unlocked · ${wheelSlices.filter((s) => s.type === 'car').length} Tesla Slices`
                       : `${wheelSlices.filter((s) => s.type === 'car').length} Tesla Slices Active (${stakeProfile.vehicleWeightMultiplier}x)`
                     : !vehicleWinEligibility.eligible
-                    ? '1/Wk Limit · Ship Prior Car'
+                    ? 'Complete Prior Dispatch'
                     : `Cars unlock at $${maxPaidSpinCost.toLocaleString()}`}
                 </span>
                 {resolvedSpinCtx.isNewFreeSpinBoost && (
@@ -692,7 +692,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
                       {!vehicleWinEligibility.eligible
                         ? vehicleWinEligibility.reasonCode === 'UNSHIPPED_VEHICLE_PENDING'
                           ? 'Pay & ship won car first'
-                          : '1 vehicle / week limit'
+                          : 'Temporarily paused'
                         : stakeProfile.canWinVehicleByStake
                         ? `${stakeProfile.winBoostMultiplier}x High-Win Scaling`
                         : `Select $${maxPaidSpinCost.toLocaleString()} to unlock`}
@@ -827,7 +827,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
             <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-zinc-400 bg-zinc-900/60 border border-zinc-800 rounded-xl px-3 py-2">
               <div className="flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span>HMAC-SHA256 Server Verified • 1 Tesla/Wk Limit</span>
+                <span>HMAC-SHA256 Server Verified</span>
               </div>
               {vehicleWinEligibility.reasonCode === 'UNSHIPPED_VEHICLE_PENDING' && (
                 <button
@@ -870,7 +870,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
               SCRATCH & WIN JACKPOTS
             </h3>
             <p className="apex-3d-sub text-xs text-zinc-400 max-w-xl">
-              Instant gratification. Slide through tiers and scratch off the metallic foil with your mouse or finger to uncover cash vault jackpots and Tesla vehicles (1 vehicle / week limit after prior shipment).
+              Instant gratification. Slide through tiers and scratch off the metallic foil with your mouse or finger to uncover cash vault jackpots and Tesla vehicles.
             </p>
             {currentUser && !vehicleWinEligibility.eligible && (
               <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-[11px] text-amber-300 font-medium">

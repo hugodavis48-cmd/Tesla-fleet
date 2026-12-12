@@ -4963,7 +4963,7 @@ function checkUserVehicleWinEligibility(userId: string, userEmail?: string) {
           }
         : null,
       nextEligibleAtIso: nextIso,
-      message: `Weekly vehicle limit reached (1 Tesla vehicle per 7 days across Spins & Scratch Cards). Next vehicle eligibility unlocks ${nextIso.slice(0, 10)}.`,
+      message: `Vehicle prize eligibility temporarily paused. Next eligibility unlocks ${nextIso.slice(0, 10)}.`,
     };
   }
 
@@ -4972,7 +4972,7 @@ function checkUserVehicleWinEligibility(userId: string, userEmail?: string) {
     reasonCode: 'ELIGIBLE' as const,
     blockingPrize: null,
     nextEligibleAtIso: null,
-    message: 'Eligible to win 1 Tesla vehicle this week (at $2,500 Max Spin Stake, New Member Free Spins, or Scratch Cards).',
+    message: 'Eligible to win Tesla vehicles (at $2,500 Max Spin Stake, New Member Free Spins, or Scratch Cards).',
   };
 }
 
@@ -5791,7 +5791,7 @@ app.post('/api/promotions/spin', authenticateToken, requireSelfOrAdmin, (req, re
         totalFeesUsd: 2000,
         feesPaid: false,
         shippingStatus: 'awaiting_details',
-        notes: 'Won via Spin & Win Wheel. Fill in your destination shipping address and deposit processing, documentation & freight fees in Dashboard -> Won Prizes to schedule dispatch. Weekly 1-vehicle limit & prior fulfillment policy applies.',
+        notes: 'Won via Spin & Win Wheel. Fill in your destination shipping address and deposit processing, documentation & freight fees in Dashboard -> Won Prizes to schedule dispatch.',
       };
       serverWonPrizes.set(wonPrizeItem.id, wonPrizeItem);
     } else {
