@@ -22,6 +22,10 @@ import {
   registerPostSignupSpinsHook,
   registerAuthStateChangeHook,
   registerAuthSecurityChangeHook,
+  registerEmailVerifiedRewardHook,
+  getStoredUserById,
+  findReferrerByCodeOrId,
+  creditStoredUserReferralEarnings,
 } from './src/server/auth.ts';
 import {
   securityHeadersMiddleware,
@@ -130,6 +134,7 @@ import type {
   EvArtConceptItem,
   EvArtGalleryPlate,
   EbookItem,
+  CronJobId,
 } from './src/types/index.ts';
 import {
   DIGITAL_PRODUCT_CATEGORIES,
@@ -2239,6 +2244,16 @@ const DEFAULT_SERVER_CRON_JOBS = [
     runsCount: 0,
     lastSummary: 'AI Social Auto-Share engine initialized with anti-duplicate ledger.',
   },
+  {
+    id: 'share_limits_cron',
+    name: 'Daily Share & Engagement Cap Auto-Reset Cron',
+    description: 'Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.',
+    enabled: true,
+    intervalMinutes: 15,
+    lastRunAt: new Date().toISOString(),
+    runsCount: 1,
+    lastSummary: 'Audited daily per-user and per-item share limits across active member buckets.',
+  },
 ];
 
 let serverStreakConfig: typeof DEFAULT_SERVER_STREAK_CONFIG = {
@@ -2438,12 +2453,33 @@ const serverEngagementClaims: Map<
     claimedUsdToday: number;
     recentKeys: string[];
     completedActionTypes?: string[];
+    shareCountsToday?: number;
+    itemShareCountsToday?: Record<string, number>;
   }
 > = new Map();
+
+const serverReferralCommissions: Array<{
+  id: string;
+  orderId: string;
+  referrerUserId: string;
+  referrerEmail: string;
+  referrerName: string;
+  buyerUserId: string;
+  buyerEmail: string;
+  buyerName: string;
+  saleCategory: string;
+  itemTitle: string;
+  saleAmountUsd: number;
+  commissionPercent: number;
+  commissionUsd: number;
+  createdAt: string;
+}> = [];
+const processedReferralOrderIds: Set<string> = new Set();
 
 interface ServerAppTaskRecord {
   userId: string;
   appId: string;
+  appVersion?: string;
   downloadedAt: string | null;
   launchVerifiedAt: string | null;
   completedStepIndexes: number[];
@@ -2783,10 +2819,27 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
           serverEngagementClaims.set(uid, {
             dateKey: c.dateKey,
             claimedUsdToday: Number((Number(c.claimedUsdToday) || 0).toFixed(4)),
-            recentKeys: Array.isArray(c.recentKeys) ? c.recentKeys.slice(0, 60) : [],
+            recentKeys: Array.isArray(c.recentKeys) ? c.recentKeys.slice(0, 120) : [],
             completedActionTypes: Array.isArray(c.completedActionTypes) ? c.completedActionTypes.slice(0, 20) : [],
+            shareCountsToday: Math.max(0, Number(c.shareCountsToday) || 0),
+            itemShareCountsToday:
+              c.itemShareCountsToday && typeof c.itemShareCountsToday === 'object' ? { ...c.itemShareCountsToday } : {},
           });
         }
+      }
+    }
+    if (Array.isArray(raw.referralCommissionLogs)) {
+      serverReferralCommissions.length = 0;
+      for (const rec of raw.referralCommissionLogs) {
+        if (rec && rec.id) {
+          serverReferralCommissions.push(rec);
+          if (rec.orderId) processedReferralOrderIds.add(String(rec.orderId));
+        }
+      }
+    }
+    if (Array.isArray(raw.processedReferralOrderIds)) {
+      for (const oid of raw.processedReferralOrderIds) {
+        if (oid) processedReferralOrderIds.add(String(oid));
       }
     }
     if (raw.app_task_progress && typeof raw.app_task_progress === 'object') {
@@ -2797,6 +2850,7 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
           serverAppTaskProgressMap.set(k, {
             userId: String(r.userId),
             appId: String(r.appId),
+            appVersion: r.appVersion ? String(r.appVersion) : undefined,
             downloadedAt: r.downloadedAt ? String(r.downloadedAt) : null,
             launchVerifiedAt: r.launchVerifiedAt ? String(r.launchVerifiedAt) : null,
             completedStepIndexes: Array.isArray(r.completedStepIndexes)
@@ -3098,9 +3152,20 @@ function hasAnyCompletedQualifyingTask(userId: string, caller: any): boolean {
   return false;
 }
 
+function getServerEngagementRewardConfig(): Record<string, any> {
+  const st = readServerAdminState();
+  return (
+    st.engagement_reward_config && typeof st.engagement_reward_config === 'object'
+      ? st.engagement_reward_config
+      : {}
+  ) as Record<string, any>;
+}
+
 // Track signup spins: when task completion is required (default), keep spins locked until required tasks are completed
 registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
   if (!userId) return;
+  const engCfg = getServerEngagementRewardConfig();
+  if (engCfg.enableSignupBonusRewards === false) return;
   const trackers = serverSpinSystemConfig.userTrackers || {};
   const existing = trackers[userId] || {
     paidSpinsCount: 0,
@@ -3177,6 +3242,8 @@ registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
 // Credit verified $25 welcome free_win bonus server-side once when a referred user registers
 registerWelcomeReferralHook((refInfo) => {
   if (!refInfo?.userId || !refInfo.referralCode) return;
+  const engCfg = getServerEngagementRewardConfig();
+  if (engCfg.enableSignupBonusRewards === false) return;
   creditVerifiedFreeWinBalance(refInfo.userId, 25, serverWallets);
   const popupCfg = getResolvedPromoPopupConfig();
   const baseWelcome = Math.max(0, Math.min(100, Number(popupCfg.welcomeFreeSpinsCount ?? 10)));
@@ -3199,6 +3266,145 @@ registerWelcomeReferralHook((refInfo) => {
   });
   persistServerGameAndCronState();
 });
+
+// One-time Email / OTP Verification Bonus Hook (fires strictly once per verified account)
+registerEmailVerifiedRewardHook(({ userId, email, name }) => {
+  if (!userId) return;
+  const st = readServerAdminState();
+  const cfg = (st.engagement_reward_config && typeof st.engagement_reward_config === 'object'
+    ? st.engagement_reward_config
+    : {}) as Record<string, any>;
+  if (cfg.enableOtpVerificationReward === false) return;
+
+  const rewardUsd = Math.max(0, Math.min(250, Number(cfg.emailVerificationRewardUsd ?? 2)));
+  const rewardSpins = Math.max(0, Math.min(50, Math.round(Number(cfg.emailVerificationRewardSpins ?? 2))));
+  if (rewardUsd <= 0 && rewardSpins <= 0) return;
+
+  if (rewardUsd > 0) {
+    creditVerifiedFreeWinBalance(userId, rewardUsd, serverWallets);
+  }
+  if (rewardSpins > 0) {
+    const trackers = serverSpinSystemConfig.userTrackers || {};
+    const existingTracker = trackers[userId] || {
+      paidSpinsCount: 0,
+      totalWinsCount: 0,
+      freeSpinOfferWinsUsed: 0,
+      freeSpinOffersRedeemed: 0,
+      activeOfferSpinsRemaining: 0,
+      redeemedCouponCodes: [],
+      welcomeSpinsGranted: false,
+    };
+    serverSpinSystemConfig.userTrackers = {
+      ...trackers,
+      [userId]: {
+        ...existingTracker,
+        freeSpinOffersRedeemed: (existingTracker.freeSpinOffersRedeemed || 0) + 1,
+        activeOfferSpinsRemaining: (existingTracker.activeOfferSpinsRemaining || 0) + rewardSpins,
+        lastReason: 'one_time_email_otp_verified',
+      },
+    };
+  }
+  serverUserNotifications.unshift({
+    id: `notif-otp-verified-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    title: `Email Verified: +$${rewardUsd.toFixed(2)} USD${rewardSpins > 0 ? ` & +${rewardSpins} Free Spins` : ''}`,
+    message: `Thank you ${name || 'Member'}! One-time OTP verification reward ($${rewardUsd.toFixed(2)} USD${rewardSpins > 0 ? ` + ${rewardSpins} spins` : ''}) credited.`,
+    type: 'success',
+    createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+    targetType: 'user',
+    targetUserId: userId,
+    targetUserEmail: email || '',
+    readBy: [],
+    actionUrl: 'promotions',
+    actionLabel: 'Open Vault',
+  });
+  if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+  persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['wallet', 'notifications', 'site_state']);
+});
+
+// Continuous 5% (admin-configurable) Referral Marketing Commission on paid products/services/investments
+function creditReferralMarketingCommission(params: {
+  buyerUserId: string;
+  saleCategory: 'product' | 'service' | 'vehicle' | 'rental' | 'investment' | 'stock' | 'digital_product' | 'custom_studio';
+  itemTitle: string;
+  amountUsd: number;
+  orderId: string;
+}) {
+  try {
+    const cleanOrderId = String(params.orderId || '').trim();
+    if (!cleanOrderId || processedReferralOrderIds.has(cleanOrderId)) return null;
+    const cleanAmount = Number(params.amountUsd);
+    if (!Number.isFinite(cleanAmount) || cleanAmount <= 0) return null;
+
+    const buyer = getStoredUserById(params.buyerUserId);
+    if (!buyer || !buyer.referredBy) return null;
+    const referrer = findReferrerByCodeOrId(buyer.referredBy);
+    if (!referrer || referrer.id === buyer.id) return null;
+
+    const st = readServerAdminState();
+    const engCfg = (st.engagement_reward_config && typeof st.engagement_reward_config === 'object'
+      ? st.engagement_reward_config
+      : {}) as Record<string, any>;
+    const pct = Math.max(0, Math.min(25, Number(engCfg.referralMarketingPercent ?? 5)));
+    if (pct <= 0) return null;
+
+    const commissionUsd = Number(((cleanAmount * pct) / 100).toFixed(2));
+    if (commissionUsd <= 0) return null;
+
+    processedReferralOrderIds.add(cleanOrderId);
+    creditVerifiedFreeWinBalance(referrer.id, commissionUsd, serverWallets);
+    creditStoredUserReferralEarnings(referrer.id, commissionUsd, {
+      referredUserSummary: {
+        id: buyer.id,
+        name: buyer.name,
+        email: buyer.email,
+        lastCommissionUsd: commissionUsd,
+        lastCommissionAt: new Date().toISOString(),
+      },
+    });
+
+    const record = {
+      id: `refcom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      orderId: cleanOrderId,
+      referrerUserId: referrer.id,
+      referrerEmail: referrer.email,
+      referrerName: referrer.name,
+      buyerUserId: buyer.id,
+      buyerEmail: buyer.email,
+      buyerName: buyer.name,
+      saleCategory: params.saleCategory,
+      itemTitle: stripControlChars(params.itemTitle || 'Apex Order', 160),
+      saleAmountUsd: Number(cleanAmount.toFixed(2)),
+      commissionPercent: pct,
+      commissionUsd,
+      createdAt: new Date().toISOString(),
+    };
+    serverReferralCommissions.unshift(record);
+    if (serverReferralCommissions.length > 500) serverReferralCommissions.length = 500;
+
+    serverUserNotifications.unshift({
+      id: `notif-refcom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      title: `${pct}% Referral Commission Credited: +$${commissionUsd.toFixed(2)} USD`,
+      message: `${buyer.name || 'A referred member'} completed a $${cleanAmount.toFixed(2)} ${params.saleCategory.replace(/_/g, ' ')} transaction ("${record.itemTitle}"). Your ${pct}% partner commission ($${commissionUsd.toFixed(2)}) is now in your wallet!`,
+      type: 'success',
+      createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
+      targetType: 'user',
+      targetUserId: referrer.id,
+      targetUserEmail: referrer.email,
+      readBy: [],
+      actionUrl: 'referrals',
+      actionLabel: 'View Commissions',
+    });
+    if (serverUserNotifications.length > 200) serverUserNotifications.length = 200;
+
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['wallet', 'notifications', 'users']);
+    return record;
+  } catch (err) {
+    console.warn('creditReferralMarketingCommission warning:', err);
+    return null;
+  }
+}
 
 function buildFullServerSnapshot(): Record<string, any> {
   const existing = readServerAdminState();
@@ -3237,6 +3443,7 @@ function buildFullServerSnapshot(): Record<string, any> {
     spinSystemConfig: serverSpinSystemConfig,
     scratchTiers: serverScratchTiers,
     cronJobs: serverCronJobs,
+    cron_jobs_config: serverCronJobs,
     depositRecords: validatorExport.depositRecords,
     depositRequests: serverDepositRequests.slice(0, 300),
     withdrawalRequests: serverWithdrawalRequests.slice(0, 500),
@@ -3245,6 +3452,8 @@ function buildFullServerSnapshot(): Record<string, any> {
     spotHoldings: spotHoldingsObj,
     aptfSpotHoldings: aptfSpotHoldingsObj,
     engagementClaims: engagementClaimsObj,
+    referralCommissionLogs: serverReferralCommissions.slice(0, 500),
+    processedReferralOrderIds: Array.from(processedReferralOrderIds).slice(-1000),
     app_task_progress: appTaskProgressObj,
     promo_task_progress: promoTaskProgressObj,
     investmentsList: Array.from(serverInvestments.values()).slice(0, 300),
@@ -3899,6 +4108,26 @@ async function runSingleCronJobById(
       const res = runWebmasterSitemapHealthJob();
       summary = res.summary;
       extra = res;
+    } else if (jobId === 'share_limits_cron') {
+      const todayKey = getUtcDateKey();
+      let rolledUsers = 0;
+      for (const [uid, claim] of serverEngagementClaims.entries()) {
+        if (!claim) continue;
+        if (claim.dateKey !== todayKey) {
+          serverEngagementClaims.set(uid, {
+            dateKey: todayKey,
+            claimedUsdToday: 0,
+            recentKeys: [],
+            completedActionTypes: claim.completedActionTypes || [],
+            shareCountsToday: 0,
+            itemShareCountsToday: {},
+          });
+          rolledUsers++;
+        }
+      }
+      if (rolledUsers > 0) persistServerGameAndCronState();
+      summary = `Audited ${serverEngagementClaims.size} user engagement bucket(s); rolled over ${rolledUsers} expired UTC daily share & reward limit(s).`;
+      extra = { rolledUsers, activeBuckets: serverEngagementClaims.size, dateKey: todayKey };
     } else {
       return { success: false, summary: `Unknown cron job id: ${jobId}` };
     }
@@ -4054,6 +4283,133 @@ app.post('/api/cron/investment-roi-cron/run', authenticateToken, requireAdmin, a
   });
 });
 
+app.post('/api/cron/stocks-bulk-roi/run', authenticateToken, requireAdmin, (req, res) => {
+  const symbolFilter = String(req.body?.symbolFilter || 'ALL').toUpperCase();
+  const mode = String(req.body?.mode || 'accrue_daily');
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const timeStr = nowIso.replace('T', ' ').substring(0, 19);
+
+  let processedCount = 0;
+  let maturedCount = 0;
+  let totalRoiCreditedUsd = 0;
+  let totalCapitalReturnedUsd = 0;
+  const createdActivities: ServerInvestmentActivityItem[] = [];
+  const settledEvents: ServerSettlementEvent[] = [];
+
+  let seq = 0;
+  for (const inv of serverInvestments.values()) {
+    if (!inv || inv.status !== 'running' || inv.capitalReturned) continue;
+    const titleUpper = String(inv.poolTitle || '').toUpperCase();
+    const isAptf = titleUpper.includes('APTF');
+    if (symbolFilter === 'APTF' && !isAptf) continue;
+    if (symbolFilter === 'TSLA' && isAptf) continue;
+    seq++;
+
+    if (mode === 'settle_matured') {
+      inv.daysElapsed = inv.durationDays;
+      const finalTotalRoi =
+        inv.totalExpectedRoiUsd > 0
+          ? Number(Math.max(inv.earnedDividendsUsd || 0, inv.totalExpectedRoiUsd).toFixed(2))
+          : Number((inv.earnedDividendsUsd || 0).toFixed(2));
+      const alreadyCredited = Number(Math.max(0, inv.roiCreditedToWalletUsd || 0).toFixed(2));
+      const remainingRoi = Number(Math.max(0, finalTotalRoi - alreadyCredited).toFixed(2));
+      inv.earnedDividendsUsd = finalTotalRoi;
+      inv.roiCreditedToWalletUsd = finalTotalRoi;
+      inv.status = 'completed';
+      inv.completedAt = nowIso;
+      inv.capitalReturned = true;
+      inv.certificateId = `CERT-BULK-${Date.now().toString(36).toUpperCase()}-${inv.id.slice(-4).toUpperCase()}`;
+
+      registerVerifiedDepositRecord({
+        userId: inv.userId,
+        currency: 'USD',
+        amount: inv.amountInvestedUsd,
+        usdEquivalent: inv.amountInvestedUsd,
+        txHash: inv.certificateId,
+        gatewayName: `Bulk ${symbolFilter} Maturity Capital Return`,
+        source: 'investment_maturity',
+        walletsMap: serverWallets,
+      });
+      if (remainingRoi > 0) {
+        creditVerifiedFreeWinBalance(inv.userId, remainingRoi, serverWallets);
+      }
+      processedCount++;
+      maturedCount++;
+      totalRoiCreditedUsd = Number((totalRoiCreditedUsd + remainingRoi).toFixed(2));
+      totalCapitalReturnedUsd = Number((totalCapitalReturnedUsd + inv.amountInvestedUsd).toFixed(2));
+      const returnAct: ServerInvestmentActivityItem = {
+        id: `act-bulk-settle-${inv.id}-${Date.now()}-${seq}`,
+        type: 'milestone',
+        assetId: inv.poolId,
+        assetTitle: inv.poolTitle,
+        category: inferActivityCategory(inv.poolTitle),
+        amountUsd: Number((inv.amountInvestedUsd + remainingRoi).toFixed(2)),
+        cryptoFormatted: `+${(inv.amountInvestedUsd + remainingRoi).toFixed(2)} USD`,
+        apyRate: inv.apy,
+        timestamp: nowIso.replace('T', ' ').substring(0, 16),
+        status: 'settled',
+        txHash: inv.certificateId,
+        milestoneTitle: 'Bulk Capital + Final ROI Settlement',
+        notes: `Admin bulk settlement credited $${inv.amountInvestedUsd.toFixed(2)} capital + $${remainingRoi.toFixed(2)} ROI.`,
+        userId: inv.userId,
+        investmentId: inv.id,
+        sourceCron: 'investment-roi-cron',
+      };
+      serverInvestmentActivities.unshift(returnAct);
+      createdActivities.push(returnAct);
+      continue;
+    }
+
+    const step = processInvestmentRoiStep(inv, {
+      sourceCron: 'investment-roi-cron',
+      now,
+      minAutoCooldownMs: 0,
+      seqIndex: seq,
+    });
+    if (!step.processed) continue;
+    processedCount++;
+    totalRoiCreditedUsd = Number((totalRoiCreditedUsd + step.roiCreditedUsd).toFixed(2));
+    if (step.matured) {
+      maturedCount++;
+      totalCapitalReturnedUsd = Number((totalCapitalReturnedUsd + inv.amountInvestedUsd).toFixed(2));
+    }
+    if (step.activityRecord) createdActivities.push(step.activityRecord);
+    if (step.settlementEvent) settledEvents.push(step.settlementEvent);
+  }
+
+  const roiJob = serverCronJobs.find((j) => j.id === 'investment-roi-cron');
+  if (roiJob) {
+    roiJob.lastRunAt = nowIso;
+    roiJob.runsCount = (roiJob.runsCount || 0) + 1;
+    roiJob.lastSummary = `Bulk ${symbolFilter} (${mode}): $${totalRoiCreditedUsd.toFixed(2)} ROI + $${totalCapitalReturnedUsd.toFixed(2)} capital across ${processedCount} position(s).`;
+  }
+  serverCronLogs.unshift(
+    `[${timeStr}] [BULK_STOCK_ROI:${symbolFilter}:${mode}] Credited $${totalRoiCreditedUsd.toFixed(2)} ROI & $${totalCapitalReturnedUsd.toFixed(2)} capital across ${processedCount} position(s).`
+  );
+  if (serverCronLogs.length > 60) serverCronLogs.length = 60;
+
+  persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['investments', 'wallet', 'notifications', 'site_state']);
+
+  return res.json({
+    success: true,
+    symbolFilter,
+    mode,
+    processedCount,
+    maturedCount,
+    totalRoiCreditedUsd,
+    totalCapitalReturnedUsd,
+    summary: `Bulk ROI (${symbolFilter}): credited $${totalRoiCreditedUsd.toFixed(2)} ROI and returned $${totalCapitalReturnedUsd.toFixed(2)} capital across ${processedCount} position(s).`,
+    jobs: serverCronJobs,
+    logs: serverCronLogs.slice(0, 30),
+    investments: Array.from(serverInvestments.values()),
+    investmentActivities: serverInvestmentActivities.slice(0, 150),
+    createdActivities,
+    settledEvents,
+  });
+});
+
 app.post('/api/cron/trigger', authenticateToken, requireAdmin, async (_req, res) => {
   const result = runServerCronCycle();
   runDailyStreakAuditJob();
@@ -4061,6 +4417,7 @@ app.post('/api/cron/trigger', authenticateToken, requireAdmin, async (_req, res)
   runWonPrizeLogisticsJob();
   runPromoPopupAdSchedulerJob();
   runWebmasterSitemapHealthJob();
+  await runSingleCronJobById('share_limits_cron');
   await broadcastEngine.runBroadcastCronMaintenance('master_cron_trigger');
   persistServerGameAndCronState();
   return res.json({
@@ -4068,7 +4425,7 @@ app.post('/api/cron/trigger', authenticateToken, requireAdmin, async (_req, res)
     cyclesRun: cronCyclesRun,
     lastRunTimestamp: lastCronRunTimestamp,
     jobs: serverCronJobs,
-    message: `Master Cron cycle #${cronCyclesRun} executed: $${result.yieldDistributedUsd.toFixed(2)} ROI accrued, ${result.maturedCount} plan(s) settled + streak/spin/logistics/ads/webmaster/email audits completed.`,
+    message: `Master Cron cycle #${cronCyclesRun} executed: $${result.yieldDistributedUsd.toFixed(2)} ROI accrued, ${result.maturedCount} plan(s) settled + streak/spin/logistics/ads/webmaster/share-limits/email audits completed.`,
     investments: Array.from(serverInvestments.values()),
     investmentActivities: serverInvestmentActivities.slice(0, 150),
     dispatchedEmails: serverDispatchedEmails.slice(0, 15),
@@ -4783,6 +5140,20 @@ app.post('/api/promotions/tasks/:questId/claim', publicWriteLimiter, authenticat
   if (!quest) {
     return res.status(404).json({ error: 'Promo quest not found.' });
   }
+  const stForQuest = readServerAdminState();
+  const engCfgForQuest = (stForQuest.engagement_reward_config && typeof stForQuest.engagement_reward_config === 'object'
+    ? stForQuest.engagement_reward_config
+    : {}) as Record<string, any>;
+  if (
+    (quest.category === 'welcome_spins' && engCfgForQuest.enableSignupBonusRewards === false) ||
+    (quest.category === 'app_install' && engCfgForQuest.enableAppDownloadRewards === false) ||
+    (quest.category === 'daily_streak' && engCfgForQuest.enableStreakRewards === false)
+  ) {
+    return res.status(403).json({
+      error: `Rewards for "${quest.title}" are currently paused by the administrator.`,
+      code: 'REWARD_ACTION_PAUSED',
+    });
+  }
   if (quest.requireEmailVerification !== false) {
     if (!requireEmailVerifiedForBenefits(req, res, quest.title)) return;
   }
@@ -4891,6 +5262,14 @@ app.post('/api/promotions/claim-welcome-spins', authenticateToken, (req, res) =>
   const caller = (req as any).user;
   const userId = caller?.id;
   if (!userId) return res.status(401).json({ error: 'Authentication required' });
+
+  const engCfg = getServerEngagementRewardConfig();
+  if (engCfg.enableSignupBonusRewards === false) {
+    return res.status(403).json({
+      error: 'New user signup promotional rewards are currently disabled by administrator.',
+      disabledByAdmin: true,
+    });
+  }
 
   const trackers = serverSpinSystemConfig.userTrackers || {};
   const existing = trackers[userId] || {
@@ -6809,6 +7188,15 @@ app.post('/api/investments/sync', authenticateToken, (req, res) => {
           completedAt: existing?.completedAt,
           certificateId: existing?.certificateId,
         });
+        if (!existing && amountInvested > 0) {
+          creditReferralMarketingCommission({
+            buyerUserId: caller.id,
+            saleCategory: 'investment',
+            itemTitle: stripUnsafeHtmlTags(inv.poolTitle || 'Fleet / Stock Investment', 160),
+            amountUsd: amountInvested,
+            orderId: `inv-${cleanId}`,
+          });
+        }
       }
     });
     persistServerGameAndCronState();
@@ -7052,6 +7440,24 @@ app.post('/api/wallet/:userId/consume', authenticateToken, requireSelfOrAdmin, (
       audit: validation.audit,
     });
   }
+  const catLower = String(category || '').toLowerCase();
+  const commissionCategoryMap: Record<string, 'product' | 'service' | 'rental' | 'custom_studio'> = {
+    shop_checkout: 'product',
+    product_purchase: 'product',
+    rental_payment: 'rental',
+    service_payment: 'service',
+    custom_studio: 'custom_studio',
+  };
+  const mappedCommissionCategory = commissionCategoryMap[catLower];
+  if (mappedCommissionCategory) {
+    creditReferralMarketingCommission({
+      buyerUserId: userId,
+      saleCategory: mappedCommissionCategory,
+      itemTitle: notes ? String(notes).slice(0, 140) : `Apex ${mappedCommissionCategory} Purchase`,
+      amountUsd: amt,
+      orderId: validation.audit?.id || `consume-${userId}-${Date.now()}`,
+    });
+  }
   persistServerGameAndCronState();
   return res.json({ success: true, wallet: validation.wallet, audit: validation.audit });
 });
@@ -7113,6 +7519,99 @@ function getResolvedStockCatalogState(): {
   return { tslaQuote, aptfQuote, stockPlans };
 }
 
+function buildAptf30DayHistory(currentPrice: number) {
+  const days = 30;
+  const out = [];
+  const baseStart = Number((currentPrice * 0.84).toFixed(2));
+  const now = new Date();
+  let cumYield = 0;
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now.getTime() - i * 86400000);
+    const progress = (days - 1 - i) / Math.max(1, days - 1);
+    const wave = Math.sin((days - i) * 0.42) * 1.45 + Math.cos((days - i) * 0.21) * 0.85;
+    const priceUsd =
+      i === 0
+        ? Number(currentPrice.toFixed(2))
+        : Number(Math.max(50, baseStart + (currentPrice - baseStart) * progress + wave).toFixed(2));
+    const dailyYieldUsd = Number((12.4 + progress * 4.8 + Math.abs(Math.sin(i)) * 1.6).toFixed(2));
+    cumYield = Number((cumYield + dailyYieldUsd).toFixed(2));
+    const capitalReturnedUsd = i % 7 === 0 ? 500 : 0;
+    out.push({
+      date: d.toISOString().slice(5, 10),
+      priceUsd,
+      cumulativeReturnUsd: cumYield,
+      dailyYieldUsd,
+      capitalReturnedUsd,
+    });
+  }
+  return out;
+}
+
+function buildStockCandlesticks(symbol: 'TSLA' | 'APTF', tf: string, livePrice: number) {
+  const stepMinutesMap: Record<string, number> = {
+    '5m': 5,
+    '30m': 30,
+    '1h': 60,
+    '6h': 360,
+    '24h': 1440,
+  };
+  const stepMin = stepMinutesMap[tf] || 30;
+  const count = 42;
+  const nowMs = Date.now();
+  const baseVol = symbol === 'APTF' ? 0.0042 : 0.0055;
+  const scaleVol = baseVol * Math.sqrt(stepMin / 5);
+  const candles: Array<{
+    time: string;
+    timestamp: number;
+    open: number;
+    high: number;
+    low: number;
+    close: number;
+    volume: number;
+    isBullish: boolean;
+  }> = [];
+
+  // Deterministic backward-anchored walk so the final candle closes at exact livePrice
+  const deltas: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const seed = Math.sin((i + 1) * 12.9898 + stepMin * 78.233 + (symbol === 'APTF' ? 19 : 7)) * 43758.5453;
+    const rand = seed - Math.floor(seed); // 0..1
+    const bias = symbol === 'APTF' ? 0.45 : 0.48;
+    deltas.push((rand - bias) * livePrice * scaleVol);
+  }
+  const closes: number[] = new Array(count);
+  closes[count - 1] = Number(livePrice.toFixed(2));
+  for (let i = count - 2; i >= 0; i--) {
+    closes[i] = Number(Math.max(10, closes[i + 1] - deltas[i + 1]).toFixed(2));
+  }
+
+  for (let i = 0; i < count; i++) {
+    const ts = nowMs - (count - 1 - i) * stepMin * 60000;
+    const d = new Date(ts);
+    const label =
+      stepMin >= 1440
+        ? d.toISOString().slice(5, 10)
+        : d.toISOString().slice(11, 16);
+    const open = i === 0 ? Number((closes[0] - deltas[0] * 0.4).toFixed(2)) : closes[i - 1];
+    const close = closes[i];
+    const wickSeed = Math.abs(Math.cos((i + 3) * 41.3 + stepMin)) * livePrice * scaleVol * 0.65;
+    const high = Number((Math.max(open, close) + wickSeed).toFixed(2));
+    const low = Number(Math.max(1, Math.min(open, close) - wickSeed * 0.85).toFixed(2));
+    const volume = Math.round(18000 + Math.abs(Math.sin(i + stepMin)) * 95000);
+    candles.push({
+      time: label,
+      timestamp: ts,
+      open,
+      high,
+      low,
+      close,
+      volume,
+      isBullish: close >= open,
+    });
+  }
+  return candles;
+}
+
 app.get('/api/stocks/overview', (_req, res) => {
   const { tslaQuote, aptfQuote, stockPlans } = getResolvedStockCatalogState();
   return res.json({
@@ -7122,6 +7621,24 @@ app.get('/api/stocks/overview', (_req, res) => {
       APTF: aptfQuote,
     },
     plans: stockPlans,
+    aptfHistory30d: buildAptf30DayHistory(Number(aptfQuote.price) || 184.6),
+  });
+});
+
+app.get('/api/stocks/candles', (req, res) => {
+  const rawSym = String(req.query?.symbol || 'APTF').toUpperCase();
+  const symbol: 'TSLA' | 'APTF' = rawSym === 'TSLA' ? 'TSLA' : 'APTF';
+  const rawTf = String(req.query?.tf || '30m').toLowerCase();
+  const tf = ['5m', '30m', '1h', '6h', '24h'].includes(rawTf) ? rawTf : '30m';
+  const { tslaQuote, aptfQuote } = getResolvedStockCatalogState();
+  const quote = symbol === 'APTF' ? aptfQuote : tslaQuote;
+  const candles = buildStockCandlesticks(symbol, tf, Number(quote.price) || 184.6);
+  return res.json({
+    success: true,
+    symbol,
+    tf,
+    quote,
+    candles,
   });
 });
 
@@ -7211,6 +7728,13 @@ app.post('/api/stocks/buy', authenticateToken, (req, res) => {
       lastUpdated: new Date().toISOString(),
     };
     serverAptfSpotHoldings.set(caller.id, nextHolding);
+    creditReferralMarketingCommission({
+      buyerUserId: caller.id,
+      saleCategory: 'stock',
+      itemTitle: `APTF Spot Equity (${sharesBought.toFixed(3)} shares)`,
+      amountUsd: usdAmount,
+      orderId: validation.audit?.id || `stock-aptf-${caller.id}-${Date.now()}`,
+    });
     persistServerGameAndCronState();
     broadcastLiveSyncEvent(['wallet', 'site_state']);
     return res.json({
@@ -7242,6 +7766,13 @@ app.post('/api/stocks/buy', authenticateToken, (req, res) => {
     lastUpdated: new Date().toISOString(),
   };
   serverSpotHoldings.set(caller.id, nextHolding);
+  creditReferralMarketingCommission({
+    buyerUserId: caller.id,
+    saleCategory: 'stock',
+    itemTitle: `TSLA Spot Equity (${sharesBought.toFixed(3)} shares)`,
+    amountUsd: usdAmount,
+    orderId: validation.audit?.id || `stock-tsla-${caller.id}-${Date.now()}`,
+  });
   persistServerGameAndCronState();
   broadcastLiveSyncEvent(['wallet', 'site_state']);
 
@@ -7329,10 +7860,98 @@ app.post('/api/stocks/sell', authenticateToken, (req, res) => {
   });
 });
 
+app.get('/api/referrals/commissions', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const isAdmin = caller?.role === 'admin';
+  const list = isAdmin
+    ? serverReferralCommissions.slice(0, 250)
+    : serverReferralCommissions.filter((c) => c.referrerUserId === caller.id).slice(0, 150);
+  const st = readServerAdminState();
+  const engCfg = (st.engagement_reward_config && typeof st.engagement_reward_config === 'object'
+    ? st.engagement_reward_config
+    : {}) as Record<string, any>;
+  return res.json({
+    success: true,
+    commissionPercent: Math.max(0, Math.min(25, Number(engCfg.referralMarketingPercent ?? 5))),
+    commissions: list,
+  });
+});
+
+function getUserEngagementLimitsSummary(userId: string) {
+  const todayKey = getUtcDateKey();
+  const st = readServerAdminState();
+  const engCfg = (st.engagement_reward_config && typeof st.engagement_reward_config === 'object'
+    ? st.engagement_reward_config
+    : {}) as Record<string, any>;
+  const dailyCapUsd = Math.min(50, Math.max(1, Number(engCfg.dailyCapUsd) || 10));
+  const maxDailyShareRewardsPerUser = Math.max(1, Math.min(100, Number(engCfg.maxDailyShareRewardsPerUser ?? 10)));
+  const maxDailySharesPerItemPerUser = Math.max(1, Math.min(20, Number(engCfg.maxDailySharesPerItemPerUser ?? 1)));
+
+  let ledger = serverEngagementClaims.get(userId);
+  if (!ledger || ledger.dateKey !== todayKey) {
+    ledger = {
+      dateKey: todayKey,
+      claimedUsdToday: 0,
+      recentKeys: [],
+      completedActionTypes: ledger?.completedActionTypes || [],
+      shareCountsToday: 0,
+      itemShareCountsToday: {},
+    };
+  }
+  return {
+    dateKey: ledger.dateKey,
+    claimedUsdToday: Number((ledger.claimedUsdToday || 0).toFixed(4)),
+    dailyCapUsd,
+    shareCountsToday: Number(ledger.shareCountsToday || 0),
+    maxDailyShareRewardsPerUser,
+    maxDailySharesPerItemPerUser,
+    itemShareCountsToday: ledger.itemShareCountsToday || {},
+    completedActionTypes: ledger.completedActionTypes || [],
+  };
+}
+
+app.get('/api/engagement/limits', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  return res.json({
+    success: true,
+    limits: getUserEngagementLimitsSummary(caller.id),
+  });
+});
+
+app.post('/api/engagement/reset-limits', authenticateToken, requireAdmin, (req, res) => {
+  const targetUserId = req.body?.userId ? String(req.body.userId).trim() : null;
+  const todayKey = getUtcDateKey();
+  if (targetUserId) {
+    const prev = serverEngagementClaims.get(targetUserId);
+    serverEngagementClaims.set(targetUserId, {
+      dateKey: todayKey,
+      claimedUsdToday: 0,
+      recentKeys: [],
+      completedActionTypes: prev?.completedActionTypes || [],
+      shareCountsToday: 0,
+      itemShareCountsToday: {},
+    });
+  } else {
+    for (const [uid, prev] of serverEngagementClaims.entries()) {
+      serverEngagementClaims.set(uid, {
+        dateKey: todayKey,
+        claimedUsdToday: 0,
+        recentKeys: [],
+        completedActionTypes: prev?.completedActionTypes || [],
+        shareCountsToday: 0,
+        itemShareCountsToday: {},
+      });
+    }
+  }
+  persistServerGameAndCronState();
+  broadcastLiveSyncEvent(['engagement', 'site_state']);
+  return res.json({ success: true, dateKey: todayKey });
+});
+
 app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, res) => {
   if (!requireEmailVerifiedForBenefits(req, res, 'Content Engagement & Blog Rewards')) return;
   const caller = (req as any).user;
-  const { actionType, rawBaseCents, actionKey } = req.body || {};
+  const { actionType, rawBaseCents, actionKey, itemId, itemType } = req.body || {};
   const allowedActions = new Set([
     'read_article',
     'like_article',
@@ -7349,11 +7968,41 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
     return res.status(400).json({ error: 'Engagement base reward outside permitted bounds.' });
   }
 
+  const adminState = readServerAdminState();
+  const engCfg = ((adminState as any)?.engagement_reward_config || {}) as Record<string, any>;
+  if (engCfg.enabled === false) {
+    return res.json({
+      success: false,
+      disabledByAdmin: true,
+      awardedUsd: 0,
+      error: 'Engagement rewards are currently paused by the administrator.',
+      wallet: getOrInitServerWallet(caller.id),
+      limits: getUserEngagementLimitsSummary(caller.id),
+    });
+  }
+  const actionToggleBlocked =
+    (actionType === 'read_article' && engCfg.enableReadRewards === false) ||
+    (actionType === 'like_article' && engCfg.enableLikeRewards === false) ||
+    (actionType === 'comment_article' && engCfg.enableCommentRewards === false) ||
+    (actionType === 'share_article' && engCfg.enableShareRewards === false) ||
+    (actionType === 'page_dwell' && engCfg.enableDwellRewards === false) ||
+    (actionType === 'daily_streak' && engCfg.enableStreakRewards === false);
+  if (actionToggleBlocked) {
+    return res.json({
+      success: false,
+      disabledByAdmin: true,
+      awardedUsd: 0,
+      error: `Rewards for "${actionType}" are currently disabled by administrator policy.`,
+      wallet: getOrInitServerWallet(caller.id),
+      limits: getUserEngagementLimitsSummary(caller.id),
+    });
+  }
+
   const tierMultiplierMap: Record<string, number> = {
     Standard: 1,
     'Silver Ambassador': 1.25,
     'Plaid Member': 1.5,
-    'Founders Club': 2,
+    'Founders Club': 2.25,
   };
   const multiplier = tierMultiplierMap[String(caller?.tier || 'Standard')] || 1;
   const todayKey = getUtcDateKey();
@@ -7362,11 +8011,15 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
     claimedUsdToday: 0,
     recentKeys: [],
     completedActionTypes: [],
+    shareCountsToday: 0,
+    itemShareCountsToday: {},
   };
   if (ledger.dateKey !== todayKey) {
     ledger.dateKey = todayKey;
     ledger.claimedUsdToday = 0;
     ledger.recentKeys = [];
+    ledger.shareCountsToday = 0;
+    ledger.itemShareCountsToday = {};
   }
   const completedTypes = new Set<string>(Array.isArray(ledger.completedActionTypes) ? ledger.completedActionTypes : []);
 
@@ -7377,11 +8030,46 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
       alreadyClaimed: true,
       awardedUsd: 0,
       wallet: getOrInitServerWallet(caller.id),
+      limits: getUserEngagementLimitsSummary(caller.id),
     });
   }
 
-  const adminState = readServerAdminState();
-  const dailyCapUsd = Math.min(25, Math.max(1, Number((adminState as any)?.engagement_reward_config?.dailyCapUsd) || 10));
+  // Enforce strict per-item & per-user daily share limits
+  let cleanItemBucket = '';
+  if (actionType === 'share_article') {
+    const maxDailySharesUser = Math.max(1, Math.min(100, Number(engCfg.maxDailyShareRewardsPerUser ?? 10)));
+    const maxDailySharesItem = Math.max(1, Math.min(20, Number(engCfg.maxDailySharesPerItemPerUser ?? 1)));
+    const curUserShares = Number(ledger.shareCountsToday || 0);
+    if (curUserShares >= maxDailySharesUser) {
+      return res.json({
+        success: false,
+        shareLimitReached: true,
+        limitType: 'user_daily',
+        awardedUsd: 0,
+        error: `Daily share reward limit reached (${curUserShares}/${maxDailySharesUser} shares today). Come back tomorrow or earn 5% referral commissions on purchases!`,
+        wallet: getOrInitServerWallet(caller.id),
+        limits: getUserEngagementLimitsSummary(caller.id),
+      });
+    }
+    const normType = stripControlChars(String(itemType || 'item').toLowerCase(), 40);
+    const normId = stripControlChars(String(itemId || cleanActionKey || 'general'), 80);
+    cleanItemBucket = `${normType}:${normId}`;
+    const itemMap = ledger.itemShareCountsToday || {};
+    const curItemCount = Number(itemMap[cleanItemBucket] || 0);
+    if (curItemCount >= maxDailySharesItem) {
+      return res.json({
+        success: false,
+        shareLimitReached: true,
+        limitType: 'item_daily',
+        awardedUsd: 0,
+        error: `Daily share limit reached for this item (${curItemCount}/${maxDailySharesItem} today). Share another product, service, or investment or earn 5% when referred buyers purchase!`,
+        wallet: getOrInitServerWallet(caller.id),
+        limits: getUserEngagementLimitsSummary(caller.id),
+      });
+    }
+  }
+
+  const dailyCapUsd = Math.min(50, Math.max(1, Number(engCfg.dailyCapUsd) || 10));
   const rawUsd = Number(((baseCents * multiplier) / 100).toFixed(4));
   const remainingUsd = Math.max(0, Number((dailyCapUsd - ledger.claimedUsdToday).toFixed(4)));
   const awardedUsd = Number(Math.min(rawUsd, remainingUsd).toFixed(4));
@@ -7392,12 +8080,22 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
       dailyCapReached: true,
       awardedUsd: 0,
       wallet: getOrInitServerWallet(caller.id),
+      limits: getUserEngagementLimitsSummary(caller.id),
     });
   }
 
   ledger.claimedUsdToday = Number((ledger.claimedUsdToday + awardedUsd).toFixed(4));
   if (cleanActionKey) {
-    ledger.recentKeys = [cleanActionKey, ...ledger.recentKeys].slice(0, 60);
+    ledger.recentKeys = [cleanActionKey, ...ledger.recentKeys].slice(0, 120);
+  }
+  if (actionType === 'share_article') {
+    ledger.shareCountsToday = Number(ledger.shareCountsToday || 0) + 1;
+    if (cleanItemBucket) {
+      ledger.itemShareCountsToday = {
+        ...(ledger.itemShareCountsToday || {}),
+        [cleanItemBucket]: Number((ledger.itemShareCountsToday || {})[cleanItemBucket] || 0) + 1,
+      };
+    }
   }
   completedTypes.add(String(actionType));
   ledger.completedActionTypes = Array.from(completedTypes);
@@ -7410,6 +8108,7 @@ app.post('/api/engagement/claim', publicWriteLimiter, authenticateToken, (req, r
     awardedUsd,
     awardedCents: Number((awardedUsd * 100).toFixed(2)),
     wallet,
+    limits: getUserEngagementLimitsSummary(caller.id),
   });
 });
 
@@ -8292,6 +8991,14 @@ app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
   serverVehicleOrders.unshift(order);
   console.log(`[VEHICLE ORDER PLACED] ${order.vehicleName} for ${order.userName} (Total: $${totalUsd.toLocaleString()})`);
 
+  creditReferralMarketingCommission({
+    buyerUserId: effectiveUserId,
+    saleCategory: 'vehicle',
+    itemTitle: order.vehicleName,
+    amountUsd: totalUsd,
+    orderId,
+  });
+
   return res.json({
     success: true,
     message: `Order #${orderId} confirmed! Tesla ${vehicle.model} is assigned for nationwide delivery. VIN: ${vinAssigned}`,
@@ -8472,6 +9179,9 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
     } else if (k === 'auth_security_config' || k === 'authSecurityConfig') {
       scopes.add('security_policy');
       scopes.add('users');
+      scopes.add('site_state');
+    } else if (k === 'cron_jobs_config' || k === 'cronJobs' || k === 'tsla_quote' || k === 'aptf_quote' || k === 'stock_plans') {
+      scopes.add('investments');
       scopes.add('site_state');
     } else if (k !== 'updatedAt') {
       scopes.add('site_state');
@@ -8895,6 +9605,32 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         mongoSynced: isMongoConnected(),
       });
     }
+    if (section === 'cron_jobs_config' || section === 'cronJobs') {
+      if (Array.isArray(value)) {
+        const mergedJobs = value.map((j: any) => {
+          const existing = serverCronJobs.find((ej) => ej.id === j?.id);
+          return {
+            id: (j?.id || existing?.id || 'roi_accrual') as CronJobId,
+            name: String(j?.name || existing?.name || 'Automated Cron Job').slice(0, 120),
+            description: String(j?.description || existing?.description || '').slice(0, 300),
+            enabled: typeof j?.enabled === 'boolean' ? j.enabled : (existing?.enabled ?? true),
+            intervalMinutes: Math.max(1, Math.min(10080, Number(j?.intervalMinutes ?? existing?.intervalMinutes ?? 15))),
+            lastRunAt: String(j?.lastRunAt || existing?.lastRunAt || 'Never'),
+            runsCount: Number(j?.runsCount ?? existing?.runsCount ?? 0),
+            lastSummary: String(j?.lastSummary || existing?.lastSummary || ''),
+          };
+        });
+        serverCronJobs.splice(0, serverCronJobs.length, ...mergedJobs);
+        persistServerGameAndCronState();
+      }
+      writeServerAdminState({ cron_jobs_config: serverCronJobs });
+      return res.json({
+        success: true,
+        cronJobs: serverCronJobs,
+        stateVersion: serverLiveSyncVersion,
+        mongoSynced: isMongoConnected(),
+      });
+    }
     writeServerAdminState({ [section]: value });
     return res.json({
       success: true,
@@ -8918,6 +9654,25 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
             { syncExternal: false, broadcast: false, updatedAt: String((v as any).updatedAt) }
           );
         }
+        continue;
+      }
+      if ((k === 'cron_jobs_config' || k === 'cronJobs') && Array.isArray(v)) {
+        const mergedJobs = v.map((j: any) => {
+          const existing = serverCronJobs.find((ej) => ej.id === j?.id);
+          return {
+            id: (j?.id || existing?.id || 'roi_accrual') as CronJobId,
+            name: String(j?.name || existing?.name || 'Automated Cron Job').slice(0, 120),
+            description: String(j?.description || existing?.description || '').slice(0, 300),
+            enabled: typeof j?.enabled === 'boolean' ? j.enabled : (existing?.enabled ?? true),
+            intervalMinutes: Math.max(1, Math.min(10080, Number(j?.intervalMinutes ?? existing?.intervalMinutes ?? 15))),
+            lastRunAt: String(j?.lastRunAt || existing?.lastRunAt || 'Never'),
+            runsCount: Number(j?.runsCount ?? existing?.runsCount ?? 0),
+            lastSummary: String(j?.lastSummary || existing?.lastSummary || ''),
+          };
+        });
+        serverCronJobs.splice(0, serverCronJobs.length, ...mergedJobs);
+        cleanSections.cron_jobs_config = serverCronJobs;
+        persistServerGameAndCronState();
         continue;
       }
       cleanSections[k] = v;
@@ -11105,6 +11860,30 @@ app.post('/api/blog/backfill-internal-links', authenticateToken, requireAdmin, (
 // ============================================================================
 // ADMIN APPS / SOFTWARE FILE RELEASES, OS-AWARE POPUP & 15 FREE SPINS REWARD
 // ============================================================================
+function getAppVersionKey(app: any): string {
+  return String(app?.version || '1.0.0').trim().toLowerCase() || '1.0.0';
+}
+
+function getAppVersionTaskKey(userId: string, app: any): string {
+  return `${userId}::${app.id}::v${getAppVersionKey(app)}`;
+}
+
+function doesLogMatchAppVersion(log: any, app: any): boolean {
+  const vKey = getAppVersionKey(app);
+  if (log?.appVersion) {
+    return String(log.appVersion).trim().toLowerCase() === vKey;
+  }
+  // Legacy log without appVersion only applies if app wasn't subsequently updated to a newer version
+  if (app?.updatedAt && log?.timestamp) {
+    const appUpdMs = Date.parse(String(app.updatedAt));
+    const logMs = Date.parse(String(log.timestamp));
+    if (Number.isFinite(appUpdMs) && Number.isFinite(logMs) && appUpdMs > logMs + 2000) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function getStoredAppsData() {
   const st = readServerAdminState();
   const defaultById = new Map(DEFAULT_APP_RELEASES.map((d) => [d.id, d]));
@@ -11115,6 +11894,7 @@ function getStoredAppsData() {
     const def = defaultById.get(a?.id);
     return {
       ...a,
+      rewardsEnabled: a?.rewardsEnabled !== false,
       requireTaskCompletion: a?.requireTaskCompletion !== false,
       actionSteps: Array.isArray(a?.actionSteps) && a.actionSteps.length > 0
         ? a.actionSteps
@@ -11134,23 +11914,33 @@ function getStoredAppsData() {
 
 function getUserAppTaskProgress(app: any, userId: string, caller: any, logsOverride?: any[]): AppTaskProgressRecord {
   const logs = logsOverride || getStoredAppsData().logs;
-  const key = `${userId}::${app.id}`;
+  const key = getAppVersionTaskKey(userId, app);
   const rec = serverAppTaskProgressMap.get(key);
   const logDownload = logs.find(
-    (l) => l.appId === app.id && l.userId === userId && (l.eventType === 'download' || l.eventType === 'open_link')
+    (l) =>
+      l.appId === app.id &&
+      l.userId === userId &&
+      (l.eventType === 'download' || l.eventType === 'open_link') &&
+      doesLogMatchAppVersion(l, app)
   );
   const logClaim = logs.find(
-    (l) => l.appId === app.id && l.userId === userId && l.eventType === 'completed_reward'
+    (l) =>
+      l.appId === app.id &&
+      l.userId === userId &&
+      l.eventType === 'completed_reward' &&
+      doesLogMatchAppVersion(l, app)
   );
   const emailVerified = Boolean(caller && isUserEmailVerifiedForBenefits(caller));
   const downloadedAt = rec?.downloadedAt || logDownload?.timestamp || (logClaim ? logClaim.timestamp : null);
   const launchVerifiedAt = rec?.launchVerifiedAt || (logClaim ? logClaim.timestamp : null);
   const claimedAt = rec?.claimedAt || logClaim?.timestamp || null;
   const requireTasks = app.requireTaskCompletion !== false;
+  const engCfg = getServerEngagementRewardConfig();
+  const rewardActive = engCfg.enableAppDownloadRewards !== false && app.rewardsEnabled !== false;
 
   const missingSteps: string[] = [];
   if (!emailVerified) missingSteps.push('Verify email via 6-digit OTP code');
-  if (!downloadedAt) missingSteps.push('Download or launch official app package');
+  if (!downloadedAt) missingSteps.push(`Download or launch official v${app.version || '1.0.0'} app package`);
   if (requireTasks && !launchVerifiedAt) missingSteps.push('Complete & verify app installation steps');
 
   const completedStepIndexes = Array.isArray(rec?.completedStepIndexes) ? [...rec!.completedStepIndexes] : [];
@@ -11169,7 +11959,7 @@ function getUserAppTaskProgress(app: any, userId: string, caller: any, logsOverr
     completedStepIndexes,
     claimedAt,
     allRequiredCompleted,
-    canClaim: allRequiredCompleted && !claimedAt,
+    canClaim: rewardActive && allRequiredCompleted && !claimedAt,
     missingSteps,
   };
 }
@@ -11315,6 +12105,7 @@ app.post('/api/apps', authenticateToken, requireAdmin, (req, res) => {
     rewardSpins,
     rewardFreeSpins: rewardSpins,
     requireTaskCompletion: body.requireTaskCompletion !== false,
+    rewardsEnabled: body.rewardsEnabled !== false,
     isActive: body.isActive !== false,
     showInPopup: body.showInPopup !== false,
     downloadsCount: 0,
@@ -11386,6 +12177,7 @@ app.put('/api/apps/:id', authenticateToken, requireAdmin, (req, res) => {
     rewardSpins: nextSpins,
     rewardFreeSpins: nextSpins,
     requireTaskCompletion: typeof body.requireTaskCompletion === 'boolean' ? body.requireTaskCompletion : existing.requireTaskCompletion !== false,
+    rewardsEnabled: typeof body.rewardsEnabled === 'boolean' ? body.rewardsEnabled : existing.rewardsEnabled !== false,
     isActive: typeof body.isActive === 'boolean' ? body.isActive : existing.isActive,
     showInPopup: typeof body.showInPopup === 'boolean' ? body.showInPopup : existing.showInPopup,
     updatedAt: new Date().toISOString(),
@@ -11517,6 +12309,7 @@ app.get('/api/apps/:id/download', (req, res) => {
     id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
     appId: target.id,
     appTitle: target.title,
+    appVersion: target.version || '1.0.0',
     platform: target.platform,
     userId: caller?.id,
     userEmail: caller?.email,
@@ -11527,10 +12320,11 @@ app.get('/api/apps/:id/download', (req, res) => {
     timestamp: nowIso,
   };
   if (caller?.id) {
-    const key = `${caller.id}::${target.id}`;
+    const key = getAppVersionTaskKey(caller.id, target);
     const existingTask: ServerAppTaskRecord = serverAppTaskProgressMap.get(key) || {
       userId: caller.id,
       appId: target.id,
+      appVersion: target.version || '1.0.0',
       downloadedAt: null,
       launchVerifiedAt: null,
       completedStepIndexes: [],
@@ -11586,6 +12380,7 @@ app.post('/api/apps/:id/track-download', (req, res) => {
     id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
     appId: target.id,
     appTitle: target.title,
+    appVersion: target.version || '1.0.0',
     platform: target.platform,
     userId: caller?.id,
     userEmail: caller?.email,
@@ -11596,10 +12391,11 @@ app.post('/api/apps/:id/track-download', (req, res) => {
     timestamp: nowIso,
   };
   if (caller?.id && eventType !== 'popup_view') {
-    const key = `${caller.id}::${target.id}`;
+    const key = getAppVersionTaskKey(caller.id, target);
     const existingTask: ServerAppTaskRecord = serverAppTaskProgressMap.get(key) || {
       userId: caller.id,
       appId: target.id,
+      appVersion: target.version || '1.0.0',
       downloadedAt: null,
       launchVerifiedAt: null,
       completedStepIndexes: [],
@@ -11633,7 +12429,7 @@ app.post('/api/apps/:id/complete-step', publicWriteLimiter, authenticateToken, (
   if (!target) {
     return res.status(404).json({ error: 'App release not found.' });
   }
-  const key = `${caller.id}::${target.id}`;
+  const key = getAppVersionTaskKey(caller.id, target);
   const currentProgress = getUserAppTaskProgress(target, caller.id, caller, logs);
   if (!currentProgress.downloadedAt) {
     return res.status(400).json({
@@ -11647,6 +12443,7 @@ app.post('/api/apps/:id/complete-step', publicWriteLimiter, authenticateToken, (
   const existingTask = serverAppTaskProgressMap.get(key) || {
     userId: caller.id,
     appId: target.id,
+    appVersion: target.version || '1.0.0',
     downloadedAt: currentProgress.downloadedAt,
     launchVerifiedAt: null,
     completedStepIndexes: [0, 1],
@@ -11685,12 +12482,28 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
     return res.status(404).json({ error: 'App release not found.' });
   }
 
-  const alreadyClaimed = logs.some(
-    (l) => l.appId === id && l.userId === caller.id && l.eventType === 'completed_reward'
-  );
+  const engCfg = getServerEngagementRewardConfig();
+  if (engCfg.enableAppDownloadRewards === false || target.rewardsEnabled === false) {
+    return res.status(403).json({
+      error: 'Promotional rewards are currently disabled for this app release.',
+      disabledByAdmin: true,
+    });
+  }
+
+  const key = getAppVersionTaskKey(caller.id, target);
+  const existingProgressRec = serverAppTaskProgressMap.get(key);
+  const alreadyClaimed =
+    Boolean(existingProgressRec?.claimedAt) ||
+    logs.some(
+      (l) =>
+        l.appId === id &&
+        l.userId === caller.id &&
+        l.eventType === 'completed_reward' &&
+        doesLogMatchAppVersion(l, target)
+    );
   if (alreadyClaimed) {
     return res.status(409).json({
-      error: `Reward for "${target.title}" has already been claimed on your account.`,
+      error: `Reward for "${target.title}" (v${target.version || '1.0.0'}) has already been claimed once on your account. Future rewards unlock only when a new app update is published.`,
       alreadyClaimed: true,
     });
   }
@@ -11749,6 +12562,7 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
     id: `applog-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`,
     appId: target.id,
     appTitle: target.title,
+    appVersion: target.version || '1.0.0',
     platform: target.platform,
     userId: caller.id,
     userEmail: caller.email,
@@ -11764,16 +12578,17 @@ app.post('/api/apps/:id/claim-reward', publicWriteLimiter, authenticateToken, (r
     timestamp: nowIso,
   };
 
-  const key = `${caller.id}::${target.id}`;
   const curAppTask = serverAppTaskProgressMap.get(key) || {
     userId: caller.id,
     appId: target.id,
+    appVersion: target.version || '1.0.0',
     downloadedAt: taskProgress.downloadedAt,
     launchVerifiedAt: taskProgress.launchVerifiedAt || nowIso,
     completedStepIndexes: [0, 1, 2],
     claimedAt: null,
     detectedOs,
   };
+  curAppTask.appVersion = target.version || '1.0.0';
   curAppTask.claimedAt = nowIso;
   serverAppTaskProgressMap.set(key, curAppTask);
 
@@ -12489,6 +13304,14 @@ app.post('/api/digital-products/purchase', publicWriteLimiter, authenticateToken
     digital_purchases: nextPurchases,
   });
   persistServerGameAndCronState();
+
+  creditReferralMarketingCommission({
+    buyerUserId: caller.id,
+    saleCategory: 'digital_product',
+    itemTitle: newRecords.map((r) => r.productTitle).join(', ').slice(0, 140),
+    amountUsd: totalCostUsd,
+    orderId: invoiceId,
+  });
 
   const unlockedProducts = nextProducts
     .filter((p) => purchasedIds.has(p.id))

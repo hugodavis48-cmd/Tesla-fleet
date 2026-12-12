@@ -152,6 +152,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     grantManualEngagementReward,
     revokeEngagementReward,
     resetDailyEngagementUsage,
+    resetDailyShareLimits,
     setActiveBlogPostSlug,
     dailyStreakConfig,
     allUserStreakStates,
@@ -2366,6 +2367,148 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   }
                   className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-cyan-400 font-mono"
                 />
+              </div>
+
+              <div>
+                <label className="text-zinc-400 block mb-1">Referral Sales Marketing Commission (%)</label>
+                <input
+                  type="number"
+                  step="0.5"
+                  min="0"
+                  max="50"
+                  value={rewardDraft.referralMarketingPercent ?? 5}
+                  onChange={(e) =>
+                    setRewardDraft((prev) => ({
+                      ...prev,
+                      referralMarketingPercent: Math.max(0, Math.min(50, Number(e.target.value))),
+                    }))
+                  }
+                  className="w-full rounded-xl bg-zinc-900 border border-amber-500/40 px-3.5 py-2.5 text-amber-300 font-mono font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="text-zinc-400 block mb-1">Daily Max Shares / Item / User</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  value={rewardDraft.maxDailySharesPerItemPerUser ?? 2}
+                  onChange={(e) =>
+                    setRewardDraft((prev) => ({
+                      ...prev,
+                      maxDailySharesPerItemPerUser: Math.max(1, Number(e.target.value) || 2),
+                    }))
+                  }
+                  className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-zinc-400 block mb-1">Global Daily Share Rewards / User</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={rewardDraft.maxDailyShareRewardsPerUser ?? 12}
+                  onChange={(e) =>
+                    setRewardDraft((prev) => ({
+                      ...prev,
+                      maxDailyShareRewardsPerUser: Math.max(1, Number(e.target.value) || 12),
+                    }))
+                  }
+                  className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3.5 py-2.5 text-white font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="text-zinc-400 block mb-1">1-Time Email/OTP Verify Reward ($ / Spins)</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={rewardDraft.emailVerificationRewardUsd ?? 5}
+                    onChange={(e) =>
+                      setRewardDraft((prev) => ({
+                        ...prev,
+                        emailVerificationRewardUsd: Math.max(0, Number(e.target.value) || 0),
+                      }))
+                    }
+                    className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-emerald-400 font-mono"
+                    title="USD Reward"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    value={rewardDraft.emailVerificationRewardSpins ?? 2}
+                    onChange={(e) =>
+                      setRewardDraft((prev) => ({
+                        ...prev,
+                        emailVerificationRewardSpins: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                      }))
+                    }
+                    className="w-full rounded-xl bg-zinc-900 border border-zinc-800 px-3 py-2.5 text-amber-300 font-mono"
+                    title="Free Spins Reward"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Granular Action Reward Toggles (1-Time Quests, Features & Engagements) */}
+            <div className="border-t border-zinc-800 pt-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="font-heading font-bold text-sm text-white">
+                  Action &amp; Quest Reward Switches (Immediate Sync)
+                </h4>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void resetDailyShareLimits();
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-[11px] font-bold cursor-pointer"
+                >
+                  Reset Daily Share Quotas Now
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                {(
+                  [
+                    { key: 'enableReadRewards', label: 'Article Read Rewards' },
+                    { key: 'enableLikeRewards', label: 'Like / Bookmark Rewards' },
+                    { key: 'enableCommentRewards', label: 'Comment Rewards' },
+                    { key: 'enableShareRewards', label: 'Universal Share Rewards' },
+                    { key: 'enableDwellRewards', label: 'Dwell / Active Time Rewards' },
+                    { key: 'enableStreakRewards', label: 'Daily Streak Rewards' },
+                    { key: 'enableAppDownloadRewards', label: 'Versioned App Download Rewards' },
+                    { key: 'enableOtpVerificationReward', label: '1-Time Email/OTP Verification' },
+                    { key: 'enableSignupBonusRewards', label: '1-Time New Signup Bonus' },
+                  ] as const
+                ).map(({ key, label }) => {
+                  const enabledVal = rewardDraft[key] !== false;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() =>
+                        setRewardDraft((prev) => ({
+                          ...prev,
+                          [key]: !(prev[key] !== false),
+                        }))
+                      }
+                      className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition ${
+                        enabledVal
+                          ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-500'
+                      }`}
+                    >
+                      <span className="truncate font-semibold">{label}</span>
+                      <span className="font-mono text-[10px] font-bold shrink-0">
+                        {enabledVal ? 'ON' : 'OFF'}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -2,8 +2,9 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { RENTAL_FLEET } from '../data/mockData';
 import { RentalVehicle } from '../types';
-import { Car, Zap, Gauge, BatteryCharging, Calendar, CheckCircle2, ArrowRight, ShieldCheck, Clock, Maximize2 } from 'lucide-react';
+import { Car, CheckCircle2, ArrowRight, Maximize2 } from 'lucide-react';
 import { ImageLightbox } from './ImageLightbox';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface RentalFleetProps {
   onOpenDeposit: () => void;
@@ -153,55 +154,15 @@ export const RentalFleet: React.FC<RentalFleetProps> = ({ onOpenDeposit, onNavig
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              <div className="flex items-center justify-between text-[10px] text-zinc-500 px-1 pt-1 font-mono">
-                <span>Share Fleet Model:</span>
-                {(() => {
-                  const sharePageUrl = typeof window !== 'undefined' ? window.location.href : 'https://apex-tesla.io';
-                  const encodedUrl = encodeURIComponent(sharePageUrl);
-                  const shortText = encodeURIComponent(`Rent this ${vehicle.model} (${vehicle.trim}) on Apex Tesla Hub!`);
-                  const waText = encodeURIComponent(`Check out this Tesla rental on Apex Hub: ${vehicle.model} (${vehicle.trim}) for $${vehicle.dailyRateUsd}/day! ${sharePageUrl}`);
-                  const threadsText = encodeURIComponent(`Rent this ${vehicle.model} on Apex Tesla Hub: ${sharePageUrl}`);
-                  return (
-                    <div className="flex items-center gap-1.5">
-                      <a
-                        href={`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${shortText}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Share on X"
-                        className="p-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 cursor-pointer font-bold"
-                      >
-                        𝕏
-                      </a>
-                      <a
-                        href={`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Share on Facebook"
-                        className="px-1 py-0.5 rounded bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 cursor-pointer font-bold"
-                      >
-                        FB
-                      </a>
-                      <a
-                        href={`https://api.whatsapp.com/send?text=${waText}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Share on WhatsApp"
-                        className="px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 cursor-pointer font-bold text-[10px]"
-                      >
-                        WhatsApp
-                      </a>
-                      <a
-                        href={`https://threads.net/intent/post?text=${threadsText}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Share on Threads"
-                        className="px-1 py-0.5 rounded bg-zinc-800 text-zinc-300 hover:bg-zinc-700 cursor-pointer font-bold"
-                      >
-                        Threads
-                      </a>
-                    </div>
-                  );
-                })()}
+              <div className="pt-1 border-t border-zinc-900">
+                <ShareEarnBar
+                  compact
+                  tab="rentals"
+                  itemId={vehicle.id}
+                  itemType="rental"
+                  itemTitle={`${vehicle.year} Tesla ${vehicle.model} ${vehicle.trim} Rental`}
+                  summary={`$${vehicle.dailyRateUsd}/day · ${vehicle.horsepower} HP · Supercharging included`}
+                />
               </div>
             </div>
           </div>

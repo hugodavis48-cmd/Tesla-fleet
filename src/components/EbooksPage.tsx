@@ -22,6 +22,7 @@ import type { EbookItem } from '../types';
 import { ImageLightbox, type LightboxImageItem } from './ImageLightbox';
 import { ReviewComponent } from './ReviewComponent';
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface EbooksPageProps {
   onOpenAuth?: () => void;
@@ -490,6 +491,16 @@ export const EbooksPage: React.FC<EbooksPageProps> = ({
                       </span>
                     </button>
                   </div>
+
+                  <ShareEarnBar
+                    compact
+                    tab="ebooks"
+                    itemId={book.id}
+                    itemType="ebook"
+                    itemTitle={book.title}
+                    slug={book.slug}
+                    summary={book.subtitle}
+                  />
                 </div>
               </article>
             );
@@ -579,6 +590,15 @@ export const EbooksPage: React.FC<EbooksPageProps> = ({
                   </ul>
                 </div>
               </div>
+
+              <ShareEarnBar
+                tab="ebooks"
+                itemId={previewBook.id}
+                itemType="ebook"
+                itemTitle={previewBook.title}
+                slug={previewBook.slug}
+                summary={previewBook.subtitle}
+              />
 
               <ReviewComponent
                 targetType="product"

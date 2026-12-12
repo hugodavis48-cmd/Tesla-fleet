@@ -102,6 +102,7 @@ export interface StoredUser {
   passwordResetAttempts?: number;
   passwordResetLastSentAt?: number;
   referralCredited?: boolean;
+  emailVerificationRewardClaimed?: boolean;
 }
 
 export interface AuthSecurityConfig {
@@ -275,6 +276,13 @@ let authSecurityChangeHook: AuthSecurityChangeHook | null = null;
 
 export function registerAuthSecurityChangeHook(hook: AuthSecurityChangeHook) {
   authSecurityChangeHook = hook;
+}
+
+type EmailVerifiedRewardHook = (params: { userId: string; email: string; name: string }) => void;
+let emailVerifiedRewardHook: EmailVerifiedRewardHook | null = null;
+
+export function registerEmailVerifiedRewardHook(hook: EmailVerifiedRewardHook) {
+  emailVerifiedRewardHook = hook;
 }
 
 // ============================================================================
@@ -1189,6 +1197,10 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
     if (user.referredBy && welcomeReferralHook && !user.referralCredited) {
       user.referralCredited = true;
       welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
+    }
+    if (!user.emailVerificationRewardClaimed && emailVerifiedRewardHook) {
+      user.emailVerificationRewardClaimed = true;
+      emailVerifiedRewardHook({ userId: user.id, email: user.email, name: user.name });
     }
 
     const existingAuthUser = getAuthenticatedUser(req);
@@ -2909,4 +2921,55 @@ export function getPrimaryAdminEmail(): string | null {
   return null;
 }
 
+export function getStoredUserById(userId: string): StoredUser | null {
+  if (!userId) return null;
+  for (const user of usersDatabase.values()) {
+    if (user.id === userId) return user;
+  }
+  return null;
+}
 
+export function findReferrerByCodeOrId(refCodeOrId?: string | null): StoredUser | null {
+  if (!refCodeOrId) return null;
+  const clean = String(refCodeOrId).trim().toLowerCase();
+  if (!clean) return null;
+  for (const user of usersDatabase.values()) {
+    if (
+      String(user.referralCode || '').trim().toLowerCase() === clean ||
+      String(user.id || '').trim().toLowerCase() === clean
+    ) {
+      return user;
+    }
+  }
+  return null;
+}
+
+export function creditStoredUserReferralEarnings(
+  referrerId: string,
+  commissionUsd: number,
+  opts?: { incrementCount?: boolean; referredUserSummary?: any }
+): StoredUser | null {
+  const referrer = getStoredUserById(referrerId);
+  if (!referrer) return null;
+  const cleanUsd = Math.max(0, Number(Number(commissionUsd).toFixed(2)));
+  referrer.referralEarningsUsd = Number(((Number(referrer.referralEarningsUsd) || 0) + cleanUsd).toFixed(2));
+  if (opts?.incrementCount) {
+    referrer.referralCount = (Number(referrer.referralCount) || 0) + 1;
+  }
+  if (opts?.referredUserSummary) {
+    const arr = Array.isArray(referrer.referredUsers) ? [...referrer.referredUsers] : [];
+    const idx = arr.findIndex((u: any) => u?.id === opts.referredUserSummary.id);
+    if (idx >= 0) {
+      arr[idx] = { ...arr[idx], ...opts.referredUserSummary };
+    } else {
+      arr.unshift(opts.referredUserSummary);
+    }
+    referrer.referredUsers = arr.slice(0, 100);
+  }
+  persistAuthStore();
+  void upsertUserInMongo(referrer);
+  if (authStateChangeHook) {
+    authStateChangeHook(['users']);
+  }
+  return referrer;
+}

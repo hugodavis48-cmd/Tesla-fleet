@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { ReviewComponent } from './ReviewComponent';
 import { ImageLightbox } from './ImageLightbox';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface TeslaCarSalesProps {
   onOpenDeposit: () => void;
@@ -577,6 +578,17 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
                       </button>
                     </div>
+
+                    <div className="pt-2 border-t border-zinc-800/70">
+                      <ShareEarnBar
+                        compact
+                        tab="vehicles"
+                        itemId={car.id}
+                        itemType="vehicle"
+                        itemTitle={`${car.year} Tesla ${car.model} ${car.trim}`}
+                        summary={`${car.horsepower} HP · ${car.rangeMiles} mi range · Nationwide enclosed delivery`}
+                      />
+                    </div>
                   </div>
                 </div>
               );
@@ -739,6 +751,14 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                   <span className="font-semibold text-zinc-300">Reliable Carriers, Apex Logistics</span>
                 </div>
               </div>
+
+              <ShareEarnBar
+                tab="vehicles"
+                itemId={viewingCar.id}
+                itemType="vehicle"
+                itemTitle={`${viewingCar.year} Tesla ${viewingCar.model} ${viewingCar.trim}`}
+                summary={`${viewingCar.horsepower} HP · ${viewingCar.rangeMiles} mi range · 7-Day Money-Back Guarantee`}
+              />
 
               {/* Verified Reviews inside Spec Modal */}
               <ReviewComponent

@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Palette, Check, Sparkles, Shield, Wrench, ArrowRight, Eye, ShieldCheck, Zap, Maximize2 } from 'lucide-react';
+import { Palette, Check, Sparkles, Wrench, ArrowRight, ShieldCheck, Maximize2 } from 'lucide-react';
 import { ImageLightbox } from './ImageLightbox';
 import { playSuccessSound } from '../lib/audioFeedback';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface CustomStudioProps {
   onNavigateToServices: () => void;
@@ -365,6 +366,14 @@ export const CustomStudio: React.FC<CustomStudioProps> = ({ onNavigateToServices
               </div>
               <p>Every vehicle undergoes dual-stage decontamination, clay-bar prep, edge heating, and post-install ceramic inspection.</p>
             </div>
+
+            <ShareEarnBar
+              tab="wraps"
+              itemId={selectedWrap.id}
+              itemType="wrap"
+              itemTitle={`${selectedModel} ${selectedWrap.name} (${selectedFinish})`}
+              summary={`Bespoke 3M/PPF Cleanroom Package ($${grandTotal.toLocaleString()} USD)`}
+            />
           </div>
         </div>
       </div>

@@ -54,31 +54,21 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
 
   const footerSocials = socialLinks.filter((s) => s.enabled && s.showInFooter);
 
-  const dedupeByTabAndLabel = (items: typeof navigationMenus) => {
-    const seen = new Set<string>();
-    return items.filter((item) => {
-      const key = `${item.targetTab}::${item.label.trim().toLowerCase()}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  };
-
+  const seenFooterTabs = new Set<string>();
   const dedupeStrictlyByTab = (items: typeof navigationMenus) => {
-    const seen = new Set<string>();
     return items.filter((item) => {
-      if (seen.has(item.targetTab)) return false;
-      seen.add(item.targetTab);
+      if (seenFooterTabs.has(item.targetTab)) return false;
+      seenFooterTabs.add(item.targetTab);
       return true;
     });
   };
 
-  const serviceMenus = dedupeByTabAndLabel(
+  const serviceMenus = dedupeStrictlyByTab(
     navigationMenus
       .filter((m) => m.location === 'footer_services' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
       .sort((a, b) => a.order - b.order)
   );
-  const fleetMenus = dedupeByTabAndLabel(
+  const fleetMenus = dedupeStrictlyByTab(
     navigationMenus
       .filter((m) => m.location === 'footer_fleet' && m.isVisible && isTabEnabled(m.targetTab, featureToggles))
       .sort((a, b) => a.order - b.order)

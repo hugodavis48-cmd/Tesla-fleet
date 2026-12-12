@@ -29,6 +29,8 @@ import {
   Crosshair,
 } from 'lucide-react';
 
+import { ShareEarnBar } from './ShareEarnBar';
+
 interface ReferralHubProps {
   onOpenDeposit?: () => void;
   onOpenAuth?: () => void;
@@ -44,6 +46,8 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
     engagementRewardConfig,
     getUserEngagementSummary,
     trackSocialShareActivity,
+    referralCommissions,
+    refreshReferralCommissions,
     showToast,
   } = useApp();
 
@@ -120,9 +124,17 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
   const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${shareText}`;
   const whatsappShareUrl = `https://api.whatsapp.com/send?text=${shareText}%20${encodeURIComponent(referralLink)}`;
 
-  const totalEarnings = displayUser.referralEarningsUsd || 0;
+  const marketingPercent = engagementRewardConfig.referralMarketingPercent ?? 5;
+  const totalCommissionsEarned = referralCommissions.reduce((s, c) => s + Number(c.commissionUsd || 0), 0);
+  const totalEarnings = Math.max(displayUser.referralEarningsUsd || 0, totalCommissionsEarned);
   const totalInvited = displayUser.referredUsers?.length || 0;
   const completedDeposits = displayUser.referredUsers?.filter((u) => u.status === 'deposit_completed').length || 0;
+
+  useEffect(() => {
+    if (currentUser?.id) {
+      refreshReferralCommissions();
+    }
+  }, [currentUser?.id]);
 
   interface LeaderboardEntry {
     id: string;
@@ -1563,6 +1575,65 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
           </div>
         )}
       </section>
+
+      {/* Continuous 5% Marketing Sales Commission Ledger */}
+      <div className="p-6 sm:p-8 rounded-3xl bg-zinc-950 border border-amber-500/30 space-y-5 shadow-xl">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-800 pb-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[10px] font-black uppercase tracking-wider mb-1">
+              <TrendingUp className="w-3 h-3" />
+              <span>Continuous {marketingPercent}% Marketing Sales Rewards</span>
+            </div>
+            <h3 className="font-heading font-bold text-xl text-white">
+              Product, Service, Stock &amp; Investment Commission Ledger
+            </h3>
+            <p className="text-xs text-zinc-400">
+              Earn {marketingPercent}% automatically whenever your referred network purchases products, vehicle orders, services, digital vault items, APTF/TSLA stocks, or yield investments.
+            </p>
+          </div>
+          <div className="text-right shrink-0">
+            <span className="text-[10px] uppercase font-mono text-zinc-400 block">Total {marketingPercent}% Commissions</span>
+            <span className="font-heading font-black text-2xl text-emerald-400 font-mono">
+              +${totalCommissionsEarned.toFixed(2)} USD
+            </span>
+          </div>
+        </div>
+
+        <ShareEarnBar
+          tab="referrals"
+          itemId="ambassador-program"
+          itemType="referral_program"
+          itemTitle={`Apex Tesla ${marketingPercent}% Lifetime Sales & Ambassador Rewards`}
+          summary={`Earn ${marketingPercent}% continuous commissions on sold products, services, stocks & investments!`}
+        />
+
+        {referralCommissions.length === 0 ? (
+          <div className="p-6 rounded-2xl bg-zinc-900/50 border border-zinc-800 text-center text-xs text-zinc-400">
+            No {marketingPercent}% sales commissions recorded yet. Share any product, stock, service, or investment link using the share bars across the platform to earn continuous commissions.
+          </div>
+        ) : (
+          <div className="divide-y divide-zinc-800/80 max-h-80 overflow-y-auto pr-1">
+            {referralCommissions.map((comm) => (
+              <div key={comm.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-mono text-[10px] uppercase font-bold">
+                      {comm.saleCategory.replace(/_/g, ' ')}
+                    </span>
+                    <span className="font-bold text-white">{comm.itemTitle}</span>
+                  </div>
+                  <span className="text-[11px] text-zinc-500 font-mono">
+                    Buyer: {comm.buyerName || comm.buyerUserId} · Purchase: ${Number(comm.saleAmountUsd || 0).toFixed(2)} ({comm.commissionPercent}%) · {new Date(comm.createdAt).toLocaleString()}
+                  </span>
+                </div>
+                <span className="font-mono font-black text-sm text-emerald-400 shrink-0">
+                  +${Number(comm.commissionUsd || 0).toFixed(2)} USD
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
 
       {/* Referral Activity Ledger */}
       <div className="p-6 sm:p-8 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-6">

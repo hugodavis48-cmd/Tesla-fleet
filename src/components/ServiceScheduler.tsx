@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { downloadServiceInvoicePdf } from '../lib/invoicePdf';
 import { ImageLightbox, LightboxImageItem } from './ImageLightbox';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface ServiceSchedulerProps {
   onOpenDeposit: () => void;
@@ -545,6 +546,14 @@ export const ServiceScheduler: React.FC<ServiceSchedulerProps> = ({
               <ShieldCheck className="w-4 h-4 text-emerald-400" />
               <span>Real-time GPS ranger tracking & technician camera feed enabled</span>
             </div>
+
+            <ShareEarnBar
+              tab="services"
+              itemId={selectedService.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}
+              itemType="service"
+              itemTitle={selectedService.name}
+              summary={`Certified ${selectedService.name} (${selectedService.duration}) — $${selectedService.price} USD`}
+            />
           </div>
         </div>
       </div>

@@ -16,7 +16,6 @@ import {
   Star,
   CheckCircle2,
   ArrowRight,
-  Share2,
   MessageSquare,
   X,
   Maximize2,
@@ -35,6 +34,7 @@ import {
 } from 'lucide-react';
 import { ImageLightbox } from './ImageLightbox';
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface ProductShopProps {
   onOpenCart: () => void;
@@ -64,6 +64,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     digitalPurchases,
     evArtCatalog,
     ebooksCatalog,
+    openStockTradeModal,
   } = useApp();
   const { isLight, isBlue } = useTheme();
 
@@ -489,48 +490,15 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                 </button>
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-zinc-900/50 text-[10px] text-zinc-400">
-                <span className="font-mono">Share Spec:</span>
-                {(() => {
-                  const sharePageUrl =
-                    typeof window !== 'undefined' ? window.location.href : 'https://apex-tesla.io';
-                  const encodedUrl = encodeURIComponent(sharePageUrl);
-                  const encodedText = encodeURIComponent(`Check out ${product.name} on Apex Tesla Hub!`);
-                  const fullMsg = encodeURIComponent(
-                    `Check out ${product.name} on Apex Tesla Hub: ${sharePageUrl}`
-                  );
-                  return (
-                    <div className="flex items-center gap-1.5">
-                      <a
-                        href={`https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-mono text-[10px] font-bold"
-                      >
-                        𝕏
-                      </a>
-                      <a
-                        href={`https://api.whatsapp.com/send?text=${fullMsg}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="px-1.5 py-0.5 rounded-lg bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 text-[10px] font-bold"
-                      >
-                        WA
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          navigator.clipboard?.writeText(`${window.location.origin}/?tab=shop - ${product.name}`);
-                          showToast(`Link for "${product.name}" copied!`, 'success');
-                        }}
-                        className="p-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white cursor-pointer"
-                        aria-label={`Copy share link for ${product.name}`}
-                      >
-                        <Share2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  );
-                })()}
+              <div className="pt-2 border-t border-zinc-900/50">
+                <ShareEarnBar
+                  compact
+                  tab="shop"
+                  itemId={product.id}
+                  itemType="product"
+                  itemTitle={product.name}
+                  summary={`${product.category} · ${formatCurrency(product.priceUsd)}`}
+                />
               </div>
             </div>
           </div>
@@ -1163,6 +1131,16 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     <span>Book Bay</span>
                   </button>
                 </div>
+                <div className="px-5 pb-4">
+                  <ShareEarnBar
+                    compact
+                    tab="services"
+                    itemId={svc.id}
+                    itemType="service"
+                    itemTitle={svc.name}
+                    summary={`${svc.categoryLabel} · ${formatCurrency(svc.priceUsd)}`}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -1248,6 +1226,16 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                     <Palette className="w-3.5 h-3.5" />
                     <span>Customize</span>
                   </button>
+                </div>
+                <div className="px-5 pb-4">
+                  <ShareEarnBar
+                    compact
+                    tab="wraps"
+                    itemId={wrap.id}
+                    itemType="wrap"
+                    itemTitle={wrap.name}
+                    summary={`${wrap.categoryLabel} · ${formatCurrency(wrap.priceUsd)}`}
+                  />
                 </div>
               </div>
             ))}
@@ -1346,27 +1334,36 @@ export const ProductShop: React.FC<ProductShopProps> = ({
 
       {(activeCategory === 'all' || activeCategory === 'yield') && (
         <section className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2
                 className={`font-heading font-black text-xl sm:text-2xl ${
                   isLight || isBlue ? 'text-slate-900' : 'text-white'
                 }`}
               >
-                TSLA Fast-ROI Stock &amp; Fleet Staking Plans
+                APTF Official &amp; TSLA Fast-ROI Stock &amp; Fleet Staking Plans
               </h2>
               <p className="text-xs text-zinc-400">
-                Institutional EV infrastructure yield pools (14.8%–42.0% APY) settled daily in USD/USDT.
+                Institutional EV infrastructure yield pools &amp; official APTF equity packages settled daily in USD/USDT.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigateOrDispatch('investment')}
-              className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 shrink-0 cursor-pointer"
-            >
-              <span>Explore Pools</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => openStockTradeModal('APTF', 'spot')}
+                className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black cursor-pointer"
+              >
+                Buy / Sell APTF Spot
+              </button>
+              <button
+                type="button"
+                onClick={() => navigateOrDispatch('investment')}
+                className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+              >
+                <span>Explore Pools</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {filteredYieldPlans.stocks.map((s) => (
@@ -1390,18 +1387,35 @@ export const ProductShop: React.FC<ProductShopProps> = ({
                   </h3>
                   <p className="text-xs text-zinc-400 line-clamp-2">{s.description}</p>
                 </div>
-                <div className="pt-3 border-t border-zinc-900 flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono text-zinc-400">
-                    Min {formatCurrency(s.minInvestmentUsd)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigateOrDispatch('stocks')}
-                    className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <span>Subscribe Plan</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                <div className="space-y-2 pt-3 border-t border-zinc-900">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-mono text-zinc-400">
+                      Min {formatCurrency(s.minInvestmentUsd)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        openStockTradeModal(
+                          s.symbolGroup === 'APTF' || s.isOfficialAppStock || s.ticker?.includes('APTF')
+                            ? 'APTF'
+                            : 'TSLA',
+                          'plans'
+                        )
+                      }
+                      className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Subscribe Plan</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <ShareEarnBar
+                    compact
+                    tab="stocks"
+                    itemId={s.id}
+                    itemType="stock_plan"
+                    itemTitle={s.title}
+                    summary={`${s.ticker} · ${s.apy}% APY · ${s.durationDays}D Lock`}
+                  />
                 </div>
               </div>
             ))}

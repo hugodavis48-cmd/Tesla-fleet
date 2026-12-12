@@ -63,6 +63,7 @@ const emptyForm = () => ({
   rewardUsd: 5,
   rewardSpins: 15,
   isActive: true,
+  rewardsEnabled: true,
   showInPopup: true,
 });
 
@@ -172,6 +173,7 @@ export const AdminAppsManager: React.FC = () => {
       rewardUsd: Math.max(0, Number(form.rewardUsd) || 0),
       rewardSpins: Math.max(0, Math.round(Number(form.rewardSpins) ?? 15)),
       rewardFreeSpins: Math.max(0, Math.round(Number(form.rewardSpins) ?? 15)),
+      rewardsEnabled: form.rewardsEnabled !== false,
     };
     const res = editingId
       ? await updateAppRelease(editingId, payload)
@@ -211,6 +213,7 @@ export const AdminAppsManager: React.FC = () => {
       rewardUsd: Number(app.rewardUsd || 0),
       rewardSpins: Number(app.rewardSpins ?? app.rewardFreeSpins ?? 15),
       isActive: Boolean(app.isActive),
+      rewardsEnabled: app.rewardsEnabled !== false,
       showInPopup: app.showInPopup !== false,
     });
   };
@@ -550,6 +553,14 @@ export const AdminAppsManager: React.FC = () => {
                 />
                 <span>Require Task Completion Before Claim</span>
               </label>
+              <label className="flex items-center gap-2 cursor-pointer text-emerald-300 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={form.rewardsEnabled !== false}
+                  onChange={(e) => setForm((f) => ({ ...f, rewardsEnabled: e.target.checked }))}
+                />
+                <span>Enable Promo Rewards (1× per Version; Bump Version to Unlock Update Bonus)</span>
+              </label>
             </div>
           </div>
         </div>
@@ -673,10 +684,18 @@ export const AdminAppsManager: React.FC = () => {
                   </span>
                 </div>
                 <div>
-                  <span className="text-zinc-500 block text-[10px]">Task Gate</span>
-                  <span className={`font-bold ${app.isActive ? 'text-emerald-400' : 'text-zinc-500'}`}>
-                    {app.isActive ? (app.requireTaskCompletion !== false ? 'Task-Gated' : 'Live') : 'Hidden'}
-                  </span>
+                  <span className="text-zinc-500 block text-[10px]">Rewards / Gate</span>
+                  <button
+                    type="button"
+                    onClick={() => void updateAppRelease(app.id, { rewardsEnabled: app.rewardsEnabled === false })}
+                    className={`font-bold text-[11px] px-2 py-0.5 rounded border cursor-pointer ${
+                      app.rewardsEnabled !== false
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                    }`}
+                  >
+                    {app.rewardsEnabled !== false ? 'Rewards ON (1×/ver)' : 'Rewards OFF'}
+                  </button>
                 </div>
               </div>
             </div>

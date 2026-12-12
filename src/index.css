@@ -261,6 +261,54 @@
   animation: apexBorderBeamOrbit 6s linear infinite;
 }
 
+/* =========================================================================
+   Homepage Live Telemetry Kinetic Text & Sheen Animations
+   (GPU-composited transform / opacity / background-position)
+   ========================================================================= */
+@keyframes apexTelemetryShimmer {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes apexCardSheenSweep {
+  0% { transform: translate3d(-160%, 0, 0) skewX(-20deg); opacity: 0; }
+  14% { opacity: 0.55; }
+  36% { transform: translate3d(260%, 0, 0) skewX(-20deg); opacity: 0; }
+  100% { transform: translate3d(260%, 0, 0) skewX(-20deg); opacity: 0; }
+}
+
+@keyframes apexTickFlashUp {
+  0% { opacity: 0.85; transform: scale(0.985); }
+  100% { opacity: 0; transform: scale(1.04); }
+}
+
+.apex-telemetry-shimmer {
+  background-size: 240% 100%;
+  animation: apexTelemetryShimmer 4.2s ease-in-out infinite;
+}
+
+.apex-jackpot-shimmer {
+  background-size: 260% 100%;
+  animation: apexTelemetryShimmer 3.1s ease-in-out infinite;
+}
+
+.apex-card-sheen {
+  animation: apexCardSheenSweep 4.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.apex-card-sheen-delayed-1 {
+  animation: apexCardSheenSweep 5.2s cubic-bezier(0.22, 1, 0.36, 1) 1.1s infinite;
+}
+
+.apex-card-sheen-delayed-2 {
+  animation: apexCardSheenSweep 5.2s cubic-bezier(0.22, 1, 0.36, 1) 2.2s infinite;
+}
+
+.apex-card-sheen-delayed-3 {
+  animation: apexCardSheenSweep 4.6s cubic-bezier(0.22, 1, 0.36, 1) 3.1s infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-cert-bounce-next,
   .animate-cert-bounce-prev,
@@ -275,7 +323,13 @@
   .apex-text-kinetic-bounce,
   .apex-cta-flash-sweep,
   .apex-sparkle-twinkle,
-  .apex-border-beam-orbit {
+  .apex-border-beam-orbit,
+  .apex-telemetry-shimmer,
+  .apex-jackpot-shimmer,
+  .apex-card-sheen,
+  .apex-card-sheen-delayed-1,
+  .apex-card-sheen-delayed-2,
+  .apex-card-sheen-delayed-3 {
     animation: none !important;
   }
 }

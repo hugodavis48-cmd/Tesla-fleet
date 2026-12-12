@@ -12,13 +12,13 @@ import {
   ArrowRight,
   BatteryCharging,
   Gauge,
-  Activity,
   Flame,
   ChevronLeft,
   ChevronRight,
   Pause,
   Play,
 } from 'lucide-react';
+import { HeroLiveTelemetryStrip } from './HeroLiveTelemetryStrip';
 
 interface HeroProps {
   onNavigate: (tab: string) => void;
@@ -215,7 +215,7 @@ const AnimatedCounterValue: React.FC<{
 };
 
 export const Hero: React.FC<HeroProps> = ({ onNavigate }) => {
-  const { tslaQuote, featureToggles, siteSettings } = useApp();
+  const { featureToggles, siteSettings } = useApp();
   const { t } = useLanguage();
   const shouldReduceMotion = useReducedMotion();
   const statsContainerRef = useRef<HTMLDivElement | null>(null);
@@ -328,36 +328,8 @@ export const Hero: React.FC<HeroProps> = ({ onNavigate }) => {
       <div className="absolute top-1/3 right-4 w-[70vw] max-w-[400px] h-[300px] bg-cyan-600/10 rounded-full blur-[120px] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        {/* Top telemetry pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mb-6 animate-in fade-in slide-in-from-bottom-2 duration-500">
-          <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/90 border border-red-500/30 text-[11px] sm:text-xs font-semibold text-zinc-300 shadow-lg shadow-red-950/20 max-w-full">
-            <span className="flex h-2 w-2 relative shrink-0">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
-            </span>
-            <span className="text-white font-mono uppercase truncate">{siteSettings.heroBadge || t('hero.badge', 'APEX TESLA ECOSYSTEM 2026')}</span>
-          </div>
-
-          {featureToggles.teslaStocksEnabled && (
-            <button
-              onClick={() => onNavigate('stocks')}
-              className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 py-1.5 rounded-full bg-emerald-950/40 border border-emerald-500/30 hover:border-emerald-500/60 text-[11px] sm:text-xs font-semibold text-emerald-300 transition hover:scale-105 shadow-lg shadow-emerald-950/20 max-w-full cursor-pointer"
-            >
-              <Activity className="w-3.5 h-3.5 text-emerald-400 animate-pulse shrink-0" />
-              <span className="font-mono font-bold text-white">NASDAQ: TSLA</span>
-              <span className="font-mono text-emerald-400 font-bold">${tslaQuote.price.toFixed(2)}</span>
-              <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${tslaQuote.change24h >= 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
-                {tslaQuote.change24h >= 0 ? '+' : ''}{tslaQuote.change24h.toFixed(2)}%
-              </span>
-              <span className="text-[10px] text-zinc-400 hidden xs:inline">Spot &amp; Fast ROI $500+ &rarr;</span>
-            </button>
-          )}
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-yellow-500/10 border border-yellow-500/30 text-[11px] sm:text-xs font-semibold text-yellow-300 max-w-full">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-400 animate-spin shrink-0" style={{ animationDuration: '6s' }} />
-            <span className="truncate">Spin &amp; Win ${siteSettings.maxScratchPrizeUsd.toLocaleString()} Scratch Jackpots Open</span>
-          </div>
-        </div>
+        {/* Top Live Animated Telemetry Displays */}
+        <HeroLiveTelemetryStrip onNavigate={onNavigate} />
 
 
         {/* Hero Headline */}
@@ -378,7 +350,7 @@ export const Hero: React.FC<HeroProps> = ({ onNavigate }) => {
                 className="w-full sm:w-auto px-5 py-3 sm:px-6 sm:py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 hover:from-emerald-500 text-white font-heading font-bold text-xs sm:text-sm shadow-xl shadow-emerald-950/60 flex items-center justify-center gap-2 transition hover:scale-[1.02] cursor-pointer"
               >
                 <TrendingUp className="w-4 h-4 text-emerald-200 shrink-0" />
-                <span>{t('hero.exploreStocks', 'Trade TSLA • Fast ROI & Spot')}</span>
+                <span>{t('hero.exploreStocks', 'Trade APTF & TSLA • Candlesticks')}</span>
                 <Flame className="w-4 h-4 text-amber-300 shrink-0" />
               </button>
             )}

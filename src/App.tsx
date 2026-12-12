@@ -52,6 +52,7 @@ import { EvArtGalleryPage } from './components/EvArtGalleryPage';
 import { EbooksPage } from './components/EbooksPage';
 import { AppDownloadPromoPopup } from './components/AppDownloadPromoPopup';
 import { EmailVerificationMiniPopup } from './components/EmailVerificationMiniPopup';
+import { StockQuickTradeModal } from './components/StockQuickTradeModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { isTabEnabled, TAB_DISPLAY_LABELS } from './lib/featureVisibility';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, Lock, Home } from 'lucide-react';
@@ -797,6 +798,7 @@ const MainAppContent: React.FC = () => {
           />
 
           <WinActivationPolicyModal onOpenDeposit={openDepositModalGated} />
+          <StockQuickTradeModal />
         </>
       )}
 

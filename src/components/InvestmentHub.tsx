@@ -1,21 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+} from 'recharts';
 import { useApp } from '../context/AppContext';
 import { getMemorySessionToken } from '../lib/sessionMemory';
 import { INVESTMENT_POOLS } from '../data/mockData';
-import { InvestmentPool, AssetNotificationSettings, AssetAlertHistoryItem, InvestmentActivityItem } from '../types';
-import { AssetAlertsModal, PRESET_TARGETS } from './AssetAlertsModal';
+import { InvestmentPool, AssetNotificationSettings, AssetAlertHistoryItem } from '../types';
+import { AssetAlertsModal } from './AssetAlertsModal';
 import { InvestmentActivityTable } from './InvestmentActivityTable';
 import { UserInvestmentBoard } from './UserInvestmentBoard';
 import { ImageLightbox } from './ImageLightbox';
+import { ShareEarnBar } from './ShareEarnBar';
 import {
   TrendingUp,
   Zap,
-  ShieldCheck,
   Coins,
   ArrowRight,
-  Clock,
   DollarSign,
-  Lock,
   Sparkles,
   Calculator,
   Bell,
@@ -27,14 +35,13 @@ import {
   Gauge,
   Send,
   CheckCircle2,
-  Volume2,
-  Share2,
   Activity,
   TrendingDown,
   Plus,
   Trash2,
   RotateCcw,
   Maximize2,
+  CandlestickChart,
 } from 'lucide-react';
 
 interface InvestmentHubProps {
@@ -44,24 +51,28 @@ interface InvestmentHubProps {
 
 const STORAGE_KEY = 'apex_fleet_target_alert_settings';
 
-export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onNavigateToDashboard }) => {
+export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) => {
   const {
     userInvestments,
     stakeInPool,
-    claimDividends,
     balances,
     showToast,
     currentUser,
     tslaQuote,
+    aptfQuote,
+    aptfHistory30d,
+    userAptfSpotHolding,
+    featuredStockPlans,
     stockPriceAlerts,
     addStockPriceAlert,
     removeStockPriceAlert,
     toggleStockPriceAlert,
     resetStockPriceAlert,
     investmentActivities,
-    appendInvestmentActivity,
     featureToggles,
+    openStockTradeModal,
   } = useApp();
+  const prefersReducedMotion = useReducedMotion();
 
   const poolLightboxEnabled =
     featureToggles.enableImageLightbox !== false && featureToggles.enableServiceLightbox !== false;
@@ -70,9 +81,65 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
   const [stakeAmount, setStakeAmount] = useState<string>('500');
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
   const [isSendingTestAlert, setIsSendingTestAlert] = useState(false);
+  const [alertSymbol, setAlertSymbol] = useState<'APTF' | 'TSLA'>('APTF');
   const [stockAlertCondition, setStockAlertCondition] = useState<'above' | 'below'>('above');
-  const [stockAlertPrice, setStockAlertPrice] = useState<string>(() => (tslaQuote.price + 5).toFixed(2));
+  const [stockAlertPrice, setStockAlertPrice] = useState<string>(() => (aptfQuote.price + 5).toFixed(2));
   const [stockAlertNote, setStockAlertNote] = useState<string>('');
+
+  // APTF Token Holder APR Yield Customization Calculator state
+  const [aptfCalcPrincipal, setAptfCalcPrincipal] = useState<number>(5000);
+  const [aptfCalcDays, setAptfCalcDays] = useState<number>(30);
+  const [aptfHolderBoost, setAptfHolderBoost] = useState<number>(5.0);
+  const [aptfAutoCompound, setAptfAutoCompound] = useState<boolean>(true);
+  const [aptfBasePlanId, setAptfBasePlanId] = useState<string>(() => {
+    const aptfFirst = featuredStockPlans.find((p) => p.isOfficialAppStock || p.symbolGroup === 'APTF');
+    return aptfFirst?.id || '';
+  });
+
+  const aptfPlans = useMemo(
+    () => featuredStockPlans.filter((p) => p.isActive !== false && (p.isOfficialAppStock || p.symbolGroup === 'APTF')),
+    [featuredStockPlans]
+  );
+
+  const selectedAptfBasePlan = useMemo(
+    () => aptfPlans.find((p) => p.id === aptfBasePlanId) || aptfPlans[0],
+    [aptfPlans, aptfBasePlanId]
+  );
+
+  const aptfCalcMetrics = useMemo(() => {
+    const baseApy = Number(selectedAptfBasePlan?.apy || 48);
+    const holdingBonus = userAptfSpotHolding.shares > 0 ? 1.5 : 0;
+    const nominalApy = Number((baseApy + aptfHolderBoost + holdingBonus).toFixed(2));
+    const effectiveApy = aptfAutoCompound
+      ? Number(((Math.pow(1 + nominalApy / 100 / 365, 365) - 1) * 100).toFixed(2))
+      : nominalApy;
+    const dailyYieldUsd = Number(((aptfCalcPrincipal * (effectiveApy / 100)) / 365).toFixed(2));
+    const cycleYieldUsd = Number((dailyYieldUsd * aptfCalcDays).toFixed(2));
+    const totalMaturityUsd = Number((aptfCalcPrincipal + cycleYieldUsd).toFixed(2));
+    const aptfTokenUnits = aptfQuote.price > 0 ? Number((aptfCalcPrincipal / aptfQuote.price).toFixed(3)) : 0;
+    return { baseApy, holdingBonus, nominalApy, effectiveApy, dailyYieldUsd, cycleYieldUsd, totalMaturityUsd, aptfTokenUnits };
+  }, [selectedAptfBasePlan, aptfHolderBoost, aptfAutoCompound, aptfCalcPrincipal, aptfCalcDays, userAptfSpotHolding.shares, aptfQuote.price]);
+
+  const resolvedAptf30dChartData = useMemo(() => {
+    if (aptfHistory30d && aptfHistory30d.length > 0) return aptfHistory30d;
+    const basePrice = Number(aptfQuote.price) || 184.6;
+    const pts = [];
+    let cumRet = 0;
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400_000);
+      const wave = Math.sin((29 - i) * 0.42) * 2.1 + (29 - i) * 0.62;
+      const priceUsd = Number(Math.max(95, basePrice - 17 + wave).toFixed(2));
+      const dailyYieldUsd = Number((18 + Math.max(0, Math.sin(i * 0.5) * 4.5) + (29 - i) * 0.35).toFixed(2));
+      cumRet = Number((cumRet + dailyYieldUsd).toFixed(2));
+      pts.push({
+        date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        priceUsd,
+        cumulativeReturnUsd: cumRet,
+        dailyYieldUsd,
+      });
+    }
+    return pts;
+  }, [aptfHistory30d, aptfQuote.price]);
 
   // Notification settings state with localStorage persistence
   const [alertSettings, setAlertSettings] = useState<AssetNotificationSettings>(() => {
@@ -129,6 +196,33 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
       } catch {}
     }
   }, [currentUser?.email]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const scrollToAnchor = (rawView?: string | null) => {
+      const view = (rawView || '').toLowerCase();
+      if (view === 'calculator' || view === 'calc' || view === '30d') {
+        window.setTimeout(() => {
+          document.getElementById('aptf-yield-calculator')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 90);
+      } else if (view === 'pools' || view === 'staking') {
+        window.setTimeout(() => {
+          document.getElementById('fleet-staking-pools')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 90);
+      }
+    };
+    const initialView = new URLSearchParams(window.location.search).get('view');
+    if (initialView) scrollToAnchor(initialView);
+
+    const onSubView = (e: Event) => {
+      const detail = (e as CustomEvent<{ tab?: string; anchor?: string }>).detail;
+      if (detail?.tab === 'investment') {
+        scrollToAnchor(detail.anchor);
+      }
+    };
+    window.addEventListener('apex:subview', onSubView);
+    return () => window.removeEventListener('apex:subview', onSubView);
+  }, []);
 
   const saveSettings = (newSettings: AssetNotificationSettings) => {
     setAlertSettings(newSettings);
@@ -315,21 +409,6 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
     }
   };
 
-  const handleClaimWithActivity = (inv: (typeof userInvestments)[0]) => {
-    if (inv.earnedDividendsUsd <= 0) {
-      showToast('No unclaimed dividends available to withdraw yet.', 'info');
-      return;
-    }
-    claimDividends(inv.id);
-    playTeslaAudioChime();
-  };
-
-  const getPoolWhatsAppShareUrl = (pool: InvestmentPool) => {
-    const text = `🚗 Check out this decentralized Tesla fleet yield pool: ${pool.title} earning ${pool.apy}% APY with daily payouts! Learn more:`;
-    const url = typeof window !== 'undefined' ? window.location.origin : 'https://apex-tesla.io';
-    return `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}%20${encodeURIComponent(url)}`;
-  };
-
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-10">
       {/* Header */}
@@ -342,8 +421,242 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
           VEHICLE INVESTMENT MANAGEMENT
         </h2>
         <p className="text-zinc-400 text-sm sm:text-base">
-          Put your crypto to work. Stake capital into commercial autonomous Tesla Robotaxis, Megawatt Supercharger nodes, and exotic rental fleets. Earn 14.8% to 22.6% APY with daily dividend distribution.
+          Put your crypto to work. Stake capital into commercial autonomous Tesla Robotaxis, Megawatt Supercharger nodes, and Official <strong className="text-amber-400">$APTF Stock</strong> yield vaults with daily dividend distribution and automated principal return.
         </p>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <button
+            type="button"
+            onClick={() => openStockTradeModal('APTF', 'spot')}
+            className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg hover:brightness-110 transition flex items-center gap-1.5"
+          >
+            <CandlestickChart className="w-4 h-4" />
+            <span>Trade APTF Stock (${aptfQuote.price.toFixed(2)})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => openStockTradeModal('TSLA', 'spot')}
+            className="px-4 py-2 rounded-xl bg-zinc-900 border border-zinc-700 hover:border-cyan-500/60 text-cyan-300 font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5"
+          >
+            <Activity className="w-4 h-4" />
+            <span>Trade TSLA (${tslaQuote.price.toFixed(2)})</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 30-Day Recharts APTF Appreciation & Capital Returns + APTF Token Holder APR Calculator */}
+      <div id="aptf-yield-calculator" className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Recharts 30-Day Area Graph */}
+        <motion.div
+          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+          className="lg:col-span-7 rounded-3xl border border-amber-500/30 bg-gradient-to-br from-zinc-950 via-zinc-900/90 to-zinc-950 p-5 sm:p-6 shadow-2xl space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-black uppercase">
+                  30-Day APTF Telemetry
+                </span>
+                <span className="text-xs font-mono text-emerald-400 font-bold">
+                  ${aptfQuote.price.toFixed(2)} LIVE
+                </span>
+              </div>
+              <h3 className="font-heading font-black text-lg sm:text-xl text-white mt-1">
+                APTF Price Appreciation &amp; Automated Capital Returns (30D)
+              </h3>
+              <p className="text-xs text-zinc-400">
+                Historical 30-day $APTF unit appreciation paired with cumulative automated cron dividend &amp; capital payouts
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => openStockTradeModal('APTF', 'spot')}
+              className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-1.5"
+            >
+              <CandlestickChart className="w-3.5 h-3.5" />
+              <span>Live Candles</span>
+            </button>
+          </div>
+
+          <div className="h-[265px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={resolvedAptf30dChartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="aptfPriceFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.45} />
+                    <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.02} />
+                  </linearGradient>
+                  <linearGradient id="aptfReturnsFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#10b981" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
+                <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 10 }} minTickGap={18} />
+                <YAxis yAxisId="left" tick={{ fill: '#f59e0b', fontSize: 10 }} tickFormatter={(v) => `$${v}`} domain={['auto', 'auto']} />
+                <YAxis yAxisId="right" orientation="right" tick={{ fill: '#10b981', fontSize: 10 }} tickFormatter={(v) => `$${v}`} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: '#09090b',
+                    borderColor: '#3f3f46',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                    color: '#f4f4f5',
+                  }}
+                />
+                <Area
+                  yAxisId="left"
+                  type="monotone"
+                  dataKey="priceUsd"
+                  name="APTF Price ($)"
+                  stroke="#f59e0b"
+                  strokeWidth={2.5}
+                  fill="url(#aptfPriceFill)"
+                />
+                <Area
+                  yAxisId="right"
+                  type="monotone"
+                  dataKey="cumulativeReturnUsd"
+                  name="Cumulative Returns ($)"
+                  stroke="#10b981"
+                  strokeWidth={2}
+                  fill="url(#aptfReturnsFill)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </motion.div>
+
+        {/* Dedicated APTF Token Holder APR Yield Customization Calculator */}
+        <motion.div
+          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+          className="lg:col-span-5 rounded-3xl border border-emerald-500/35 bg-gradient-to-br from-zinc-950 via-emerald-950/20 to-zinc-950 p-5 sm:p-6 shadow-2xl space-y-4 flex flex-col justify-between"
+        >
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-400 flex items-center justify-center">
+                  <Calculator className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-heading font-black text-base text-white">APTF Holder APR Yield Calculator</h3>
+                  <p className="text-[11px] text-zinc-400">Customize lock horizon, holder boost &amp; compounding</p>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-400 font-mono text-xs font-black">
+                {aptfCalcMetrics.effectiveApy}% APR
+              </span>
+            </div>
+
+            {aptfPlans.length > 0 && (
+              <div>
+                <label className="text-[11px] font-bold uppercase text-zinc-400 block mb-1">APTF Base Strategy</label>
+                <select
+                  value={selectedAptfBasePlan?.id || ''}
+                  onChange={(e) => setAptfBasePlanId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-bold text-white"
+                >
+                  {aptfPlans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title} ({p.apy}% base APY)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <div className="flex justify-between text-xs mb-1">
+                <span className="text-zinc-400 font-semibold">Allocation Amount (USD)</span>
+                <span className="font-mono font-bold text-amber-400">
+                  ${aptfCalcPrincipal.toLocaleString()} ({aptfCalcMetrics.aptfTokenUnits} APTF)
+                </span>
+              </div>
+              <input
+                type="range"
+                min={500}
+                max={100000}
+                step={500}
+                value={aptfCalcPrincipal}
+                onChange={(e) => setAptfCalcPrincipal(Number(e.target.value))}
+                className="w-full accent-amber-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-bold text-zinc-400 block mb-1">Custom Lock Cycle</label>
+                <div className="flex flex-wrap gap-1">
+                  {[7, 14, 30, 90].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setAptfCalcDays(d)}
+                      className={`px-2 py-1 rounded-lg text-[11px] font-mono font-bold border ${
+                        aptfCalcDays === d
+                          ? 'bg-amber-500 text-slate-950 border-amber-400'
+                          : 'bg-zinc-900 border-zinc-800 text-zinc-300'
+                      }`}
+                    >
+                      {d}d
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="text-[11px] font-bold text-zinc-400 block mb-1">Holder Tier Boost</label>
+                <select
+                  value={aptfHolderBoost}
+                  onChange={(e) => setAptfHolderBoost(Number(e.target.value))}
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-xs font-bold text-emerald-400"
+                >
+                  <option value={0}>Standard (+0.0%)</option>
+                  <option value={2.5}>Silver (+2.5%)</option>
+                  <option value={5.0}>Plaid (+5.0%)</option>
+                  <option value={8.5}>Founders (+8.5%)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-zinc-900/75 border border-zinc-800 text-xs">
+              <span className="text-zinc-300 font-semibold">Auto-Compound Daily Cron Yield</span>
+              <button
+                type="button"
+                onClick={() => setAptfAutoCompound((v) => !v)}
+                className={`px-3 py-1 rounded-lg text-xs font-black ${
+                  aptfAutoCompound ? 'bg-emerald-600 text-white' : 'bg-zinc-800 text-zinc-400'
+                }`}
+              >
+                {aptfAutoCompound ? 'ON' : 'OFF'}
+              </button>
+            </div>
+
+            <div className="p-3.5 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-1.5 text-xs font-mono">
+              <div className="flex justify-between">
+                <span className="text-zinc-400">Daily Automated ROI:</span>
+                <span className="text-emerald-400 font-bold">+${aptfCalcMetrics.dailyYieldUsd.toFixed(2)} / day</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-400">{aptfCalcDays}-Day Net Profit:</span>
+                <span className="text-amber-400 font-bold">+${aptfCalcMetrics.cycleYieldUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              </div>
+              <div className="flex justify-between border-t border-zinc-800 pt-1.5 text-white font-black">
+                <span>Maturity Return (Principal + ROI):</span>
+                <span className="text-cyan-400">${aptfCalcMetrics.totalMaturityUsd.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => openStockTradeModal('APTF', 'plans')}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider shadow-lg flex items-center justify-center gap-2"
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>Subscribe to APTF Plan Now</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </motion.div>
       </div>
 
       {/* Interactive Asset Performance Target Notification Toggle Bar */}
@@ -486,9 +799,16 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-zinc-800/80 pb-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase font-bold text-red-400 tracking-wider">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase font-bold text-amber-400 tracking-wider">
                 <Activity className="w-3.5 h-3.5" />
-                <span>NASDAQ: TSLA Real-Time Alert Engine</span>
+                <span>APTF &amp; TSLA Real-Time Alert Engine</span>
+              </span>
+              <span className="px-2.5 py-0.5 rounded-lg bg-zinc-900 border border-amber-500/40 font-mono text-xs font-bold text-white">
+                APTF: ${aptfQuote.price.toFixed(2)}{' '}
+                <span className={aptfQuote.changePercent >= 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                  ({aptfQuote.changePercent >= 0 ? '+' : ''}
+                  {aptfQuote.changePercent.toFixed(2)}%)
+                </span>
               </span>
               <span className="px-2.5 py-0.5 rounded-lg bg-zinc-900 border border-zinc-700 font-mono text-xs font-bold text-white">
                 TSLA: ${tslaQuote.price.toFixed(2)}{' '}
@@ -499,10 +819,10 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
               </span>
             </div>
             <h3 className="font-heading font-black text-xl text-white">
-              TSLA Stock Price Threshold Alerts (Toast System)
+              APTF &amp; TSLA Stock Price Threshold Alerts (Toast System)
             </h3>
             <p className="text-xs text-zinc-400 max-w-2xl">
-              Set custom Above or Below USD price targets for Tesla stock. When live market telemetry reaches your threshold, an instant toast alert notifies you across the platform.
+              Set custom Above or Below USD price targets for Official APTF App Stock or NASDAQ: TSLA. Instant notifications trigger when live quotes cross your target.
             </p>
           </div>
 
@@ -510,15 +830,16 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
             type="button"
             onClick={() => {
               playTeslaAudioChime();
+              const refQ = alertSymbol === 'APTF' ? aptfQuote.price : tslaQuote.price;
               showToast(
-                `📈 TSLA Price Alert Hit! Live TSLA crossed $${tslaQuote.price.toFixed(2)} USD target threshold.`,
+                `📈 ${alertSymbol} Price Alert Hit! Live ${alertSymbol} crossed $${refQ.toFixed(2)} USD target threshold.`,
                 'success'
               );
             }}
-            className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-red-500/40 text-red-300 text-xs font-bold flex items-center gap-2 shrink-0 transition cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-amber-500/40 text-amber-300 text-xs font-bold flex items-center gap-2 shrink-0 transition cursor-pointer"
           >
-            <BellRing className="w-3.5 h-3.5 text-red-400" />
-            <span>Test TSLA Alert Toast</span>
+            <BellRing className="w-3.5 h-3.5 text-amber-400" />
+            <span>Test {alertSymbol} Alert Toast</span>
           </button>
         </div>
 
@@ -528,7 +849,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
             onSubmit={(e) => {
               e.preventDefault();
               if (!currentUser) {
-                showToast('Please sign in or register to create TSLA price alerts.', 'error');
+                showToast(`Please sign in or register to create ${alertSymbol} price alerts.`, 'error');
                 if (typeof window !== 'undefined') {
                   window.dispatchEvent(new CustomEvent('apex:require-auth'));
                 }
@@ -536,21 +857,45 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
               }
               const parsed = parseFloat(stockAlertPrice);
               if (!parsed || parsed <= 0) {
-                showToast('Please enter a valid TSLA threshold price.', 'error');
+                showToast('Please enter a valid threshold price.', 'error');
                 return;
               }
-              addStockPriceAlert(stockAlertCondition, parsed, stockAlertNote);
+              addStockPriceAlert(stockAlertCondition, parsed, stockAlertNote, alertSymbol);
               setStockAlertNote('');
               playTeslaAudioChime();
             }}
             className="lg:col-span-5 p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3 text-xs"
           >
             <div className="grid grid-cols-2 gap-2">
+              {(['APTF', 'TSLA'] as const).map((sym) => (
+                <button
+                  key={sym}
+                  type="button"
+                  onClick={() => {
+                    setAlertSymbol(sym);
+                    const p = sym === 'APTF' ? aptfQuote.price : tslaQuote.price;
+                    setStockAlertPrice((stockAlertCondition === 'above' ? p + 5 : Math.max(20, p - 5)).toFixed(2));
+                  }}
+                  className={`py-2 px-3 rounded-xl border font-black transition cursor-pointer ${
+                    alertSymbol === sym
+                      ? sym === 'APTF'
+                        ? 'bg-amber-500 text-slate-950 border-amber-400'
+                        : 'bg-cyan-500 text-slate-950 border-cyan-400'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  ${sym} Alert
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => {
                   setStockAlertCondition('above');
-                  setStockAlertPrice((tslaQuote.price + 5).toFixed(2));
+                  const p = alertSymbol === 'APTF' ? aptfQuote.price : tslaQuote.price;
+                  setStockAlertPrice((p + 5).toFixed(2));
                 }}
                 className={`py-2 px-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   stockAlertCondition === 'above'
@@ -565,7 +910,8 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                 type="button"
                 onClick={() => {
                   setStockAlertCondition('below');
-                  setStockAlertPrice(Math.max(50, tslaQuote.price - 5).toFixed(2));
+                  const p = alertSymbol === 'APTF' ? aptfQuote.price : tslaQuote.price;
+                  setStockAlertPrice(Math.max(50, p - 5).toFixed(2));
                 }}
                 className={`py-2 px-3 rounded-xl border font-bold flex items-center justify-center gap-1.5 transition cursor-pointer ${
                   stockAlertCondition === 'below'
@@ -590,7 +936,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                     required
                     value={stockAlertPrice}
                     onChange={(e) => setStockAlertPrice(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-700 rounded-xl pl-8 pr-3 py-2 text-white font-mono font-bold focus:outline-none focus:border-red-500"
+                    className="w-full bg-zinc-950 border border-zinc-700 rounded-xl pl-8 pr-3 py-2 text-white font-mono font-bold focus:outline-none focus:border-amber-500"
                   />
                 </div>
               </div>
@@ -602,37 +948,40 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                   value={stockAlertNote}
                   onChange={(e) => setStockAlertNote(e.target.value)}
                   placeholder="e.g. Breakout entry"
-                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-white placeholder-zinc-500 focus:outline-none focus:border-red-500"
+                  className="w-full bg-zinc-950 border border-zinc-700 rounded-xl px-3 py-2 text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
                 />
               </div>
             </div>
 
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {[
-                { label: '+2% Breakout', cond: 'above' as const, val: (tslaQuote.price * 1.02).toFixed(2) },
-                { label: '+5% Rally', cond: 'above' as const, val: (tslaQuote.price * 1.05).toFixed(2) },
-                { label: '-2% Dip Buy', cond: 'below' as const, val: (tslaQuote.price * 0.98).toFixed(2) },
-              ].map((preset) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => {
-                    setStockAlertCondition(preset.cond);
-                    setStockAlertPrice(preset.val);
-                  }}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-mono text-zinc-300 cursor-pointer"
-                >
-                  {preset.label} (${preset.val})
-                </button>
-              ))}
+              {(() => {
+                const refP = alertSymbol === 'APTF' ? aptfQuote.price : tslaQuote.price;
+                return [
+                  { label: '+2% Breakout', cond: 'above' as const, val: (refP * 1.02).toFixed(2) },
+                  { label: '+5% Rally', cond: 'above' as const, val: (refP * 1.05).toFixed(2) },
+                  { label: '-2% Dip Buy', cond: 'below' as const, val: (refP * 0.98).toFixed(2) },
+                ].map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => {
+                      setStockAlertCondition(preset.cond);
+                      setStockAlertPrice(preset.val);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-mono text-zinc-300 cursor-pointer"
+                  >
+                    {preset.label} (${preset.val})
+                  </button>
+                ));
+              })()}
             </div>
 
             <button
               type="submit"
-              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-500 text-white font-bold flex items-center justify-center gap-1.5 transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-slate-950 font-black flex items-center justify-center gap-1.5 transition cursor-pointer"
             >
               <Plus className="w-4 h-4" />
-              <span>Create TSLA Price Alert</span>
+              <span>Create {alertSymbol} Price Alert</span>
             </button>
           </form>
 
@@ -673,7 +1022,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-heading font-bold text-white">
-                            TSLA {alert.condition === 'above' ? '≥' : '≤'} ${alert.targetPriceUsd.toFixed(2)} USD
+                            {alert.symbol || 'TSLA'} {alert.condition === 'above' ? '≥' : '≤'} ${alert.targetPriceUsd.toFixed(2)} USD
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold uppercase ${
@@ -732,7 +1081,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
       </div>
 
       {/* Yield Pools Grid */}
-      <div className="space-y-4">
+      <div id="fleet-staking-pools" className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="font-heading font-bold text-xl text-white">Tesla Staking Pools & Real-Time Telematics</h3>
@@ -893,8 +1242,8 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                   </div>
                 </div>
 
-                {/* Stake CTA & WhatsApp Share */}
-                <div className="p-6 pt-0 flex items-center gap-2">
+                {/* Stake CTA & Share 5% Commission Bar */}
+                <div className="p-6 pt-0 space-y-2.5">
                   <button
                     onClick={() => {
                       if (!currentUser) {
@@ -907,21 +1256,20 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit, onN
                       setActivePoolToStake(pool);
                       setStakeAmount(pool.minInvestmentUsd.toString());
                     }}
-                    className="flex-1 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-heading font-bold text-xs shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2 transition"
+                    className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-heading font-bold text-xs shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2 transition"
                   >
                     <Coins className="w-4 h-4" />
                     <span>Stake Funds into Pool</span>
                   </button>
 
-                  <a
-                    href={getPoolWhatsAppShareUrl(pool)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="p-3.5 rounded-2xl bg-emerald-600/10 hover:bg-emerald-600/20 border border-emerald-500/30 text-emerald-400 hover:text-emerald-300 transition inline-flex items-center justify-center"
-                    title="Share this pool on WhatsApp"
-                  >
-                    <Share2 className="w-4 h-4" />
-                  </a>
+                  <ShareEarnBar
+                    compact
+                    tab="invest"
+                    itemId={pool.id}
+                    itemType="investment_pool"
+                    itemTitle={`${pool.title} (${pool.apy}% APY)`}
+                    summary={`Earn ${pool.apy}% APY with automated daily dividends in ${pool.title}.`}
+                  />
                 </div>
               </div>
             );

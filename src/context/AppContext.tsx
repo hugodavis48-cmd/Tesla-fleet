@@ -87,6 +87,7 @@ import {
   StockPriceAlert,
   MarketingBanner,
   NavigationMenuItem,
+  MenuParentGroup,
   SiteSettings,
   CronDispatchedEmail,
   AdminPrivilege,
@@ -139,6 +140,9 @@ import {
   DigitalPurchaseRecord,
   EvArtConceptItem,
   EbookItem,
+  AptfHistoryPoint,
+  ReferralCommissionRecord,
+  EngagementLimitsSummary,
 } from '../types';
 import {
   INITIAL_DIGITAL_PRODUCTS,
@@ -456,9 +460,20 @@ interface AppContextType {
   lastCronRunAt: string | null;
   cronJobsConfig: CronJobConfigItem[];
   updateCronJobsConfig: (jobs: CronJobConfigItem[]) => Promise<void>;
+  updateCronJobSettings: (jobId: CronJobId, updates: Partial<CronJobConfigItem>) => Promise<void>;
   runCronJobById: (jobId: CronJobId) => Promise<{ success: boolean; summary: string }>;
   toggleCronJobEnabled: (jobId: CronJobId) => Promise<void>;
   refreshCronStatus: () => Promise<void>;
+  triggerBulkStockRoiDistribution: (
+    symbolFilter: 'APTF' | 'TSLA' | 'ALL',
+    mode: 'accrue_daily' | 'settle_matured' | 'force_bulk_cycle'
+  ) => Promise<{
+    success: boolean;
+    summary: string;
+    accruedCount?: number;
+    settledCount?: number;
+    totalPaidUsd?: number;
+  }>;
   allInvestments: UserInvestment[];
   investmentActivities: InvestmentActivityItem[];
   appendInvestmentActivity: (item: InvestmentActivityItem) => void;
@@ -526,6 +541,7 @@ interface AppContextType {
   deleteNavigationMenuItem: (id: string) => void;
   reorderNavigationMenuItem: (id: string, direction: 'up' | 'down') => void;
   resetNavigationMenus: () => void;
+  deduplicateNavigationMenus: () => void;
   // Manual & Custom Deposit Methods
   manualDepositMethods: ManualDepositMethod[];
   addManualDepositMethod: (method: Omit<ManualDepositMethod, 'id'>) => void;
@@ -747,6 +763,7 @@ interface AppContextType {
   // Tesla & Official App Stock ($APTF & $TSLA) Live Quotes, Spot Trading & Fast-ROI Plans
   tslaQuote: TeslaStockQuote;
   aptfQuote: TeslaStockQuote;
+  aptfHistory30d: AptfHistoryPoint[];
   updateStockQuote: (quote: Partial<TeslaStockQuote>) => void;
   updateAptfQuote: (quote: Partial<TeslaStockQuote>) => void;
   featuredStockPlans: FeaturedStockPlan[];
@@ -758,6 +775,27 @@ interface AppContextType {
   buySpotStock: (usdAmount: number, symbol?: 'TSLA' | 'APTF') => boolean;
   sellSpotStock: (sharesToSell: number, symbol?: 'TSLA' | 'APTF') => boolean;
   investInFeaturedStock: (planId: string, amountUsd: number) => boolean;
+  stockQuickTradeTarget: { open: boolean; symbol: 'APTF' | 'TSLA'; initialTab: 'spot' | 'plans' };
+  openStockTradeModal: (symbol?: 'APTF' | 'TSLA', initialTab?: 'spot' | 'plans') => void;
+  closeStockTradeModal: () => void;
+  referralCommissions: ReferralCommissionRecord[];
+  refreshReferralCommissions: () => Promise<void>;
+  userShareLimits: EngagementLimitsSummary | null;
+  refreshUserShareLimits: () => Promise<void>;
+  claimUniversalShareReward: (params: {
+    itemId: string;
+    itemType: string;
+    itemTitle: string;
+    platform: SocialSharePlatformId | string;
+    pageTab: string;
+  }) => Promise<{
+    awardedCents: number;
+    awardedUsd: number;
+    reason?: string;
+    message?: string;
+    shareLimits?: EngagementLimitsSummary;
+  }>;
+  resetDailyShareLimits: () => Promise<boolean>;
   // Withdrawals & Eligibility Rules
   withdrawalSettings: WithdrawalSettings;
   updateWithdrawalSettings: (settings: Partial<WithdrawalSettings>) => void;
@@ -2283,6 +2321,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return parsed && Number(parsed.price) > 0 ? { ...INITIAL_APTF_QUOTE, ...parsed } : INITIAL_APTF_QUOTE;
   });
 
+  const [aptfHistory30d, setAptfHistory30d] = useState<AptfHistoryPoint[]>([]);
+  const [referralCommissions, setReferralCommissions] = useState<ReferralCommissionRecord[]>([]);
+  const [userShareLimits, setUserShareLimits] = useState<EngagementLimitsSummary | null>(null);
+  const [stockQuickTradeTarget, setStockQuickTradeTarget] = useState<{
+    open: boolean;
+    symbol: 'APTF' | 'TSLA';
+    initialTab: 'spot' | 'plans';
+  }>({ open: false, symbol: 'APTF', initialTab: 'spot' });
+
+  const openStockTradeModal = useCallback((symbol: 'APTF' | 'TSLA' = 'APTF', initialTab: 'spot' | 'plans' = 'spot') => {
+    setStockQuickTradeTarget({ open: true, symbol, initialTab });
+  }, []);
+
+  const closeStockTradeModal = useCallback(() => {
+    setStockQuickTradeTarget((prev) => ({ ...prev, open: false }));
+  }, []);
+
   const [featuredStockPlans, setFeaturedStockPlans] = useState<FeaturedStockPlan[]>(() => {
     const saved = localStorage.getItem('apex_featured_stock_plans');
     const parsed = safeJsonParse<FeaturedStockPlan[] | null>(saved, null);
@@ -2625,69 +2680,156 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return url;
   };
 
+  const inferParentGroupForTab = (
+    targetTab: string,
+    existingLocation?: NavigationMenuItem['location'],
+    existingGroup?: MenuParentGroup
+  ): MenuParentGroup | undefined => {
+    if (existingLocation && existingLocation !== 'navbar' && existingLocation !== 'dropdown') {
+      return undefined;
+    }
+    if (targetTab === 'ev-art' || targetTab === 'ebooks') return 'marketplace';
+    if (targetTab === 'stocks' || targetTab === 'investment') return 'markets';
+    if (targetTab === 'vehicles' || targetTab === 'services' || targetTab === 'wraps' || targetTab === 'rentals') {
+      return 'fleet';
+    }
+    if (
+      targetTab === 'quests' ||
+      targetTab === 'promotions' ||
+      targetTab === 'coupons' ||
+      targetTab === 'referrals' ||
+      targetTab === 'banners'
+    ) {
+      return 'rewards';
+    }
+    if (
+      targetTab === 'contact' ||
+      targetTab === 'about' ||
+      targetTab === 'partners' ||
+      targetTab === 'certificates' ||
+      targetTab === 'social'
+    ) {
+      return 'contact';
+    }
+    if (existingGroup) return existingGroup;
+    if (targetTab === 'home' || targetTab === 'shop' || targetTab === 'blog' || targetTab === 'faq') {
+      return 'top_level';
+    }
+    return existingLocation === 'dropdown' ? 'contact' : 'top_level';
+  };
+
+  const deduplicateNavMenuList = (menus: NavigationMenuItem[]): NavigationMenuItem[] => {
+    const seenIds = new Set<string>();
+    const seenHeaderKeys = new Set<string>();
+    const headerTabOwnerGroup = new Map<string, string>();
+    const seenFooterTabs = new Set<string>();
+
+    return menus.filter((m) => {
+      if (!m || !m.id || !m.targetTab) return false;
+      if (seenIds.has(m.id)) return false;
+      seenIds.add(m.id);
+
+      if (m.location === 'navbar' || m.location === 'dropdown') {
+        const groupKey = m.parentGroup || inferParentGroupForTab(m.targetTab, m.location) || 'top_level';
+        const uniqueSlotKey = `${m.targetTab}::${m.sectionAnchor || ''}`;
+        if (seenHeaderKeys.has(uniqueSlotKey)) return false;
+        // Never allow non-storefront-category routes to appear in more than one header group/location
+        if (m.targetTab !== 'shop') {
+          const prevOwner = headerTabOwnerGroup.get(m.targetTab);
+          if (prevOwner && prevOwner !== groupKey) {
+            return false;
+          }
+          headerTabOwnerGroup.set(m.targetTab, groupKey);
+        }
+        seenHeaderKeys.add(uniqueSlotKey);
+      } else if (
+        m.location === 'footer_services' ||
+        m.location === 'footer_fleet' ||
+        m.location === 'footer_legal'
+      ) {
+        if (seenFooterTabs.has(m.targetTab)) return false;
+        seenFooterTabs.add(m.targetTab);
+      }
+      return true;
+    });
+  };
+
   const mergeDefaultNavMenus = (menus: NavigationMenuItem[]): NavigationMenuItem[] => {
-    const CONTACT_GROUP_IDS = new Set([
-      'menu-about',
-      'menu-partners',
-      'menu-certificates',
-      'menu-social',
-    ]);
+    const isAlreadyV2 =
+      menus.some((m) => Boolean(m.parentGroup)) &&
+      !menus.some((m) => (m.targetTab === 'ev-art' || m.targetTab === 'ebooks') && m.location === 'navbar');
+
     let next = menus
-      // Remove legacy duplicate dropdown banner entry when navbar banner link exists
       .filter((m) => m.id !== 'menu-drop-banners')
       .map((m) => {
-        if (m.id === 'menu-shop' && (m.label === 'Store' || m.label === 'Shop')) {
-          return { ...m, label: 'Marketplace', order: m.order || 2, iconName: m.iconName || 'Store' };
-        }
-        if (m.id === 'menu-certificates') {
-          return { ...m, label: 'Operating Licenses & Certificates', location: 'dropdown' as const };
+        if (m.location === 'navbar' || m.location === 'dropdown') {
+          const canonicalGroup = inferParentGroupForTab(m.targetTab, m.location, m.parentGroup);
+          const canonicalLocation: NavigationMenuItem['location'] =
+            canonicalGroup && canonicalGroup !== 'top_level' ? 'dropdown' : 'navbar';
+          const defaultMatch = INITIAL_NAVIGATION_MENUS.find((d) => d.id === m.id);
+          return {
+            ...m,
+            location: canonicalLocation,
+            parentGroup: canonicalGroup,
+            label:
+              m.id === 'menu-shop' && (m.label === 'Store' || m.label === 'Shop')
+                ? 'Marketplace'
+                : m.id === 'menu-certificates'
+                ? 'Operating Licenses & Certificates'
+                : m.label,
+            sectionAnchor: m.sectionAnchor ?? defaultMatch?.sectionAnchor,
+            description: m.description ?? defaultMatch?.description,
+            iconName: m.iconName || defaultMatch?.iconName,
+          };
         }
         if (m.id === 'menu-f-certificates') {
           return { ...m, label: 'Operating Licenses & Certificates', location: 'footer_legal' as const };
         }
-        if (CONTACT_GROUP_IDS.has(m.id)) {
-          return { ...m, location: 'dropdown' as const };
-        }
         return m;
       });
 
-    const requiredIds = [
-      'menu-shop',
-      'menu-quests',
-      'menu-banners',
-      'menu-blog',
-      'menu-contact',
-      'menu-about',
-      'menu-partners',
-      'menu-certificates',
-      'menu-social',
-      'menu-f-quests',
-      'menu-f-about',
-      'menu-f-blog',
-    ];
-    for (const reqId of requiredIds) {
+    const coreIds = isAlreadyV2
+      ? [
+          'menu-home',
+          'menu-shop',
+          'menu-ev-art',
+          'menu-ebooks',
+          'menu-stocks',
+          'menu-investment',
+        ]
+      : [
+          'menu-home',
+          'menu-shop',
+          'menu-mkt-all',
+          'menu-ev-art',
+          'menu-ebooks',
+          'menu-mkt-digital',
+          'menu-mkt-hardware',
+          'menu-stocks',
+          'menu-stocks-roi',
+          'menu-investment',
+          'menu-investment-calc',
+          'menu-quests',
+          'menu-banners',
+          'menu-blog',
+          'menu-contact',
+          'menu-about',
+          'menu-partners',
+          'menu-certificates',
+          'menu-social',
+          'menu-f-quests',
+          'menu-f-about',
+          'menu-f-blog',
+        ];
+
+    for (const reqId of coreIds) {
       if (!next.some((m) => m.id === reqId)) {
         const def = INITIAL_NAVIGATION_MENUS.find((m) => m.id === reqId);
         if (def) next = [...next, def];
       }
     }
 
-    // Deduplicate strictly by id, and prevent duplicate targetTab entries inside navbar/dropdown/footer_legal
-    const seenIds = new Set<string>();
-    const seenHeaderTabs = new Set<string>();
-    const seenLegalTabs = new Set<string>();
-    return next.filter((m) => {
-      if (seenIds.has(m.id)) return false;
-      seenIds.add(m.id);
-      if (m.location === 'navbar' || m.location === 'dropdown') {
-        if (seenHeaderTabs.has(m.targetTab)) return false;
-        seenHeaderTabs.add(m.targetTab);
-      } else if (m.location === 'footer_legal') {
-        if (seenLegalTabs.has(m.targetTab)) return false;
-        seenLegalTabs.add(m.targetTab);
-      }
-      return true;
-    });
+    return deduplicateNavMenuList(next);
   };
 
   const mergeDefaultSitemap = (entries: SitemapEntry[]): SitemapEntry[] => {
@@ -4910,62 +5052,69 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Live TSLA & Official APTF stock quote feed updates
   useEffect(() => {
     const stockInterval = setInterval(() => {
-      setTslaQuote((prev) => {
-        const delta = Number(((Math.random() - 0.47) * 0.40).toFixed(2));
-        const newPrice = Math.max(120, Number((prev.price + delta).toFixed(2)));
-        const baseOpen = 316.07;
-        const changeUsd = Number((newPrice - baseOpen).toFixed(2));
-        const changePercent = Number(((changeUsd / baseOpen) * 100).toFixed(2));
-        const high24h = Math.max(prev.high24h, newPrice);
-        const low24h = Math.min(prev.low24h, newPrice);
-        const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+      if (!featureToggles.enableStockTrading) return;
+      if (!isRecentlyMutatedLocally('tsla_quote', 8000)) {
+        setTslaQuote((prev) => {
+          const delta = Number(((Math.random() - 0.47) * 0.40).toFixed(2));
+          const newPrice = Math.max(120, Number((prev.price + delta).toFixed(2)));
+          const baseOpen = 316.07;
+          const changeUsd = Number((newPrice - baseOpen).toFixed(2));
+          const changePercent = Number(((changeUsd / baseOpen) * 100).toFixed(2));
+          const high24h = Math.max(prev.high24h, newPrice);
+          const low24h = Math.min(prev.low24h, newPrice);
+          const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
-        const newHistory = [...prev.history];
-        if (newHistory.length > 0) {
-          newHistory[newHistory.length - 1] = { time: nowStr, price: newPrice };
-        }
+          const newHistory = [...prev.history];
+          if (newHistory.length > 0) {
+            newHistory[newHistory.length - 1] = { time: nowStr, price: newPrice };
+          }
 
-        return {
-          ...prev,
-          price: newPrice,
-          changeUsd,
-          changePercent,
-          high24h,
-          low24h,
-          updatedAt: new Date().toISOString(),
-          history: newHistory,
-        };
-      });
+          return {
+            ...prev,
+            price: newPrice,
+            changeUsd,
+            changePercent,
+            change24h: changePercent,
+            high24h,
+            low24h,
+            updatedAt: new Date().toISOString(),
+            history: newHistory,
+          };
+        });
+      }
 
-      setAptfQuote((prev) => {
-        const delta = Number(((Math.random() - 0.43) * 0.28).toFixed(2));
-        const newPrice = Math.max(40, Number((prev.price + delta).toFixed(2)));
-        const baseOpen = 176.06;
-        const changeUsd = Number((newPrice - baseOpen).toFixed(2));
-        const changePercent = Number(((changeUsd / baseOpen) * 100).toFixed(2));
-        const high24h = Math.max(prev.high24h, newPrice);
-        const low24h = Math.min(prev.low24h, newPrice);
-        const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+      if (!isRecentlyMutatedLocally('aptf_quote', 8000)) {
+        setAptfQuote((prev) => {
+          const delta = Number(((Math.random() - 0.43) * 0.28).toFixed(2));
+          const newPrice = Math.max(40, Number((prev.price + delta).toFixed(2)));
+          const baseOpen = 176.06;
+          const changeUsd = Number((newPrice - baseOpen).toFixed(2));
+          const changePercent = Number(((changeUsd / baseOpen) * 100).toFixed(2));
+          const high24h = Math.max(prev.high24h, newPrice);
+          const low24h = Math.min(prev.low24h, newPrice);
+          const nowStr = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
-        const newHistory = [...prev.history];
-        if (newHistory.length > 0) {
-          newHistory[newHistory.length - 1] = { time: nowStr, price: newPrice };
-        }
+          const newHistory = [...prev.history];
+          if (newHistory.length > 0) {
+            newHistory[newHistory.length - 1] = { time: nowStr, price: newPrice };
+          }
 
-        return {
-          ...prev,
-          price: newPrice,
-          changeUsd,
-          changePercent,
-          high24h,
-          low24h,
-          updatedAt: new Date().toISOString(),
-          history: newHistory,
-        };
-      });
+          return {
+            ...prev,
+            price: newPrice,
+            changeUsd,
+            changePercent,
+            change24h: changePercent,
+            high24h,
+            low24h,
+            updatedAt: new Date().toISOString(),
+            history: newHistory,
+          };
+        });
+      }
     }, 6000);
     return () => clearInterval(stockInterval);
-  }, []);
+  }, [featureToggles.enableStockTrading]);
 
   // Update TSLA spot holdings whenever TSLA price shifts
   useEffect(() => {
@@ -5115,6 +5264,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setServerPromoProfile(data.promoProfile);
         }
       })
+    fetch('/api/stocks/overview', { headers: getAuthHeaders(false) })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.quotes?.TSLA && Number(data.quotes.TSLA.price) > 0 && !isRecentlyMutatedLocally('tsla_quote')) {
+          setTslaQuote((prev) => ({ ...prev, ...data.quotes.TSLA }));
+        }
+        if (data?.quotes?.APTF && Number(data.quotes.APTF.price) > 0 && !isRecentlyMutatedLocally('aptf_quote')) {
+          setAptfQuote((prev) => ({ ...prev, ...data.quotes.APTF }));
+        }
+        if (Array.isArray(data?.plans) && data.plans.length > 0 && !isRecentlyMutatedLocally('stock_plans')) {
+          setFeaturedStockPlans(data.plans);
+        }
+        if (Array.isArray(data?.aptfHistory30d) && data.aptfHistory30d.length > 0) {
+          setAptfHistory30d(data.aptfHistory30d);
+        }
+      })
       .catch(() => {});
   }, []);
 
@@ -5159,6 +5324,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         if (Array.isArray(data?.plans) && data.plans.length > 0 && !isRecentlyMutatedLocally('stock_plans')) {
           setFeaturedStockPlans(data.plans);
+        }
+        if (Array.isArray(data?.aptfHistory30d) && data.aptfHistory30d.length > 0) {
+          setAptfHistory30d(data.aptfHistory30d);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/referrals/commissions', { credentials: 'include', headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.commissions)) {
+          setReferralCommissions(data.commissions);
+        }
+      })
+      .catch(() => {});
+
+    fetch('/api/engagement/limits', { credentials: 'include', headers })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data?.limits) {
+          setUserShareLimits(data.limits);
         }
       })
       .catch(() => {});
@@ -5615,13 +5801,50 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
-      // 2. Public investment activity feed
+      // 2. Public investment activity feed & APTF overview
       if (isAll || scopeSet.has('investments')) {
         fetch('/api/investments/activities', { credentials: 'include', headers })
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (!isDisposed && Array.isArray(data?.activities)) {
               setInvestmentActivities(data.activities);
+            }
+          })
+          .catch(() => {});
+        fetch('/api/stocks/overview', { headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (isDisposed || !data) return;
+            if (Array.isArray(data.aptfHistory30d) && data.aptfHistory30d.length > 0) {
+              setAptfHistory30d(data.aptfHistory30d);
+            }
+            if (data.quotes?.TSLA && Number(data.quotes.TSLA.price) > 0 && !isRecentlyMutatedLocally('tsla_quote')) {
+              setTslaQuote((prev) => ({ ...prev, ...data.quotes.TSLA }));
+            }
+            if (data.quotes?.APTF && Number(data.quotes.APTF.price) > 0 && !isRecentlyMutatedLocally('aptf_quote')) {
+              setAptfQuote((prev) => ({ ...prev, ...data.quotes.APTF }));
+            }
+            if (Array.isArray(data.plans) && data.plans.length > 0 && !isRecentlyMutatedLocally('stock_plans')) {
+              setFeaturedStockPlans(data.plans);
+            }
+          })
+          .catch(() => {});
+      }
+
+      if (uid && (isAll || scopeSet.has('engagement') || scopeSet.has('wallet'))) {
+        fetch('/api/referrals/commissions', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && Array.isArray(data?.commissions)) {
+              setReferralCommissions(data.commissions);
+            }
+          })
+          .catch(() => {});
+        fetch('/api/engagement/limits', { credentials: 'include', headers })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (!isDisposed && data?.limits) {
+              setUserShareLimits(data.limits);
             }
           })
           .catch(() => {});
@@ -8481,6 +8704,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await updateCronJobsConfig(next);
   };
 
+  const updateCronJobSettings = async (jobId: CronJobId, updates: Partial<CronJobConfigItem>) => {
+    const next = cronJobsConfig.map((j) =>
+      j.id === jobId
+        ? {
+            ...j,
+            ...updates,
+            intervalMinutes:
+              updates.intervalMinutes !== undefined
+                ? Math.max(1, Math.min(10080, Number(updates.intervalMinutes) || j.intervalMinutes || 15))
+                : j.intervalMinutes,
+          }
+        : j
+    );
+    await updateCronJobsConfig(next);
+  };
+
+  const triggerBulkStockRoiDistribution = async (
+    symbolFilter: 'APTF' | 'TSLA' | 'ALL',
+    mode: 'accrue_daily' | 'settle_matured' | 'force_bulk_cycle'
+  ): Promise<{
+    success: boolean;
+    summary: string;
+    accruedCount?: number;
+    settledCount?: number;
+    totalPaidUsd?: number;
+  }> => {
+    try {
+      const res = await fetch('/api/cron/stocks-bulk-roi/run', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ symbolFilter, mode }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        const msg = data?.error || 'Bulk ROI distribution failed.';
+        showToast(msg, 'error');
+        return { success: false, summary: msg };
+      }
+      applyServerCronSnapshot(data);
+      if (currentUser?.id) {
+        fetch(`/api/wallet/${encodeURIComponent(currentUser.id)}`, { headers: getAuthHeaders(false) })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((wd) => {
+            if (wd?.wallet) applyServerWallet(wd.wallet, currentUser.id);
+          })
+          .catch(() => {});
+      }
+      if (Array.isArray(data.investmentActivities) && canAccessAdminFirestore()) {
+        void saveAdminSectionToFirestore('investment_activities', data.investmentActivities.slice(0, 120)).catch(() => {});
+      }
+      showToast(data.summary || 'Bulk stock ROI distribution completed.', 'success');
+      return {
+        success: true,
+        summary: data.summary,
+        accruedCount: data.accruedCount,
+        settledCount: data.settledCount,
+        totalPaidUsd: data.totalPaidUsd,
+      };
+    } catch {
+      const msg = 'Network error triggering bulk ROI distribution.';
+      showToast(msg, 'error');
+      return { success: false, summary: msg };
+    }
+  };
+
   const refreshCronStatus = useCallback(async () => {
     try {
       const res = await fetch('/api/cron/status', {
@@ -8635,27 +8924,92 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return true;
   };
 
-  // Navigation Menus CRUD Handlers
+  // Navigation Menus CRUD Handlers (Strict Single-Page Deduplication + Instant App-Wide Sync)
   const createNavigationMenuItem = (itemData: Omit<NavigationMenuItem, 'id'>) => {
+    const normalizedGroup =
+      itemData.location === 'navbar' || itemData.location === 'dropdown'
+        ? itemData.parentGroup || inferParentGroupForTab(itemData.targetTab, itemData.location) || 'top_level'
+        : undefined;
+    const normalizedLocation: NavigationMenuItem['location'] =
+      itemData.location === 'navbar' || itemData.location === 'dropdown'
+        ? normalizedGroup && normalizedGroup !== 'top_level'
+          ? 'dropdown'
+          : 'navbar'
+        : itemData.location;
+
     const newItem: NavigationMenuItem = {
       ...itemData,
+      location: normalizedLocation,
+      parentGroup: normalizedGroup,
       id: `menu-${Date.now()}`,
     };
+
+    const duplicateInHeader =
+      (newItem.location === 'navbar' || newItem.location === 'dropdown') &&
+      navigationMenus.some(
+        (m) =>
+          (m.location === 'navbar' || m.location === 'dropdown') &&
+          m.targetTab === newItem.targetTab &&
+          (m.sectionAnchor || '') === (newItem.sectionAnchor || '')
+      );
+    const duplicateInFooter =
+      (newItem.location === 'footer_services' ||
+        newItem.location === 'footer_fleet' ||
+        newItem.location === 'footer_legal') &&
+      navigationMenus.some(
+        (m) =>
+          (m.location === 'footer_services' ||
+            m.location === 'footer_fleet' ||
+            m.location === 'footer_legal') &&
+          m.targetTab === newItem.targetTab
+      );
+
+    if (duplicateInHeader || duplicateInFooter) {
+      showToast(
+        `Page "/${newItem.targetTab}" is already listed in that menu section. Edit the existing link instead to prevent duplicate menus.`,
+        'info'
+      );
+      return;
+    }
+
     setNavigationMenus((prev) => {
-      const next = [...prev, newItem];
+      const next = deduplicateNavMenuList([...prev, newItem]);
       persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
       return next;
     });
-    showToast(`Menu link "${itemData.label}" added.`, 'success');
+    showToast(`Menu link "${itemData.label}" added & synced live.`, 'success');
   };
 
   const updateNavigationMenuItem = (id: string, updates: Partial<NavigationMenuItem>) => {
     setNavigationMenus((prev) => {
-      const next = prev.map((m) => (m.id === id ? { ...m, ...updates } : m));
+      const mapped = prev.map((m) => {
+        if (m.id !== id) return m;
+        const nextTab = updates.targetTab ?? m.targetTab;
+        const nextLocRaw = updates.location ?? m.location;
+        const nextGroup =
+          nextLocRaw === 'navbar' || nextLocRaw === 'dropdown'
+            ? updates.parentGroup ??
+              (updates.location === 'navbar' && !updates.parentGroup ? 'top_level' : m.parentGroup) ??
+              inferParentGroupForTab(nextTab, nextLocRaw)
+            : undefined;
+        const nextLoc: NavigationMenuItem['location'] =
+          nextLocRaw === 'navbar' || nextLocRaw === 'dropdown'
+            ? nextGroup && nextGroup !== 'top_level'
+              ? 'dropdown'
+              : 'navbar'
+            : nextLocRaw;
+        return {
+          ...m,
+          ...updates,
+          location: nextLoc,
+          parentGroup: nextGroup,
+        };
+      });
+      const next = deduplicateNavMenuList(mapped);
       persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
       return next;
     });
-    showToast('Navigation menu updated.', 'success');
+    showToast('Navigation menu updated & synced live.', 'success');
   };
 
   const deleteNavigationMenuItem = (id: string) => {
@@ -8664,15 +9018,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
       return next;
     });
-    showToast('Menu item deleted.', 'info');
+    showToast('Menu item deleted & synced.', 'info');
   };
 
   const reorderNavigationMenuItem = (id: string, direction: 'up' | 'down') => {
     setNavigationMenus((prev) => {
       const target = prev.find((m) => m.id === id);
       if (!target) return prev;
+      const targetGroup = target.parentGroup || '';
       const group = prev
-        .filter((m) => m.location === target.location)
+        .filter((m) => m.location === target.location && (m.parentGroup || '') === targetGroup)
         .sort((a, b) => a.order - b.order);
       const idx = group.findIndex((m) => m.id === id);
       const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
@@ -8689,10 +9044,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const deduplicateNavigationMenus = () => {
+    setNavigationMenus((prev) => {
+      const next = deduplicateNavMenuList(mergeDefaultNavMenus(prev));
+      persistAdminSectionImmediately('navigation_menus', next, 'apex_navigation_menus');
+      return next;
+    });
+    showToast('Menus reorganized & deduplicated across all sections.', 'success');
+  };
+
   const resetNavigationMenus = () => {
     setNavigationMenus(INITIAL_NAVIGATION_MENUS);
     persistAdminSectionImmediately('navigation_menus', INITIAL_NAVIGATION_MENUS, 'apex_navigation_menus');
-    showToast('Navigation menus restored to defaults.', 'info');
+    showToast('Navigation menus restored & synced live.', 'info');
   };
 
   const persistAdminSectionImmediately = (
@@ -14547,6 +14911,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!engagementRewardConfig.enabled && !params.ignoreDailyCap) {
         return { awardedCents: 0, awardedUsd: 0, reason: 'rewards_paused' };
       }
+      if (!params.ignoreDailyCap) {
+        if (params.actionType === 'read_article' && engagementRewardConfig.enableReadRewards === false) {
+          return { awardedCents: 0, awardedUsd: 0, reason: 'read_rewards_disabled' };
+        }
+        if (params.actionType === 'share_article' && engagementRewardConfig.enableShareRewards === false) {
+          return { awardedCents: 0, awardedUsd: 0, reason: 'share_rewards_disabled' };
+        }
+        if (params.actionType === 'time_on_platform' && engagementRewardConfig.enableDwellRewards === false) {
+          return { awardedCents: 0, awardedUsd: 0, reason: 'dwell_rewards_disabled' };
+        }
+      }
 
       const multiplier = params.ignoreDailyCap
         ? 1
@@ -14954,7 +15329,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     let awardedCents = 0;
-    if (nextLiked && currentUser && post) {
+    if (nextLiked && currentUser && post && engagementRewardConfig.enableLikeRewards !== false) {
       const claimKey = `${currentUser.id}::like::${postId}`;
       if (!userEngagementClaimKeys.includes(claimKey)) {
         const res = creditEngagementCentsInternal({
@@ -15039,7 +15414,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     let awardedCents = 0;
     const claimKey = `${currentUser.id}::comment::${postId}`;
-    if (!userEngagementClaimKeys.includes(claimKey)) {
+    if (!userEngagementClaimKeys.includes(claimKey) && engagementRewardConfig.enableCommentRewards !== false) {
       const res = creditEngagementCentsInternal({
         actionType: 'engagement_action',
         rawBaseCents: engagementRewardConfig.engagementActionBaseCents,
@@ -15955,6 +16330,207 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast('Daily read/share cooldowns cleared for active testing.', 'info');
   };
 
+  const refreshReferralCommissions = useCallback(async () => {
+    const tok = getMemorySessionToken() || sessionToken;
+    if (!tok) return;
+    try {
+      const res = await fetch('/api/referrals/commissions', {
+        credentials: 'include',
+        headers: getAuthHeaders(false),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data?.commissions)) {
+        setReferralCommissions(data.commissions);
+      }
+    } catch {
+      // non-fatal
+    }
+  }, [sessionToken, getAuthHeaders]);
+
+  const refreshUserShareLimits = useCallback(async () => {
+    const tok = getMemorySessionToken() || sessionToken;
+    if (!tok) return;
+    try {
+      const res = await fetch('/api/engagement/limits', {
+        credentials: 'include',
+        headers: getAuthHeaders(false),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.limits) {
+        setUserShareLimits(data.limits);
+      }
+    } catch {
+      // non-fatal
+    }
+  }, [sessionToken, getAuthHeaders]);
+
+  const claimUniversalShareReward = useCallback(
+    async (params: {
+      itemId: string;
+      itemType: string;
+      itemTitle: string;
+      platform: SocialSharePlatformId | string;
+      pageTab: string;
+    }): Promise<{
+      awardedCents: number;
+      awardedUsd: number;
+      reason?: string;
+      message?: string;
+      shareLimits?: EngagementLimitsSummary;
+    }> => {
+      if (!currentUser) {
+        return { awardedCents: 0, awardedUsd: 0, reason: 'auth_required', message: 'Sign in to earn share rewards & 5% referral commissions.' };
+      }
+      if (engagementRewardConfig.enabled === false || engagementRewardConfig.enableShareRewards === false) {
+        recordActivityEvent({
+          activityType: 'social_share',
+          pageTab: params.pageTab,
+          platform: String(params.platform || 'copy_link'),
+          targetTitle: params.itemTitle,
+          centsEarned: 0,
+          pointsEarned: 2,
+        });
+        return {
+          awardedCents: 0,
+          awardedUsd: 0,
+          reason: 'share_rewards_disabled',
+          message: 'Share link copied with your referral tag! (Daily cash share bonuses are currently paused by admin; 5% referral commission still applies on purchases.)',
+        };
+      }
+      if (!isCurrentUserBenefitsVerified) {
+        openVerificationPrompt('Social Share Rewards');
+        return { awardedCents: 0, awardedUsd: 0, reason: 'email_verification_required' };
+      }
+
+      const rawBaseCents = Number(
+        engagementRewardConfig.socialSharePlatformCents ?? engagementRewardConfig.shareArticleBaseCents ?? 4
+      );
+      try {
+        const res = await fetch('/api/engagement/claim', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            actionType: 'share_article',
+            rawBaseCents,
+            itemId: `${params.itemType}:${params.itemId}`,
+            itemType: params.itemType,
+            platform: String(params.platform || 'copy_link').toLowerCase(),
+            actionKey: `universal_share:${params.itemType}:${params.itemId}:${String(params.platform || 'copy_link').toLowerCase()}`,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.shareLimits) {
+          setUserShareLimits(data.shareLimits);
+        }
+        if (data?.wallet) {
+          applyServerWallet(data.wallet, currentUser.id);
+        }
+
+        if (!res.ok) {
+          const reason = data?.disabledByAdmin
+            ? 'disabled_by_admin'
+            : data?.shareLimitReached
+            ? 'item_share_limit_reached'
+            : data?.dailyCapReached
+            ? 'daily_cap_reached'
+            : 'rejected';
+          showToast(
+            data?.error || 'Link shared with your referral tag — 5% marketing commissions remain active on sales!',
+            'info'
+          );
+          return {
+            awardedCents: 0,
+            awardedUsd: 0,
+            reason,
+            message: data?.error,
+            shareLimits: data?.shareLimits,
+          };
+        }
+
+        const awardedUsd = Number(data?.creditedUsd || 0);
+        const awardedCents = Number((awardedUsd * 100).toFixed(2));
+        recordActivityEvent({
+          activityType: 'social_share',
+          pageTab: params.pageTab,
+          platform: String(params.platform || 'copy_link'),
+          targetTitle: params.itemTitle,
+          centsEarned: awardedCents,
+          pointsEarned: Math.max(3, Math.round(awardedCents + 2)),
+        });
+
+        if (awardedUsd > 0) {
+          const nowIso = new Date().toISOString();
+          const tx: Transaction = {
+            id: `tx-share-${Date.now().toString(36)}`,
+            type: 'engagement_reward',
+            currency: 'USD',
+            amount: awardedUsd,
+            usdEquivalent: awardedUsd,
+            timestamp: nowIso.replace('T', ' ').substring(0, 16),
+            status: 'completed',
+            txHash: `0x${Math.random().toString(16).substring(2, 10)}...share`,
+            description: `Shared ${params.itemTitle.slice(0, 42)} via ${String(params.platform).toUpperCase()} (+5% ref active)`,
+          };
+          setTransactions((prev) => [tx, ...prev]);
+          showToast(
+            `Shared "${params.itemTitle.slice(0, 32)}"! Earned +${awardedCents.toFixed(1)}¢ ($${awardedUsd.toFixed(2)}) + 5% sales commission link ready!`,
+            'success'
+          );
+        } else {
+          showToast(
+            data?.note || 'Share link ready with your 5% referral code! (Daily per-item reward quota reached for today.)',
+            'info'
+          );
+        }
+
+        return {
+          awardedCents,
+          awardedUsd,
+          reason: data?.note ? 'limit_reached' : undefined,
+          shareLimits: data?.shareLimits,
+        };
+      } catch {
+        return { awardedCents: 0, awardedUsd: 0, reason: 'network_error' };
+      }
+    },
+    [
+      currentUser,
+      engagementRewardConfig.enabled,
+      engagementRewardConfig.enableShareRewards,
+      engagementRewardConfig.socialSharePlatformCents,
+      engagementRewardConfig.shareArticleBaseCents,
+      isCurrentUserBenefitsVerified,
+      openVerificationPrompt,
+      getAuthHeaders,
+      applyServerWallet,
+      recordActivityEvent,
+    ]
+  );
+
+  const resetDailyShareLimits = useCallback(async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/engagement/reset-limits', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        resetDailyEngagementUsage();
+        await refreshUserShareLimits();
+        showToast(data.message || 'All daily share reward counters reset.', 'success');
+        return true;
+      }
+      showToast(data?.error || 'Failed to reset daily share limits.', 'error');
+      return false;
+    } catch {
+      showToast('Network error resetting share limits.', 'error');
+      return false;
+    }
+  }, [getAuthHeaders, refreshUserShareLimits]);
+
   // Visitor Analytics Telemetry Helper
   const trackVisitorAction = React.useCallback(
     (action: string, pageTab: string, details?: string) => {
@@ -16072,9 +16648,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         lastCronRunAt: lastCronRun,
         cronJobsConfig,
         updateCronJobsConfig,
+        updateCronJobSettings,
         runCronJobById,
         toggleCronJobEnabled,
         refreshCronStatus,
+        triggerBulkStockRoiDistribution,
         syncExternalMailerUpdates,
         allInvestments: userInvestments,
         investmentPools,
@@ -16120,6 +16698,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         deleteNavigationMenuItem,
         reorderNavigationMenuItem,
         resetNavigationMenus,
+        deduplicateNavigationMenus,
         manualDepositMethods,
         addManualDepositMethod,
         updateManualDepositMethod,
@@ -16187,6 +16766,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Tesla & Official App Stock ($APTF & $TSLA) Live Quotes, Spot & Fast-ROI Plans
         tslaQuote,
         aptfQuote,
+        aptfHistory30d,
         updateStockQuote,
         updateAptfQuote,
         featuredStockPlans,
@@ -16198,6 +16778,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         buySpotStock,
         sellSpotStock,
         investInFeaturedStock,
+        stockQuickTradeTarget,
+        openStockTradeModal,
+        closeStockTradeModal,
+        referralCommissions,
+        refreshReferralCommissions,
+        userShareLimits,
+        refreshUserShareLimits,
+        claimUniversalShareReward,
+        resetDailyShareLimits,
         // User Withdrawals & Eligibility Rules
         withdrawalSettings,
         updateWithdrawalSettings,

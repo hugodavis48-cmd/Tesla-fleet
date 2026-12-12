@@ -112,6 +112,7 @@ import {
   Banner3dPreset,
   NavigationMenuItem,
   MenuLocation,
+  MenuParentGroup,
   ProductItem,
   ScratchCardTier,
   SiteSettings,
@@ -393,6 +394,7 @@ export const AdminDashboard: React.FC = () => {
     deleteNavigationMenuItem,
     reorderNavigationMenuItem,
     resetNavigationMenus,
+    deduplicateNavigationMenus,
     manualDepositMethods,
     socialLinks,
     investmentPools,
@@ -413,6 +415,8 @@ export const AdminDashboard: React.FC = () => {
     updateCronJobsConfig,
     runCronJobById,
     toggleCronJobEnabled,
+    updateCronJobSettings,
+    triggerBulkStockRoiDistribution,
     updateUserInvestment,
     forceMatureInvestment,
     pauseResumeInvestment,
@@ -455,7 +459,9 @@ export const AdminDashboard: React.FC = () => {
     toggleCouponActive,
     // Stocks & Spot CMS
     tslaQuote,
+    aptfQuote,
     updateStockQuote,
+    updateAptfQuote,
     featuredStockPlans,
     createFeaturedStockPlan,
     updateFeaturedStockPlan,
@@ -981,13 +987,16 @@ export const AdminDashboard: React.FC = () => {
   });
 
   // Navigation Menu CRUD state
-  const [menuLocationFilter, setMenuLocationFilter] = useState<'all' | MenuLocation>('all');
+  const [menuLocationFilter, setMenuLocationFilter] = useState<string>('all');
   const [isMenuModalOpen, setIsMenuModalOpen] = useState(false);
   const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
   const [menuForm, setMenuForm] = useState<Omit<NavigationMenuItem, 'id'>>({
     label: '',
     targetTab: 'home',
-    location: 'navbar',
+    location: 'dropdown',
+    parentGroup: 'markets',
+    sectionAnchor: '',
+    description: '',
     order: 1,
     badge: '',
     highlight: false,
@@ -995,6 +1004,26 @@ export const AdminDashboard: React.FC = () => {
     iconName: 'Tag',
     isSystem: false,
   });
+
+  const MENU_GROUP_LABELS: Record<MenuParentGroup, string> = {
+    top_level: 'Top Navbar',
+    marketplace: 'Marketplace Dropdown',
+    markets: 'Markets & Yield Dropdown',
+    fleet: 'Vehicles & Service Dropdown',
+    rewards: 'Rewards & Quests Dropdown',
+    contact: 'Contact & Trust Dropdown',
+  };
+
+  const inferAdminMenuGroup = (m: Pick<NavigationMenuItem, 'targetTab' | 'location' | 'parentGroup'>): MenuParentGroup | undefined => {
+    if (m.location !== 'navbar' && m.location !== 'dropdown') return undefined;
+    if (m.parentGroup) return m.parentGroup;
+    if (m.targetTab === 'ev-art' || m.targetTab === 'ebooks') return 'marketplace';
+    if (m.targetTab === 'stocks' || m.targetTab === 'investment') return 'markets';
+    if (['vehicles', 'services', 'wraps', 'rentals'].includes(m.targetTab)) return 'fleet';
+    if (['quests', 'promotions', 'coupons', 'referrals', 'banners'].includes(m.targetTab)) return 'rewards';
+    if (['contact', 'about', 'partners', 'certificates', 'social'].includes(m.targetTab)) return 'contact';
+    return m.location === 'dropdown' ? 'contact' : 'top_level';
+  };
 
   // Product Inventory CRUD state
   const [productSearchTerm, setProductSearchTerm] = useState('');
@@ -1077,7 +1106,7 @@ export const AdminDashboard: React.FC = () => {
   const [withdrawalRejectInputs, setWithdrawalRejectInputs] = useState<Record<string, string>>({});
   const [withdrawalFilterStatus, setWithdrawalFilterStatus] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
 
-  // Tesla Stocks & Fast-ROI CMS State
+  // Tesla & APTF Stocks & Fast-ROI CMS State
   const [stockQuoteEditForm, setStockQuoteEditForm] = useState({
     price: tslaQuote.price,
     change24h: tslaQuote.change24h,
@@ -1085,6 +1114,15 @@ export const AdminDashboard: React.FC = () => {
     dayLow: tslaQuote.dayLow,
     volume: tslaQuote.volume,
   });
+  const [aptfQuoteEditForm, setAptfQuoteEditForm] = useState({
+    price: aptfQuote.price,
+    change24h: aptfQuote.change24h,
+    dayHigh: aptfQuote.dayHigh,
+    dayLow: aptfQuote.dayLow,
+    volume: aptfQuote.volume,
+  });
+  const [isTriggeringBulkRoi, setIsTriggeringBulkRoi] = useState(false);
+
   useEffect(() => {
     const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
     if (activeEl && activeEl.closest('[data-tsla-quote-form="true"]')) return;
@@ -1096,28 +1134,43 @@ export const AdminDashboard: React.FC = () => {
       volume: tslaQuote.volume,
     });
   }, [tslaQuote.price, tslaQuote.change24h, tslaQuote.dayHigh, tslaQuote.dayLow, tslaQuote.volume]);
+
+  useEffect(() => {
+    const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+    if (activeEl && activeEl.closest('[data-aptf-quote-form="true"]')) return;
+    setAptfQuoteEditForm({
+      price: aptfQuote.price,
+      change24h: aptfQuote.change24h,
+      dayHigh: aptfQuote.dayHigh,
+      dayLow: aptfQuote.dayLow,
+      volume: aptfQuote.volume,
+    });
+  }, [aptfQuote.price, aptfQuote.change24h, aptfQuote.dayHigh, aptfQuote.dayLow, aptfQuote.volume]);
+
   const [editingStockPlan, setEditingStockPlan] = useState<FeaturedStockPlan | null>(null);
   const [confirmDeleteStockPlanId, setConfirmDeleteStockPlanId] = useState<string | null>(null);
   const [isAddingStockPlan, setIsAddingStockPlan] = useState(false);
   const [stockPlanForm, setStockPlanForm] = useState<Omit<FeaturedStockPlan, 'id' | 'subscribersCount'>>({
-    title: 'Cyber-Optimus Accelerated Fleet Pool',
-    name: 'Cyber-Optimus Accelerated Fleet Pool',
-    ticker: 'TSLA-CYBER',
-    category: 'Autonomous AI',
-    tier: 'Cyber-Optimus',
-    badge: 'ACCELERATED 28.5%',
-    description: 'Autonomous Robotaxi and Optimus Bot robotics production allocation. 14-day cycle with direct profit share.',
+    title: 'APTF Sovereign Treasury Yield Vault',
+    name: 'APTF Sovereign Treasury Yield Vault',
+    ticker: 'APTF-PRO',
+    symbolGroup: 'APTF',
+    isOfficialAppStock: true,
+    category: 'Official App Stock',
+    tier: 'Founders APTF',
+    badge: 'OFFICIAL APTF +BOOST',
+    description: 'Official Apex Tesla Hub app stock yield vault delivering slightly higher priority APY returns with automated daily cron distribution and 100% principal return.',
     minInvestmentUsd: 500,
-    maxInvestmentUsd: 25000,
-    apy: 28.5,
+    maxInvestmentUsd: 100000,
+    apy: 64.5,
     durationDays: 14,
-    dailyYieldPercent: 2.03,
-    totalExpectedRoiPercent: 28.5,
+    dailyYieldPercent: 0.177,
+    totalExpectedRoiPercent: 64.5,
     totalSubscribedUsd: 0,
-    expectedRoiPercent: 28.5,
+    expectedRoiPercent: 64.5,
     lockPeriodDays: 14,
-    riskLevel: 'Moderate',
-    accelerationFactor: '2.5x Standard TSLA',
+    riskLevel: 'Conservative',
+    accelerationFactor: '3.2x Official APTF',
     isActive: true,
   });
 
@@ -3920,10 +3973,18 @@ export const AdminDashboard: React.FC = () => {
                     <span>Navigation Menus Builder (Header, Dropdown & Footer)</span>
                   </h4>
                   <p className="text-xs text-zinc-400">
-                    Add, edit, reorder, hide, or delete menu links across the top Navbar, Account Dropdown, and all Footer columns. Changes reflect immediately site-wide.
+                    Organize user dropdowns (<strong className="text-amber-300">Marketplace</strong> incl. EV Art &amp; eBooks, <strong className="text-emerald-300">Markets &amp; Yield</strong> incl. Stocks, Fast-ROI &amp; Staking), Top Bar, and Footer columns with zero duplicate pages. All edits sync live immediately.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={deduplicateNavigationMenus}
+                    className="px-3 py-2 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/60 border border-emerald-500/40 text-emerald-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Deduplicate &amp; Organize</span>
+                  </button>
                   <button
                     type="button"
                     onClick={resetNavigationMenus}
@@ -3936,10 +3997,22 @@ export const AdminDashboard: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setEditingMenuId(null);
+                      const filterGroup = menuLocationFilter.startsWith('grp:')
+                        ? (menuLocationFilter.slice(4) as MenuParentGroup)
+                        : 'markets';
+                      const defaultLoc: MenuLocation =
+                        menuLocationFilter.startsWith('footer_') || menuLocationFilter === 'mobile_only'
+                          ? (menuLocationFilter as MenuLocation)
+                          : filterGroup === 'top_level'
+                          ? 'navbar'
+                          : 'dropdown';
                       setMenuForm({
                         label: '',
-                        targetTab: sitePages[0]?.slug || 'home',
-                        location: menuLocationFilter === 'all' ? 'navbar' : menuLocationFilter,
+                        targetTab: filterGroup === 'marketplace' ? 'ev-art' : filterGroup === 'markets' ? 'stocks' : sitePages[0]?.slug || 'home',
+                        location: defaultLoc,
+                        parentGroup: defaultLoc === 'navbar' || defaultLoc === 'dropdown' ? filterGroup : undefined,
+                        sectionAnchor: '',
+                        description: '',
                         order: navigationMenus.length + 1,
                         badge: '',
                         highlight: false,
@@ -3957,21 +4030,25 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* Location Filter Pills */}
+              {/* Category / Dropdown / Location Filter Pills */}
               <div className="flex flex-wrap gap-1.5">
                 {[
-                  { id: 'all', label: 'All Locations' },
-                  { id: 'navbar', label: 'Navbar' },
-                  { id: 'dropdown', label: 'User Dropdown' },
+                  { id: 'all', label: 'All Menus' },
+                  { id: 'grp:marketplace', label: 'Marketplace Dropdown (EV Art & eBooks)' },
+                  { id: 'grp:markets', label: 'Markets & Yield Dropdown (Stocks & ROI)' },
+                  { id: 'grp:fleet', label: 'Vehicles & Service Dropdown' },
+                  { id: 'grp:rewards', label: 'Rewards & Quests Dropdown' },
+                  { id: 'grp:contact', label: 'Contact & Trust Dropdown' },
+                  { id: 'grp:top_level', label: 'Top Bar Links' },
                   { id: 'footer_services', label: 'Footer Services' },
-                  { id: 'footer_fleet', label: 'Footer Fleet' },
+                  { id: 'footer_fleet', label: 'Footer Fleet & Markets' },
                   { id: 'footer_legal', label: 'Footer Trust' },
                   { id: 'mobile_only', label: 'Mobile Only' },
                 ].map((loc) => (
                   <button
                     key={loc.id}
                     type="button"
-                    onClick={() => setMenuLocationFilter(loc.id as any)}
+                    onClick={() => setMenuLocationFilter(loc.id)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
                       menuLocationFilter === loc.id
                         ? 'bg-red-600 text-white'
@@ -3987,9 +4064,9 @@ export const AdminDashboard: React.FC = () => {
                 <table className="w-full text-left text-xs">
                   <thead className="bg-zinc-900 text-zinc-400 font-mono uppercase text-[10px] border-b border-zinc-800">
                     <tr>
-                      <th className="p-3.5">Label & Badge</th>
-                      <th className="p-3.5">Target Route / Page</th>
-                      <th className="p-3.5">Location</th>
+                      <th className="p-3.5">Label &amp; Badge</th>
+                      <th className="p-3.5">Target Route / View</th>
+                      <th className="p-3.5">Menu Category / Location</th>
                       <th className="p-3.5">Order</th>
                       <th className="p-3.5">Visibility</th>
                       <th className="p-3.5 text-right">Actions</th>
@@ -3997,12 +4074,25 @@ export const AdminDashboard: React.FC = () => {
                   </thead>
                   <tbody className="divide-y divide-zinc-800">
                     {navigationMenus
-                      .filter((m) => menuLocationFilter === 'all' || m.location === menuLocationFilter)
-                      .sort((a, b) => a.location.localeCompare(b.location) || a.order - b.order)
-                      .map((menu) => (
+                      .filter((m) => {
+                        if (menuLocationFilter === 'all') return true;
+                        if (menuLocationFilter.startsWith('grp:')) {
+                          const targetGrp = menuLocationFilter.slice(4);
+                          return (m.location === 'navbar' || m.location === 'dropdown') && inferAdminMenuGroup(m) === targetGrp;
+                        }
+                        return m.location === menuLocationFilter;
+                      })
+                      .sort((a, b) => {
+                        const grpA = inferAdminMenuGroup(a) || a.location;
+                        const grpB = inferAdminMenuGroup(b) || b.location;
+                        return grpA.localeCompare(grpB) || a.order - b.order;
+                      })
+                      .map((menu) => {
+                        const resolvedGroup = inferAdminMenuGroup(menu);
+                        return (
                         <tr key={menu.id} className="hover:bg-zinc-900/50">
                           <td className="p-3.5">
-                            <div className="flex items-center gap-2">
+                            <div className="flex items-center gap-2 flex-wrap">
                               <span className="font-heading font-bold text-white">{menu.label}</span>
                               {menu.badge && (
                                 <span className="px-1.5 py-0.5 rounded bg-red-600/20 border border-red-500/40 text-red-300 font-mono text-[9px] font-bold">
@@ -4015,11 +4105,21 @@ export const AdminDashboard: React.FC = () => {
                                 </span>
                               )}
                             </div>
+                            {menu.description && (
+                              <p className="text-[10px] text-zinc-500 mt-0.5 line-clamp-1">{menu.description}</p>
+                            )}
                           </td>
-                          <td className="p-3.5 font-mono text-cyan-300">/{menu.targetTab}</td>
+                          <td className="p-3.5 font-mono text-cyan-300">
+                            <span>/{menu.targetTab}</span>
+                            {menu.sectionAnchor && (
+                              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-cyan-950/60 border border-cyan-500/30 text-[9px] text-cyan-200">
+                                #{menu.sectionAnchor}
+                              </span>
+                            )}
+                          </td>
                           <td className="p-3.5">
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-zinc-900 border border-zinc-700 text-zinc-300">
-                              {menu.location}
+                              {resolvedGroup ? MENU_GROUP_LABELS[resolvedGroup] : menu.location}
                             </span>
                           </td>
                           <td className="p-3.5 font-mono text-zinc-400">#{menu.order}</td>
@@ -4062,6 +4162,9 @@ export const AdminDashboard: React.FC = () => {
                                     label: menu.label,
                                     targetTab: menu.targetTab,
                                     location: menu.location,
+                                    parentGroup: resolvedGroup,
+                                    sectionAnchor: menu.sectionAnchor || '',
+                                    description: menu.description || '',
                                     order: menu.order,
                                     badge: menu.badge || '',
                                     highlight: Boolean(menu.highlight),
@@ -4087,7 +4190,8 @@ export const AdminDashboard: React.FC = () => {
                             </div>
                           </td>
                         </tr>
-                      ))}
+                      );
+                      })}
                   </tbody>
                 </table>
               </div>
@@ -6964,9 +7068,224 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* 8. Tesla Live Stocks & Fast ROI CMS */}
+      {/* 8. APTF Official Stock, TSLA Live Stocks, Bulk ROI & Auto-Yield Cron CMS */}
       {activeAdminTab === 'stocks_mgmt' && (
         <div className="space-y-6">
+          {/* APTF Official App Stock Quote Controller */}
+          <div
+            data-aptf-quote-form="true"
+            className="bg-zinc-900 border border-amber-500/40 rounded-2xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+              <div>
+                <h3 className="text-lg font-heading font-black text-white flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-amber-400" />
+                  APTF Official App Stock Live Pricing Engine
+                </h3>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Manage the official platform equity ticker (APTF) synced live across dashboards, candlesticks, and investment calculators.
+                </p>
+              </div>
+              <span className="px-3 py-1 bg-amber-500/15 border border-amber-500/30 rounded-lg text-xs font-mono text-amber-300">
+                Current APTF: <strong className="text-white">${aptfQuote.price.toFixed(2)}</strong> ({aptfQuote.change24h >= 0 ? '+' : ''}{aptfQuote.change24h.toFixed(2)}%)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-1">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-zinc-300">APTF Price ($USD)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={aptfQuoteEditForm.price}
+                  onChange={(e) => setAptfQuoteEditForm({ ...aptfQuoteEditForm, price: Number(e.target.value) })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-amber-300 font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-zinc-300">24h Change (%)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={aptfQuoteEditForm.change24h}
+                  onChange={(e) => setAptfQuoteEditForm({ ...aptfQuoteEditForm, change24h: Number(e.target.value) })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-zinc-300">Day High ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={aptfQuoteEditForm.dayHigh}
+                  onChange={(e) => setAptfQuoteEditForm({ ...aptfQuoteEditForm, dayHigh: Number(e.target.value) })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-zinc-300">Day Low ($)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  value={aptfQuoteEditForm.dayLow}
+                  onChange={(e) => setAptfQuoteEditForm({ ...aptfQuoteEditForm, dayLow: Number(e.target.value) })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-zinc-300">Volume</label>
+                <input
+                  type="text"
+                  value={aptfQuoteEditForm.volume}
+                  onChange={(e) => setAptfQuoteEditForm({ ...aptfQuoteEditForm, volume: e.target.value })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm text-white font-mono focus:border-amber-500 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="button"
+                onClick={() => updateAptfQuote(aptfQuoteEditForm)}
+                className="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl text-xs font-black transition-all flex items-center gap-2 cursor-pointer"
+              >
+                <Check className="w-4 h-4" />
+                Apply APTF Quote Update
+              </button>
+            </div>
+          </div>
+
+          {/* Bulk ROI & Capital Distribution Triggers + Auto-Yield Cron Settings */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Bulk ROI Distribution Triggers */}
+            <div className="bg-zinc-900 border border-emerald-500/35 rounded-2xl p-5 space-y-4">
+              <div>
+                <h4 className="text-base font-heading font-black text-white flex items-center gap-2">
+                  <Coins className="w-4 h-4 text-emerald-400" />
+                  <span>Bulk ROI &amp; Capital Return Distribution Triggers</span>
+                </h4>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Credit daily ROI yields or settle matured capital + dividends straight into member USD vault wallets.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                {(['APTF', 'TSLA', 'ALL'] as const).map((sym) => (
+                  <div key={sym} className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 space-y-2">
+                    <span className="font-mono font-bold text-white block">{sym} Positions</span>
+                    <button
+                      type="button"
+                      disabled={isTriggeringBulkRoi}
+                      onClick={async () => {
+                        setIsTriggeringBulkRoi(true);
+                        await triggerBulkStockRoiDistribution(sym, 'accrue_daily');
+                        setIsTriggeringBulkRoi(false);
+                      }}
+                      className="w-full py-2 px-2.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-300 font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Accrue Daily ROI
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isTriggeringBulkRoi}
+                      onClick={async () => {
+                        setIsTriggeringBulkRoi(true);
+                        await triggerBulkStockRoiDistribution(sym, 'settle_matured');
+                        setIsTriggeringBulkRoi(false);
+                      }}
+                      className="w-full py-2 px-2.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-500/40 text-amber-300 font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      Return Capital + ROI
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* APTF & Stocks Auto-Yield Cron Frequency Controls */}
+            <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4">
+              <div>
+                <h4 className="text-base font-heading font-black text-white flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-cyan-400" />
+                  <span>APTF Auto-Yield &amp; Share Limits Cron Frequencies</span>
+                </h4>
+                <p className="text-xs text-zinc-400 mt-1">
+                  Configure cron intervals (minutes), toggle automation active/paused, and save immediately.
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {cronJobsConfig
+                  .filter((j) =>
+                    ['investment-roi-cron', 'roi_accrual', 'tsla_market_sync', 'share_limits_cron'].includes(j.id)
+                  )
+                  .map((job) => (
+                    <div
+                      key={job.id}
+                      className="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="font-bold text-white block truncate">{job.name}</span>
+                        <span className="text-[10px] font-mono text-zinc-400">
+                          Runs: {job.runsCount} · Last: {job.lastSummary || 'Ready'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={1440}
+                          value={cronIntervalsDraft[job.id] ?? job.intervalMinutes}
+                          onChange={(e) =>
+                            setCronIntervalsDraft((prev) => ({
+                              ...prev,
+                              [job.id]: Math.max(1, Number(e.target.value) || 1),
+                            }))
+                          }
+                          className="w-16 px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white font-mono text-center"
+                          title="Interval in minutes"
+                        />
+                        <span className="text-[10px] text-zinc-400 font-mono">min</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void updateCronJobSettings(job.id, {
+                              intervalMinutes: Math.max(1, cronIntervalsDraft[job.id] ?? job.intervalMinutes),
+                              enabled: job.enabled,
+                            })
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-300 font-bold cursor-pointer"
+                        >
+                          Save
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleCronJobEnabled(job.id)}
+                          className={`px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${
+                            job.enabled
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                              : 'bg-zinc-900 border-zinc-700 text-zinc-500'
+                          }`}
+                        >
+                          {job.enabled ? 'ON' : 'OFF'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={runningCronJobId === job.id}
+                          onClick={async () => {
+                            setRunningCronJobId(job.id);
+                            await runCronJobById(job.id);
+                            setRunningCronJobId(null);
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Run
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          </div>
+
           {/* TSLA Live Quote Controller */}
           <div
             data-tsla-quote-form="true"
@@ -7047,7 +7366,7 @@ export const AdminDashboard: React.FC = () => {
                   updateStockQuote(stockQuoteEditForm);
                   showToast('Tesla live stock quote updated successfully!');
                 }}
-                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2"
+                className="px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer"
               >
                 <Check className="w-4 h-4" />
                 Apply TSLA Quote Update
@@ -7055,16 +7374,16 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* Featured Fast-ROI Stock Plans Manager */}
+          {/* Featured Fast-ROI Stock Plans Manager (APTF + TSLA) */}
           <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 sm:p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
               <div>
                 <h4 className="text-base font-heading font-black text-white flex items-center gap-2">
                   <Flame className="w-4 h-4 text-amber-500" />
-                  Featured Stocks Buy For Faster ROI Plans (Min $500 Enforced)
+                  APTF &amp; TSLA Fast-ROI Stock Plans (Min $500 Enforced)
                 </h4>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  High-yield accelerated stock packages with guaranteed minimum entry from $500 and above.
+                  Create, edit, enable/disable, or delete APTF Official App Stock plans and TSLA accelerated ROI packages.
                 </p>
               </div>
               <button
@@ -7072,10 +7391,10 @@ export const AdminDashboard: React.FC = () => {
                   setIsAddingStockPlan(true);
                   setEditingStockPlan(null);
                 }}
-                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+                className="px-3.5 py-2 bg-amber-500 hover:bg-amber-400 text-black rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
-                Add Accelerated Stock Plan
+                Add APTF / TSLA Plan
               </button>
             </div>
 
@@ -7084,113 +7403,123 @@ export const AdminDashboard: React.FC = () => {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-zinc-800 text-zinc-400 font-mono">
-                    <th className="pb-3 font-semibold">PLAN / TIER</th>
-                    <th className="pb-3 font-semibold">EXPECTED ROI</th>
-                    <th className="pb-3 font-semibold">CYCLE DURATION</th>
-                    <th className="pb-3 font-semibold">ENTRY RANGE</th>
-                    <th className="pb-3 font-semibold">ACCELERATION</th>
+                    <th className="pb-3 font-semibold">PLAN / STOCK</th>
+                    <th className="pb-3 font-semibold">EST. APY</th>
+                    <th className="pb-3 font-semibold">CYCLE</th>
+                    <th className="pb-3 font-semibold">MIN ENTRY</th>
+                    <th className="pb-3 font-semibold">GROUP</th>
                     <th className="pb-3 font-semibold">STATUS</th>
                     <th className="pb-3 font-semibold text-right">ACTIONS</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/60 font-mono">
-                  {featuredStockPlans.map((plan) => (
-                    <tr key={plan.id} className="hover:bg-zinc-800/30 transition-colors">
-                      <td className="py-3 pr-2">
-                        <span className="font-bold text-white block">{plan.name}</span>
-                        <span className="text-[10px] text-zinc-400">{plan.badge}</span>
-                      </td>
-                      <td className="py-3 pr-2">
-                        <span className="text-emerald-400 font-black text-sm">+{plan.expectedRoiPercent}%</span>
-                      </td>
-                      <td className="py-3 pr-2">
-                        <span className="text-zinc-300">{plan.lockPeriodDays} Days</span>
-                      </td>
-                      <td className="py-3 pr-2">
-                        <span className="text-white font-bold">${plan.minInvestmentUsd.toLocaleString()}</span>
-                        <span className="text-zinc-500 text-[10px] block">up to ${plan.maxInvestmentUsd.toLocaleString()}</span>
-                      </td>
-                      <td className="py-3 pr-2">
-                        <span className="px-2 py-0.5 rounded bg-zinc-800 text-amber-400 text-[10px] font-bold">
-                          {plan.accelerationFactor}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-2">
-                        <button
-                          onClick={() => updateFeaturedStockPlan(plan.id, { isActive: !plan.isActive })}
-                          className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition-all ${
-                            plan.isActive
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-zinc-800 text-zinc-500'
-                          }`}
-                        >
-                          {plan.isActive ? 'Active' : 'Disabled'}
-                        </button>
-                      </td>
-                      <td className="py-3 text-right space-x-2">
-                        <button
-                          onClick={() => {
-                            setEditingStockPlan(plan);
-                            setStockPlanForm({
-                              title: plan.title || plan.name || 'Accelerated Stock Plan',
-                              name: plan.name || plan.title || 'Accelerated Stock Plan',
-                              ticker: plan.ticker || 'TSLA',
-                              category: plan.category || 'Autonomous AI',
-                              tier: plan.tier || 'Cyber-Optimus',
-                              badge: plan.badge,
-                              description: plan.description,
-                              minInvestmentUsd: plan.minInvestmentUsd,
-                              maxInvestmentUsd: plan.maxInvestmentUsd,
-                              apy: plan.apy ?? plan.expectedRoiPercent ?? 28.5,
-                              durationDays: plan.durationDays ?? plan.lockPeriodDays ?? 14,
-                              dailyYieldPercent: plan.dailyYieldPercent ?? 2.0,
-                              totalExpectedRoiPercent: plan.totalExpectedRoiPercent ?? plan.expectedRoiPercent ?? 28.5,
-                              totalSubscribedUsd: plan.totalSubscribedUsd ?? 0,
-                              expectedRoiPercent: plan.expectedRoiPercent ?? plan.totalExpectedRoiPercent ?? 28.5,
-                              lockPeriodDays: plan.lockPeriodDays ?? plan.durationDays ?? 14,
-                              riskLevel: plan.riskLevel,
-                              accelerationFactor: plan.accelerationFactor || '2.0x Standard',
-                              isActive: plan.isActive,
-                            });
-                            setIsAddingStockPlan(true);
-
-                          }}
-                          className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white inline-block"
-                        >
-                          <Edit3 className="w-3.5 h-3.5" />
-                        </button>
-                        {confirmDeleteStockPlanId === plan.id ? (
-                          <span className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                deleteFeaturedStockPlan(plan.id);
-                                setConfirmDeleteStockPlanId(null);
-                              }}
-                              className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold"
-                            >
-                              Confirm
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteStockPlanId(null)}
-                              className="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold"
-                            >
-                              Cancel
-                            </button>
+                  {featuredStockPlans.map((plan) => {
+                    const isAptf = Boolean(plan.isOfficialAppStock || plan.symbolGroup === 'APTF');
+                    return (
+                      <tr key={plan.id} className="hover:bg-zinc-800/30 transition-colors">
+                        <td className="py-3 pr-2">
+                          <span className="font-bold text-white block">{plan.title || plan.name}</span>
+                          <span className="text-[10px] text-zinc-400">{plan.ticker || (isAptf ? 'APTF' : 'TSLA')} • {plan.badge}</span>
+                        </td>
+                        <td className="py-3 pr-2">
+                          <span className="text-emerald-400 font-black text-sm">{plan.apy ?? plan.expectedRoiPercent}% APY</span>
+                        </td>
+                        <td className="py-3 pr-2">
+                          <span className="text-zinc-300">{plan.durationDays ?? plan.lockPeriodDays} Days</span>
+                        </td>
+                        <td className="py-3 pr-2">
+                          <span className="text-white font-bold">${plan.minInvestmentUsd.toLocaleString()}</span>
+                          {plan.maxInvestmentUsd ? (
+                            <span className="text-zinc-500 text-[10px] block">up to ${plan.maxInvestmentUsd.toLocaleString()}</span>
+                          ) : null}
+                        </td>
+                        <td className="py-3 pr-2">
+                          <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                            isAptf
+                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                              : 'bg-zinc-800 border-zinc-700 text-cyan-300'
+                          }`}>
+                            {isAptf ? 'APTF OFFICIAL' : 'TSLA'}
                           </span>
-                        ) : (
+                        </td>
+                        <td className="py-3 pr-2">
                           <button
-                            type="button"
-                            onClick={() => setConfirmDeleteStockPlanId(plan.id)}
-                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-red-600/30 text-zinc-400 hover:text-red-400 inline-block"
+                            onClick={() => updateFeaturedStockPlan(plan.id, { isActive: !plan.isActive })}
+                            className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase transition-all cursor-pointer ${
+                              plan.isActive !== false
+                                ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+                                : 'bg-zinc-800 text-zinc-500'
+                            }`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            {plan.isActive !== false ? 'Active' : 'Disabled'}
                           </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="py-3 text-right space-x-2">
+                          <button
+                            onClick={() => {
+                              setEditingStockPlan(plan);
+                              setStockPlanForm({
+                                title: plan.title || plan.name || 'APTF Stock Plan',
+                                name: plan.name || plan.title || 'APTF Stock Plan',
+                                ticker: plan.ticker || (isAptf ? 'APTF' : 'TSLA'),
+                                symbolGroup: isAptf ? 'APTF' : 'TSLA',
+                                isOfficialAppStock: isAptf,
+                                category: plan.category || (isAptf ? 'Official App Stock' : 'Autonomous AI'),
+                                tier: plan.tier || 'Cyber-Optimus',
+                                badge: plan.badge,
+                                description: plan.description,
+                                minInvestmentUsd: plan.minInvestmentUsd,
+                                maxInvestmentUsd: plan.maxInvestmentUsd || 100000,
+                                apy: plan.apy ?? plan.expectedRoiPercent ?? 48,
+                                durationDays: plan.durationDays ?? plan.lockPeriodDays ?? 14,
+                                dailyYieldPercent: plan.dailyYieldPercent ?? Number(((plan.apy || 48) / 365).toFixed(3)),
+                                totalExpectedRoiPercent: plan.totalExpectedRoiPercent ?? plan.expectedRoiPercent ?? plan.apy ?? 48,
+                                totalSubscribedUsd: plan.totalSubscribedUsd ?? 0,
+                                expectedRoiPercent: plan.expectedRoiPercent ?? plan.totalExpectedRoiPercent ?? plan.apy ?? 48,
+                                lockPeriodDays: plan.lockPeriodDays ?? plan.durationDays ?? 14,
+                                riskLevel: plan.riskLevel,
+                                accelerationFactor: plan.accelerationFactor || '2.5x Boost',
+                                isActive: plan.isActive !== false,
+                              });
+                              setIsAddingStockPlan(true);
+                            }}
+                            className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white inline-block cursor-pointer"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          {confirmDeleteStockPlanId === plan.id ? (
+                            <span className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteFeaturedStockPlan(plan.id);
+                                  setConfirmDeleteStockPlanId(null);
+                                }}
+                                className="px-2 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold"
+                              >
+                                Confirm
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteStockPlanId(null)}
+                                className="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-[10px] font-bold"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteStockPlanId(plan.id)}
+                              className="p-1.5 rounded-lg bg-zinc-800 hover:bg-red-600/30 text-zinc-400 hover:text-red-400 inline-block cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -7201,7 +7530,7 @@ export const AdminDashboard: React.FC = () => {
                 <div className="bg-zinc-950 border border-zinc-800 rounded-2xl p-6 w-full max-w-xl space-y-4 max-h-[90vh] overflow-y-auto">
                   <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
                     <h3 className="font-heading font-black text-white text-base">
-                      {editingStockPlan ? 'Edit Fast-ROI Stock Plan' : 'Create Accelerated Fast-ROI Plan'}
+                      {editingStockPlan ? 'Edit APTF / TSLA Stock Plan' : 'Create APTF / TSLA Fast-ROI Plan'}
                     </h3>
                     <button
                       onClick={() => {
@@ -7216,11 +7545,39 @@ export const AdminDashboard: React.FC = () => {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">Plan Name</label>
+                      <label className="text-zinc-300 font-bold">Stock Group</label>
+                      <select
+                        value={stockPlanForm.symbolGroup || 'APTF'}
+                        onChange={(e) => {
+                          const grp = e.target.value as 'APTF' | 'TSLA';
+                          setStockPlanForm({
+                            ...stockPlanForm,
+                            symbolGroup: grp,
+                            isOfficialAppStock: grp === 'APTF',
+                            ticker: grp === 'APTF' ? 'APTF-PRO' : 'TSLA-PRO',
+                          });
+                        }}
+                        className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-amber-300 font-bold"
+                      >
+                        <option value="APTF">APTF (Official App Stock)</option>
+                        <option value="TSLA">TSLA (NASDAQ Tesla)</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-zinc-300 font-bold">Ticker Symbol</label>
                       <input
                         type="text"
-                        value={stockPlanForm.name}
-                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, name: e.target.value })}
+                        value={stockPlanForm.ticker || ''}
+                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, ticker: e.target.value })}
+                        className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-zinc-300 font-bold">Plan Title</label>
+                      <input
+                        type="text"
+                        value={stockPlanForm.title}
+                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, title: e.target.value, name: e.target.value })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white"
                       />
                     </div>
@@ -7247,18 +7604,27 @@ export const AdminDashboard: React.FC = () => {
                       <label className="text-zinc-300 font-bold">Max Investment ($USD)</label>
                       <input
                         type="number"
-                        value={stockPlanForm.maxInvestmentUsd}
+                        value={stockPlanForm.maxInvestmentUsd || 100000}
                         onChange={(e) => setStockPlanForm({ ...stockPlanForm, maxInvestmentUsd: Number(e.target.value) })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">Expected ROI (%)</label>
+                      <label className="text-zinc-300 font-bold">APY (%)</label>
                       <input
                         type="number"
                         step="0.5"
-                        value={stockPlanForm.expectedRoiPercent}
-                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, expectedRoiPercent: Number(e.target.value) })}
+                        value={stockPlanForm.apy}
+                        onChange={(e) => {
+                          const apyVal = Number(e.target.value) || 0;
+                          setStockPlanForm({
+                            ...stockPlanForm,
+                            apy: apyVal,
+                            expectedRoiPercent: apyVal,
+                            totalExpectedRoiPercent: apyVal,
+                            dailyYieldPercent: Number((apyVal / 365).toFixed(3)),
+                          });
+                        }}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-emerald-400 font-bold font-mono"
                       />
                     </div>
@@ -7266,17 +7632,20 @@ export const AdminDashboard: React.FC = () => {
                       <label className="text-zinc-300 font-bold">Cycle Duration (Days)</label>
                       <input
                         type="number"
-                        value={stockPlanForm.lockPeriodDays}
-                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, lockPeriodDays: Number(e.target.value) })}
+                        value={stockPlanForm.durationDays}
+                        onChange={(e) => {
+                          const days = Math.max(1, Number(e.target.value) || 14);
+                          setStockPlanForm({ ...stockPlanForm, durationDays: days, lockPeriodDays: days });
+                        }}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">Acceleration Factor</label>
+                      <label className="text-zinc-300 font-bold">Category</label>
                       <input
                         type="text"
-                        value={stockPlanForm.accelerationFactor}
-                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, accelerationFactor: e.target.value })}
+                        value={stockPlanForm.category}
+                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, category: e.target.value })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white"
                       />
                     </div>
@@ -11231,14 +11600,14 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-zinc-400 block mb-1">Menu Display Label</label>
                   <input
                     type="text"
                     value={menuForm.label}
                     onChange={(e) => setMenuForm({ ...menuForm, label: e.target.value })}
-                    placeholder="e.g. VIP Fleet, Storefront"
+                    placeholder="e.g. APTF & TSLA Spot, EV Art & NFTs"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   />
                 </div>
@@ -11246,20 +11615,59 @@ export const AdminDashboard: React.FC = () => {
                   <label className="text-zinc-400 block mb-1">Menu Location</label>
                   <select
                     value={menuForm.location}
-                    onChange={(e) => setMenuForm({ ...menuForm, location: e.target.value as MenuLocation })}
+                    onChange={(e) => {
+                      const loc = e.target.value as MenuLocation;
+                      setMenuForm({
+                        ...menuForm,
+                        location: loc,
+                        parentGroup:
+                          loc === 'navbar'
+                            ? 'top_level'
+                            : loc === 'dropdown'
+                            ? menuForm.parentGroup && menuForm.parentGroup !== 'top_level'
+                              ? menuForm.parentGroup
+                              : 'markets'
+                            : undefined,
+                      });
+                    }}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                   >
-                    <option value="navbar">Top Navbar</option>
-                    <option value="dropdown">User Dropdown Menu</option>
+                    <option value="dropdown">User Header Dropdown Category</option>
+                    <option value="navbar">Top Navbar (Standalone Link)</option>
                     <option value="footer_services">Footer: Services Column</option>
-                    <option value="footer_fleet">Footer: Fleet Column</option>
-                    <option value="footer_legal">Footer: Trust & Promotions</option>
+                    <option value="footer_fleet">Footer: Fleet &amp; Markets Column</option>
+                    <option value="footer_legal">Footer: Trust &amp; Promotions</option>
                     <option value="mobile_only">Mobile Drawer Only</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              {(menuForm.location === 'dropdown' || menuForm.location === 'navbar') && (
+                <div>
+                  <label className="text-zinc-400 block mb-1">User Dropdown Category</label>
+                  <select
+                    value={menuForm.parentGroup || (menuForm.location === 'navbar' ? 'top_level' : 'markets')}
+                    onChange={(e) => {
+                      const grp = e.target.value as MenuParentGroup;
+                      setMenuForm({
+                        ...menuForm,
+                        parentGroup: grp,
+                        location: grp === 'top_level' ? 'navbar' : 'dropdown',
+                      });
+                    }}
+                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
+                  >
+                    <option value="marketplace">Marketplace Dropdown (EV Art, eBooks, Digital Vault)</option>
+                    <option value="markets">Markets &amp; Yield Dropdown (Stocks, Fast-ROI, Staking &amp; APR)</option>
+                    <option value="fleet">Vehicles &amp; Service Dropdown</option>
+                    <option value="rewards">Rewards &amp; Quests Dropdown</option>
+                    <option value="contact">Contact, About &amp; Trust Dropdown</option>
+                    <option value="top_level">Top Bar Standalone Link</option>
+                  </select>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="text-zinc-400 block mb-1">Target Route / Page Slug</label>
                   <select
@@ -11269,25 +11677,27 @@ export const AdminDashboard: React.FC = () => {
                   >
                     {[
                       'home',
+                      'shop',
+                      'ev-art',
+                      'ebooks',
                       'stocks',
+                      'investment',
                       'vehicles',
-                      'coupons',
                       'services',
                       'wraps',
                       'rentals',
-                      'investment',
                       'quests',
                       'promotions',
-                      'banners',
+                      'coupons',
                       'referrals',
+                      'banners',
                       'blog',
+                      'faq',
+                      'contact',
+                      'about',
                       'partners',
                       'certificates',
                       'social',
-                      'shop',
-                      'about',
-                      'faq',
-                      'contact',
                       'sitemap',
                       'rss',
                       'tracking',
@@ -11303,18 +11713,39 @@ export const AdminDashboard: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="text-zinc-400 block mb-1">Badge Pill (Optional)</label>
+                  <label className="text-zinc-400 block mb-1">Deep-Link Section Anchor (Optional)</label>
                   <input
                     type="text"
-                    value={menuForm.badge || ''}
-                    onChange={(e) => setMenuForm({ ...menuForm, badge: e.target.value })}
-                    placeholder="e.g. HOT, NEW, $25-$200"
+                    value={menuForm.sectionAnchor || ''}
+                    onChange={(e) => setMenuForm({ ...menuForm, sectionAnchor: e.target.value })}
+                    placeholder="e.g. spot, featured, pools, calculator, cat:digital"
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-zinc-400 block mb-1">Subtitle / Description (Shown in Dropdown)</label>
+                <input
+                  type="text"
+                  value={menuForm.description || ''}
+                  onChange={(e) => setMenuForm({ ...menuForm, description: e.target.value })}
+                  placeholder="Short plain-language description shown inside user dropdown"
+                  className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-zinc-400 block mb-1">Badge Pill</label>
+                  <input
+                    type="text"
+                    value={menuForm.badge || ''}
+                    onChange={(e) => setMenuForm({ ...menuForm, badge: e.target.value })}
+                    placeholder="e.g. APTF +APY, PDF"
+                    className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
+                  />
+                </div>
                 <div>
                   <label className="text-zinc-400 block mb-1">Display Order</label>
                   <input
@@ -11325,7 +11756,7 @@ export const AdminDashboard: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="text-zinc-400 block mb-1">Icon (Optional)</label>
+                  <label className="text-zinc-400 block mb-1">Icon</label>
                   <select
                     value={menuForm.iconName || ''}
                     onChange={(e) => setMenuForm({ ...menuForm, iconName: e.target.value })}
@@ -11333,19 +11764,29 @@ export const AdminDashboard: React.FC = () => {
                   >
                     <option value="">None</option>
                     <option value="Store">Store</option>
+                    <option value="Sparkles">Sparkles (EV Art)</option>
+                    <option value="BookOpen">BookOpen (eBooks)</option>
+                    <option value="FileDown">FileDown (Digital Vault)</option>
+                    <option value="ShoppingBag">ShoppingBag (Hardware)</option>
+                    <option value="Activity">Activity (Stocks)</option>
+                    <option value="Flame">Flame (Fast-ROI)</option>
+                    <option value="TrendingUp">TrendingUp (Yield)</option>
+                    <option value="Calculator">Calculator (APR)</option>
                     <option value="Car">Car</option>
-                    <option value="Activity">Activity</option>
-                    <option value="Tag">Tag</option>
                     <option value="Wrench">Wrench</option>
                     <option value="Palette">Palette</option>
-                    <option value="TrendingUp">TrendingUp</option>
+                    <option value="Zap">Zap</option>
                     <option value="ListChecks">ListChecks</option>
                     <option value="Gift">Gift</option>
+                    <option value="Tag">Tag</option>
                     <option value="Users">Users</option>
                     <option value="Share2">Share2</option>
                     <option value="Megaphone">Megaphone</option>
                     <option value="Newspaper">Newspaper</option>
                     <option value="Handshake">Handshake</option>
+                    <option value="ShieldCheck">ShieldCheck</option>
+                    <option value="Info">Info</option>
+                    <option value="Phone">Phone</option>
                     <option value="HelpCircle">HelpCircle</option>
                   </select>
                 </div>
@@ -11391,7 +11832,7 @@ export const AdminDashboard: React.FC = () => {
                   }}
                   className="flex-1 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold disabled:opacity-50"
                 >
-                  {editingMenuId ? 'Save Menu Item' : 'Add Menu Item'}
+                  {editingMenuId ? 'Save & Sync Menu' : 'Add & Sync Menu'}
                 </button>
               </div>
             </div>

@@ -1131,11 +1131,22 @@ export type MenuLocation =
   | 'footer_legal'
   | 'mobile_only';
 
+export type MenuParentGroup =
+  | 'top_level'
+  | 'marketplace'
+  | 'markets'
+  | 'fleet'
+  | 'rewards'
+  | 'contact';
+
 export interface NavigationMenuItem {
   id: string;
   label: string;
   targetTab: string;
   location: MenuLocation;
+  parentGroup?: MenuParentGroup;
+  description?: string;
+  sectionAnchor?: string;
   order: number;
   badge?: string;
   highlight?: boolean;
@@ -1643,6 +1654,7 @@ export type CronJobId =
   | 'spin_criteria_audit'
   | 'won_prize_logistics'
   | 'tsla_market_sync'
+  | 'share_limits_cron'
   | 'email_broadcast_cron'
   | 'email_failure_digest_cron'
   | 'auto_blog_sync_cron'
@@ -1846,6 +1858,55 @@ export interface PromoPopupConfig {
   updatedAt: string;
 }
 
+export type StockCandleTimeframe = '5m' | '30m' | '1h' | '6h' | '24h';
+
+export interface CandlestickPoint {
+  time: string;
+  timestamp: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  isBullish: boolean;
+}
+
+export interface AptfHistoryPoint {
+  date: string;
+  priceUsd: number;
+  cumulativeReturnUsd: number;
+  dailyYieldUsd: number;
+  capitalReturnedUsd: number;
+}
+
+export interface ReferralCommissionRecord {
+  id: string;
+  orderId: string;
+  referrerUserId: string;
+  referrerEmail: string;
+  referrerName: string;
+  buyerUserId: string;
+  buyerEmail: string;
+  buyerName: string;
+  saleCategory: 'product' | 'service' | 'vehicle' | 'rental' | 'investment' | 'stock' | 'digital_product' | 'custom_studio';
+  itemTitle: string;
+  saleAmountUsd: number;
+  commissionPercent: number;
+  commissionUsd: number;
+  createdAt: string;
+}
+
+export interface EngagementLimitsSummary {
+  dateKey: string;
+  claimedUsdToday: number;
+  dailyCapUsd: number;
+  shareCountsToday: number;
+  maxDailyShareRewardsPerUser: number;
+  maxDailySharesPerItemPerUser: number;
+  itemShareCountsToday: Record<string, number>;
+  completedActionTypes: string[];
+}
+
 export interface EngagementRewardConfig {
   enabled: boolean;
   readArticleBaseCents: number;
@@ -1853,6 +1914,20 @@ export interface EngagementRewardConfig {
   shareArticleBaseCents: number;
   shareProgressiveStepCents: number;
   maxRewardedSharesPerPostPerDay: number;
+  maxDailySharesPerItemPerUser?: number;
+  maxDailyShareRewardsPerUser?: number;
+  referralMarketingPercent?: number;
+  emailVerificationRewardUsd?: number;
+  emailVerificationRewardSpins?: number;
+  enableReadRewards?: boolean;
+  enableLikeRewards?: boolean;
+  enableCommentRewards?: boolean;
+  enableShareRewards?: boolean;
+  enableDwellRewards?: boolean;
+  enableStreakRewards?: boolean;
+  enableAppDownloadRewards?: boolean;
+  enableOtpVerificationReward?: boolean;
+  enableSignupBonusRewards?: boolean;
   engagementActionBaseCents: number;
   timeOnPlatformCentsPerInterval: number;
   timeOnPlatformIntervalSeconds: number;
@@ -1936,6 +2011,7 @@ export interface AppReleaseItem {
   rewardUsd: number;
   rewardSpins: number;
   rewardFreeSpins?: number;
+  rewardsEnabled?: boolean;
   isActive: boolean;
   showInPopup?: boolean;
   downloadsCount: number;
@@ -1953,6 +2029,7 @@ export interface AppDownloadAnalyticsLog {
   id: string;
   appId: string;
   appTitle: string;
+  appVersion?: string;
   platform: AppPlatformType;
   userId?: string;
   userEmail?: string;

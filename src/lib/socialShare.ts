@@ -132,6 +132,25 @@ export const buildArticleShareUrl = (
   return `${origin.replace(/\/+$/, '')}/?${params.toString()}`;
 };
 
+export const buildItemShareUrl = (opts: {
+  tab: string;
+  itemId?: string;
+  slug?: string;
+  referralCode?: string;
+  canonicalBase?: string;
+}): string => {
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : opts.canonicalBase || 'https://apex-tesla-hub.io';
+  const params = new URLSearchParams();
+  if (opts.tab) params.set('tab', opts.tab);
+  if (opts.itemId) params.set('item', opts.itemId);
+  if (opts.slug) params.set('slug', opts.slug);
+  if (opts.referralCode) params.set('ref', opts.referralCode);
+  return `${origin.replace(/\/+$/, '')}/?${params.toString()}`;
+};
+
 export const buildPlatformShareIntentHref = (
   platform: SocialSharePlatformId,
   params: {

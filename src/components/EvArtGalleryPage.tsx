@@ -21,6 +21,7 @@ import { useTheme } from '../context/ThemeContext';
 import type { EvArtConceptItem } from '../types';
 import { ImageLightbox, type LightboxImageItem } from './ImageLightbox';
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface EvArtGalleryPageProps {
   onOpenAuth?: () => void;
@@ -536,6 +537,16 @@ export const EvArtGalleryPage: React.FC<EvArtGalleryPageProps> = ({
                       </span>
                     </button>
                   </div>
+
+                  <ShareEarnBar
+                    compact
+                    tab="ev-art"
+                    itemId={item.id}
+                    itemType="ev_art"
+                    itemTitle={item.title}
+                    slug={item.slug}
+                    summary={item.subtitle}
+                  />
                 </div>
               </article>
             );
@@ -636,6 +647,15 @@ export const EvArtGalleryPage: React.FC<EvArtGalleryPageProps> = ({
                   ))}
                 </div>
               </div>
+
+              <ShareEarnBar
+                tab="ev-art"
+                itemId={dossierItem.id}
+                itemType="ev_art"
+                itemTitle={dossierItem.title}
+                slug={dossierItem.slug}
+                summary={dossierItem.subtitle}
+              />
             </div>
 
             <div className="px-6 py-4 border-t border-zinc-800 bg-zinc-900/90 flex flex-wrap items-center justify-between gap-4">

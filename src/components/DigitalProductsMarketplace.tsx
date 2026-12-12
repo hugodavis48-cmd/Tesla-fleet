@@ -6,7 +6,6 @@ import {
   Unlock,
   FileDown,
   Maximize2,
-  Share2,
   CheckCircle2,
   ShieldCheck,
   Sparkles,
@@ -16,8 +15,6 @@ import {
   Tag,
   Wallet,
   ExternalLink,
-  Copy,
-  Check,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DIGITAL_PRODUCT_CATEGORIES } from '../data/digitalProducts';
@@ -25,6 +22,7 @@ import type { DigitalProduct } from '../types';
 import { ReviewComponent } from './ReviewComponent';
 import { ImageLightbox } from './ImageLightbox';
 import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
+import { ShareEarnBar } from './ShareEarnBar';
 
 interface DigitalProductsMarketplaceProps {
   onOpenAuth?: () => void;
@@ -45,7 +43,6 @@ export const DigitalProductsMarketplace: React.FC<DigitalProductsMarketplaceProp
     selectedCurrencyCode,
     purchaseDigitalProducts,
     downloadDigitalProductFile,
-    shareDigitalProduct,
     showToast,
     featureToggles,
   } = useApp();
@@ -63,7 +60,6 @@ export const DigitalProductsMarketplace: React.FC<DigitalProductsMarketplaceProp
   const [couponCode, setCouponCode] = useState<string>('');
   const [isPurchasing, setIsPurchasing] = useState<boolean>(false);
   const [downloadingId, setDownloadingId] = useState<string | null>(null);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const ownedProductIds = useMemo(() => {
     const ids = new Set<string>();
@@ -270,27 +266,6 @@ export const DigitalProductsMarketplace: React.FC<DigitalProductsMarketplaceProp
     } finally {
       setDownloadingId(null);
     }
-  };
-
-  const buildDigitalShareHref = (prod: DigitalProduct, platform: 'x' | 'wa' | 'tg' | 'fb') => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://apex-tesla.io';
-    const shareUrl = `${origin}/?tab=shop&dp=${encodeURIComponent(prod.slug || prod.id)}`;
-    const text = encodeURIComponent(`${prod.title} (${prod.format}) on Apex Tesla Digital Vault`);
-    const urlEnc = encodeURIComponent(shareUrl);
-    if (platform === 'x') return `https://twitter.com/intent/tweet?text=${text}&url=${urlEnc}`;
-    if (platform === 'wa') return `https://api.whatsapp.com/send?text=${encodeURIComponent(`${prod.title} — ${shareUrl}`)}`;
-    if (platform === 'tg') return `https://t.me/share/url?url=${urlEnc}&text=${text}`;
-    return `https://www.facebook.com/sharer/sharer.php?u=${urlEnc}`;
-  };
-
-  const handleCopyShareLink = (prod: DigitalProduct) => {
-    void shareDigitalProduct(prod.id);
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://apex-tesla.io';
-    const shareUrl = `${origin}/?tab=shop&dp=${encodeURIComponent(prod.slug || prod.id)}`;
-    navigator.clipboard?.writeText(`${prod.title} — ${shareUrl}`);
-    setCopiedId(prod.id);
-    window.setTimeout(() => setCopiedId((prev) => (prev === prod.id ? null : prev)), 1800);
-    showToast(`Share link copied for "${prod.title}"!`, 'success');
   };
 
   const navigateToDashboardVault = () => {
@@ -546,65 +521,16 @@ export const DigitalProductsMarketplace: React.FC<DigitalProductsMarketplaceProp
                     )}
                   </div>
 
-                  {/* Clean Social Share Row */}
-                  <div className="flex items-center justify-between pt-2 border-t border-zinc-900/90 text-[10px] text-zinc-400">
-                    <span className="font-mono">
-                      Share ({product.sharesCount || 0})
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      <a
-                        href={buildDigitalShareHref(product, 'x')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => void shareDigitalProduct(product.id)}
-                        className="px-1.5 py-0.5 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold"
-                        title="Share on X"
-                      >
-                        𝕏
-                      </a>
-                      <a
-                        href={buildDigitalShareHref(product, 'wa')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => void shareDigitalProduct(product.id)}
-                        className="px-1.5 py-0.5 rounded bg-emerald-600/20 text-emerald-300 hover:bg-emerald-600/30 font-bold"
-                        title="Share on WhatsApp"
-                      >
-                        WA
-                      </a>
-                      <a
-                        href={buildDigitalShareHref(product, 'tg')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => void shareDigitalProduct(product.id)}
-                        className="px-1.5 py-0.5 rounded bg-sky-600/20 text-sky-300 hover:bg-sky-600/30 font-bold"
-                        title="Share on Telegram"
-                      >
-                        TG
-                      </a>
-                      <a
-                        href={buildDigitalShareHref(product, 'fb')}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={() => void shareDigitalProduct(product.id)}
-                        className="px-1.5 py-0.5 rounded bg-blue-600/20 text-blue-300 hover:bg-blue-600/30 font-bold"
-                        title="Share on Facebook"
-                      >
-                        FB
-                      </a>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyShareLink(product)}
-                        className="p-1 rounded bg-zinc-900 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
-                        title="Copy Share Link"
-                      >
-                        {copiedId === product.id ? (
-                          <Check className="w-3 h-3 text-emerald-400" />
-                        ) : (
-                          <Share2 className="w-3 h-3" />
-                        )}
-                      </button>
-                    </div>
+                  <div className="pt-2 border-t border-zinc-900/90">
+                    <ShareEarnBar
+                      compact
+                      tab="shop"
+                      itemId={product.id}
+                      itemType="digital_product"
+                      itemTitle={product.title}
+                      slug={product.slug}
+                      summary={`${product.format} · ${product.subtitle}`}
+                    />
                   </div>
                 </div>
               </article>
@@ -702,34 +628,14 @@ export const DigitalProductsMarketplace: React.FC<DigitalProductsMarketplaceProp
                     );
                   })()}
 
-                  {/* Share Action Box */}
-                  <div className="rounded-2xl border border-zinc-800 bg-zinc-900/50 p-3.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-zinc-300 flex items-center gap-1.5">
-                      <Share2 className="w-3.5 h-3.5 text-red-400" />
-                      Share this digital kit ({activeProduct.sharesCount || 0} shares)
-                    </span>
-                    <div className="flex items-center gap-1.5">
-                      {(['x', 'wa', 'tg', 'fb'] as const).map((plat) => (
-                        <a
-                          key={plat}
-                          href={buildDigitalShareHref(activeProduct, plat)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={() => void shareDigitalProduct(activeProduct.id)}
-                          className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 uppercase"
-                        >
-                          {plat}
-                        </a>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => handleCopyShareLink(activeProduct)}
-                        className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-bold text-zinc-200 uppercase cursor-pointer"
-                      >
-                        {copiedId === activeProduct.id ? 'Copied' : 'Copy Link'}
-                      </button>
-                    </div>
-                  </div>
+                  <ShareEarnBar
+                    tab="shop"
+                    itemId={activeProduct.id}
+                    itemType="digital_product"
+                    itemTitle={activeProduct.title}
+                    slug={activeProduct.slug}
+                    summary={`${activeProduct.format} · ${activeProduct.subtitle}`}
+                  />
                 </div>
 
                 {/* Right: Contiguous Purchase & Pay-Gate Module */}
