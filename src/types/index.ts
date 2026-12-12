@@ -535,12 +535,13 @@ export interface WinRecord {
   id: string;
   username: string;
   prize: string;
-  type: 'Wheel Spin' | 'Scratch & Win' | 'Staking ROI' | 'TSLA Stock ROI';
+  type: 'Wheel Spin' | 'Scratch & Win' | 'Staking ROI' | 'TSLA Stock ROI' | 'APTF Stock ROI';
   category?:
     | 'Wheel Spin'
     | 'Scratch & Win'
     | 'Staking ROI'
     | 'TSLA Stock ROI'
+    | 'APTF Stock ROI'
     | 'Vehicle Jackpot'
     | 'staking'
     | 'stock'

@@ -10485,7 +10485,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateAptfQuote = (quoteUpdates: Partial<TeslaStockQuote>) => {
     setAptfQuote((prev) => {
-      const next = { ...prev, ...quoteUpdates, symbol: 'APTF', isOfficialAppStock: true, updatedAt: new Date().toISOString() };
+      const next: TeslaStockQuote = { ...prev, ...quoteUpdates, symbol: 'APTF', isOfficialAppStock: true, updatedAt: new Date().toISOString() };
       persistAdminSectionImmediately('aptf_quote', next, 'apex_aptf_quote');
       return next;
     });
