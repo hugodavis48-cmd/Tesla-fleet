@@ -1,7 +1,4 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 
 export type ThemeMode = 'dark' | 'light' | 'blue';
 
@@ -17,7 +14,8 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'apex_tesla_theme';
+const STORAGE_KEY = 'aptfleet_theme';
+const LEGACY_STORAGE_KEY = 'apex_tesla_theme';
 
 const isValidThemeMode = (val: unknown): val is ThemeMode =>
   val === 'dark' || val === 'light' || val === 'blue';
@@ -25,7 +23,7 @@ const isValidThemeMode = (val: unknown): val is ThemeMode =>
 const readStoredTheme = (): ThemeMode | null => {
   if (typeof window === 'undefined') return null;
   try {
-    const saved = window.localStorage.getItem(STORAGE_KEY);
+    const saved = window.localStorage.getItem(STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (isValidThemeMode(saved)) {
       return saved;
     }
@@ -39,6 +37,7 @@ const writeStoredTheme = (nextTheme: ThemeMode): void => {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEY, nextTheme);
+    window.localStorage.setItem(LEGACY_STORAGE_KEY, nextTheme);
   } catch {
     // ignore storage access errors
   }
@@ -46,7 +45,7 @@ const writeStoredTheme = (nextTheme: ThemeMode): void => {
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setThemeState] = useState<ThemeMode>(() => readStoredTheme() ?? 'dark');
-  const [isSyncingTheme, setIsSyncingTheme] = useState<boolean>(false);
+  const [isSyncingTheme] = useState<boolean>(false);
   const latestThemeRef = useRef<ThemeMode>(theme);
 
   useEffect(() => {
@@ -59,41 +58,14 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     writeStoredTheme(nextTheme);
   }, []);
 
-  const persistThemeToFirestore = useCallback(async (nextTheme: ThemeMode) => {
-    const fbUser = auth.currentUser;
-    if (!fbUser) return;
-
-    const userDocPath = `users/${fbUser.uid}`;
-    const userDocRef = doc(db, 'users', fbUser.uid);
-    setIsSyncingTheme(true);
-    try {
-      const snap = await getDoc(userDocRef);
-      if (snap.exists()) {
-        await updateDoc(userDocRef, {
-          themePreference: nextTheme,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    } catch (err) {
-      try {
-        handleFirestoreError(err, OperationType.UPDATE, userDocPath);
-      } catch {
-        // Non-blocking fallback: localStorage & backend profile mirror remain active
-      }
-    } finally {
-      setIsSyncingTheme(false);
-    }
-  }, []);
-
   const setTheme = useCallback(
     (newTheme: ThemeMode) => {
       applyLocalTheme(newTheme);
       if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('apex:theme-changed', { detail: newTheme }));
+        window.dispatchEvent(new CustomEvent('aptfleet:theme-changed', { detail: newTheme }));
       }
-      void persistThemeToFirestore(newTheme);
     },
-    [applyLocalTheme, persistThemeToFirestore]
+    [applyLocalTheme]
   );
 
   const toggleTheme = useCallback(() => {
@@ -101,41 +73,6 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const nextTheme: ThemeMode = current === 'dark' ? 'light' : current === 'light' ? 'blue' : 'dark';
     setTheme(nextTheme);
   }, [setTheme]);
-
-  // Synchronize themePreference with Firestore without overriding explicit localStorage choices
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
-      if (!fbUser) return;
-      const userDocPath = `users/${fbUser.uid}`;
-      const userDocRef = doc(db, 'users', fbUser.uid);
-      const localPref = readStoredTheme();
-      setIsSyncingTheme(true);
-      try {
-        const snap = await getDoc(userDocRef);
-        if (snap.exists()) {
-          const remotePref = snap.data()?.themePreference;
-          if (!localPref && isValidThemeMode(remotePref)) {
-            applyLocalTheme(remotePref);
-          } else if (remotePref !== latestThemeRef.current) {
-            await updateDoc(userDocRef, {
-              themePreference: latestThemeRef.current,
-              updatedAt: serverTimestamp(),
-            });
-          }
-        }
-      } catch (err) {
-        try {
-          handleFirestoreError(err, OperationType.GET, userDocPath);
-        } catch {
-          // Graceful skip if Firestore rules reject unverified session or offline
-        }
-      } finally {
-        setIsSyncingTheme(false);
-      }
-    });
-
-    return () => unsubscribe();
-  }, [applyLocalTheme]);
 
   // Listen to explicit remote login sync events only when no localStorage preference is set
   useEffect(() => {
@@ -147,14 +84,18 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       }
     };
+    window.addEventListener('aptfleet:theme-sync', handleRemoteSync);
     window.addEventListener('apex:theme-sync', handleRemoteSync);
-    return () => window.removeEventListener('apex:theme-sync', handleRemoteSync);
+    return () => {
+      window.removeEventListener('aptfleet:theme-sync', handleRemoteSync);
+      window.removeEventListener('apex:theme-sync', handleRemoteSync);
+    };
   }, [applyLocalTheme]);
 
   // Keep theme synchronized across open browser tabs/windows via localStorage storage events
   useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
-      if (event.key !== STORAGE_KEY) return;
+      if (event.key !== STORAGE_KEY && event.key !== LEGACY_STORAGE_KEY) return;
       if (isValidThemeMode(event.newValue)) {
         setThemeState(event.newValue);
         latestThemeRef.current = event.newValue;

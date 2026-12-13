@@ -232,7 +232,7 @@ export const AppDownloadPromoPopup: React.FC<AppDownloadPromoPopupProps> = ({
       <div className="p-4 space-y-2.5 flex-1 flex flex-col justify-between">
         <div className="space-y-1">
           <h3 className="text-base font-heading font-extrabold leading-snug line-clamp-2">
-            {appPopupConfig.headline || 'Download Official Apex Tesla App'}
+            {appPopupConfig.headline || 'Download Official Aptfleet App'}
           </h3>
           <p className="text-xs font-semibold truncate">{matchedApp.title}</p>
           <p

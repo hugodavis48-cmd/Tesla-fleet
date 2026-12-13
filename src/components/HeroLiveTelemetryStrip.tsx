@@ -348,7 +348,7 @@ export const HeroLiveTelemetryStrip: React.FC<HeroLiveTelemetryStripProps> = ({ 
   const shouldReduceMotion = useReducedMotion();
 
   // Split heroBadge cleanly around bullet separator if present so both sides animate smoothly
-  const rawHeroBadge = siteSettings.heroBadge || t('hero.badge', 'APEX TESLA ECOSYSTEM 2026');
+  const rawHeroBadge = siteSettings.heroBadge || t('hero.badge', 'APTFLEET ECOSYSTEM 2026');
   const [badgePrimary, badgeSecondary] = useMemo(() => {
     const parts = rawHeroBadge.split('•').map((s) => s.trim()).filter(Boolean);
     if (parts.length >= 2) {
@@ -373,7 +373,7 @@ export const HeroLiveTelemetryStrip: React.FC<HeroLiveTelemetryStripProps> = ({ 
 
   return (
     <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 mb-6">
-      {/* 1. APEX TESLA ECOSYSTEM 2026 • Mobile Ranger & Center Bays Active */}
+      {/* 1. APTFLEET ECOSYSTEM 2026 • Mobile Ranger & Center Bays Active */}
       <motion.button
         type="button"
         onClick={() => onNavigate('services')}

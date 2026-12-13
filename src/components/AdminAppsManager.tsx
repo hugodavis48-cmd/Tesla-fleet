@@ -53,7 +53,7 @@ const emptyForm = () => ({
   fileName: '',
   fileSizeBytes: 0,
   shortGuideText: '',
-  requiredActionsText: 'Download and install the app, open it, sign in with your Apex Tesla Hub account, and tap Claim Reward.',
+  requiredActionsText: 'Download and install the app, open it, sign in with your Aptfleet account, and tap Claim Reward.',
   requireTaskCompletion: true,
   actionStepsText: [
     'Verify member email with 6-digit OTP code',
@@ -405,7 +405,7 @@ export const AdminAppsManager: React.FC = () => {
               type="text"
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              placeholder="e.g. Apex Tesla Android App v4.2"
+              placeholder="e.g. Aptfleet Android App v4.2"
               className="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm text-white"
             />
           </div>
@@ -498,7 +498,7 @@ export const AdminAppsManager: React.FC = () => {
                   type="url"
                   value={form.externalUrl}
                   onChange={(e) => setForm((f) => ({ ...f, externalUrl: e.target.value }))}
-                  placeholder="https://apps.apex-tesla.io/download"
+                  placeholder="https://apps.aptfleet.shop/download"
                   className="w-full px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white font-mono"
                 />
               </div>

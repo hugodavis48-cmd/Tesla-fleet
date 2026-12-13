@@ -43,7 +43,7 @@ export const TAB_DISPLAY_LABELS: Record<string, string> = {
   referrals: 'Refer & Earn Program',
   banners: '3D Promo Banners & Videos',
   social: 'Social Connect & Share',
-  about: 'About Apex Tesla Hub',
+  about: 'About Aptfleet',
   certificates: 'Operating Licenses & Certificates',
   faq: 'FAQ Knowledge Base',
   contact: 'Contact & Support',

@@ -555,7 +555,7 @@ export function buildDigitalCoverSvg(params: {
 
   <!-- Right Technical Diagram Card -->
   <rect x="688" y="168" width="432" height="278" rx="22" fill="#0B0D14" stroke="#27272A" stroke-width="2" />
-  <text x="716" y="196" fill="#71717A" font-family="monospace" font-size="12">APEX TESLA ENGINEERING ARTIFACT // ${hash}</text>
+  <text x="716" y="196" fill="#71717A" font-family="monospace" font-size="12">APTFLEET ENGINEERING ARTIFACT // ${hash}</text>
   ${domainArt}
 
   <!-- Main Title Typography (Left Column) -->
@@ -1299,7 +1299,7 @@ function buildDomainHandbookPdf(params: {
 
   const pages: PdfPageSpec[] = [
     {
-      headerTitle: `APEX TESLA HUB // ${product.title}`,
+      headerTitle: `APTFLEET // ${product.title}`,
       subHeader: `Edition: ${product.version}  |  Category: ${product.category}  |  Format: ${product.format}`,
       sections: [
         {
@@ -1398,7 +1398,7 @@ function buildGeneratedDxfCutline(product: DigitalProduct, licenseKey: string): 
 function buildGeneratedDbcFile(product: DigitalProduct, buyerEmail: string, licenseKey: string): string {
   return [
     `VERSION "2026"`,
-    `// Apex Tesla Hub Verified CAN DBC Dictionary (${product.version})`,
+    `// Aptfleet Verified CAN DBC Dictionary (${product.version})`,
     `// Licensed To: ${buyerEmail} | Key: ${licenseKey}`,
     `NS_ : NS_DESC_ CM_ BA_DEF_ BA_ VAL_ CAT_DEF_ CAT_ SIG_TYPE_REF_ SIG_VALTYPE_ BO_TX_BU_`,
     `BS_:`,
@@ -1490,7 +1490,7 @@ function buildStructuredCsvWorkbook(params: {
 }): string {
   const { product, licenseKey, buyerName, buyerEmail } = params;
   const rows: (string | number)[][] = [
-    ['APEX TESLA HUB — INSTITUTIONAL WORKBOOK SUITE', product.title, product.version],
+    ['APTFLEET — INSTITUTIONAL WORKBOOK SUITE', product.title, product.version],
     ['Product ID', product.id, 'License Key', licenseKey],
     ['Licensed Buyer', buyerName, buyerEmail, new Date().toISOString()],
     ['Compatibility', product.compatibility, 'Category', product.category],
@@ -1547,7 +1547,7 @@ export function buildGeneratedDownloadPayload(params: {
   const fmtUpper = String(product.format || 'PDF').toUpperCase();
 
   const licenseManifest = [
-    `APEX TESLA HUB — PAY-GATED DIGITAL VAULT MANIFEST`,
+    `APTFLEET — PAY-GATED DIGITAL VAULT MANIFEST`,
     `Product: ${product.title} (${product.id})`,
     `Version: ${product.version} | Format: ${product.format}`,
     `Buyer: ${buyerName} <${buyerEmail}>`,
@@ -1577,7 +1577,7 @@ export function buildGeneratedDownloadPayload(params: {
   if (fmtUpper.includes('DBC') || fmtUpper.includes('JSON') || product.category === 'Diagnostics & CAN Tools') {
     const dbcContent = buildGeneratedDbcFile(product, buyerEmail, licenseKey);
     const jsonPayload = {
-      publisher: 'Apex Tesla Hub Engineering Vault',
+      publisher: 'Aptfleet Engineering Vault',
       productId: product.id,
       title: product.title,
       version: product.version,
@@ -1639,7 +1639,7 @@ export function buildGeneratedDownloadPayload(params: {
   if (fmtUpper.includes('DOCX')) {
     const rtfLines = [
       '{\\rtf1\\ansi\\deff0',
-      `{\\b APEX TESLA HUB // OFFICIAL TEMPLATE SUITE}\\line`,
+      `{\\b APTFLEET // OFFICIAL TEMPLATE SUITE}\\line`,
       `{\\b Title:} ${product.title}\\line`,
       `{\\b Category:} ${product.category}  |  {\\b Version:} ${product.version}\\line`,
       `{\\b Licensed Buyer:} ${buyerName} <${buyerEmail}>\\line`,
@@ -1675,11 +1675,11 @@ export function buildGeneratedDownloadPayload(params: {
   ) {
     const pdiHtml = buildInteractivePdiHtmlTool(product, licenseKey);
     const composeYml = [
-      `# Apex Tesla Hub Telemetry & Utility Profile (${product.version})`,
+      `# Aptfleet Telemetry & Utility Profile (${product.version})`,
       `# License: ${licenseKey}`,
       `services:`,
       `  apex-telemetry:`,
-      `    image: apextesla/fleet-telemetry:2026`,
+      `    image: aptfleet/fleet-telemetry:2026`,
       `    restart: unless-stopped`,
       `    environment:`,
       `      - APEX_LICENSE_KEY=${licenseKey}`,
@@ -1804,7 +1804,7 @@ export async function aiGenerateDigitalProduct(params: {
   let warning: string | undefined;
 
   if (ai && isGeminiTextQuotaHealthy()) {
-    const prompt = `You are a Principal EV Automotive & Digital Commerce Product Architect for Apex Tesla Hub.
+    const prompt = `You are a Principal EV Automotive & Digital Commerce Product Architect for Aptfleet.
 Create ONE high-demand, high-search downloadable digital product tailored to this prompt:
 Topic: "${cleanTopic}"
 Category: "${resolvedCategory}"
@@ -1969,7 +1969,7 @@ export async function aiPromoteDigitalProduct(params: {
   const { ai, product, campaignGoal = 'Maximize instant digital downloads & vault unlocks' } = params;
 
   if (ai && isGeminiTextQuotaHealthy()) {
-    const prompt = `Write a sharp multi-channel promotional launch pack for this EV digital product on Apex Tesla Hub:
+    const prompt = `Write a sharp multi-channel promotional launch pack for this EV digital product on Aptfleet:
 Title: ${product.title}
 Subtitle: ${product.subtitle}
 Category: ${product.category} (${product.format}, ${product.fileSizeLabel})
@@ -2001,7 +2001,7 @@ Return STRICT JSON only:
           emailSubject: stripControlChars(data.emailSubject || `New Drop: ${product.title}`, 120),
           emailHeadline: stripControlChars(data.emailHeadline || product.title, 140),
           emailBody: stripControlChars(data.emailBody || product.description, 1500),
-          socialPostX: stripControlChars(data.socialPostX || `${product.title} — Unlock now on Apex Tesla Hub.`, 280),
+          socialPostX: stripControlChars(data.socialPostX || `${product.title} — Unlock now on Aptfleet.`, 280),
           socialPostTelegram: stripControlChars(data.socialPostTelegram || `${product.title} ($${product.priceUsd})`, 600),
           promoHook: stripControlChars(data.promoHook || 'Instant encrypted vault access upon checkout.', 120),
           aiPowered: true,
@@ -2015,8 +2015,8 @@ Return STRICT JSON only:
   return {
     emailSubject: `Unlock ${product.title} (${product.format}) — Instant Vault Release`,
     emailHeadline: `${product.title} is Now Live in the Digital Store`,
-    emailBody: `${product.subtitle}.\n\nNow available for $${product.priceUsd} USD with instant encrypted license provisioning inside your Apex User Dashboard -> Digital Vault. Compatible with ${product.compatibility}.\n\nIncludes: ${(product.whatsIncluded || []).slice(0, 3).join(', ')}.`,
-    socialPostX: `⚡ Just dropped: ${product.title} (${product.format} · $${product.priceUsd}). Verified vault download unlocked right after checkout on Apex Tesla Hub! #TeslaEV #EVDiagnostics`,
+    emailBody: `${product.subtitle}.\n\nNow available for $${product.priceUsd} USD with instant encrypted license provisioning inside your Aptfleet User Dashboard -> Digital Vault. Compatible with ${product.compatibility}.\n\nIncludes: ${(product.whatsIncluded || []).slice(0, 3).join(', ')}.`,
+    socialPostX: `⚡ Just dropped: ${product.title} (${product.format} · $${product.priceUsd}). Verified vault download unlocked right after checkout on Aptfleet! #TeslaEV #EVDiagnostics`,
     socialPostTelegram: `⚡ DIGITAL VAULT DROP: ${product.title}\nFormat: ${product.format} (${product.fileSizeLabel})\nPrice: $${product.priceUsd} USD\nDeliverables: ${(product.whatsIncluded || []).slice(0, 3).join(' • ')}\nSign in to purchase and unlock inside your Dashboard.`,
     promoHook: `${product.format} Engineering Release · Instant Vault Access`,
     aiPowered: false,

@@ -143,11 +143,11 @@ export const AdminNewsletterManager: React.FC<AdminNewsletterManagerProps> = ({
           <div className="flex items-center gap-2">
             <Database className="w-5 h-5 text-cyan-400" />
             <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-              Firestore Newsletter Mailing List Manager
+              Supabase Newsletter Mailing List Manager
             </h4>
           </div>
           <p className="text-xs text-zinc-400">
-            Manage subscribers collected via NewsletterSignup (<code className="text-zinc-300">/newsletter_subscribers</code>), segment interest feeds, and target bulk updates.
+            Manage subscribers collected via NewsletterSignup (<code className="text-zinc-300">aptfleet_newsletter</code>), segment interest feeds, and target bulk updates.
           </p>
         </div>
 
@@ -159,7 +159,7 @@ export const AdminNewsletterManager: React.FC<AdminNewsletterManagerProps> = ({
             className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-white flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Sync Firestore</span>
+            <span>Sync Supabase</span>
           </button>
           <button
             type="button"
@@ -222,7 +222,7 @@ export const AdminNewsletterManager: React.FC<AdminNewsletterManagerProps> = ({
             required
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
-            placeholder="subscriber@apex-tesla.io"
+            placeholder="subscriber@aptfleet.shop"
             className="w-full bg-black border border-zinc-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
           />
         </div>

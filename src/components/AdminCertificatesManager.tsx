@@ -79,7 +79,7 @@ const buildEmptyForm = (nextOrder: number): CertificateFormState => ({
   certificateNumber: '',
   category: 'Business Operating License',
   issuingAuthority: '',
-  legalEntityName: 'Apex Tesla Hub LLC',
+  legalEntityName: 'Aptfleet LLC',
   jurisdiction: 'State of California, United States',
   issuedDate: new Date().toISOString().split('T')[0],
   expiryDate: '2029-12-31',
@@ -258,7 +258,7 @@ export const AdminCertificatesManager: React.FC = () => {
       title: form.title.trim(),
       certificateNumber: form.certificateNumber.trim().toUpperCase(),
       issuingAuthority: form.issuingAuthority.trim(),
-      legalEntityName: form.legalEntityName.trim() || 'Apex Tesla Hub LLC',
+      legalEntityName: form.legalEntityName.trim() || 'Aptfleet LLC',
       jurisdiction: form.jurisdiction.trim() || 'United States',
       summary:
         form.summary.trim() ||
@@ -539,7 +539,7 @@ export const AdminCertificatesManager: React.FC = () => {
                 type="text"
                 value={form.legalEntityName ?? ''}
                 onChange={(e) => setForm((prev) => ({ ...prev, legalEntityName: e.target.value }))}
-                placeholder="Apex Tesla Hub LLC"
+                placeholder="Aptfleet LLC"
                 className="w-full bg-zinc-900 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-emerald-500/60"
               />
             </div>

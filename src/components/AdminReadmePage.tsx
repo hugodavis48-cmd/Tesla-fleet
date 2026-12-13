@@ -25,6 +25,8 @@ import {
   RefreshCw,
   X,
   Lock,
+  Globe,
+  Bot,
 } from 'lucide-react';
 import { getMemorySessionToken } from '../lib/sessionMemory';
 
@@ -46,8 +48,10 @@ interface AdminReadmePageProps {
   mongoDbStatus?: {
     configured?: boolean;
     connected?: boolean;
+    supabaseUrl?: string;
     dbName?: string;
     mode?: string;
+    latencyMs?: number | null;
   } | null;
   firebaseCloudConnected?: boolean;
   onShowToast?: (message: string, type?: 'success' | 'error') => void;
@@ -60,6 +64,7 @@ type DocSectionId =
   | 'env'
   | 'smtp'
   | 'database'
+  | 'ai_domain'
   | 'rbac'
   | 'operations'
   | 'api'
@@ -69,7 +74,13 @@ type DocSectionId =
 
 interface EnvVarDoc {
   name: string;
-  group: 'Security & Access' | 'Runtime & Server' | 'AI & Firebase' | 'Database (MongoDB)' | 'Cloudflare Edge' | 'Fallback SMTP';
+  group:
+    | 'Security & Access'
+    | 'Runtime & Server'
+    | 'Supabase DB & Storage'
+    | 'Multi-AI Providers'
+    | 'Namecheap & Cloudflare'
+    | 'Fallback SMTP';
   requirement: 'Required (Prod)' | 'Recommended (Prod)' | 'Optional';
   defaultVal: string;
   description: string;
@@ -101,7 +112,7 @@ const ENV_VARS: EnvVarDoc[] = [
     name: 'ADMIN_ALERT_EMAIL',
     group: 'Security & Access',
     requirement: 'Optional',
-    defaultVal: 'Primary admin email',
+    defaultVal: 'admin@aptfleet.shop',
     description: 'Destination inbox for automated broadcast failure and SMTP incident alerts.',
   },
   {
@@ -126,46 +137,88 @@ const ENV_VARS: EnvVarDoc[] = [
     description: 'Set to true in managed containers to disable Vite WebSocket HMR and file watching.',
   },
   {
-    name: 'GEMINI_API_KEY',
-    group: 'AI & Firebase',
-    requirement: 'Optional',
+    name: 'SUPABASE_URL',
+    group: 'Supabase DB & Storage',
+    requirement: 'Required (Prod)',
+    defaultVal: 'https://dbwnwxmeozbnqghknvae.supabase.co',
+    description: 'Supabase REST, Auth & Storage endpoint used by @supabase/server and @supabase/supabase-js.',
+  },
+  {
+    name: 'SUPABASE_PUBLISHABLE_KEY',
+    group: 'Supabase DB & Storage',
+    requirement: 'Required (Prod)',
     defaultVal: '(empty)',
-    description: 'Server-side Gemini API key powering the concierge chatbot, ops copilot, AI banners, and editorial tools.',
+    description: 'Supabase public publishable key (sb_publishable_...) safe for client authentication contexts.',
   },
   {
-    name: 'FIREBASE_API_KEY',
-    group: 'AI & Firebase',
-    requirement: 'Optional',
-    defaultVal: 'Config fallback',
-    description: 'Optional override for Firebase identity token verification on the server.',
+    name: 'SUPABASE_SECRET_KEY',
+    group: 'Supabase DB & Storage',
+    requirement: 'Required (Prod)',
+    defaultVal: '(empty)',
+    description: 'Server-only Supabase secret key (sb_secret_...). Strictly read from process.env; never exposed to browsers.',
   },
   {
-    name: 'MONGODB_URI',
-    group: 'Database (MongoDB)',
+    name: 'SUPABASE_JWKS_URL',
+    group: 'Supabase DB & Storage',
     requirement: 'Recommended (Prod)',
-    defaultVal: '(empty)',
-    description: 'MongoDB Atlas or self-hosted URI for durable 12-collection server persistence. Falls back to local JSON if omitted.',
+    defaultVal: '<SUPABASE_URL>/auth/v1/.well-known/jwks.json',
+    description: 'JWKS endpoint verified via jose for validating Supabase JWT bearer tokens.',
   },
   {
-    name: 'MONGODB_DB_NAME',
-    group: 'Database (MongoDB)',
+    name: 'GEMINI_API_KEY',
+    group: 'Multi-AI Providers',
     requirement: 'Optional',
-    defaultVal: 'apex_tesla_hub',
-    description: 'Explicit MongoDB database name (overrides any database segment inside MONGODB_URI).',
+    defaultVal: '(empty)',
+    description: 'Server-side Google Gemini API key powering the concierge chatbot, AI banners, and editorial tools.',
+  },
+  {
+    name: 'ANTHROPIC_API_KEY',
+    group: 'Multi-AI Providers',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Server-side Anthropic Claude Messages API key for primary or automatic fallback AI routing.',
+  },
+  {
+    name: 'OPENAI_API_KEY',
+    group: 'Multi-AI Providers',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Server-side OpenAI API key for GPT-4o / GPT-4o-mini / o3-mini AI orchestration.',
+  },
+  {
+    name: 'NAMECHEAP_API_USER',
+    group: 'Namecheap & Cloudflare',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Namecheap API username used to sync DNS host records for aptfleet.shop.',
+  },
+  {
+    name: 'NAMECHEAP_API_KEY',
+    group: 'Namecheap & Cloudflare',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Server-only Namecheap XML API key (keep private in .env and allowlist server IP).',
+  },
+  {
+    name: 'NAMECHEAP_CLIENT_IP',
+    group: 'Namecheap & Cloudflare',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Whitelisted server outbound IPv4 address registered in your Namecheap API panel.',
   },
   {
     name: 'CLOUDFLARE_ACCOUNT_ID',
-    group: 'Cloudflare Edge',
+    group: 'Namecheap & Cloudflare',
     requirement: 'Optional',
     defaultVal: '(empty)',
     description: 'Cloudflare Account ID used by Cloudflare Connect for Pages, Workers, D1, KV, and R2 inspection/deploys.',
   },
   {
     name: 'CLOUDFLARE_API_TOKEN',
-    group: 'Cloudflare Edge',
+    group: 'Namecheap & Cloudflare',
     requirement: 'Optional',
     defaultVal: '(empty)',
-    description: 'Write-only scoped Cloudflare API Token (stored server-side in .apex_cloudflare_secret.json when saved in Admin).',
+    description: 'Write-only scoped Cloudflare API Token (stored server-side only; never sent to browsers).',
   },
   {
     name: 'SMTP_HOST',
@@ -206,8 +259,8 @@ const ENV_VARS: EnvVarDoc[] = [
     name: 'SMTP_FROM',
     group: 'Fallback SMTP',
     requirement: 'Optional',
-    defaultVal: 'no-reply@apex-tesla.io',
-    description: 'Default sender identity, e.g. "Apex Tesla Hub" <no-reply@yourdomain.com>.',
+    defaultVal: 'support@aptfleet.shop',
+    description: 'Default sender identity, e.g. "Aptfleet Support" <support@aptfleet.shop>.',
   },
   {
     name: 'SMTP_ALLOW_SELF_SIGNED',
@@ -224,21 +277,25 @@ PORT=3000
 
 # Security & Ledger Signing (generate with: openssl rand -hex 32)
 ADMIN_ACCESS_PASSCODE=replace-with-strong-passcode
-ADMIN_ALERT_EMAIL=ops@yourdomain.com
+ADMIN_ALERT_EMAIL=admin@aptfleet.shop
 APEX_LEDGER_SECRET=replace-with-64-char-hex-secret
 LEDGER_HMAC_SECRET=replace-with-different-64-char-hex-secret
 
-# Server-Side AI & Firebase
+# Supabase Database, Auth JWKS & Storage
+SUPABASE_URL=https://dbwnwxmeozbnqghknvae.supabase.co
+SUPABASE_PUBLISHABLE_KEY=replace-with-supabase-publishable-key
+SUPABASE_SECRET_KEY=replace-with-supabase-secret-key
+SUPABASE_JWKS_URL=https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json
+
+# Server-Side Multi-AI Providers
 GEMINI_API_KEY=replace-with-gemini-api-key
-FIREBASE_API_KEY=replace-with-firebase-web-api-key
+ANTHROPIC_API_KEY=replace-with-anthropic-api-key
+OPENAI_API_KEY=replace-with-openai-api-key
 
-# Optional MongoDB Persistence (recommended for production)
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
-MONGODB_DB_NAME=apex_tesla_hub
-
-# Optional Cloudflare Connect (Pages / Workers / D1 / KV / R2)
-CLOUDFLARE_ACCOUNT_ID=replace-with-cloudflare-account-id
-CLOUDFLARE_API_TOKEN=replace-with-scoped-cloudflare-token
+# Optional Namecheap DNS Synchronization (aptfleet.shop)
+NAMECHEAP_API_USER=replace-with-namecheap-username
+NAMECHEAP_API_KEY=replace-with-namecheap-api-key
+NAMECHEAP_CLIENT_IP=replace-with-whitelisted-server-ip
 
 # Default Fallback SMTP (TLS verified by default)
 SMTP_HOST=smtp.yourprovider.com
@@ -246,7 +303,7 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=your-smtp-username
 SMTP_PASS=your-smtp-password
-SMTP_FROM="Apex Tesla Hub" <no-reply@yourdomain.com>
+SMTP_FROM="Aptfleet Support" <support@aptfleet.shop>
 SMTP_ALLOW_SELF_SIGNED=false`;
 
 const NGINX_SSE_SNIPPET = `location /api/live-sync/stream {
@@ -259,48 +316,51 @@ const NGINX_SSE_SNIPPET = `location /api/live-sync/stream {
 }`;
 
 const SMOKE_CHECK_SNIPPET = `# 1. Verify storefront returns HTTP 200
-curl -s -o /dev/null -w "%{http_code}\\n" https://your-domain.com/
+curl -s -o /dev/null -w "%{http_code}\\n" https://aptfleet.shop/
 
-# 2. Verify live-sync version endpoint returns JSON
-curl -s https://your-domain.com/api/live-sync/version
+# 2. Verify health & live-sync endpoints return JSON
+curl -s https://aptfleet.shop/api/health
+curl -s https://aptfleet.shop/api/live-sync/version
 
 # 3. Confirm protected routes reject unauthenticated access (expect 401)
-curl -s -o /dev/null -w "%{http_code}\\n" https://your-domain.com/api/mailer/channels-status
-curl -s -o /dev/null -w "%{http_code}\\n" -X POST https://your-domain.com/api/withdrawals/requests`;
+curl -s -o /dev/null -w "%{http_code}\\n" https://aptfleet.shop/api/admin/database/status
+curl -s -o /dev/null -w "%{http_code}\\n" -X POST https://aptfleet.shop/api/withdrawals/requests`;
 
 const SECURITY_CHECKLIST_ITEMS = [
   { id: 'hmac_secrets', label: 'Set unique 64-char hex APEX_LEDGER_SECRET & LEDGER_HMAC_SECRET in production env' },
+  { id: 'supabase_keys', label: 'Configure SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY & SUPABASE_JWKS_URL in .env' },
+  { id: 'supabase_schema', label: 'Apply generated supabase/schema.sql (12 aptfleet_* tables + RLS policies) in Supabase SQL Editor' },
   { id: 'admin_passcode', label: 'Configure strong ADMIN_ACCESS_PASSCODE and remove unused test admin accounts' },
   { id: 'smtp_tls', label: 'Keep SMTP_ALLOW_SELF_SIGNED unset or false to enforce TLS certificate verification' },
-  { id: 'smtp_dns', label: 'Verify SPF, DKIM, and DMARC records for Users Management SMTP & Bulk Pool domains' },
+  { id: 'smtp_dns', label: 'Verify SPF, DKIM, and DMARC records on aptfleet.shop for support@aptfleet.shop & admin@aptfleet.shop' },
   { id: 'smtp_test', label: 'Run live Test SMTP Connection on Users Management SMTP for OTP & withdrawal delivery' },
-  { id: 'mongo_uri', label: 'Connect MONGODB_URI with least-privilege DB user and IP allowlist for durable storage' },
-  { id: 'firestore_rules', label: 'Deploy and verify firestore.rules (no anonymous reads on /users or /admin_settings/smtp_config)' },
-  { id: 'https_hsts', label: 'Enable HTTPS/TLS termination and disable proxy buffering on /api/live-sync/stream' },
-  { id: 'gemini_quota', label: 'Restrict GEMINI_API_KEY scopes and set billing quotas in Google Cloud Console' },
+  { id: 'https_hsts', label: 'Enable HTTPS/TLS Full (Strict) termination and disable proxy buffering on /api/live-sync/stream' },
+  { id: 'ai_quotas', label: 'Restrict GEMINI_API_KEY, ANTHROPIC_API_KEY & OPENAI_API_KEY billing quotas and verify daily limits' },
   { id: 'git_ignore', label: 'Verify .env and .apex_admin_state.json are excluded from Git commits and public backups' },
-  { id: 'key_rotation', label: 'Schedule periodic rotation for admin passcodes, SMTP passwords, and API keys' },
+  { id: 'key_rotation', label: 'Schedule periodic rotation for admin passcodes, SMTP passwords, Namecheap keys, and API keys' },
 ];
 
 const PRIVILEGE_SCOPES = [
-  { id: 'super_admin', label: 'Super-Admin', desc: 'Unrestricted access to all modules, feature toggles, and security policies.' },
+  { id: 'super_admin', label: 'Super-Admin', desc: 'Unrestricted access to Supabase DB/ZIP, AI & Domain Sync, feature toggles, and security policies.' },
   { id: 'manage_admins', label: 'Admin Team & Privileges', desc: 'Create/upgrade administrators, edit permissions, and revoke access.' },
   { id: 'manage_users', label: 'Users, Profiles & KYC', desc: 'Review user KYC, adjust vault balances, suspend/flag accounts, and view analytics.' },
-  { id: 'manage_investments', label: 'Investments & Cron', desc: 'Manage staking pools, TSLA stock plans, ROI cron engine, and early maturity.' },
+  { id: 'manage_investments', label: 'Investments & Cron', desc: 'Manage staking pools, TSLA/APTF stock plans, ROI cron engine, and early maturity.' },
   { id: 'manage_withdrawals', label: 'Deposits & Withdrawals', desc: 'Approve manual deposits, review withdrawal payouts, and manage deposit policies.' },
   { id: 'manage_cars_store', label: 'Car Sales & Orders', desc: 'Manage vehicle inventory, MSRP, shipping rates, refund policy, won prizes, and coupons.' },
   { id: 'manage_site_cms', label: 'Site CMS & SEO', desc: 'Edit site settings, custom pages, nav menus, products, SEO/FAQs, webmaster & certificates.' },
   { id: 'manage_marketing', label: 'Promos, Mail & Blog', desc: 'Manage spin wheel, scratch cards, promo pop-up, AI banners, ad slots, blog, rewards & SMTP.' },
-  { id: 'manage_fleet_ops', label: 'Fleet Bays & Ops AI', desc: 'Oversee service bays, Mobile Ranger dispatch, and Gemini Ops AI copilot.' },
+  { id: 'manage_fleet_ops', label: 'Fleet Bays & Ops AI', desc: 'Oversee service bays, Mobile Ranger dispatch, and AI Ops copilot.' },
 ];
 
 const CANONICAL_PAGE_MAP = [
+  { area: 'Supabase Live Monitor, Sync Logs, Table CRUD & Project ZIP', tab: 'supabase_db', label: 'Supabase & ZIP' },
+  { area: 'Gemini / Claude / OpenAI Routing & aptfleet.shop DNS/SSL', tab: 'ai_domain_sync', label: 'AI & Domain' },
   { area: 'Branding, Logos, Meta Tags & FAQs', tab: 'seo_faq_cms', label: 'SEO & FAQs CMS' },
   { area: 'Google Analytics (G-/GT-/UA-) & Search Verification', tab: 'webmaster_verify', label: 'Webmaster Tools' },
   { area: 'Pay-Gated Digital Products, Private Uploads & AI Studio', tab: 'digital_products', label: 'Digital Products' },
   { area: 'Apps, APK / iOS / PC Uploads, Smart OS Popup & 15-Spin Rewards', tab: 'apps_manager', label: 'Apps & Software' },
   { area: 'Strategic Partners Slider, Reviews & Portfolio USD', tab: 'partners_cms', label: 'Partners CMS' },
-  { area: 'Cloudflare API Connect, wrangler.toml & Multi-DB Guides', tab: 'cloudflare_connect', label: 'Cloudflare Connect' },
+  { area: 'Cloudflare API Connect, Edge Pages/Workers & wrangler.toml', tab: 'cloudflare_connect', label: 'Cloudflare Connect' },
   { area: 'Editorial Blog, Auto-Newsroom & 2-Link SEO Linking', tab: 'blog_rewards_cms', label: 'Blog CMS' },
   { area: 'AI Social Auto-Share & Anti-Duplicate Ledger', tab: 'social_auto_share', label: 'Social Auto-Share' },
   { area: 'Dwell Time & Social Share Reward Tiers', tab: 'engagement_rewards', label: 'Engagement Rewards' },
@@ -308,15 +368,23 @@ const CANONICAL_PAGE_MAP = [
   { area: 'Welcome Spin Auto Pop-Up Copy & Timing', tab: 'promo_popup_cms', label: 'Auto Promo Pop-Up' },
   { area: 'Per-User Verification Overrides & 20m OTP Policy', tab: 'users_mgmt', label: 'Users Mgmt' },
   { area: 'Master On/Off & Image Lightbox Switches', tab: 'feature_switches', label: 'Feature Toggles' },
-  { area: 'Users Mgmt SMTP & Bulk Broadcast Pool', tab: 'email_marketing', subTab: 'smtp', label: 'SMTP Config' },
+  { area: 'Users Mgmt SMTP (support@aptfleet.shop) & Bulk Broadcast Pool', tab: 'email_marketing', subTab: 'smtp', label: 'SMTP Config' },
   { area: 'Manual Deposit Approvals & Ledger Audits', tab: 'deposits_mgmt', label: 'Deposits Mgmt' },
-  { area: 'Manual Deposit Gateways (USDT, BTC, XRP, DOGE, TRX, Wire/Zelle)', tab: 'site_editor', subTab: 'manual_deposits', label: 'Gateways CMS' },
   { area: 'Withdrawal Approvals & Atomic Refunds', tab: 'withdrawals_mgmt', label: 'Withdrawals Mgmt' },
-  { area: 'Staking Pools & Automated ROI Cron', tab: 'investment_mgmt', label: 'Investments & Cron' },
-  { area: 'Pages, Menus, Products & DB Backups', tab: 'site_editor', label: 'Site Editor CMS' },
+  { area: 'Pages, Menus, Products & DB Exports', tab: 'site_editor', label: 'Site Editor CMS' },
 ];
 
 const API_GROUPS = [
+  {
+    group: 'Supabase DB, Backups & ZIP',
+    auth: 'Admin (super_admin)',
+    routes: 'GET /api/admin/database/{status,logs,schema,export,storage-backups}, POST /api/admin/database/{config,sync,logs/clear}, GET/POST /api/admin/database/records/:table, DELETE /api/admin/database/records/:table/:id, GET /api/admin/project/export-zip',
+  },
+  {
+    group: 'Multi-AI & Namecheap Domain',
+    auth: 'Admin (super_admin)',
+    routes: 'GET/POST /api/admin/ai-providers, POST /api/admin/ai-providers/test, GET /api/admin/domain/status, POST /api/admin/domain/{config,verify}',
+  },
   {
     group: 'Auth, OTP & Overrides',
     auth: 'Public / Session / Admin',
@@ -325,7 +393,7 @@ const API_GROUPS = [
   {
     group: 'Digital Products Vault',
     auth: 'Public (Sanitized) / Paid / Admin',
-    routes: 'GET /api/digital-products, GET /api/digital-products/my-vault, POST /api/digital-products/purchase, GET /api/digital-products/:id/{access,download}, POST /api/digital-products/:id/share, POST /api/admin/digital-products/{upload,upload-image,ai-generate}, GET /api/admin/digital-products/analytics, POST/PUT/DELETE /api/admin/digital-products(/:id), POST /api/admin/digital-products/:id/{ai-cover,ai-promote}',
+    routes: 'GET /api/digital-products, GET /api/digital-products/my-vault, POST /api/digital-products/purchase, GET /api/digital-products/:id/{access,download}, POST /api/digital-products/:id/share, POST /api/admin/digital-products/{upload,upload-image,ai-generate}, GET /api/admin/digital-products/analytics, POST/PUT/DELETE /api/admin/digital-products(/:id)',
   },
   {
     group: 'Apps & Software Manager',
@@ -340,17 +408,12 @@ const API_GROUPS = [
   {
     group: 'Real-Time Live Sync',
     auth: 'Public (non-PII)',
-    routes: 'GET /api/live-sync/version, GET /api/live-sync/stream (SSE)',
+    routes: 'GET /api/health, GET /api/live-sync/version, GET /api/live-sync/stream (SSE)',
   },
   {
     group: 'Admin State & Docs',
     auth: 'Filtered / Admin',
-    routes: 'GET/POST /api/admin/state, GET /api/admin/readme',
-  },
-  {
-    group: 'Database Operations',
-    auth: 'Admin',
-    routes: 'GET /api/admin/database/status, POST /api/admin/database/sync, GET /api/admin/database/export',
+    routes: 'GET /api/public/state, GET/POST /api/admin/state, GET /api/admin/readme',
   },
   {
     group: 'Deposits & Ledger',
@@ -406,9 +469,24 @@ const API_GROUPS = [
 
 const TROUBLESHOOTING_ITEMS = [
   {
+    symptom: 'Supabase displays local_json_fallback mode',
+    cause: 'SUPABASE_SECRET_KEY is unset in server env, or the 12 aptfleet_* tables have not yet been initialized.',
+    resolution: 'Set SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY, and SUPABASE_JWKS_URL in .env, run the SQL schema from Supabase & ZIP, and click Sync Now.',
+  },
+  {
     symptom: 'Verification OTP, newsletter, or withdrawal emails not arriving',
-    cause: 'Users Management SMTP lacks live password, port/TLS setting mismatch, or sender domain lacks SPF/DKIM.',
-    resolution: 'Open Email Marketing -> SMTP Config (left panel: Users Management SMTP), verify host/port/user/password, click Test SMTP, and inspect the Unified Dispatch Log.',
+    cause: 'Users Management SMTP lacks live password, port/TLS setting mismatch, or aptfleet.shop lacks SPF/DKIM.',
+    resolution: 'Open Email Marketing -> SMTP Config (support@aptfleet.shop), verify host/port/user/password, click Test SMTP, and inspect the Unified Dispatch Log.',
+  },
+  {
+    symptom: 'AI provider test fails or falls back to deterministic copy',
+    cause: 'GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY is unset or hit daily rate limits.',
+    resolution: 'Add the provider key to server .env, adjust daily quotas or select an active fallback provider in Admin -> AI & Domain.',
+  },
+  {
+    symptom: 'Namecheap DNS verification reports missing records or SSL mismatch',
+    cause: 'DNS propagation is still in progress for aptfleet.shop, or NAMECHEAP_CLIENT_IP is not whitelisted.',
+    resolution: 'Publish the recommended A, CNAME, MX, SPF, and DMARC records in Namecheap, whitelist your server IP, and click Verify Live DNS & SSL.',
   },
   {
     symptom: 'SMTP SELF_SIGNED_CERT_IN_CHAIN error',
@@ -418,27 +496,12 @@ const TROUBLESHOOTING_ITEMS = [
   {
     symptom: 'Bulk broadcast paused on paused_conditions',
     cause: 'Enabled Bulk SMTP relays hit per-cycle/daily limits or lack credentials while live mode is required.',
-    resolution: 'Check unmet condition alerts inside Email Marketing, enable/add Bulk relays, or wait for cooldown auto-resume. Member/newsletter campaigns run on Users Management SMTP and are unaffected.',
-  },
-  {
-    symptom: 'MongoDB displays local_json_fallback mode',
-    cause: 'MONGODB_URI is unset, unreachable, or rejected by Atlas IP access list.',
-    resolution: 'Set MONGODB_URI in server env, allowlist your server egress IP, restart, and test sync in Site Editor -> Database.',
-  },
-  {
-    symptom: 'Firestore PERMISSION_DENIED during admin sync',
-    cause: 'Firebase Auth session is not connected as a verified admin or rules are outdated.',
-    resolution: 'Click Connect Cloud Sync in the top Admin header, confirm firestore.rules is deployed, and review security_spec.md invariants.',
+    resolution: 'Check unmet condition alerts inside Email Marketing, enable/add Bulk relays, or wait for cooldown auto-resume.',
   },
   {
     symptom: 'Live updates feel delayed across browsers',
     cause: 'Reverse proxy or CDN is buffering the /api/live-sync/stream SSE connection.',
     resolution: 'Disable proxy buffering (proxy_buffering off;) for /api/live-sync/stream. Clients still reconcile automatically every 12 seconds via /api/live-sync/version.',
-  },
-  {
-    symptom: 'Port 3000 already in use on startup',
-    cause: 'A stale Node/TSX process is still bound to port 3000.',
-    resolution: 'Stop the existing process or restart the runtime container before running npm run dev or npm run start.',
   },
   {
     symptom: 'TypeScript or Vite build fails after changes',
@@ -453,7 +516,8 @@ const NAV_SECTIONS: { id: DocSectionId; label: string; icon: React.ComponentType
   { id: 'setup', label: 'Setup & Scripts', icon: Terminal },
   { id: 'env', label: 'Env Variables', icon: Key },
   { id: 'smtp', label: 'Two-Channel SMTP', icon: Mail },
-  { id: 'database', label: 'Database & Sync', icon: Database },
+  { id: 'database', label: 'Supabase & ZIP Export', icon: Database },
+  { id: 'ai_domain', label: 'AI & Domain Sync', icon: Globe },
   { id: 'rbac', label: 'Admin & RBAC', icon: Users },
   { id: 'operations', label: 'Operations Runbook', icon: Layers },
   { id: 'api', label: 'API & Live Sync', icon: Activity },
@@ -462,12 +526,12 @@ const NAV_SECTIONS: { id: DocSectionId; label: string; icon: React.ComponentType
   { id: 'troubleshooting', label: 'Troubleshooting', icon: Wrench },
 ];
 
-const CHECKLIST_STORAGE_KEY = 'apex_admin_readme_checklist_v1';
+const CHECKLIST_STORAGE_KEY = 'aptfleet_admin_readme_checklist_v2';
 
 export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   onNavigateTab,
   smtpChannelsStatus,
-  mongoDbStatus,
+  mongoDbStatus: supabaseStatus,
   firebaseCloudConnected = false,
   onShowToast,
 }) => {
@@ -544,7 +608,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   };
 
   const handleDownloadReadme = async () => {
-    const content = (await fetchRawReadme(false)) || `# Apex Tesla Hub — README\n\nOpen /README.md in the project root folder for the full Markdown source.\n`;
+    const content = (await fetchRawReadme(false)) || `# Aptfleet (aptfleet.shop) — README\n\nOpen /README.md in the project root folder for the full Markdown source.\n`;
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -612,22 +676,26 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
 
   const showOverview = matchesSection(
     'overview',
-    'overview architecture tech stack folder structure react vite tailwind express firebase firestore mongodb nodemailer genai port 3000 server.ts'
+    'overview architecture tech stack folder structure aptfleet react vite tailwind express supabase jose jszip nodemailer genai claude openai port 3000 server.ts'
   );
   const showSetup = matchesSection(
     'setup',
-    'setup install prerequisites node 22 npm run dev build start lint preview clean openssl rand hex secret local quickstart'
+    'setup install prerequisites node 22 npm run dev build start lint preview clean openssl rand hex secret local quickstart supabase sql'
   );
   const showEnv =
     (activeSection === 'all' || activeSection === 'env') &&
-    (!q || filteredEnvVars.length > 0 || 'env environment variables dotenv template .env.example'.includes(q));
+    (!q || filteredEnvVars.length > 0 || 'env environment variables dotenv template .env.example supabase gemini anthropic openai namecheap'.includes(q));
   const showSmtp = matchesSection(
     'smtp',
-    'smtp email two-channel isolation users management otp verification password reset welcome newsletter deposit withdrawal roi maturity shipment alert bulk marketing broadcast pool rotation cooldown tls spf dkim dmarc'
+    'smtp email two-channel isolation support@aptfleet.shop admin@aptfleet.shop users management otp verification password reset welcome newsletter deposit withdrawal roi maturity shipment alert bulk marketing broadcast pool rotation cooldown tls spf dkim dmarc'
   );
   const showDatabase = matchesSection(
     'database',
-    'database storage persistence cloudflare pages workers d1 kv r2 wrangler mysql hyperdrive firebase firestore rules mongodb atlas collections local json fallback .apex_admin_state.json backup export cloud sync connect disconnect capabilities limitations'
+    'supabase database storage buckets auto sync table crud explorer sql schema json export project zip archive bundler v2.4.0 local json fallback cloudflare'
+  );
+  const showAiDomain = matchesSection(
+    'ai_domain',
+    'ai providers gemini claude anthropic openai gpt namecheap dns verification ssl tls aptfleet.shop a record cname mx spf dmarc'
   );
   const showRbac = matchesSection(
     'rbac',
@@ -635,24 +703,24 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   );
   const showOperations = matchesSection(
     'operations',
-    'operations runbook deposits usdt btc xrp doge trx tron wire cashapp zelle gateways approve reject atomic refund cron roi maturity canonical page map seo webmaster google analytics blog internal linking 2 links engagement spins 10 free 15 spins apk ios exe popup partners verification 20m otp override feature toggles'
+    'operations runbook deposits usdt btc xrp doge trx tron wire cashapp zelle gateways approve reject atomic refund cron roi maturity canonical page map seo webmaster google analytics blog internal linking 2 links engagement spins 10 free 15 spins apk ios exe popup partners verification 20m otp override feature toggles pulse badges'
   );
   const showApi =
     (activeSection === 'all' || activeSection === 'api') &&
     (!q ||
       filteredApiGroups.length > 0 ||
-      'api rest endpoints live sync sse server-sent events broadcastchannel polling version stream'.includes(q));
+      'api rest endpoints live sync sse server-sent events broadcastchannel polling version stream export-zip ai-providers domain'.includes(q));
   const showDeploy = matchesSection(
     'deploy',
-    'deploy deployment production docker cloud run vps nginx reverse proxy buffering sse https tls smoke test curl port 3000'
+    'deploy deployment production docker cloud run vps nginx reverse proxy buffering sse https tls full strict smoke test curl port 3000 aptfleet.shop'
   );
   const showSecurity = matchesSection(
     'security',
-    'security hardening checklist scrypt hmac token session rate limit xss escapehtml sanitizeurl tls firestore rules pre-launch compliance rotation'
+    'security hardening checklist scrypt hmac token session rate limit xss sqli escapehtml sanitizeurl tls supabase rls jwks pre-launch compliance rotation'
   );
   const showTroubleshooting =
     (activeSection === 'all' || activeSection === 'troubleshooting') &&
-    (!q || filteredTroubleshooting.length > 0 || 'troubleshooting error fix otp self_signed_cert paused_conditions permission_denied port 3000'.includes(q));
+    (!q || filteredTroubleshooting.length > 0 || 'troubleshooting error fix supabase otp self_signed_cert paused_conditions namecheap dns ai port 3000'.includes(q));
 
   const anyVisible =
     showOverview ||
@@ -660,6 +728,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
     showEnv ||
     showSmtp ||
     showDatabase ||
+    showAiDomain ||
     showRbac ||
     showOperations ||
     showApi ||
@@ -707,14 +776,14 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="font-heading font-black text-lg sm:text-xl text-white">
-                  Admin README &amp; Operations Guide
+                  Aptfleet Operations Guide &amp; README
                 </h3>
                 <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 font-mono text-[10px] text-cyan-300">
-                  /README.md
+                  v2.4.0 · aptfleet.shop
                 </span>
               </div>
               <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-                Complete setup, environment variables, two-channel SMTP isolation, database persistence, deployment, security hardening, and troubleshooting runbook synced with the repository <code className="text-zinc-300">README.md</code>.
+                Complete setup, environment variables, Supabase DB &amp; Storage, Project ZIP bundling, Multi-AI orchestration, Namecheap DNS/SSL sync, two-channel SMTP (<code className="text-zinc-300">support@aptfleet.shop</code>), and security hardening synced with <code className="text-zinc-300">/README.md</code>.
               </p>
             </div>
           </div>
@@ -777,7 +846,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
               <span className="font-mono text-[11px] text-white truncate block">
                 {smtpChannelsStatus?.usersOtpSmtp?.host && smtpChannelsStatus.usersOtpSmtp.host !== 'unconfigured'
                   ? `${smtpChannelsStatus.usersOtpSmtp.host}:${smtpChannelsStatus.usersOtpSmtp.port}`
-                  : 'Queued / Not Set'}
+                  : 'support@aptfleet.shop (Setup)'}
               </span>
             </div>
             <span
@@ -816,45 +885,49 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
             </span>
           </button>
 
-          <div className="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onNavigateTab?.('ai_domain_sync')}
+            className="p-3 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-purple-500/40 text-left flex items-center justify-between gap-2 transition cursor-pointer"
+          >
             <div className="min-w-0">
-              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Firestore Cloud Sync</span>
+              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Domain &amp; OAuth Sync</span>
               <span className="font-mono text-[11px] text-white truncate block">
-                {firebaseCloudConnected ? 'Admin Session Synced' : 'Connect in Top Header'}
+                {firebaseCloudConnected ? 'aptfleet.shop · Auth Linked' : 'aptfleet.shop · Namecheap'}
               </span>
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase border shrink-0 ${
                 firebaseCloudConnected
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                  : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
               }`}
             >
-              {firebaseCloudConnected ? 'ONLINE' : 'LOCAL'}
+              {firebaseCloudConnected ? 'SYNCED' : 'DNS'}
             </span>
-          </div>
+          </button>
 
           <button
             type="button"
-            onClick={() => onNavigateTab?.('site_editor')}
+            onClick={() => onNavigateTab?.('supabase_db')}
             className="p-3 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-left flex items-center justify-between gap-2 transition cursor-pointer"
           >
             <div className="min-w-0">
-              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Server Persistence</span>
+              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Supabase Persistence</span>
               <span className="font-mono text-[11px] text-white truncate block">
-                {mongoDbStatus?.connected
-                  ? `MongoDB (${mongoDbStatus.dbName || 'apex_tesla_hub'})`
-                  : 'Local JSON Snapshot'}
+                {supabaseStatus?.connected
+                  ? `Supabase Live (${supabaseStatus.latencyMs ?? 0}ms)`
+                  : 'Local JSON Fallback'}
               </span>
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase border shrink-0 ${
-                mongoDbStatus?.connected
+                supabaseStatus?.connected
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                  : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
               }`}
             >
-              {mongoDbStatus?.connected ? 'MONGO' : 'JSON'}
+              {supabaseStatus?.connected ? 'SUPABASE' : 'JSON'}
             </span>
           </button>
         </div>
@@ -867,7 +940,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search documentation, env variables (e.g. MONGODB_URI, SMTP_HOST), API routes, commands, or error fixes..."
+              placeholder="Search documentation, env variables (e.g. SUPABASE_URL, GEMINI_API_KEY, SMTP_HOST), API routes, or error fixes..."
               className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-cyan-500/60 focus:outline-none text-xs sm:text-sm text-white placeholder:text-zinc-500"
             />
             {searchQuery && (
@@ -1036,9 +1109,8 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                  <strong>Apex Tesla Hub</strong> runs as a unified full-stack TypeScript application powered by{' '}
-                  <code className="text-cyan-300">server.ts</code> on port <code className="text-cyan-300">3000</code>. In
-                  development it mounts Vite 8 middleware alongside Express 4 APIs; in production it serves the compiled{' '}
+                  <strong>Aptfleet</strong> (<code className="text-cyan-300">https://aptfleet.shop</code>, v2.4.0) runs as a unified full-stack TypeScript application powered by{' '}
+                  <code className="text-cyan-300">server.ts</code> on port <code className="text-cyan-300">3000</code>. In development it mounts Vite 8 middleware alongside Express 4 APIs; in production it serves the compiled{' '}
                   <code className="text-zinc-200">/dist</code> bundle, REST endpoints, SSE live-sync streams, and uploaded media.
                 </p>
 
@@ -1046,10 +1118,10 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                   {[
                     { k: 'Frontend', v: 'React 19, TypeScript, Vite 8, Tailwind CSS v4, Recharts, Motion, jsPDF' },
                     { k: 'Backend', v: 'Node.js >=22, Express 4 (server.ts), TSX (dev) / Node native TS (prod)' },
-                    { k: 'Cloud DB / Auth', v: 'Firebase Firestore & Auth (firebase-applet-config.json, firestore.rules)' },
-                    { k: 'Optional Server DB', v: 'MongoDB v7 driver (12 collections) + local JSON snapshot fallback' },
-                    { k: 'Email Engine', v: 'Nodemailer v10 — isolated Users Mgmt SMTP vs Bulk Broadcast Pool' },
-                    { k: 'AI & Live Sync', v: 'Server-side @google/genai proxy + SSE /api/live-sync/stream' },
+                    { k: 'Supabase DB & Storage', v: '@supabase/server + @supabase/supabase-js + jose JWKS (12 aptfleet_* tables + buckets)' },
+                    { k: 'Multi-AI Engine', v: 'Gemini (@google/genai), Anthropic Claude & OpenAI GPT with per-feature switches' },
+                    { k: 'Email Engine', v: 'Nodemailer v10 — isolated Users Mgmt SMTP (support@aptfleet.shop) vs Bulk Pool' },
+                    { k: 'Domain & ZIP Bundler', v: 'Live Namecheap DNS/SSL verifier (aptfleet.shop) & full project ZIP bundler' },
                   ].map((item) => (
                     <div key={item.k} className="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1">
                       <span className="text-[10px] font-mono uppercase text-cyan-400 font-bold block">{item.k}</span>
@@ -1061,18 +1133,17 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                 <CodeBlock
                   id="folder_tree"
                   label="Repository Layout"
-                  code={`├── README.md                     # Primary project & operations documentation
-├── security_spec.md              # Firestore data invariants & adversarial tests
+                  code={`├── README.md                     # Primary Aptfleet project & operations documentation
+├── security_spec.md              # Data invariants & adversarial security checklist
+├── walkthrough.md                # Security summary & PoC verification notes
 ├── .env.example                  # Environment variable template (no secrets)
-├── firebase-applet-config.json   # Client Firebase & Firestore configuration
-├── firestore.rules               # Production Firestore security rules
 ├── server.ts                     # Unified Express API, cron engine & SSE live sync
 ├── public/                       # Static assets, certificates & /uploads media
 └── src/
     ├── context/                  # AppContext (SSE live sync), Language, Theme
-    ├── components/               # Storefront UI & AdminDashboard modules
-    ├── lib/                      # firebase, sanitizeUrl, invoicePdf, sessionMemory
-    └── server/                   # auth, mailer, broadcastEngine, mongo, security, transactionValidator`}
+    ├── components/               # Storefront UI, AdminDatabaseSupabaseManager, AdminAiAndDomainManager
+    ├── lib/                      # supabase, firebase auth popup, sanitizeUrl, invoicePdf, sessionMemory
+    └── server/                   # supabase, aiOrchestrator, domainSync, projectZipBundler, auth, mailer, security`}
                 />
               </section>
             )}
@@ -1088,7 +1159,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                 </div>
                 <p className="text-xs text-zinc-400">
                   Requires <strong className="text-white">Node.js &gt;= 22.0.0</strong> and npm &gt;= 10. Copy{' '}
-                  <code className="text-zinc-200">.env.example</code> to <code className="text-zinc-200">.env</code> before starting.
+                  <code className="text-zinc-200">.env.example</code> to <code className="text-zinc-200">.env</code> and provision your Supabase schema before production rollout.
                 </p>
 
                 <CodeBlock
@@ -1156,9 +1227,7 @@ npm run dev`}
                 <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2">
                   <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <span>
-                    All secrets remain strictly server-side in <code className="font-mono">.env</code> or your cloud
-                    secret manager. Never prefix private API keys, SMTP passwords, or database URIs with{' '}
-                    <code className="font-mono">VITE_</code>.
+                    All secrets (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `NAMECHEAP_API_KEY`, `SMTP_PASS`) remain strictly server-side in <code className="font-mono">.env</code> or your secret manager. Never prefix secrets with <code className="font-mono">VITE_</code>.
                   </span>
                 </div>
 
@@ -1230,18 +1299,16 @@ npm run dev`}
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-heading font-bold text-sm text-white">Users Management SMTP</span>
                       <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[9px] font-bold">
-                        users_otp
+                        support@aptfleet.shop
                       </span>
                     </div>
                     <ul className="space-y-1.5 text-zinc-300 list-disc pl-4 leading-relaxed">
                       <li>6-digit Email Verification OTPs (signup, login, resend)</li>
                       <li>Password Reset 6-digit OTPs &amp; Registration Welcomes</li>
-                      <li>Member &amp; subscriber newsletters (<code className="text-cyan-300">all_users</code>, <code className="text-cyan-300">plaid_members</code>, <code className="text-cyan-300">newsletter_subscribers</code>, <code className="text-cyan-300">all_registered_and_subscribers</code>)</li>
-                      <li>Deposit confirmation receipts</li>
-                      <li>Withdrawal pending, approved &amp; declined/refund alerts</li>
-                      <li>Automated ROI investment maturity settlements</li>
-                      <li>Won-vehicle shipment &amp; tracking updates</li>
-                      <li>Live asset target alerts &amp; admin delivery failure alerts</li>
+                      <li>Member &amp; subscriber newsletters (<code className="text-cyan-300">all_users</code>, <code className="text-cyan-300">plaid_members</code>, <code className="text-cyan-300">newsletter_subscribers</code>)</li>
+                      <li>Deposit confirmation receipts &amp; withdrawal review alerts</li>
+                      <li>Automated ROI investment maturity settlements &amp; shipment tracking updates</li>
+                      <li>Admin delivery failure alerts routed to <code className="text-cyan-300">admin@aptfleet.shop</code></li>
                     </ul>
                   </div>
 
@@ -1253,7 +1320,7 @@ npm run dev`}
                       </span>
                     </div>
                     <ul className="space-y-1.5 text-zinc-300 list-disc pl-4 leading-relaxed">
-                      <li>External &amp; imported lead campaigns (<code className="text-amber-300">non_broadcasted_imported</code>, <code className="text-amber-300">all_imported</code>, <code className="text-amber-300">external_leads</code>, <code className="text-amber-300">custom_list</code>)</li>
+                      <li>External &amp; imported lead campaigns (<code className="text-amber-300">non_broadcasted_imported</code>, <code className="text-amber-300">all_imported</code>, <code className="text-amber-300">external_leads</code>)</li>
                       <li>Multi-relay round-robin rotation &amp; per-cycle send caps</li>
                       <li>Daily quota enforcement per SMTP relay</li>
                       <li>Automatic failover on 421/429/45x rate-limit responses</li>
@@ -1262,92 +1329,111 @@ npm run dev`}
                     </ul>
                   </div>
                 </div>
-
-                <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 text-xs text-zinc-300 space-y-1.5">
-                  <p className="font-semibold text-white">Deliverability &amp; Secret Handling Notes</p>
-                  <p className="text-zinc-400 leading-relaxed">
-                    • Publish valid <strong>SPF</strong>, <strong>DKIM</strong>, and <strong>DMARC</strong> DNS records for both your primary transactional domain and marketing subdomain. • Saved SMTP passwords are write-only; editing a label or host while leaving password blank keeps your stored secret intact. • Audit all outbound messages in the <strong>Unified Two-Channel SMTP Dispatch Log</strong> (<span className="text-cyan-300 font-mono">USERS MGMT SMTP</span> vs <span className="text-amber-300 font-mono">BULK BROADCAST</span>).
-                  </p>
-                </div>
               </section>
             )}
 
-            {/* 5. CLOUDFLARE CONNECT & MULTI-DATABASE ARCHITECTURE */}
+            {/* 5. SUPABASE DATABASE, STORAGE & PROJECT ZIP EXPORT */}
             {showDatabase && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
                   <div className="flex items-center gap-2.5">
                     <Database className="w-5 h-5 text-emerald-400 shrink-0" />
                     <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                      5. Cloudflare Connect &amp; Multi-Database Guide
+                      5. Supabase Database, Storage &amp; Project ZIP Export
                     </h4>
                   </div>
                   {onNavigateTab && (
                     <button
                       type="button"
-                      onClick={() => onNavigateTab('cloudflare_connect')}
-                      className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-[11px] font-bold flex items-center gap-1 w-fit cursor-pointer"
+                      onClick={() => onNavigateTab('supabase_db')}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-200 text-[11px] font-bold flex items-center gap-1 w-fit cursor-pointer"
                     >
-                      <span>Open Cloudflare Connect</span>
+                      <span>Open Supabase &amp; ZIP Panel</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   )}
                 </div>
-                <p className="text-xs text-zinc-400 leading-relaxed">
-                  Full connect/disconnect workflows, best processes, capabilities &amp; limitations are documented in{' '}
-                  <code className="text-cyan-300">/CLOUDFLARE_AND_DATABASES_GUIDE.md</code>.
-                </p>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                  <div className="p-4 rounded-2xl bg-amber-950/15 border border-amber-500/30 space-y-2">
-                    <span className="font-heading font-bold text-sm text-amber-300 block">
-                      Cloudflare (Pages, Workers, D1, KV, R2)
+                  <div className="p-4 rounded-2xl bg-emerald-950/15 border border-emerald-500/30 space-y-2">
+                    <span className="font-heading font-bold text-sm text-emerald-300 block">
+                      Supabase PostgreSQL + JWKS Auth (@supabase/server)
                     </span>
                     <p className="text-zinc-300 leading-relaxed">
-                      <strong>Connect/Disconnect:</strong> Enter scoped API token + Account ID in <strong>Cloudflare Connect</strong> (or <code className="text-zinc-200">.env</code>). Stored write-only in <code className="text-zinc-200">.apex_cloudflare_secret.json</code>; disconnecting deletes secrets immediately.
+                      <strong>12 Normalized Tables:</strong> <code className="text-zinc-200">aptfleet_site_state</code>, <code className="text-zinc-200">aptfleet_users</code>, <code className="text-zinc-200">aptfleet_sessions</code>, <code className="text-zinc-200">aptfleet_deposit_requests</code>, <code className="text-zinc-200">aptfleet_deposit_records</code>, <code className="text-zinc-200">aptfleet_transaction_audits</code>, <code className="text-zinc-200">aptfleet_investments</code>, <code className="text-zinc-200">aptfleet_investment_activities</code>, <code className="text-zinc-200">aptfleet_blog_posts</code>, <code className="text-zinc-200">aptfleet_won_prizes</code>, <code className="text-zinc-200">aptfleet_newsletter_subscribers</code>, and <code className="text-zinc-200">aptfleet_ai_logs</code>.
                     </p>
                     <p className="text-zinc-400 leading-relaxed">
-                      <strong>Capabilities &amp; Limitations:</strong> Global CDN, Pages static deploy (<code className="text-zinc-200">/dist</code>), D1/KV/R2 bindings &amp; <code className="text-zinc-200">wrangler.toml</code> export. However, Node.js TCP SMTP (<code className="text-zinc-200">nodemailer</code>) &amp; <code className="text-zinc-200">/api/live-sync/stream</code> SSE must remain on Node origin behind Cloudflare Proxy (bypass cache on SSE), and uploaded APK/EXE files should use R2 in multi-instance setups.
+                      <strong>Live Monitor &amp; CRUD:</strong> Inspect latency, sync logs, auto-sync intervals, and add/edit/delete records inside <strong>Supabase &amp; ZIP</strong>. Falls back cleanly to <code className="text-zinc-200">.apex_admin_state.json</code> when offline.
                     </p>
                   </div>
-                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
-                    <span className="font-heading font-bold text-sm text-emerald-300 block">MongoDB / Atlas (Recommended Server DB)</span>
+
+                  <div className="p-4 rounded-2xl bg-cyan-950/15 border border-cyan-500/30 space-y-2">
+                    <span className="font-heading font-bold text-sm text-cyan-300 block">
+                      Storage Backups, SQL/JSON Export &amp; Project ZIP (v2.4.0)
+                    </span>
                     <p className="text-zinc-300 leading-relaxed">
-                      <strong>Connect/Disconnect:</strong> Set <code className="text-zinc-200">MONGODB_URI</code> + <code className="text-zinc-200">MONGODB_DB_NAME</code> and click Sync in <strong>Site Editor → Database</strong>. Removing <code className="text-zinc-200">MONGODB_URI</code> safely falls back to <code className="text-zinc-200">.apex_admin_state.json</code>.
+                      <strong>Supabase Storage:</strong> Uploaded assets and database snapshots sync to <code className="text-zinc-200">aptfleet-media</code> and <code className="text-zinc-200">aptfleet-backups</code> buckets when <code className="text-zinc-200">SUPABASE_SECRET_KEY</code> is set.
                     </p>
                     <p className="text-zinc-400 leading-relaxed">
-                      <strong>Capabilities &amp; Limitations:</strong> Persists 12 normalized collections (<code className="text-zinc-300">users</code>, <code className="text-zinc-300">sessions</code>, <code className="text-zinc-300">deposit_records</code>, <code className="text-zinc-300">investments</code>, <code className="text-zinc-300">won_prizes</code>, <code className="text-zinc-300">site_state</code>). Requires egress TLS &amp; IP allowlisting; local JSON fallback loses data if an ephemeral container rebuilds.
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
-                    <span className="font-heading font-bold text-sm text-cyan-300 block">MySQL (Cloud SQL / RDS / Hyperdrive)</span>
-                    <p className="text-zinc-300 leading-relaxed">
-                      <strong>Best Connect Process:</strong> Provision MySQL 8+ with TLS (<code className="text-zinc-200">SSL_MODE=REQUIRED</code>) and <code className="text-zinc-200">mysql2</code>/Drizzle, or use <strong>Cloudflare Hyperdrive</strong> to pool TCP queries from edge Workers. Drain pool &amp; clear <code className="text-zinc-200">DATABASE_URL</code> to disconnect.
-                    </p>
-                    <p className="text-zinc-400 leading-relaxed">
-                      <strong>Capabilities &amp; Limitations:</strong> Strong ACID transactions &amp; SQL reporting. Not wired out-of-the-box without adding a <code className="text-zinc-200">mysql2</code> adapter &amp; SQL schema migrations; standard Workers require Hyperdrive for MySQL TCP.
-                    </p>
-                  </div>
-                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
-                    <span className="font-heading font-bold text-sm text-white block">Firebase &amp; Firestore</span>
-                    <p className="text-zinc-300 leading-relaxed">
-                      <strong>Connect/Disconnect:</strong> Uses <code className="text-zinc-200">firebase-applet-config.json</code> + <code className="text-zinc-200">firestore.rules</code>. Click <strong>Cloud Sync</strong> in Admin header to sign in with Google Admin Auth (or sign out to disconnect sync).
-                    </p>
-                    <p className="text-zinc-400 leading-relaxed">
-                      <strong>Capabilities &amp; Limitations:</strong> Real-time listeners, edge-enforced rules (<code className="text-zinc-200">npx eslint firestore.rules</code>), and public catalogs (<code className="text-zinc-300">partners_catalog</code>, <code className="text-zinc-300">app_releases</code>). 1 MiB doc limit; never place SMTP passwords, OTPs, or Cloudflare tokens in Firestore public docs.
+                      <strong>One-Click Archives:</strong> Download sanitized database exports (<code className="text-zinc-200">.json</code> or <code className="text-zinc-200">.sql</code>) or bundle the entire codebase + <code className="text-zinc-200">README.md</code> + <code className="text-zinc-200">supabase/schema.sql</code> + redacted DB snapshot into a downloadable ZIP archive (secrets excluded).
                     </p>
                   </div>
                 </div>
               </section>
             )}
 
-            {/* 6. ADMIN ACCESS & RBAC */}
+            {/* 6. MULTI-AI ORCHESTRATOR & NAMECHEAP DOMAIN SYNC */}
+            {showAiDomain && (
+              <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <Bot className="w-5 h-5 text-purple-400 shrink-0" />
+                    <h4 className="font-heading font-bold text-base sm:text-lg text-white">
+                      6. Multi-AI Orchestrator &amp; Namecheap Domain Sync (aptfleet.shop)
+                    </h4>
+                  </div>
+                  {onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('ai_domain_sync')}
+                      className="px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-500/40 text-purple-200 text-[11px] font-bold flex items-center gap-1 w-fit cursor-pointer"
+                    >
+                      <span>Open AI &amp; Domain Sync</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+                    <span className="font-heading font-bold text-sm text-purple-300 block">
+                      Multi-AI Providers (Gemini, Claude &amp; OpenAI)
+                    </span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      Configure active &amp; fallback AI providers, select default models, tune global brand tone, adjust daily limits, toggle individual AI capabilities (Chatbot, Diagnostics, Promo Banners, Copywriter, Auto-Blog, Engagement, Digital Vault Studio), and inspect live AI inference logs.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+                    <span className="font-heading font-bold text-sm text-cyan-300 block">
+                      Namecheap DNS Verification &amp; SSL Synchronization
+                    </span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      Verify live <code className="text-zinc-200">A</code>, <code className="text-zinc-200">AAAA</code>, <code className="text-zinc-200">CNAME</code>, <code className="text-zinc-200">MX</code>, <code className="text-zinc-200">SPF</code>, <code className="text-zinc-200">DMARC</code>, and TLS certificate expiration for <code className="text-zinc-200">aptfleet.shop</code>. Optionally connect <code className="text-zinc-200">NAMECHEAP_API_USER</code> / <code className="text-zinc-200">NAMECHEAP_API_KEY</code> / <code className="text-zinc-200">NAMECHEAP_CLIENT_IP</code> for registrar host synchronization.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* 7. ADMIN ACCESS & RBAC */}
             {showRbac && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
                   <div className="flex items-center gap-2.5">
                     <Users className="w-5 h-5 text-rose-400 shrink-0" />
                     <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                      6. First-Time Admin Access &amp; RBAC Privileges
+                      7. First-Time Admin Access &amp; RBAC Privileges
                     </h4>
                   </div>
                   {onNavigateTab && (
@@ -1380,13 +1466,13 @@ npm run dev`}
               </section>
             )}
 
-            {/* 7. OPERATIONS RUNBOOK */}
+            {/* 8. OPERATIONS RUNBOOK */}
             {showOperations && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
                   <Layers className="w-5 h-5 text-purple-400 shrink-0" />
                   <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                    7. Daily Operations &amp; Canonical Page Map
+                    8. Daily Operations &amp; Canonical Page Map
                   </h4>
                 </div>
 
@@ -1394,25 +1480,19 @@ npm run dev`}
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
                     <span className="font-bold text-emerald-300 block">10 Signup Spins &amp; 20-Min OTP Benefit Gate</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Every new signup receives <strong>10 free spins</strong> (+ referral bonus) without mandatory signup verification. Unverified users see an automatic <strong>20-minute OTP mini popup</strong> when requesting daily streak rewards, blog/share earnings, app download rewards, withdrawals, won-vehicle shipments, or order tracking. Admins can override anytime in <strong>Users Mgmt</strong>.
+                      Every new signup receives <strong>10 free spins</strong> (+ referral bonus) without mandatory signup verification. Unverified users see an automatic <strong>20-minute OTP mini popup</strong> when requesting rewards, withdrawals, won-vehicle shipments, or order tracking.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                    <span className="font-bold text-cyan-300 block">Apps Manager &amp; Device-Aware OS Popups</span>
+                    <span className="font-bold text-cyan-300 block">Fleet Status Pulse Badges &amp; Apps OS Popups</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Upload <strong>Android (.apk)</strong>, <strong>iOS (.ipa/.mobileconfig)</strong>, or <strong>PC (.exe/.dmg/.msi)</strong> installers or links inside <strong>Apps &amp; Software</strong> with <strong>15 free spins + USD</strong> rewards. Active popups auto-serve Android files to Android devices, iOS files to iOS devices, and PC software to Desktop visitors.
+                      Vehicle status badges across fleet, rental, sales, and shipment views feature subtle CSS pulse animations respecting <code className="text-zinc-200">prefers-reduced-motion</code>. Device-aware OS popups serve Android, iOS, and PC installers.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
-                    <span className="font-bold text-amber-300 block">GA4, 2-Link Auto Blog &amp; View Isolation</span>
+                    <span className="font-bold text-amber-300 block">Pay-Gated Digital Vault (30 Releases)</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Configure live <strong>Google Analytics</strong> (<code className="text-zinc-200">G-</code>) in Webmaster Tools and run <strong>2-link SEO internal linking</strong> across blog posts. Signed-in Admins remain isolated inside <code className="text-zinc-200">/admin</code> with deduplicated home menus &amp; enforced session/cookie expiry (<code className="text-zinc-200">1440m</code> TTL / <code className="text-zinc-200">120m</code> idle).
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5 md:col-span-3">
-                    <span className="font-bold text-rose-300 block">Pay-Gated Digital Products &amp; AI Studio (30 Releases)</span>
-                    <p className="text-zinc-400 leading-relaxed">
-                      30 downloadable EV manuals/PDFs, CAN/DBC diagnostics, PPF vectors, software utilities &amp; TSLA tax kits with <strong>Image Lightbox</strong>, <strong>Related Products</strong>, <strong>3–5★ Reviews</strong> &amp; <strong>Share Tracking</strong>. Files stay confined in <code className="text-zinc-200">/private_digital_files/</code> outside <code className="text-zinc-200">/public</code> and unlock inside the user&apos;s <strong>Dashboard Vault</strong> strictly after verified wallet payment.
+                      Downloadable manuals, CAN DBCs, PPF vectors, software utilities &amp; tax kits remain confined in <code className="text-zinc-200">/private_digital_files/</code> outside <code className="text-zinc-200">/public</code> until verified wallet purchase.
                     </p>
                   </div>
                 </div>
@@ -1446,13 +1526,13 @@ npm run dev`}
               </section>
             )}
 
-            {/* 8. API & LIVE SYNC */}
+            {/* 9. API & LIVE SYNC */}
             {showApi && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
                   <Activity className="w-5 h-5 text-cyan-400 shrink-0" />
                   <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                    8. Real-Time Live Sync &amp; API Reference
+                    9. Real-Time Live Sync &amp; API Reference
                   </h4>
                 </div>
                 <p className="text-xs text-zinc-400 leading-relaxed">
@@ -1487,13 +1567,13 @@ npm run dev`}
               </section>
             )}
 
-            {/* 9. DEPLOYMENT GUIDE */}
+            {/* 10. DEPLOYMENT GUIDE */}
             {showDeploy && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
                   <Rocket className="w-5 h-5 text-red-400 shrink-0" />
                   <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                    9. Production Deployment Guide
+                    10. Production Deployment Guide (aptfleet.shop)
                   </h4>
                 </div>
                 <CodeBlock
@@ -1509,13 +1589,13 @@ NODE_ENV=production PORT=3000 npm run start`}
                     <span className="font-bold text-white block">Hosting &amp; Container Requirements</span>
                     <p className="text-zinc-400 leading-relaxed">
                       Deploy on Node.js 22 LTS (<code className="text-zinc-200">node:22-slim</code>), bind port{' '}
-                      <code className="text-zinc-200">3000</code>, inject secrets via your platform&apos;s secret manager (never bake <code className="text-zinc-200">.env</code> into images), and terminate HTTPS at your edge proxy.
+                      <code className="text-zinc-200">3000</code>, inject secrets via your platform&apos;s secret manager (never bake <code className="text-zinc-200">.env</code> into images), and enforce HTTPS <code className="text-zinc-200">Full (Strict)</code> at your edge proxy.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1">
-                    <span className="font-bold text-white block">Durable Storage &amp; Media</span>
+                    <span className="font-bold text-white block">Durable Supabase Persistence &amp; Storage</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Attach <code className="text-zinc-200">MONGODB_URI</code> for persistent records across container rollouts, and mount persistent disk or backup sync for <code className="text-zinc-200">/public/uploads</code> if saving receipt uploads locally.
+                      Provide <code className="text-zinc-200">SUPABASE_URL</code>, <code className="text-zinc-200">SUPABASE_PUBLISHABLE_KEY</code>, <code className="text-zinc-200">SUPABASE_SECRET_KEY</code>, and <code className="text-zinc-200">SUPABASE_JWKS_URL</code> so database rows and Storage backups persist cleanly across rollouts.
                     </p>
                   </div>
                 </div>
@@ -1524,7 +1604,7 @@ NODE_ENV=production PORT=3000 npm run start`}
               </section>
             )}
 
-            {/* 10. SECURITY CHECKLIST */}
+            {/* 11. SECURITY CHECKLIST */}
             {showSecurity && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">
@@ -1532,7 +1612,7 @@ NODE_ENV=production PORT=3000 npm run start`}
                     <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
                     <div>
                       <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                        10. Security Hardening &amp; Pre-Launch Checklist
+                        11. Security Hardening &amp; Pre-Launch Checklist
                       </h4>
                       <p className="text-[11px] text-zinc-400">
                         Progress saves locally in your browser ({checklistCompleted}/{SECURITY_CHECKLIST_ITEMS.length} completed).
@@ -1552,10 +1632,10 @@ NODE_ENV=production PORT=3000 npm run start`}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                   {[
                     'Salted scryptSync (64-byte) password hashing + brute-force lockout',
-                    'Synchronized session & HttpOnly cookie TTL + sliding idle expiry',
-                    'Strict Admin /admin view isolation & 20-min OTP benefit gating',
+                    'Synchronized session & HttpOnly cookie TTL + sliding idle expiry + JWKS',
+                    'Strict server env secret isolation & redaction in exports / Project ZIP',
                     'HMAC-signed deposit records & single atomic withdrawal refunds',
-                    'HTML escaping (escapeHtml) & safe APK/EXE upload magic-byte checks',
+                    'HTML escaping, SQL table/key allowlists, SSRF & path-traversal defenses',
                     'Rate limiters across auth, public writes, AI & binary uploads',
                   ].map((defense) => (
                     <div
@@ -1599,13 +1679,13 @@ NODE_ENV=production PORT=3000 npm run start`}
               </section>
             )}
 
-            {/* 11. TROUBLESHOOTING */}
+            {/* 12. TROUBLESHOOTING */}
             {showTroubleshooting && (
               <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
                 <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
                   <Wrench className="w-5 h-5 text-amber-400 shrink-0" />
                   <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                    11. Troubleshooting &amp; Maintenance
+                    12. Troubleshooting &amp; Maintenance
                   </h4>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">

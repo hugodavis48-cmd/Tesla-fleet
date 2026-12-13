@@ -88,7 +88,7 @@ export const CertificatesPage: React.FC<CertificatesPageProps> = ({ onNavigate }
             Business &amp; Operating License Certificates
           </h1>
           <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
-            Verify Apex Tesla Hub LLC corporate formation standing, EV automotive dealership licensing, and commercial fleet service authorizations directly on this portal. All certificates are locked to protected on-site view mode.
+            Verify Aptfleet LLC corporate formation standing, EV automotive dealership licensing, and commercial fleet service authorizations directly on this portal. All certificates are locked to protected on-site view mode.
           </p>
         </div>
 

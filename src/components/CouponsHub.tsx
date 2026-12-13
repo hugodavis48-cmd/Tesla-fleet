@@ -121,7 +121,7 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
           <div className="max-w-2xl space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/20 border border-red-500/40 text-red-400 text-xs font-semibold uppercase tracking-wider">
               <Percent className="w-3.5 h-3.5" />
-              <span>Verified Apex Tesla Promotions & Vouchers</span>
+              <span>Verified Aptfleet Promotions &amp; Vouchers</span>
             </div>
             <h1 className="text-3xl sm:text-5xl font-black font-heading tracking-tight text-white">
               DISCOUNT CODES & FREE REWARDS

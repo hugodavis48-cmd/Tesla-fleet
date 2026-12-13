@@ -276,7 +276,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     mode === 'login'
       ? 'Tesla Customer Sign In'
       : mode === 'register'
-      ? 'Create Apex Tesla Account'
+      ? 'Create Aptfleet Account'
       : mode === 'verify_email'
       ? 'Verify Email Security Code'
       : 'Secure Password Recovery';

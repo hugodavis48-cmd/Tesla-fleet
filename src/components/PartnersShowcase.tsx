@@ -87,7 +87,7 @@ export const PartnersShowcase: React.FC<PartnersShowcaseProps> = ({ onOpenPartne
               Backed by Crypto Networks, Media Giants &amp; EV Leaders
             </h2>
             <p className="apex-3d-sub text-xs sm:text-sm text-zinc-400 max-w-2xl">
-              Over <span className="text-emerald-400 font-bold font-mono">${(totalPortfolioM / 1_000_000).toFixed(1)}M+</span> in institutional liquidity, custody infrastructure, and media velocity partnered across Apex Tesla Hub.
+              Over <span className="text-emerald-400 font-bold font-mono">${(totalPortfolioM / 1_000_000).toFixed(1)}M+</span> in institutional liquidity, custody infrastructure, and media velocity partnered across Aptfleet.
             </p>
           </div>
 

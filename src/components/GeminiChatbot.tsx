@@ -38,7 +38,7 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
       id: 'msg-welcome',
       role: 'assistant',
       content:
-        "Welcome to **Apex Tesla Hub**. I am your **Gemini AI Service Specialist & Diagnostics Concierge**.\n\nI can analyze Tesla diagnostic codes, recommend bespoke body wraps, assist with Mobile Ranger bookings, explain crypto deposits, or check fleet rental availability. How can I assist you today?",
+        "Welcome to **Aptfleet**. I am your **AI Service Specialist & Diagnostics Concierge**.\n\nI can analyze Tesla diagnostic codes, recommend bespoke body wraps, assist with Mobile Ranger bookings, explain crypto deposits, or check fleet rental availability. How can I assist you today?",
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     },
   ]);

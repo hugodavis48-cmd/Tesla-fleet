@@ -112,7 +112,7 @@ export const AdminPromoVideosManager: React.FC = () => {
     createPromoVideo({
       title: uploadTitle.trim(),
       headline: (uploadHeadline || uploadTitle).trim(),
-      subheadline: uploadSubheadline || 'Official Apex Tesla studio promotional spotlight.',
+      subheadline: uploadSubheadline || 'Official Aptfleet studio promotional spotlight.',
       ctaText: uploadCta || 'Explore Now',
       targetTab: uploadTargetTab,
       durationSec: 15,

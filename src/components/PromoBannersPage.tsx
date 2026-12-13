@@ -316,7 +316,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
 
     if (mode === 'multi' && slides.length > 1) {
       const effect = banner.transitionEffect || 'fade';
-      return `<!-- Apex Tesla Hub Multi-Image Switch Banner (${dim.w}×${dim.h}px • ${effect.toUpperCase()}) -->
+      return `<!-- Aptfleet Multi-Image Switch Banner (${dim.w}×${dim.h}px • ${effect.toUpperCase()}) -->
 <div id="${uid}" style="position:relative;display:${isRow ? 'flex' : 'inline-flex'};flex-direction:${isRow ? 'row' : 'column'};align-items:${isRow ? 'center' : 'flex-start'};justify-content:space-between;width:${dim.w}px;max-width:100%;height:${dim.h}px;padding:${isRow ? '12px 20px' : '18px'};box-sizing:border-box;background:#09090b;border:1px solid ${banner.accentColor};border-radius:${radius}px;color:#ffffff;font-family:'Plus Jakarta Sans',Arial,sans-serif;overflow:hidden;">
   <div class="apx-slides" style="position:absolute;inset:0;z-index:0;pointer-events:none;">
     ${slides
@@ -329,7 +329,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
   </div>
   <a href="${destUrl}" target="_blank" rel="noopener noreferrer" style="position:relative;z-index:2;display:flex;flex-direction:${isRow ? 'row' : 'column'};align-items:${isRow ? 'center' : 'flex-start'};justify-content:space-between;width:100%;height:100%;color:inherit;text-decoration:none;gap:12px;">
     <div style="min-width:0;${isTall ? 'margin:auto 0;' : ''}">
-      ${banner.showReferralCode !== false ? `<span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:1.2px;color:${banner.accentColor};text-transform:uppercase;">APEX TESLA HUB · CODE ${userRefCode}</span>` : ''}
+      ${banner.showReferralCode !== false ? `<span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:1.2px;color:${banner.accentColor};text-transform:uppercase;">APTFLEET · CODE ${userRefCode}</span>` : ''}
       <div style="font-size:${isRow ? '15px' : '18px'};font-weight:900;line-height:1.2;margin-top:4px;">${banner.headline}</div>
       <div style="font-size:11px;color:#d4d4d8;margin-top:4px;line-height:1.35;">${banner.subheadline}</div>
     </div>
@@ -344,12 +344,12 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
 </div>`;
     }
 
-    return `<!-- Apex Tesla Hub Single-Image Banner (${dim.w}×${dim.h}px) -->
+    return `<!-- Aptfleet Single-Image Banner (${dim.w}×${dim.h}px) -->
 <a href="${destUrl}" target="_blank" rel="noopener noreferrer" style="position:relative;display:${isRow ? 'flex' : 'inline-flex'};flex-direction:${isRow ? 'row' : 'column'};align-items:${isRow ? 'center' : 'flex-start'};justify-content:space-between;width:${dim.w}px;max-width:100%;height:${dim.h}px;padding:${isRow ? '12px 20px' : '18px'};box-sizing:border-box;background:linear-gradient(135deg,#09090b 0%,#18181b 55%,${banner.accentColor}33 100%);border:1px solid ${banner.accentColor};border-radius:${radius}px;color:#ffffff;font-family:'Plus Jakarta Sans',Arial,sans-serif;text-decoration:none;overflow:hidden;">
   <img src="${primaryImg}" alt="${banner.headline}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:${scrimOpacity};z-index:0;pointer-events:none;" />
   <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(9,9,11,0.82) 0%,rgba(24,24,27,0.5) 100%);z-index:1;"></div>
   <div style="position:relative;z-index:2;${isTall ? 'margin:auto 0;' : ''}">
-    ${banner.showReferralCode !== false ? `<span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:1.2px;color:${banner.accentColor};text-transform:uppercase;">APEX TESLA HUB · CODE ${userRefCode}</span>` : ''}
+    ${banner.showReferralCode !== false ? `<span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:1.2px;color:${banner.accentColor};text-transform:uppercase;">APTFLEET · CODE ${userRefCode}</span>` : ''}
     <div style="font-size:${isRow ? '15px' : '18px'};font-weight:900;line-height:1.2;margin-top:4px;">${banner.headline}</div>
     <div style="font-size:11px;color:#d4d4d8;margin-top:4px;line-height:1.35;">${banner.subheadline}</div>
   </div>
@@ -397,7 +397,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
     </linearGradient>
   </defs>
   <rect width="${dim.w}" height="${dim.h}" rx="${radius}" fill="url(#bg)" stroke="${banner.accentColor}" stroke-width="2"/>
-  <text x="20" y="${Math.round(dim.h * 0.27)}" fill="${banner.accentColor}" font-family="Arial,sans-serif" font-size="10" font-weight="bold">APEX TESLA HUB · ${escapeXml(userRefCode)}</text>
+  <text x="20" y="${Math.round(dim.h * 0.27)}" fill="${banner.accentColor}" font-family="Arial,sans-serif" font-size="10" font-weight="bold">APTFLEET · ${escapeXml(userRefCode)}</text>
   <text x="20" y="${Math.round(dim.h * 0.54)}" fill="#ffffff" font-family="Arial,sans-serif" font-size="${dim.h >= 180 ? 22 : 15}" font-weight="900">${escapeXml(banner.headline.slice(0, 56))}</text>
   <text x="20" y="${Math.round(dim.h * 0.78)}" fill="#a1a1aa" font-family="Arial,sans-serif" font-size="${dim.h >= 180 ? 13 : 11}">${escapeXml(banner.subheadline.slice(0, 78))}</text>
   <rect x="${Math.max(20, dim.w - 172)}" y="${Math.round(dim.h / 2 - 21)}" width="152" height="42" rx="10" fill="${banner.accentColor}"/>
@@ -413,7 +413,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
     </linearGradient>
   </defs>
   <rect width="${dim.w}" height="${dim.h}" rx="${radius}" fill="url(#bg)" stroke="${banner.accentColor}" stroke-width="2"/>
-  <text x="${padX}" y="42" fill="${banner.accentColor}" font-family="Arial,sans-serif" font-size="${dim.w >= 400 ? 18 : 11}" font-weight="bold">APEX TESLA HUB</text>
+  <text x="${padX}" y="42" fill="${banner.accentColor}" font-family="Arial,sans-serif" font-size="${dim.w >= 400 ? 18 : 11}" font-weight="bold">APTFLEET</text>
   <text x="${padX}" y="66" fill="#a1a1aa" font-family="Arial,sans-serif" font-size="${dim.w >= 400 ? 14 : 9}">REF: ${escapeXml(userRefCode)}</text>
   <text x="${padX}" y="${Math.round(dim.h * 0.36)}" fill="#ffffff" font-family="Arial,sans-serif" font-size="${dim.w >= 500 ? 38 : 16}" font-weight="900">${escapeXml(banner.headline.slice(0, 26))}</text>
   <text x="${padX}" y="${Math.round(dim.h * 0.42)}" fill="#ffffff" font-family="Arial,sans-serif" font-size="${dim.w >= 500 ? 38 : 16}" font-weight="900">${escapeXml(banner.headline.slice(26, 52))}</text>
@@ -431,7 +431,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
     </linearGradient>
   </defs>
   <rect width="${dim.w}" height="${dim.h}" rx="${radius}" fill="url(#bg)" stroke="${banner.accentColor}" stroke-width="2"/>
-  <text x="${padX}" y="38" fill="${banner.accentColor}" font-family="Arial,sans-serif" font-size="${dim.w >= 700 ? 15 : 10}" font-weight="bold">APEX TESLA HUB · ${escapeXml(userRefCode)}</text>
+  <text x="${padX}" y="38" fill="${banner.accentColor}" font-family="Arial,sans-serif" font-size="${dim.w >= 700 ? 15 : 10}" font-weight="bold">APTFLEET · ${escapeXml(userRefCode)}</text>
   <text x="${padX}" y="${Math.round(dim.h * 0.34)}" fill="#ffffff" font-family="Arial,sans-serif" font-size="${dim.w >= 700 ? 32 : 16}" font-weight="900">${escapeXml(banner.headline.slice(0, 32))}</text>
   <text x="${padX}" y="${Math.round(dim.h * 0.45)}" fill="#ffffff" font-family="Arial,sans-serif" font-size="${dim.w >= 700 ? 32 : 16}" font-weight="900">${escapeXml(banner.headline.slice(32, 64))}</text>
   <text x="${padX}" y="${Math.round(dim.h * 0.62)}" fill="#d4d4d8" font-family="Arial,sans-serif" font-size="${dim.w >= 700 ? 18 : 11}">${escapeXml(banner.subheadline.slice(0, 52))}</text>
@@ -443,7 +443,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `apex-tesla-${dim.w}x${dim.h}-${userRefCode.toLowerCase()}.svg`;
+    a.download = `aptfleet-${dim.w}x${dim.h}-${userRefCode.toLowerCase()}.svg`;
     a.click();
     URL.revokeObjectURL(url);
     showToast(`Downloaded ${dim.w}×${dim.h} SVG banner graphic!`, 'success');
@@ -523,7 +523,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
     ctx.fillStyle = banner.accentColor;
     ctx.font = `bold ${isWide ? 10 : Math.max(10, Math.round(dim.w * 0.022))}px monospace`;
     ctx.fillText(
-      `APEX TESLA HUB · ${qualityTag}${banner.showReferralCode !== false ? ` · REF: ${userRefCode}` : ''}`,
+      `APTFLEET · ${qualityTag}${banner.showReferralCode !== false ? ` · REF: ${userRefCode}` : ''}`,
       padX,
       isWide ? Math.max(20, Math.round(dim.h * 0.24)) : Math.max(26, Math.round(dim.h * 0.09))
     );
@@ -587,7 +587,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `apex-tesla-${dim.w}x${dim.h}-${userRefCode.toLowerCase()}.png`;
+      a.download = `aptfleet-${dim.w}x${dim.h}-${userRefCode.toLowerCase()}.png`;
       a.click();
       URL.revokeObjectURL(url);
       showToast(`Downloaded PNG (${canvas.width}×${canvas.height}px) promotional banner!`, 'success');
@@ -729,7 +729,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-[9px] font-mono font-bold uppercase tracking-wider text-zinc-300">
-                  <span style={{ color: banner.accentColor }}>APEX TESLA</span>
+                  <span style={{ color: banner.accentColor }}>APTFLEET</span>
                   {showRef && <span>· REF: {userRefCode}</span>}
                   {banner.carRenderModel && <span className="hidden sm:inline">· {banner.carRenderModel}</span>}
                 </div>
@@ -796,7 +796,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Zap className="w-4 h-4" style={{ color: banner.accentColor }} />
-                  <span className="font-heading font-black text-xs text-white">APEX TESLA</span>
+                  <span className="font-heading font-black text-xs text-white">APTFLEET</span>
                 </div>
                 {showRef && (
                   <span className="text-[9px] font-mono font-bold" style={{ color: banner.accentColor }}>
@@ -874,7 +874,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
             />
           )}
           <div className="relative z-10 flex items-center justify-between gap-2 text-[10px] font-mono font-bold uppercase tracking-wider">
-            <span style={{ color: banner.accentColor }}>APEX TESLA HUB</span>
+            <span style={{ color: banner.accentColor }}>APTFLEET</span>
             {showRef && <span className="text-zinc-300">{userRefCode}</span>}
           </div>
 
@@ -1741,7 +1741,7 @@ export const PromoBannersPage: React.FC<PromoBannersPageProps> = ({ onOpenAuth, 
 
                     <a
                       href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                        `${banner.headline} — ${banner.subheadline} Join with my Apex Tesla invite link: ${destUrl}`
+                        `${banner.headline} — ${banner.subheadline} Join with my Aptfleet invite link: ${destUrl}`
                       )}`}
                       target="_blank"
                       rel="noopener noreferrer"

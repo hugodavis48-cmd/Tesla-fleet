@@ -359,13 +359,13 @@ export const AdminSeoFaqManager: React.FC<{
         return [asset, ...filtered];
       });
 
-      const providerLabel = storageProvider === 'firebase_storage' ? 'Firebase Storage' : 'Server Media Store';
+      const providerLabel = storageProvider === 'supabase_storage' ? 'Supabase Storage' : 'Server Media Store';
       showToast(
         `${replaceAsset ? 'Replaced' : 'Uploaded'} ${file.name} via ${providerLabel} and updated app branding!`,
         'success'
       );
       if (warning && storageProvider === 'local_upload') {
-        showToast('Saved to Server Media Store (Connect Google Admin for direct Firebase Storage write access).', 'info');
+        showToast('Saved to Server Media Store.', 'info');
       }
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Upload failed.', 'error');
@@ -474,7 +474,7 @@ export const AdminSeoFaqManager: React.FC<{
 
   return (
     <div data-seo-manager-form="true" className="space-y-6 animate-in fade-in duration-200 min-w-0">
-      {/* Firebase Cloud & Firestore Sync Status Strip */}
+      {/* Supabase Cloud Sync Status Strip */}
       <div className="p-4 sm:p-5 rounded-2xl bg-zinc-950 border border-zinc-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3">
           <div
@@ -489,7 +489,7 @@ export const AdminSeoFaqManager: React.FC<{
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-heading font-bold text-sm text-white">
-                Firestore &amp; Firebase Storage Persistence
+                Supabase &amp; Storage Persistence
               </span>
               <span
                 className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
@@ -503,7 +503,7 @@ export const AdminSeoFaqManager: React.FC<{
             </div>
             <p className="text-[11px] text-zinc-400 mt-0.5">
               All SEO per-page meta tags, logo/favicon branding, currency multipliers, toggles, and admin settings sync automatically.
-              {lastFirestoreSyncAt && <span className="text-emerald-400 font-mono ml-2">Last Firestore sync: {lastFirestoreSyncAt}</span>}
+              {lastFirestoreSyncAt && <span className="text-emerald-400 font-mono ml-2">Last Supabase sync: {lastFirestoreSyncAt}</span>}
             </p>
           </div>
         </div>
@@ -526,7 +526,7 @@ export const AdminSeoFaqManager: React.FC<{
             className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isSyncingFirestore ? 'animate-spin' : ''}`} />
-            <span>{isSyncingFirestore ? 'Syncing Firestore...' : 'Sync All Settings to Firestore'}</span>
+            <span>{isSyncingFirestore ? 'Syncing Supabase...' : 'Sync All Settings to Supabase'}</span>
           </button>
         </div>
       </div>
@@ -610,7 +610,7 @@ export const AdminSeoFaqManager: React.FC<{
                   <Sparkles className="w-4 h-4 text-red-400" /> Dynamic Per-Page Meta Tags Editor
                 </h4>
                 <p className="text-[11px] text-zinc-400 mt-0.5">
-                  Customize meta title, description &amp; keywords individually for any page route. Applied dynamically when users navigate and persisted to Firestore.
+                  Customize meta title, description &amp; keywords individually for any page route. Applied dynamically when users navigate and persisted to Supabase.
                 </p>
               </div>
               <div className="sm:w-64 shrink-0">
@@ -717,7 +717,7 @@ export const AdminSeoFaqManager: React.FC<{
                     <div className="flex items-center gap-2 text-[11px] text-zinc-600 truncate">
                       <img src={seoForm.faviconUrl || '/favicon.jpg'} alt="" className="w-4 h-4 rounded-sm object-cover" />
                       <span className="truncate font-mono">
-                        {(seoForm.canonicalUrl || 'https://apex-tesla.io/').replace(/\/+$/, '')}/{selectedPageKey === 'home' ? '' : `?tab=${selectedPageKey}`}
+                        {(seoForm.canonicalUrl || 'https://aptfleet.shop/').replace(/\/+$/, '')}/{selectedPageKey === 'home' ? '' : `?tab=${selectedPageKey}`}
                       </span>
                     </div>
                     <div className="text-sm font-bold text-[#1a0dab] leading-snug line-clamp-2">
@@ -734,7 +734,7 @@ export const AdminSeoFaqManager: React.FC<{
                   className="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-lg shadow-red-950/30"
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>Save /{selectedPageKey} Meta to Firestore</span>
+                  <span>Save /{selectedPageKey} Meta to Supabase</span>
                 </button>
               </div>
             </div>
@@ -858,7 +858,7 @@ export const AdminSeoFaqManager: React.FC<{
                 className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer shadow-lg shadow-red-950/40"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Save Global SEO &amp; Sync All Changes to Firestore</span>
+                <span>Save Global SEO &amp; Sync All Changes to Supabase</span>
               </button>
             </div>
           </form>
@@ -1452,7 +1452,7 @@ export const AdminSeoFaqManager: React.FC<{
                     url: a.downloadUrl,
                     title: a.name,
                     subtitle: `${a.contentType} • ${formatBytes(a.sizeBytes)} • ${a.storagePath}`,
-                    badge: a.source === 'firebase_storage' ? 'Firebase Storage' : a.source === 'preset' ? 'Built-in' : 'Server Media',
+                    badge: a.source === 'supabase_storage' ? 'Supabase Storage' : a.source === 'preset' ? 'Built-in' : 'Server Media',
                   }));
 
                   return (
@@ -1488,7 +1488,7 @@ export const AdminSeoFaqManager: React.FC<{
                             )}
                           </div>
                           <span className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/80 border border-zinc-700 text-[9px] font-mono text-zinc-300">
-                            {asset.source === 'firebase_storage' ? 'Firebase Storage' : asset.source === 'preset' ? 'Default' : 'Server'}
+                            {asset.source === 'supabase_storage' ? 'Supabase Storage' : asset.source === 'preset' ? 'Default' : 'Server'}
                           </span>
                         </button>
 

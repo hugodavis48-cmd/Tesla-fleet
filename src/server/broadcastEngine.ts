@@ -53,11 +53,11 @@ const DEFAULT_APP_SMTP_PROFILES: AppSmtpProfile[] = [
     host: 'smtp.mailgun.org',
     port: 587,
     secure: false,
-    username: 'concierge@mg.apex-tesla.io',
+    username: 'support@mg.aptfleet.shop',
     password: '',
-    fromName: 'Apex Tesla Hub Concierge',
-    fromEmail: 'concierge@apex-tesla.io',
-    replyTo: 'support@apex-tesla.io',
+    fromName: 'Aptfleet Concierge',
+    fromEmail: 'support@aptfleet.shop',
+    replyTo: 'support@aptfleet.shop',
     enabled: true,
     lastTestedAt: null,
     lastTestStatus: null,
@@ -71,11 +71,11 @@ const DEFAULT_BULK_SMTP_PROFILES: BulkSmtpProfile[] = [
     host: 'smtp.mailgun.org',
     port: 587,
     secure: false,
-    username: 'broadcast1@mg.apex-tesla.io',
+    username: 'broadcast1@mg.aptfleet.shop',
     password: '',
-    fromName: 'Apex Tesla Campaigns',
-    fromEmail: 'dispatch@apex-tesla.io',
-    replyTo: 'reply@apex-tesla.io',
+    fromName: 'Aptfleet Campaigns',
+    fromEmail: 'support@aptfleet.shop',
+    replyTo: 'support@aptfleet.shop',
     enabled: true,
     priority: 1,
     sendLimitPerCycle: 5,
@@ -99,9 +99,9 @@ const DEFAULT_BULK_SMTP_PROFILES: BulkSmtpProfile[] = [
     secure: false,
     username: 'ses-smtp-user',
     password: '',
-    fromName: 'Apex Tesla Fleet Updates',
-    fromEmail: 'updates@apex-tesla.io',
-    replyTo: 'reply@apex-tesla.io',
+    fromName: 'Aptfleet Updates',
+    fromEmail: 'admin@aptfleet.shop',
+    replyTo: 'support@aptfleet.shop',
     enabled: true,
     priority: 2,
     sendLimitPerCycle: 5,
@@ -130,16 +130,16 @@ const DEFAULT_BROADCAST_SETTINGS: BroadcastSettingsConfig = {
   requireLiveSmtpCredentials: false,
   skipAlreadyBroadcastedImported: true,
   maxRetriesPerEmail: 1,
-  adminAlertEmail: '',
+  adminAlertEmail: 'admin@aptfleet.shop',
   notifyAdminOnFailure: true,
   adminAlertMinFailures: 1,
   cronAutoBroadcastNewLeads: false,
   cronAutoRotateAndResume: true,
   cronAutoBroadcastIntervalMinutes: 5,
   cronCampaignTitle: 'Automated Non-Broadcasted Lead Welcome',
-  cronCampaignSubject: 'Apex Tesla Hub — Exclusive Fleet & Service Priority Dispatch',
+  cronCampaignSubject: 'Aptfleet — Exclusive Fleet & Service Priority Dispatch',
   cronCampaignBody:
-    'Welcome to Apex Tesla Hub.\n\nYour email is registered for priority Tesla servicing, 3M Satin Stealth wraps, Cybertruck fleet rentals, and TSLA yield insights.\n\nVisit your portal anytime to claim member incentives.',
+    'Welcome to Aptfleet.\n\nYour email is registered for priority EV servicing, 3M Satin Stealth wraps, Cybertruck fleet rentals, and TSLA yield insights.\n\nVisit aptfleet.shop anytime to claim member incentives.',
   aiAutoOptimizeEnabled: true,
 };
 
@@ -445,7 +445,7 @@ export class BroadcastEngine {
       this.appSmtpProfiles.find((p) => p.id === this.activeAppSmtpId) || this.appSmtpProfiles[0];
     const fromApp = normalizeEmail(activeApp?.fromEmail || '');
     if (isValidEmail(fromApp)) return fromApp;
-    return 'admin.ops@apex-tesla.io';
+    return 'admin@aptfleet.shop';
   }
 
   hydrateFromRaw(raw: Record<string, unknown>) {
@@ -461,8 +461,8 @@ export class BroadcastEngine {
         secure: Boolean(p.secure),
         username: String(p.username || ''),
         password: String(p.password || ''),
-        fromName: String(p.fromName || 'Apex Tesla Hub Concierge'),
-        fromEmail: String(p.fromEmail || 'concierge@apex-tesla.io'),
+        fromName: String(p.fromName || 'Aptfleet Concierge'),
+        fromEmail: String(p.fromEmail || 'support@aptfleet.shop'),
         replyTo: String(p.replyTo || p.fromEmail || ''),
         enabled: p.enabled !== false,
         lastTestedAt: p.lastTestedAt || null,
@@ -497,8 +497,8 @@ export class BroadcastEngine {
         secure: Boolean(p.secure),
         username: String(p.username || ''),
         password: String(p.password || ''),
-        fromName: String(p.fromName || 'Apex Tesla Campaigns'),
-        fromEmail: String(p.fromEmail || 'dispatch@apex-tesla.io'),
+        fromName: String(p.fromName || 'Aptfleet Campaigns'),
+        fromEmail: String(p.fromEmail || 'support@aptfleet.shop'),
         replyTo: String(p.replyTo || p.fromEmail || ''),
         enabled: p.enabled !== false,
         priority: Number(p.priority) || idx + 1,
@@ -1581,11 +1581,11 @@ export class BroadcastEngine {
         username: stripControlChars(sp.username ?? existing?.username ?? '', 180).trim(),
         password: resolvedPass,
         fromName: stripControlChars(
-          sp.fromName ?? existing?.fromName ?? 'Apex Tesla Hub Concierge',
+          sp.fromName ?? existing?.fromName ?? 'Aptfleet Concierge',
           120
         ),
         fromEmail: stripControlChars(
-          sp.fromEmail ?? existing?.fromEmail ?? 'concierge@apex-tesla.io',
+          sp.fromEmail ?? existing?.fromEmail ?? 'support@aptfleet.shop',
           180
         ).trim(),
         replyTo: stripControlChars(
@@ -1619,11 +1619,11 @@ export class BroadcastEngine {
           username: stripControlChars(sp.username ?? prev?.username ?? '', 180).trim(),
           password: resolvedPass,
           fromName: stripControlChars(
-            sp.fromName ?? prev?.fromName ?? 'Apex Tesla Hub Concierge',
+            sp.fromName ?? prev?.fromName ?? 'Aptfleet Concierge',
             120
           ),
           fromEmail: stripControlChars(
-            sp.fromEmail ?? prev?.fromEmail ?? 'concierge@apex-tesla.io',
+            sp.fromEmail ?? prev?.fromEmail ?? 'support@aptfleet.shop',
             180
           ).trim(),
           replyTo: stripControlChars(sp.replyTo ?? prev?.replyTo ?? '', 180).trim(),
@@ -1680,9 +1680,9 @@ export class BroadcastEngine {
       secure: Boolean(profile.secure ?? prev?.secure ?? false),
       username: stripControlChars(profile.username ?? prev?.username ?? '', 180).trim(),
       password: resolvedPass,
-      fromName: stripControlChars(profile.fromName ?? prev?.fromName ?? 'Apex Tesla Campaigns', 120),
+      fromName: stripControlChars(profile.fromName ?? prev?.fromName ?? 'Aptfleet Campaigns', 120),
       fromEmail: stripControlChars(
-        profile.fromEmail ?? prev?.fromEmail ?? 'dispatch@apex-tesla.io',
+        profile.fromEmail ?? prev?.fromEmail ?? 'support@aptfleet.shop',
         180
       ).trim(),
       replyTo: stripControlChars(
@@ -2013,7 +2013,7 @@ export class BroadcastEngine {
       };
     }
 
-    const title = stripControlChars(params.campaignTitle || 'Apex Tesla Broadcast', 160);
+    const title = stripControlChars(params.campaignTitle || 'Aptfleet Broadcast', 160);
     const subject = stripControlChars(params.subject || '', 240);
     const body = String(params.bodyContent || '').trim();
     if (!subject || !body) {
@@ -2854,8 +2854,8 @@ export class BroadcastEngine {
         const sched = this.scheduleCampaign(
           {
             campaignTitle: String(params.campaignTitle || 'AI Scheduled Fleet Dispatch'),
-            subject: String(params.subject || 'Apex Tesla Priority Update'),
-            bodyContent: String(params.bodyContent || 'Hello,\n\nExclusive Apex Tesla Hub updates await.'),
+            subject: String(params.subject || 'Aptfleet Priority Update'),
+            bodyContent: String(params.bodyContent || 'Hello,\n\nExclusive Aptfleet updates await.'),
             targetAudience: String(params.targetAudience || 'non_broadcasted_imported'),
             recurringIntervalMinutes: params.recurringIntervalMinutes
               ? Number(params.recurringIntervalMinutes)

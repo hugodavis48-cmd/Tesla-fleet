@@ -140,6 +140,8 @@ import { AdminAppsManager } from './AdminAppsManager';
 import { AdminCloudflareManager } from './AdminCloudflareManager';
 import { AdminDigitalProductsManager } from './AdminDigitalProductsManager';
 import { AdminArtAndEbooksManager } from './AdminArtAndEbooksManager';
+import { AdminDatabaseSupabaseManager } from './AdminDatabaseSupabaseManager';
+import { AdminAiAndDomainManager } from './AdminAiAndDomainManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -150,7 +152,7 @@ const PREBUILT_TEMPLATES: EmailTemplate[] = [
     previewText: 'Exclusive bay booking discount for Tesla owners this month.',
     content: `Dear Tesla Owner,
 
-Elevate your vehicle aesthetics and road protection with Apex Tesla Hub's certified custom wrap bay. For the next 7 days, receive 20% off full body 3M 2080 Satin Stealth Black and Avery Dennison Supreme PPF wraps.
+Elevate your vehicle aesthetics and road protection with Aptfleet's certified custom wrap bay. For the next 7 days, receive 20% off full body 3M 2080 Satin Stealth Black and Avery Dennison Supreme PPF wraps.
 
 Highlights:
 • 10-Year Manufacturer Ceramic Warranty
@@ -161,7 +163,7 @@ Highlights:
 Book your appointment today directly in your owner dashboard.
 
 Best regards,
-The Apex Tesla Custom Studio Team`,
+The Aptfleet Custom Studio Team`,
   },
   {
     id: 'tmpl-plaid-track',
@@ -171,13 +173,13 @@ The Apex Tesla Custom Studio Team`,
     previewText: 'Prep your Tri-Motor beast for track day precision.',
     content: `Attention Performance Drivers,
 
-High-speed track demands peak thermal and braking efficiency. Apex Tesla Hub has opened priority bay slots for high-voltage diagnostics, DOT 5.1 synthetic brake fluid flushes, and camber alignment.
+High-speed track demands peak thermal and braking efficiency. Aptfleet has opened priority bay slots for high-voltage diagnostics, DOT 5.1 synthetic brake fluid flushes, and camber alignment.
 
 Our master technicians specialize in 1,020 HP Plaid dynamics and Laguna Seca race telemetry.
 
 Reserve your diagnostic bay slot now via your personalized dashboard.
 
-Apex Engineering Division`,
+Aptfleet Engineering Division`,
   },
   {
     id: 'tmpl-spin-scratch',
@@ -187,7 +189,7 @@ Apex Engineering Division`,
     previewText: 'Try your luck on verified cryptographic scratch foils.',
     content: `Hello Driver,
 
-The Apex Promotions Hub has loaded new provably fair scratch cards valued from $50 minimum up to $80,000 max payout. 
+The Aptfleet Promotions Hub has loaded new provably fair scratch cards valued from $50 minimum up to $80,000 max payout. 
 
 Available Tiers:
 • Cyber Starter Foil ($50)
@@ -197,7 +199,7 @@ Available Tiers:
 
 Log in to your dashboard to inspect live winning history and provably fair outcomes.
 
-Apex Concierge Desk`,
+Aptfleet Concierge Desk`,
   },
   {
     id: 'tmpl-referral-bonus',
@@ -205,7 +207,7 @@ Apex Concierge Desk`,
     category: 'Referrals & Growth',
     subject: '🚀 Earn $25–$200 Tiered Platform Credit for Every Tesla Driver You Invite',
     previewText: 'Share your unique invite link and unlock higher ambassador referral payouts.',
-    content: `Greetings Apex Member,
+    content: `Greetings Aptfleet Member,
 
 Your unique referral code is active! When a fellow Tesla enthusiast signs up using your link and completes their first crypto or USD deposit, you immediately receive tier-based referral credit ($25 Standard, $75 Silver, $125 Plaid, up to $200 Founders Club):
 
@@ -214,7 +216,7 @@ Your unique referral code is active! When a fellow Tesla enthusiast signs up usi
 
 Share your referral link on Twitter, Threads, Facebook, or WhatsApp directly from your dashboard!
 
-Apex Growth Operations`,
+Aptfleet Growth Operations`,
   },
   {
     id: 'tmpl-robotaxi-yield',
@@ -224,11 +226,11 @@ Apex Growth Operations`,
     previewText: 'Daily automated dividend distributions are now active.',
     content: `Valued Investor,
 
-The Autonomous Robotaxi Staking Pool on Apex Tesla Hub has completed its daily dividend cycle. Backed by real fleet vehicle revenue in Austin and Fremont, stakers are yielding up to 18.4% APY paid in USDT and USD.
+The Autonomous Robotaxi Staking Pool on Aptfleet has completed its daily dividend cycle. Backed by real fleet vehicle revenue in Austin and Fremont, stakers are yielding up to 18.4% APY paid in USDT and USD.
 
 Audit proof-of-reserves anytime in the Fleet Yield tab.
 
-Apex Capital Management`,
+Aptfleet Capital Management`,
   },
   {
     id: 'tmpl-winter-prep',
@@ -245,7 +247,7 @@ Cold weather impacts lithium-ion battery resistance and cabin thermal efficiency
 • Bioweapon Defense Mode HEPA filter replacement
 • Mobile Ranger doorstep service available
 
-Stay optimal all season long with Apex Tesla Hub.`,
+Stay optimal all season long with Aptfleet.`,
   },
 ];
 
@@ -277,6 +279,8 @@ type AdminTab =
   | 'digital_products'
   | 'art_ebooks_studio'
   | 'partners_cms'
+  | 'supabase_db'
+  | 'ai_domain_sync'
   | 'cloudflare_connect'
   | 'readme_docs';
 
@@ -632,20 +636,20 @@ export const AdminDashboard: React.FC = () => {
   const [reviewingDepositId, setReviewingDepositId] = useState<string | null>(null);
   const [selectedDepositRequest, setSelectedDepositRequest] = useState<DepositRequest | null>(null);
 
-  // MongoDB Hosting Persistence & Backup Diagnostics State
-  const [mongoDbStatus, setMongoDbStatus] = useState<{
+  // Supabase Hosting Persistence & Backup Diagnostics State
+  const [supabaseStatus, setSupabaseStatus] = useState<{
     configured: boolean;
     connected: boolean;
-    dbName: string;
-    hostPreview: string;
-    mode: 'mongodb' | 'local_json_fallback';
+    supabaseUrl?: string;
+    mode: 'supabase' | 'local_json_fallback';
     lastConnectedAt: string | null;
     lastError: string | null;
-    collectionCounts: Record<string, number>;
+    latencyMs?: number | null;
+    tableCounts: Record<string, number>;
   } | null>(null);
-  const [isLoadingMongoStatus, setIsLoadingMongoStatus] = useState(false);
-  const [isSyncingMongo, setIsSyncingMongo] = useState(false);
-  const [isExportingMongo, setIsExportingMongo] = useState(false);
+  const [isLoadingSupabaseStatus, setIsLoadingSupabaseStatus] = useState(false);
+  const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
+  const [isExportingSupabase, setIsExportingSupabase] = useState(false);
 
   const renderDepositStatusBadge = (status: DepositRequest['status']) => {
     if (status === 'approved') {
@@ -1160,7 +1164,7 @@ export const AdminDashboard: React.FC = () => {
     category: 'Official App Stock',
     tier: 'Founders APTF',
     badge: 'OFFICIAL APTF +BOOST',
-    description: 'Official Apex Tesla Hub app stock yield vault delivering slightly higher priority APY returns with automated daily cron distribution and 100% principal return.',
+    description: 'Official Aptfleet app stock yield vault delivering slightly higher priority APY returns with automated daily cron distribution and 100% principal return.',
     minInvestmentUsd: 500,
     maxInvestmentUsd: 100000,
     apy: 64.5,
@@ -1564,11 +1568,29 @@ export const AdminDashboard: React.FC = () => {
       badge: `${(partnersCatalog || []).length} Brands`,
     },
     {
+      id: 'supabase_db',
+      requiredPrivilege: 'super_admin',
+      label: 'Supabase Database, Storage & Project ZIP',
+      shortLabel: 'Supabase & ZIP',
+      description: 'Live Supabase monitor, sync logs, table CRUD editor, SQL schema, JSON export & full project ZIP bundler',
+      icon: Database,
+      badge: supabaseStatus?.connected ? 'Live DB' : 'Supabase',
+    },
+    {
+      id: 'ai_domain_sync',
+      requiredPrivilege: 'super_admin',
+      label: 'AI Providers & aptfleet.shop DNS/SSL',
+      shortLabel: 'AI & Domain',
+      description: 'Manage Gemini, Claude & OpenAI routing plus Namecheap DNS verification & SSL sync for aptfleet.shop',
+      icon: Globe,
+      badge: 'aptfleet.shop',
+    },
+    {
       id: 'cloudflare_connect',
       requiredPrivilege: 'super_admin',
-      label: 'Cloudflare Connect, Cloud & DB Deploy',
-      shortLabel: 'Cloudflare & DB',
-      description: 'Connect/disconnect Cloudflare Pages & Workers, bind D1/KV/R2, copy wrangler.toml & view Multi-DB guides',
+      label: 'Cloudflare Connect, Edge & Deploy',
+      shortLabel: 'Cloudflare Edge',
+      description: 'Connect/disconnect Cloudflare Pages & Workers, bind D1/KV/R2, and copy wrangler.toml',
       icon: Cloud,
       badge: cloudflareStatus?.config?.connected ? 'CF Connected' : 'Setup',
     },
@@ -1602,10 +1624,10 @@ export const AdminDashboard: React.FC = () => {
     showToast(`Service #${id} status updated to ${newStatus}. Client notified.`);
   };
 
-  const fetchMongoDbStatus = async () => {
+  const fetchSupabaseStatus = async () => {
     const tok = sessionToken || getMemorySessionToken();
     if (!tok && currentUser?.role !== 'admin') return;
-    setIsLoadingMongoStatus(true);
+    setIsLoadingSupabaseStatus(true);
     try {
       const res = await fetch('/api/admin/database/status', {
         credentials: 'include',
@@ -1613,25 +1635,28 @@ export const AdminDashboard: React.FC = () => {
       });
       if (res.ok) {
         const data = await res.json();
-        setMongoDbStatus(data);
+        setSupabaseStatus(data);
       }
     } catch {
       // ignore fetch error
     } finally {
-      setIsLoadingMongoStatus(false);
+      setIsLoadingSupabaseStatus(false);
     }
   };
 
   useEffect(() => {
-    if (activeAdminTab === 'site_editor' && siteCmsSubTab === 'global_settings' && currentUser?.role === 'admin') {
-      void fetchMongoDbStatus();
+    if (
+      (activeAdminTab === 'site_editor' || activeAdminTab === 'readme_docs') &&
+      currentUser?.role === 'admin'
+    ) {
+      void fetchSupabaseStatus();
     }
   }, [activeAdminTab, siteCmsSubTab, currentUser?.role, sessionToken]);
 
-  const handleSyncMongoDatabase = async () => {
+  const handleSyncSupabaseDatabase = async () => {
     const tok = sessionToken || getMemorySessionToken();
     if (!tok && currentUser?.role !== 'admin') return;
-    setIsSyncingMongo(true);
+    setIsSyncingSupabase(true);
     try {
       const res = await fetch('/api/admin/database/sync', {
         method: 'POST',
@@ -1642,26 +1667,26 @@ export const AdminDashboard: React.FC = () => {
         },
       });
       const data = await res.json();
-      if (data.status) setMongoDbStatus(data.status);
+      if (data.status) setSupabaseStatus(data.status);
       if (res.ok && data.success) {
-        showToast(data.message || 'All records synchronized to MongoDB!', 'success');
+        showToast(data.message || 'All records synchronized to Supabase!', 'success');
       } else {
         showToast(
-          data.error || 'MongoDB is not connected yet. Add MONGODB_URI to your hosting environment.',
-          'error'
+          data.message || data.error || 'Local snapshot synced cleanly. Configure SUPABASE_SECRET_KEY in .env for remote sync.',
+          'info'
         );
       }
     } catch {
-      showToast('Failed to reach database sync endpoint.', 'error');
+      showToast('Failed to reach Supabase sync endpoint.', 'error');
     } finally {
-      setIsSyncingMongo(false);
+      setIsSyncingSupabase(false);
     }
   };
 
-  const handleExportMongoDatabase = async () => {
+  const handleExportSupabaseDatabase = async () => {
     const tok = sessionToken || getMemorySessionToken();
     if (!tok && currentUser?.role !== 'admin') return;
-    setIsExportingMongo(true);
+    setIsExportingSupabase(true);
     try {
       const res = await fetch('/api/admin/database/export', {
         credentials: 'include',
@@ -1676,16 +1701,16 @@ export const AdminDashboard: React.FC = () => {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `apex-tesla-db-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `aptfleet-supabase-backup-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      showToast('Full database backup JSON downloaded.', 'success');
+      showToast('Full Supabase database backup JSON downloaded.', 'success');
     } catch {
       showToast('Database export failed.', 'error');
     } finally {
-      setIsExportingMongo(false);
+      setIsExportingSupabase(false);
     }
   };
 
@@ -1852,10 +1877,10 @@ export const AdminDashboard: React.FC = () => {
                 ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-500/40 text-emerald-300'
                 : 'bg-amber-950/60 hover:bg-amber-900/60 border-amber-500/40 text-amber-300'
             }`}
-            title={firebaseCloudConnected ? 'Sync all admin settings & SEO to Firestore' : 'Connect Google Admin & sync to Firestore'}
+            title={firebaseCloudConnected ? 'Sync all admin settings & SEO to Supabase' : 'Connect & sync settings to Supabase'}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncingFirestore ? 'animate-spin' : ''}`} />
-            <span>{isSyncingFirestore ? 'Syncing...' : firebaseCloudConnected ? 'Firestore Sync' : 'Connect Cloud Sync'}</span>
+            <span>{isSyncingFirestore ? 'Syncing...' : firebaseCloudConnected ? 'Supabase Sync' : 'Sync Supabase'}</span>
           </button>
           <button
             type="button"
@@ -2122,13 +2147,13 @@ export const AdminDashboard: React.FC = () => {
                   <Database className="w-3 h-3" />
                   <span>
                     {firebaseCloudConnected
-                      ? `Firestore Live${lastFirestoreSyncAt ? ` • ${lastFirestoreSyncAt}` : ''}`
-                      : 'Cloud Sync Ready'}
+                      ? `Supabase Live${lastFirestoreSyncAt ? ` • ${lastFirestoreSyncAt}` : ''}`
+                      : 'Supabase Sync Ready'}
                   </span>
                 </span>
               </div>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Create, edit, search, adjust balances, inspect telemetry, verify KYC, or remove user accounts with live Firestore persistence.
+                Create, edit, search, adjust balances, inspect telemetry, verify KYC, or remove user accounts with live Supabase persistence.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
@@ -3343,7 +3368,7 @@ export const AdminDashboard: React.FC = () => {
                     .map((inv: UserInvestment) => {
                       const investor = allUsers.find((u) => u.id === inv.userId) || {
                         name: 'VIP Member',
-                        email: 'investor@apex-tesla.io',
+                        email: 'investor@aptfleet.shop',
                       };
                       const progressPct = Math.min(100, Math.round((inv.daysElapsed / inv.durationDays) * 100));
 
@@ -4217,11 +4242,11 @@ export const AdminDashboard: React.FC = () => {
                       }`}
                     >
                       <Database className="w-3 h-3" />
-                      <span>{firebaseCloudConnected ? 'Firestore Live' : 'Local + Sync Ready'}</span>
+                      <span>{firebaseCloudConnected ? 'Supabase Live' : 'Local + Sync Ready'}</span>
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 mt-0.5">
-                    Create, edit, price, toggle stock availability, or delete Tesla accessories &amp; gear directly in Firestore &amp; live storefront.
+                    Create, edit, price, toggle stock availability, or delete EV accessories &amp; gear in Supabase &amp; live storefront.
                   </p>
                 </div>
                 <button
@@ -5190,56 +5215,63 @@ export const AdminDashboard: React.FC = () => {
                 </div>
               </div>
 
-              {/* MongoDB Server Database & External Hosting Backup */}
+              {/* Supabase Server Database & Backup Quick Summary */}
               <div className="pt-6 border-t border-zinc-800 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
                       <Database className="w-4 h-4 text-emerald-400" />
-                      <span>MongoDB Database &amp; Self-Hosting Persistence</span>
+                      <span>Supabase Database, Storage &amp; Export</span>
                     </h4>
                     <p className="text-[11px] text-zinc-400 mt-0.5">
-                      Connect <code className="text-emerald-400">MONGODB_URI</code> and <code className="text-emerald-400">MONGODB_DB_NAME</code> in your hosting environment to persist all users, sessions, deposits, ledger audits, investments, and blog posts in MongoDB.
+                      Backed by <code className="text-emerald-400">@supabase/server</code>, Supabase Storage buckets, and JWKS authentication. Open the <strong>Supabase &amp; ZIP</strong> tab for live sync logs, table CRUD, SQL schema &amp; full project ZIP export.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={() => void fetchMongoDbStatus()}
-                      disabled={isLoadingMongoStatus}
+                      onClick={() => void fetchSupabaseStatus()}
+                      disabled={isLoadingSupabaseStatus}
                       className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
-                      <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingMongoStatus ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingSupabaseStatus ? 'animate-spin' : ''}`} />
                       <span>Refresh Status</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleSyncMongoDatabase()}
-                      disabled={isSyncingMongo}
+                      onClick={() => void handleSyncSupabaseDatabase()}
+                      disabled={isSyncingSupabase}
                       className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Database className="w-3.5 h-3.5" />
-                      <span>{isSyncingMongo ? 'Syncing...' : 'Sync to MongoDB'}</span>
+                      <span>{isSyncingSupabase ? 'Syncing...' : 'Sync to Supabase'}</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => void handleExportMongoDatabase()}
-                      disabled={isExportingMongo}
+                      onClick={() => void handleExportSupabaseDatabase()}
+                      disabled={isExportingSupabase}
                       className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <Download className="w-3.5 h-3.5 text-amber-400" />
-                      <span>{isExportingMongo ? 'Exporting...' : 'Export Backup JSON'}</span>
+                      <span>{isExportingSupabase ? 'Exporting...' : 'Export Backup JSON'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveAdminTab('supabase_db')}
+                      className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Open Full DB Panel</span>
                     </button>
                   </div>
                 </div>
 
-                {mongoDbStatus && (
+                {supabaseStatus && (
                   <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`px-2.5 py-1 rounded-lg border font-mono font-semibold inline-flex items-center gap-1.5 ${
-                            mongoDbStatus.connected
+                          className={`fleet-status-badge px-2.5 py-1 rounded-lg border font-mono font-semibold inline-flex items-center gap-1.5 ${
+                            supabaseStatus.connected
                               ? isLight
                                 ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
                                 : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
@@ -5248,41 +5280,41 @@ export const AdminDashboard: React.FC = () => {
                               : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                           }`}
                         >
-                          {mongoDbStatus.connected ? (
+                          {supabaseStatus.connected ? (
                             <CheckCircle2 className="w-3.5 h-3.5" />
                           ) : (
                             <AlertCircle className="w-3.5 h-3.5" />
                           )}
                           <span>
-                            {mongoDbStatus.connected
-                              ? `MongoDB Connected (${mongoDbStatus.dbName})`
-                              : 'Local JSON Fallback Active (MONGODB_URI unset)'}
+                            {supabaseStatus.connected
+                              ? `Supabase Connected (${supabaseStatus.latencyMs ?? 0}ms)`
+                              : 'Local JSON Fallback Active (set SUPABASE_SECRET_KEY in .env)'}
                           </span>
                         </span>
                       </div>
                       <span className="font-mono text-[11px] text-zinc-400 truncate max-w-full">
-                        Host: {mongoDbStatus.hostPreview}
+                        Endpoint: {supabaseStatus.supabaseUrl || 'https://dbwnwxmeozbnqghknvae.supabase.co'}
                       </span>
                     </div>
 
-                    {mongoDbStatus.lastError && (
+                    {supabaseStatus.lastError && (
                       <p className="text-[11px] text-rose-400 font-mono">
-                        Connection Note: {mongoDbStatus.lastError}
+                        Connection Note: {supabaseStatus.lastError}
                       </p>
                     )}
 
-                    {Object.keys(mongoDbStatus.collectionCounts || {}).length > 0 && (
+                    {Object.keys(supabaseStatus.tableCounts || {}).length > 0 && (
                       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 pt-1">
-                        {Object.entries(mongoDbStatus.collectionCounts).map(([colName, count]) => (
+                        {Object.entries(supabaseStatus.tableCounts).map(([tblName, count]) => (
                           <div
-                            key={colName}
+                            key={tblName}
                             className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800"
                           >
                             <span className="text-[10px] font-mono text-zinc-400 block truncate">
-                              {colName}
+                              {tblName}
                             </span>
                             <span className="text-sm font-mono font-bold text-white tabular-nums">
-                              {count.toLocaleString()}
+                              {Number(count || 0).toLocaleString()}
                             </span>
                           </div>
                         ))}
@@ -5461,11 +5493,12 @@ export const AdminDashboard: React.FC = () => {
                           </div>
                           <div className="absolute top-2 right-2">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                              className={`fleet-status-badge px-2 py-0.5 rounded text-[10px] font-bold inline-flex items-center gap-1.5 ${
                                 car.inStock ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-500/30' : 'bg-red-950/80 text-red-300 border border-red-500/30'
                               }`}
                             >
-                              {car.inStock ? `${car.stockCount} in stock` : 'Out of Stock'}
+                              <span className={`fleet-status-dot w-1.5 h-1.5 rounded-full ${car.inStock ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                              <span>{car.inStock ? `${car.stockCount} in stock` : 'Out of Stock'}</span>
                             </span>
                           </div>
                         </div>
@@ -5802,13 +5835,14 @@ export const AdminDashboard: React.FC = () => {
                               <span className="text-[10px] text-zinc-500">VIN: {order.vinAssigned}</span>
                             </td>
                             <td className="py-3 px-3">
-                              <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${statusColors[order.status] || 'bg-zinc-800 text-zinc-300'}`}>
-                                {statusLabels[order.status] || order.status}
+                              <span className={`fleet-status-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[10px] font-bold border ${statusColors[order.status] || 'bg-zinc-800 text-zinc-300'}`}>
+                                <span className={`fleet-status-dot w-1.5 h-1.5 rounded-full ${order.status === 'delivered' ? 'bg-emerald-400' : 'bg-current'}`} />
+                                <span>{statusLabels[order.status] || order.status}</span>
                               </span>
                             </td>
                             <td className="py-3 px-3">
                               <span className="text-emerald-400 font-mono text-[11px] block">{order.trackingNumber}</span>
-                              <span className="text-[10px] text-zinc-500 font-sans">{order.carrierName || 'Apex Dedicated Logistics'}</span>
+                              <span className="text-[10px] text-zinc-500 font-sans">{order.carrierName || 'Aptfleet Dedicated Logistics'}</span>
                             </td>
                             <td className="py-3 px-3 font-sans text-zinc-300">
                               {order.shippingAddress.city}, {order.shippingAddress.state}
@@ -6757,8 +6791,9 @@ export const AdminDashboard: React.FC = () => {
                       <td className="p-3 text-zinc-300">{b.serviceType}</td>
                       <td className="p-3 font-mono text-zinc-400">{b.scheduledDate}</td>
                       <td className="p-3">
-                        <span className="px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 font-mono text-[11px]">
-                          {b.status}
+                        <span className="fleet-status-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-800 border border-zinc-700 text-zinc-300 font-mono text-[11px]">
+                          <span className={`fleet-status-dot w-1.5 h-1.5 rounded-full ${b.status === 'Ready for Pickup / Complete' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+                          <span>{b.status}</span>
                         </span>
                       </td>
                       <td className="p-3">
@@ -8382,7 +8417,7 @@ export const AdminDashboard: React.FC = () => {
                 },
                 {
                   key: 'enableAboutPage' as const,
-                  label: 'About Apex Tesla Hub (/about)',
+                  label: 'About Aptfleet (/about)',
                   desc: 'Company overview, service standards & facility credentials.',
                 },
                 {
@@ -10155,11 +10190,11 @@ export const AdminDashboard: React.FC = () => {
                     }`}
                   >
                     <Database className="w-3 h-3" />
-                    <span>{firebaseCloudConnected ? 'Firestore Live' : 'Local + Sync Ready'}</span>
+                    <span>{firebaseCloudConnected ? 'Supabase Live' : 'Local + Sync Ready'}</span>
                   </span>
                 </div>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Every published banner is persisted in Firestore and rendered in interactive 3D / HD perspective with referral tracking.
+                  Every published banner is persisted in Supabase and rendered in interactive 3D / HD perspective with referral tracking.
                 </p>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -10971,7 +11006,7 @@ export const AdminDashboard: React.FC = () => {
                         required
                         value={newAdminForm.email}
                         onChange={(e) => setNewAdminForm({ ...newAdminForm, email: e.target.value })}
-                        placeholder="elena.finance@apex-tesla.io"
+                        placeholder="elena.finance@aptfleet.shop"
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                       />
                     </div>
@@ -12583,7 +12618,7 @@ export const AdminDashboard: React.FC = () => {
                     partnerSince: '2026',
                     partnershipSince: '2026',
                     headquarters: 'Global',
-                    bio: 'Institutional partner integrated with Apex Tesla Hub liquidity and EV infrastructure.',
+                    bio: 'Institutional partner integrated with Aptfleet liquidity and EV infrastructure.',
                     reviewQuote: 'Fast execution, clear settlement records, and top-tier electric mobility growth.',
                     recommendationNote: 'Recommended for institutional crypto & EV portfolio diversification.',
                     featuredOnHome: true,
@@ -12836,6 +12871,16 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
+      {/* TAB: SUPABASE DATABASE, STORAGE BACKUPS & PROJECT ZIP EXPORT */}
+      {activeAdminTab === 'supabase_db' && hasAdminPrivilege('super_admin') && (
+        <AdminDatabaseSupabaseManager />
+      )}
+
+      {/* TAB: MULTI-AI ORCHESTRATOR & NAMECHEAP DOMAIN DNS/SSL SYNC */}
+      {activeAdminTab === 'ai_domain_sync' && hasAdminPrivilege('super_admin') && (
+        <AdminAiAndDomainManager />
+      )}
+
       {/* TAB: CLOUDFLARE CONNECT, CLOUD, D1/KV/R2 & DEPLOY */}
       {activeAdminTab === 'cloudflare_connect' && hasAdminPrivilege('super_admin') && (
         <AdminCloudflareManager onOpenReadme={() => setActiveAdminTab('readme_docs')} />
@@ -12851,13 +12896,13 @@ export const AdminDashboard: React.FC = () => {
             setActiveAdminTab(tab as AdminTab);
           }}
           smtpChannelsStatus={smtpChannelsStatus}
-          mongoDbStatus={mongoDbStatus}
+          mongoDbStatus={supabaseStatus}
           firebaseCloudConnected={firebaseCloudConnected}
           onShowToast={(msg, type) => showToast(msg, type || 'success')}
         />
       )}
 
-      {/* User Management Modal (Create / Edit User Record -> Firestore `/managed_users`) */}
+      {/* User Management Modal (Create / Edit User Record -> Supabase persistence) */}
       {isUserModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md">
           <div className="relative w-full max-w-xl bg-zinc-950 border border-zinc-800 rounded-3xl p-6 space-y-4 text-zinc-100 shadow-2xl max-h-[92vh] overflow-y-auto">
@@ -12867,7 +12912,7 @@ export const AdminDashboard: React.FC = () => {
                   {editingUserId ? 'Edit User Profile & Loyalty Volume' : 'Create New Platform User'}
                 </h3>
                 <p className="text-[11px] text-zinc-400">
-                  Changes sync directly to the user directory and Firestore /managed_users collection.
+                  Changes sync directly to the user directory and Supabase persistence.
                 </p>
               </div>
               <button

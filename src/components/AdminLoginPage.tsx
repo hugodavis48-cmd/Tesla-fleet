@@ -21,8 +21,8 @@ interface AdminLoginPageProps {
 
 export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) => {
   const { adminLogin, claimInitialAdmin, currentUser, logout } = useApp();
-  const [email, setEmail] = useState('admin.ops@apex-tesla.io');
-  const [name, setName] = useState('Marcus Sterling (Apex Ops)');
+  const [email, setEmail] = useState('admin@aptfleet.shop');
+  const [name, setName] = useState('Marcus Sterling (Aptfleet Ops)');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -193,7 +193,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) 
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="Marcus Sterling (Apex Ops)"
+                      placeholder="Marcus Sterling (Aptfleet Ops)"
                       className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
                     />
                   </div>
@@ -212,7 +212,7 @@ export const AdminLoginPage: React.FC<AdminLoginPageProps> = ({ onReturnHome }) 
                     autoComplete="username"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin.ops@apex-tesla.io"
+                    placeholder="admin@aptfleet.shop"
                     className="w-full bg-zinc-900/90 border border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition"
                   />
                 </div>

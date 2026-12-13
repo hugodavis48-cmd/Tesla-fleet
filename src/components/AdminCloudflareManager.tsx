@@ -347,10 +347,10 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
                 <strong className="text-emerald-400">Best Edge Hosting:</strong> Run <code className="text-zinc-200">npm run build &amp;&amp; npx wrangler pages deploy dist</code> for instant global CDN SPA hosting, plus Cloudflare D1/KV/R2 via Pages Functions.
               </li>
               <li>
-                <strong className="text-amber-300">Limitation:</strong> Standard Cloudflare Workers/Pages isolates do not support local <code className="text-zinc-200">fs</code> writes (`.apex_*.json`) or raw TCP sockets (SMTP / MySQL / non-TLS MongoDB). Use Node runtime (Render/Fly/Cloud Run) behind Cloudflare Proxy, OR Hyperdrive (MySQL) + MailChannels/Resend + D1/KV/R2.
+                <strong className="text-amber-300">Limitation:</strong> Standard Cloudflare Workers/Pages isolates do not support local <code className="text-zinc-200">fs</code> writes or raw TCP sockets (SMTP / direct non-TLS Postgres). Use Node runtime (Render/Fly/Cloud Run) behind Cloudflare Proxy, OR Supabase REST / Edge Functions + D1/KV/R2.
               </li>
               <li>
-                <strong className="text-sky-300">Databases Supported:</strong> Cloudflare D1/KV/R2, Firebase/Firestore, MongoDB Atlas Data API / Driver, and MySQL / PlanetScale / Cloud SQL. See the full guide in Admin ReadMe &rarr; Databases &amp; Cloudflare.
+                <strong className="text-sky-300">Databases Supported:</strong> Supabase (PostgreSQL + Storage + JWKS Auth), Cloudflare D1/KV/R2, and Hyperdrive. See the full guide in Admin ReadMe &rarr; Supabase &amp; Cloudflare.
               </li>
             </ul>
           </div>

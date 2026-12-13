@@ -1288,7 +1288,7 @@ export interface MediaAssetRecord {
   sizeBytes: number;
   uploadedAt: string;
   uploadedByEmail?: string;
-  source?: 'firebase_storage' | 'local_upload' | 'preset';
+  source?: 'supabase_storage' | 'firebase_storage' | 'local_upload' | 'preset';
 }
 
 export interface SeoMetadataConfig {

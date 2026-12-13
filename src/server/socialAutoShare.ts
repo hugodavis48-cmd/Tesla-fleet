@@ -376,7 +376,7 @@ export function buildAbsoluteTrackedUrl(
   baseUrl: string,
   options: { includeUtm: boolean; platform: string; contentType: AutoShareContentType; utmSourcePrefix: string }
 ): string {
-  const cleanBase = String(baseUrl || 'https://apex-tesla.io')
+  const cleanBase = String(baseUrl || 'https://aptfleet.shop')
     .trim()
     .replace(/\/+$/, '');
   const full = /^https?:\/\//i.test(rawUrl)
@@ -517,11 +517,11 @@ const DEFAULT_CONFIG: SocialAutoShareConfig = {
   tone: 'executive',
   maxHashtags: 4,
   includeUtmTracking: true,
-  utmSourcePrefix: 'apex',
-  defaultHashtags: ['ApexTeslaHub', 'Tesla', 'EV', 'CleanTech'],
+  utmSourcePrefix: 'aptfleet',
+  defaultHashtags: ['Aptfleet', 'Tesla', 'EV', 'CleanTech'],
   brandVoicePrompt:
     'Confident, authentic Tesla engineering & luxury EV fleet tone. Concise hook, specific value point, natural call to action. Never spammy or repetitive.',
-  canonicalBaseUrl: 'https://apex-tesla.io',
+  canonicalBaseUrl: 'https://aptfleet.shop',
   handleRules: {},
   lastRunAt: null,
   lastRunSummary: null,
@@ -845,7 +845,7 @@ export class SocialAutoShareEngine {
 
     const ai = this.getAi();
     const prompt = [
-      `You are the social media director for Apex Tesla Hub (${rule.label} / ${rule.handle || rule.platform}).`,
+      `You are the social media director for Aptfleet (${rule.label} / ${rule.handle || rule.platform}).`,
       `Write ONE original, high-converting ${rule.platform.toUpperCase()} post for this ${item.contentType}.`,
       `Brand voice: ${this.config.brandVoicePrompt}`,
       `Tone: ${this.config.tone}`,
@@ -937,7 +937,7 @@ export class SocialAutoShareEngine {
       .join('\n');
 
     const res = await generateContentWithQuotaGuard(ai, {
-      contents: `Select the ${maxItems} highest-impact, well-balanced items (mixing blog posts, products, and services when available) to publish next to Apex Tesla Hub's social media handles.\nReturn ONLY JSON: {"selectedIds":["id1","id2"]}\n\nCANDIDATES:\n${listText}`,
+      contents: `Select the ${maxItems} highest-impact, well-balanced items (mixing blog posts, products, and services when available) to publish next to Aptfleet's social media handles.\nReturn ONLY JSON: {"selectedIds":["id1","id2"]}\n\nCANDIDATES:\n${listText}`,
       config: {
         responseMimeType: 'application/json',
         temperature: 0.3,

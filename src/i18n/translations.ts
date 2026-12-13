@@ -48,7 +48,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'nav.customer': 'Customer',
 
     // Hero
-    'hero.badge': 'APEX TESLA ECOSYSTEM 2026',
+    'hero.badge': 'APTFLEET ECOSYSTEM 2026',
     'hero.subBadge': 'Mobile Ranger & Center Bays Active',
     'hero.titleStart': 'THE ULTIMATE',
     'hero.titleHighlight': 'TESLA VEHICLE',
@@ -129,7 +129,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'nav.customer': 'Cliente',
 
     // Hero
-    'hero.badge': 'ECOSISTEMA APEX TESLA 2026',
+    'hero.badge': 'ECOSISTEMA APTFLEET 2026',
     'hero.subBadge': 'Bahías y Ranger Móvil Activos',
     'hero.titleStart': 'EL CENTRO DEFINITIVO',
     'hero.titleHighlight': 'PARA VEHÍCULOS TESLA',
@@ -208,7 +208,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'nav.adminOps': 'Admin Ops',
     'nav.customer': 'Client',
 
-    'hero.badge': 'ÉCOSYSTÈME APEX TESLA 2026',
+    'hero.badge': 'ÉCOSYSTÈME APTFLEET 2026',
     'hero.subBadge': 'Ateliers et Rangers Mobiles Actifs',
     'hero.titleStart': 'LE CENTRE SUPRÊME',
     'hero.titleHighlight': 'VÉHICULES TESLA',
@@ -283,7 +283,7 @@ export const TRANSLATIONS: Record<LanguageCode, Record<string, string>> = {
     'nav.adminOps': 'Admin',
     'nav.customer': 'Kunde',
 
-    'hero.badge': 'APEX TESLA ÖKOSYSTEM 2026',
+    'hero.badge': 'APTFLEET ÖKOSYSTEM 2026',
     'hero.subBadge': 'Mobile Ranger & Werkstatt Aktiv',
     'hero.titleStart': 'DIE ULTIMATIVE',
     'hero.titleHighlight': 'TESLA FAHRZEUG',

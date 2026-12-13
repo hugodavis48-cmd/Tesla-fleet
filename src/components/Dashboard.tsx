@@ -320,12 +320,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const displayUser = currentUser || {
     id: 'usr-apex-001',
     name: 'Guest Explorer (Preview)',
-    email: 'guest.preview@apex-tesla.io',
+    email: 'guest.preview@aptfleet.shop',
     role: 'customer' as const,
     avatar: PRESET_AVATARS[0].url,
-    bio: 'Previewing Apex Tesla Hub digital garage, fleet investments, service bays, TSLA stocks, and wallet analytics.',
+    bio: 'Previewing Aptfleet digital garage, fleet investments, service bays, TSLA stocks, and wallet analytics.',
     location: 'Fremont, CA',
-    preferredServiceCenter: 'Apex Fremont Technology Center',
+    preferredServiceCenter: 'Aptfleet Fremont Technology Center',
     phone: '+1 (555) 837-5290',
     walletAddress: '0x9E218C4FaB06A4dD23c945b9E52aF3eA48972',
     twoFactorEnabled: false,
@@ -1052,17 +1052,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                   )}
 
                   <div className="flex items-center justify-between pt-2">
-                    <div className="flex items-center gap-1.5 text-xs">
+                    <div className="fleet-status-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-900/70 border border-zinc-800 text-xs">
                       <span
-                        className={`w-2 h-2 rounded-full ${
+                        className={`fleet-status-dot w-2 h-2 rounded-full ${
                           v.serviceStatus === 'optimal'
                             ? 'bg-emerald-400'
                             : v.serviceStatus === 'in_service'
-                            ? 'bg-yellow-400 animate-pulse'
+                            ? 'bg-yellow-400'
                             : 'bg-red-400'
                         }`}
                       />
-                      <span className="text-zinc-300 capitalize font-medium">
+                      <span className="text-zinc-200 capitalize font-medium">
                         Status: {v.serviceStatus.replace('_', ' ')}
                       </span>
                     </div>
@@ -2834,7 +2834,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
               </div>
             </div>
 
-            {/* Detailed Transaction History of Earned Cents & Firestore Activity */}
+            {/* Detailed Transaction History of Earned Cents & Engagement Activity */}
             <div className="rounded-3xl bg-zinc-950 border border-zinc-800 p-6 space-y-4">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
                 <div>
@@ -2958,7 +2958,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     </span>
                   </div>
                   <h3 className="font-heading font-black text-2xl sm:text-3xl text-white flex flex-wrap items-center gap-2">
-                    <span>{dashboardStockSym === 'APTF' ? 'APEX TESLA FLEET (APTF)' : 'TESLA, INC. (TSLA)'}</span>
+                    <span>{dashboardStockSym === 'APTF' ? 'APTFLEET (APTF)' : 'TESLA, INC. (TSLA)'}</span>
                     <span className={`font-mono font-extrabold text-xl ${dashboardStockSym === 'APTF' ? 'text-amber-400' : 'text-emerald-400'}`}>
                       ${activeQuote.price.toFixed(2)}
                     </span>
@@ -3197,7 +3197,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     itemId={`stock-${dashboardStockSym.toLowerCase()}`}
                     itemType="stock"
                     itemTitle={`${dashboardStockSym} Live Stock & Fast-ROI Yield`}
-                    summary={`Trade ${dashboardStockSym} at $${activeQuote.price.toFixed(2)} and earn automated daily ROI on Apex Tesla Hub!`}
+                    summary={`Trade ${dashboardStockSym} at $${activeQuote.price.toFixed(2)} and earn automated daily ROI on Aptfleet!`}
                   />
                 </div>
 
@@ -3294,7 +3294,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                           itemId={plan.id}
                           itemType="stock_plan"
                           itemTitle={`${plan.title} (${plan.apy}% APY)`}
-                          summary={`Earn ${plan.apy}% APY with ${plan.title} on Apex Tesla Hub.`}
+                          summary={`Earn ${plan.apy}% APY with ${plan.title} on Aptfleet.`}
                         />
                       </div>
                     </div>

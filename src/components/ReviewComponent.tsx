@@ -106,7 +106,7 @@ export const ReviewComponent: React.FC<ReviewComponentProps> = ({
     const resolvedName =
       targetName ||
       selectableTargets.find((t) => t.id === resolvedId)?.name ||
-      'Apex Tesla Hub Verified Item';
+      'Aptfleet Verified Item';
 
     if (!title.trim() || comment.trim().length < 10) return;
 

@@ -31,7 +31,7 @@ export const ContactSection: React.FC = () => {
           <span>Get in Touch</span>
         </div>
         <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
-          CONNECT WITH APEX TESLA SPECIALISTS
+          CONNECT WITH APTFLEET SPECIALISTS
         </h1>
         <p className="text-zinc-400 text-sm sm:text-base">
           Our master technicians and wrap artisans are ready to answer your technical questions, schedule emergency mobile dispatches, or review custom project specs.
@@ -48,7 +48,7 @@ export const ContactSection: React.FC = () => {
               <div className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-red-500 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="font-bold text-white">Apex Fremont Technology Center</h4>
+                  <h4 className="font-bold text-white">Aptfleet Fremont Technology Center</h4>
                   <p className="text-zinc-400">45500 Fremont Blvd, Cleanrooms Bay 1-6, Fremont, CA</p>
                 </div>
               </div>
@@ -56,7 +56,7 @@ export const ContactSection: React.FC = () => {
               <div className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="font-bold text-white">Apex Austin Gigafactory Hub</h4>
+                  <h4 className="font-bold text-white">Aptfleet Austin Gigafactory Hub</h4>
                   <p className="text-zinc-400">13101 Tesla Road, High-Voltage Bay 7-12, Austin, TX</p>
                 </div>
               </div>
@@ -72,8 +72,8 @@ export const ContactSection: React.FC = () => {
               <div className="flex items-start gap-3">
                 <Mail className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div>
-                  <h4 className="font-bold text-white">Engineering & Crypto Settlement Desk</h4>
-                  <p className="text-zinc-400 font-mono text-xs">concierge@apex-tesla.io</p>
+                  <h4 className="font-bold text-white">Engineering &amp; Support Desk</h4>
+                  <p className="text-zinc-400 font-mono text-xs">support@aptfleet.shop</p>
                 </div>
               </div>
             </div>

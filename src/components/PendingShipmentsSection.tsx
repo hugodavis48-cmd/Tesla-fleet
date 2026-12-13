@@ -624,7 +624,7 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-heading font-bold text-sm text-white">{prize.title}</span>
                           <span
-                            className={`px-2 py-0.5 rounded border text-[10px] font-mono font-semibold uppercase ${
+                            className={`fleet-status-badge px-2 py-0.5 rounded border text-[10px] font-mono font-semibold uppercase inline-flex items-center gap-1.5 ${
                               approved
                                 ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
                                 : prize.feesPaid
@@ -632,7 +632,8 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                                 : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                             }`}
                           >
-                            {(prize.shippingStatus || 'awaiting_details').replace(/_/g, ' ')}
+                            <span className="fleet-status-dot w-1.5 h-1.5 rounded-full bg-current" />
+                            <span>{(prize.shippingStatus || 'awaiting_details').replace(/_/g, ' ')}</span>
                           </span>
                           <span
                             className={`px-2 py-0.5 rounded border text-[10px] font-mono ${
@@ -921,9 +922,10 @@ export const PendingShipmentsSection: React.FC<PendingShipmentsSectionProps> = (
                               {prize.title}
                             </h4>
                             <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded border text-[11px] font-semibold ${statusMeta.tone}`}
+                              className={`fleet-status-badge inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded border text-[11px] font-semibold ${statusMeta.tone}`}
                             >
-                              {statusMeta.label}
+                              <span className="fleet-status-dot w-1.5 h-1.5 rounded-full bg-current" />
+                              <span>{statusMeta.label}</span>
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono text-zinc-400">

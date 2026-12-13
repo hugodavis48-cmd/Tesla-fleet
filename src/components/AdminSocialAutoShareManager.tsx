@@ -1516,7 +1516,7 @@ export const AdminSocialAutoShareManager: React.FC<AdminSocialAutoShareManagerPr
                           type="text"
                           value={draft.telegramChatId}
                           onChange={(e) => setField({ telegramChatId: e.target.value })}
-                          placeholder="@apexteslahub or -100123…"
+                          placeholder="@aptfleet or -100123…"
                           className="w-full px-2.5 py-2 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-white"
                         />
                       </div>
@@ -1816,7 +1816,7 @@ export const AdminSocialAutoShareManager: React.FC<AdminSocialAutoShareManagerPr
                     onChange={(e) =>
                       setRulesDraft({ ...rulesDraft, canonicalBaseUrl: e.target.value })
                     }
-                    placeholder="https://apex-tesla.io"
+                    placeholder="https://aptfleet.shop"
                     className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
                   />
                 </div>

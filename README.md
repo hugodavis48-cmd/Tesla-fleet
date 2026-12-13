@@ -1,6 +1,6 @@
-# Apex Tesla Hub — Platform Documentation & Operations Guide
+# Aptfleet (`aptfleet.shop`) — Platform Documentation & Operations Guide
 
-> Full-stack Tesla vehicle hub for certified service bays, 3M vinyl wraps & custom accessories, fleet rentals, EV direct sales, fleet yield staking & automated ROI settlements, TSLA stock tracking, spin & scratch promotions, two-channel isolated SMTP communications, and an executive operations suite.
+> **Version `2.4.0`** · Full-stack electric vehicle fleet hub for certified high-voltage service bays, 3M vinyl wraps & custom accessories, fleet rentals, EV direct sales, fleet yield staking & automated ROI settlements, TSLA/APTF stock tracking, spin & scratch promotions, two-channel isolated SMTP communications (`support@aptfleet.shop` & `admin@aptfleet.shop`), Multi-AI orchestration (Gemini, Claude, OpenAI), Namecheap domain & SSL synchronization (`aptfleet.shop`), and **Supabase** cloud persistence + storage backups.
 
 ---
 
@@ -12,53 +12,45 @@
 4. [Prerequisites & Local Setup](#4-prerequisites--local-setup)
 5. [Environment Variables Reference](#5-environment-variables-reference)
 6. [Two-Channel SMTP Email Architecture](#6-two-channel-smtp-email-architecture)
-7. [Database, Cloud Sync & Storage Setup](#7-database-cloud-sync--storage-setup)
-8. [First-Time Admin Access & RBAC](#8-first-time-admin-access--rbac)
-9. [Admin Management & Operations Guide](#9-admin-management--operations-guide)
-10. [Real-Time Live Sync Engine](#10-real-time-live-sync-engine)
-11. [API Reference Summary](#11-api-reference-summary)
-12. [Production Deployment Guide](#12-production-deployment-guide)
-13. [Security Hardening & Compliance Checklist](#13-security-hardening--compliance-checklist)
-14. [Troubleshooting & Maintenance](#14-troubleshooting--maintenance)
+7. [Supabase Database, Storage & Project ZIP Export](#7-supabase-database-storage--project-zip-export)
+8. [Multi-AI Orchestration & Namecheap Domain Sync](#8-multi-ai-orchestration--namecheap-domain-sync)
+9. [First-Time Admin Access & RBAC](#9-first-time-admin-access--rbac)
+10. [Admin Management & Operations Guide](#10-admin-management--operations-guide)
+11. [Real-Time Live Sync Engine](#11-real-time-live-sync-engine)
+12. [API Reference Summary](#12-api-reference-summary)
+13. [Production Deployment Guide](#13-production-deployment-guide)
+14. [Security Hardening & Compliance Checklist](#14-security-hardening--compliance-checklist)
+15. [Troubleshooting & Maintenance](#15-troubleshooting--maintenance)
 
 ---
 
 ## 1. Overview & Core Capabilities
 
-### Customer & Member Portal
-- **Vehicle Sales & Orders**: Browse Tesla inventory, filter by model, inspect specifications, calculate nationwide shipping, apply promo coupons, and track order status with PDF invoices (`jspdf`).
+### Customer & Member Portal (`https://aptfleet.shop`)
+- **Vehicle Sales & Orders**: Browse electric vehicle inventory, filter by model, inspect specifications, view pulse-animated vehicle status badges across fleet views, calculate nationwide shipping, apply promo coupons, and track order status with PDF invoices (`jspdf`).
 - **Service Bays & Custom Studio**: Book high-voltage diagnostics, maintenance, mobile ranger visits, ceramic PPF, and 3M vinyl wrap configurations.
 - **Rental Fleet, Accessories Shop & Pay-Gated Digital Products Vault**: Reserve fleet vehicles, purchase EV hardware, or unlock **30 high-demand niche digital products** across 6 categories (**EV Manuals & PDFs**, **Diagnostics & CAN Tools**, **Software & Utilities**, **Wraps & PPF Vectors**, **Fleet & Yield Calculators**, and **TSLA & Crypto Tax Kits**). Storefront cards include custom cover artwork + blueprint spec slides, fullscreen **Image Lightbox**, **Related Products**, **3–5 Star Ratings & Reviews**, and **Social Share** tracking. All download URLs, private uploaded files (`/private_digital_files/`), and license keys remain strictly hidden until verified payment, then unlock permanently inside the signed-in **User Dashboard → Digital Vault Downloads**.
-- **Fleet Yield Investments & TSLA Stock Hub**: Stake into managed yield pools with automated maturity payouts, interactive Recharts ROI visualizations, live activity feed, and simulated TSLA stock holding controls.
-- **Strategic Partners Showcase & Category Page**: Homepage animated marquee displaying **Bitcoin, USDT, Tron, XRP, X, TikTok**, and institutional EV/financial partners, plus a dedicated **Partners** category view featuring partner bios, 4–5 star ratings, written recommendations, and verified portfolio/investment allocations.
-- **Promotions, Welcome Spins & Gamification**: Every newly registered member receives **10 free signup spins** (plus referrer bonus spins) credited straight into their member vault upon completing signup. Daily check-in streak rewards, probability-weighted Spin Wheel, multi-tier Scratch Cards, referral hub, loyalty tiers, engagement rewards, and won-vehicle fee activation/shipment tracking.
-- **User Dashboard "Apps" Category & Smart OS Download Popups**: Browse & download official **Android (.apk)**, **iOS (.ipa / .mobileconfig)**, and **Desktop PC (.exe / .dmg / .msi / .zip)** builds or verified download links with step-by-step setup guides. Completing download & sign-in/action verification rewards **15 free spins + fixed USD bonus**. Device-aware smart popups automatically target mobile Android visitors with Android builds, iOS visitors with iOS builds, and Desktop visitors with PC software when toggled active by Admin.
-- **Non-Mandatory Signup Email Verification & 20-Minute Benefit-Gate OTP Mini Popup**: Users can finish signing up immediately without blocking on signup email verification, then verify anytime. Until email-verified (or overridden by an Admin), signed-in members attempting restricted actions (**daily blog/site rewards, content engagement earnings, social share earnings, app download rewards, withdrawal requests, free vehicle shipments, or order tracking**) automatically receive a mini OTP verification popup issuing a **6-digit OTP valid for 20 minutes** via email with explicit pass/fail confirmation alerts.
-- **Member Vault & Treasury**: Multi-currency balances (`USD`, `USDT`, `BTC`, `XRP`, `DOGE`, `TRX`, `BNB`), manual cold-vault deposit requests (`USDT TRC-20`, `BTC SegWit`, `XRP Ledger`, `DOGE Mainnet`, `TRX Mainnet`, plus admin-toggleable `Bank Wire`, `CashApp`, and `Zelle`) with QR scan cards and channel-specific TXID/reference forms, verified deposit balance reconciliation, and withdrawal requests with automated email notifications.
-- **Deduplicated Home Navigation & Preferences**: Top horizontal navigation (Menu 1) shows unique page categories only, while the Account & Settings menu (Menu 2) strictly handles wallet/tracking tools and display preferences (`Theme`, `Sound`, `Language`, `Currency`) with zero duplicated links or duplicate preference panels across menus.
-- **Content, Verification & Support**: Editorial EV blog/newsroom (with automated InsideEVs feed sync and **2 contextual SEO internal links per post**), fullscreen **Image Lightbox** galleries across blog/shop/services, compliance certificates viewer, searchable FAQs, multilingual translation support, dark/light/blue themes, newsletter subscription, and AI-powered concierge assistant.
+- **Fleet Yield Investments & Stock Hub**: Stake into managed yield pools with automated maturity payouts, interactive Recharts ROI visualizations, live activity feed, and TSLA / APTF stock holding controls.
+- **Strategic Partners Showcase & Category Page**: Homepage animated marquee displaying institutional EV/financial partners plus a dedicated **Partners** category view featuring partner bios, star ratings, recommendations, and portfolio allocations.
+- **Promotions, Welcome Spins & Gamification**: Newly registered members receive **10 free signup spins** (plus referrer bonus spins) credited upon signup, daily check-in streak rewards, probability-weighted Spin Wheel, multi-tier Scratch Cards, referral hub, loyalty tiers, engagement rewards, and won-vehicle fee activation/shipment tracking.
+- **Apps Category & Smart OS Download Popups**: Browse & download official **Android (.apk)**, **iOS (.ipa / .mobileconfig)**, and **Desktop PC (.exe / .dmg / .msi / .zip)** builds with step-by-step setup guides and reward claims.
+- **Non-Mandatory Signup Email Verification & 20-Minute Benefit-Gate OTP Mini Popup**: Members finish signing up immediately without blocking, then complete a 6-digit email OTP (20-minute TTL) when unlocking gated benefits (daily rewards, engagement earnings, withdrawals, free vehicle shipments, or order tracking).
+- **Member Vault & Treasury**: Multi-currency balances (`USD`, `USDT`, `BTC`, `XRP`, `DOGE`, `TRX`, `BNB`), manual cold-vault deposit requests (`USDT TRC-20`, `BTC SegWit`, `XRP Ledger`, `DOGE Mainnet`, `TRX Mainnet`, plus admin-toggleable `Bank Wire`, `CashApp`, and `Zelle`) with QR scan cards, verified deposit balance reconciliation, and withdrawal requests with automated email notifications.
+- **Content, Verification & Support**: Editorial EV blog/newsroom (with automated InsideEVs feed sync and **2 contextual SEO internal links per post**), fullscreen **Image Lightbox** galleries, compliance certificates viewer, searchable FAQs, multilingual translation support (`en`, `es`, `fr`, `de`), dark/light/blue themes, newsletter subscription, and multi-provider AI concierge assistant.
 
 ### Executive Operations Suite (`/admin` — Strictly Isolated View)
-- **Strict Admin / User Isolation**: While signed in as an administrator, customer storefront pages, navigation menus, and user modals stay completely off and locked; administrators can browse user pages only after logging out or clicking **Switch to User**.
+- **Strict Admin / User Isolation**: While signed in as an administrator, customer storefront pages, navigation menus, and user modals stay locked off; admins switch views only after logging out or clicking **Switch to User**.
 - Role-based admin portal with 9 granular privilege scopes, hardened **absolute + idle session & cookie expiration** (`sessionTimeoutMinutes` & `sessionIdleTimeoutMinutes`), and real-time SSE synchronization across open tabs.
 - Dedicated single-purpose management screens:
-  - Users, Profiles, KYC & **Per-User Email Verification Overrides** (`Verify Now`, `Waive Gate`, `Send 20m OTP`, `Revoke`)
-  - **Digital Products & AI Manager** (Create, edit, delete, toggle active/featured, upload private files to `/private_digital_files/` outside `/public`, synthesize new listings + cover artwork + multi-channel promo copy with Gemini AI, & view buyer revenue analytics with immediate SSE live sync)
-  - **Apps & Software Manager** (Upload APK/iOS/PC binaries or URLs, guides, 15-spin + USD rewards, smart OS popup toggle & download/engagement analytics)
-  - **Partners CMS** (Add/edit/remove partners, star reviews, quotes & portfolio USD investments)
-  - **Cloudflare Connect & Multi-Database Suite** (Connect/disconnect Cloudflare API, configure Pages/Workers/D1/KV/R2, generate `wrangler.toml`, run live deployment & inspect MongoDB/MySQL/Firestore guides)
-  - Admin Team & Privileges
-  - Manual Deposit Approvals, Transaction Audits & Withdrawal Approvals (with atomic vault refund)
-  - Investments, Pools & Automated ROI Cron Engine + TSLA Stock Hub Manager
-  - Car Sales, Won Prizes, Shipping, Refund Policy, Orders & Coupons
-  - Two-Channel Multi-SMTP Email Marketing & Push Notifications Hub
-  - Site Editor CMS (Pages, Navigation Menus, Store Products, Manual Gateways, Global Rules, Database Backup)
-  - SEO, Branding & FAQs CMS + **Webmaster Verification (including Google Analytics `G-` / `GT-` / `UA-` auto-injection)**
-  - Blog CMS & Editorial Newsroom (with automated **2-link SEO internal post linking**) + Engagement Rewards
-  - **AI Social Auto-Share & Feed Engine**
-  - Spins & Scratch Rewards CMS + Dedicated Auto Promo Pop-Up Module
-  - AI Promotional Banners Studio & Third-Party Ad Slots Manager
-  - Business & License Certificates CMS, Visitor Analytics, Platform Feature Toggles & In-App Admin README (`Docs / README`)
+  - **Supabase Database, Storage & Project ZIP (`supabase_db`)**: Real-time Supabase connection monitor, sync log viewer, allowlisted `aptfleet_*` table CRUD explorer, Storage bucket sync & JSON snapshot backups, live Supabase SQL schema inspector, one-click database export (`.json` + `.sql`), auto-sync interval configuration, and **one-click full Project ZIP Bundler (`v2.4.0`)** containing `README.md`, `supabase/schema.sql`, `.env.example`, source code, and sanitized DB snapshot.
+  - **AI Providers & `aptfleet.shop` DNS/SSL (`ai_domain_sync`)**: Configure primary & fallback AI providers (**Google Gemini**, **Anthropic Claude**, **OpenAI GPT**, plus deterministic fallback), models, max tokens, daily request caps, system tone, per-feature toggles, live connection test, and activity logs — paired with **Namecheap DNS & SSL Synchronization** (`A`, `CNAME`, `MX`, `SPF`, `DMARC`, TLS cert validity, and optional Namecheap API sync).
+  - **Users, Profiles, KYC & Per-User Email Verification Overrides** (`Verify Now`, `Waive Gate`, `Send 20m OTP`, `Revoke`)
+  - **Digital Products & AI Manager**, **Apps & Software Manager**, **Partners CMS**, **Cloudflare Connect**
+  - **Manual Deposit Approvals, Transaction Audits & Withdrawal Approvals (with atomic vault refund)**
+  - **Investments, Pools & Automated ROI Cron Engine + Stock Hub Manager**
+  - **Car Sales, Won Prizes, Shipping, Refund Policy, Orders & Coupons**
+  - **Two-Channel Multi-SMTP Email Marketing (`support@aptfleet.shop` & `admin@aptfleet.shop`) & Push Notifications Hub**
+  - **Site Editor CMS, SEO & FAQs CMS, Webmaster Verification, Blog CMS, AI Social Auto-Share, Spins & Scratch CMS, AI Promotional Banners, Ad Slots, Certificates, Visitor Analytics, Platform Feature Toggles & Interactive Docs (`AdminReadmePage`)**
 
 ---
 
@@ -69,10 +61,11 @@
 | **Frontend** | React 19, TypeScript, Vite 8, Tailwind CSS v4 (`@tailwindcss/vite`), Lucide Icons, Recharts, Motion (`motion/react`), jsPDF, QRCode, Canvas Confetti |
 | **Backend** | Node.js `>= 22.0.0`, Express 4 (`server.ts`), TSX runtime (dev) / Node native TypeScript execution (`node server.ts` prod) |
 | **Realtime Sync** | Server-Sent Events (`/api/live-sync/stream`), browser `BroadcastChannel`, visibility/focus refresh, and `/api/live-sync/version` fallback polling |
-| **Primary Cloud DB / Auth** | Firebase Firestore & Firebase Authentication (`firebase-applet-config.json`, `firestore.rules`) |
-| **Optional Server DB** | MongoDB (`mongodb` v7 driver) across 12 normalized collections with automatic local JSON fallback (`/.apex_admin_state.json`) |
-| **Email Engine** | Nodemailer v10 with strict two-channel isolation (`users_otp` vs `marketing_continuous`) and automated multi-relay rotation |
-| **AI Services** | Server-side Google GenAI SDK (`@google/genai`) behind rate-limited `/api/*` proxy endpoints |
+| **Database & Storage** | **Supabase** via `@supabase/server`, `@supabase/supabase-js`, and `jose` JWKS verification (`12` normalized `aptfleet_*` tables + Storage media/backup buckets), with automatic local JSON fallback when offline |
+| **Auth & OAuth** | Salted `scryptSync` sessions + `HttpOnly` cookies + optional Firebase Google Sign-In popup (`firebase-applet-config.json`) + Supabase JWT/JWKS verification |
+| **Domain & Bundling** | Node `dns` + `tls` live DNS/SSL verifier, Namecheap XML API sync (`aptfleet.shop`), and `jszip` full-project ZIP bundler |
+| **Email Engine** | Nodemailer v10 with strict two-channel isolation (`users_otp` via `support@aptfleet.shop` vs `marketing_continuous` multi-relay pool) |
+| **AI Services** | Server-side Multi-AI orchestrator (`@google/genai` Gemini, Anthropic Claude Messages API, OpenAI Chat Completions) behind rate-limited `/api/*` proxy routes |
 
 ### Server Entry & Port Model
 - Both development and production run through a single Express entry point (`server.ts`) bound to **`0.0.0.0:3000`** (or `process.env.PORT`).
@@ -85,39 +78,39 @@
 
 ```text
 .
-├── README.md                     # Primary project & operations documentation (also served in Admin Docs)
-├── CLOUDFLARE_AND_DATABASES_GUIDE.md # Connect/disconnect guides, capabilities & limitations (Cloudflare, MongoDB, MySQL, Firestore)
-├── security_spec.md              # Firestore data invariants & adversarial security checklist
-├── walkthrough.md                # Feature walkthrough & security verification notes
-├── package.json                  # Scripts, dependencies, Node >=22 engine requirement
+├── README.md                     # Primary project & operations documentation (synced to Admin Docs & ZIP export)
+├── security_spec.md              # Data invariants & adversarial security checklist
+├── walkthrough.md                # Security summary & verification walkthrough
+├── package.json                  # Scripts, dependencies, version 2.4.0, Node >=22 engine requirement
 ├── tsconfig.json                 # TypeScript compiler configuration
 ├── vite.config.ts                # Vite 8 + React + Tailwind v4 configuration
-├── eslint.config.mjs             # ESLint & Firebase security rules linter configuration
-├── metadata.json                 # App name, description & server-side capabilities manifest
-├── index.html                    # HTML entry point, theme bootstrap, OpenGraph & Schema.org meta
+├── eslint.config.mjs             # ESLint configuration
+├── metadata.json                 # Platform manifest & server-side capabilities
+├── index.html                    # HTML entry point, theme bootstrap, OpenGraph & Schema.org meta (aptfleet.shop)
 ├── .env.example                  # Environment variable template (no secrets)
-├── firebase-applet-config.json   # Client Firebase project & Firestore database config
-├── firebase-blueprint.json       # Firestore schema blueprint
-├── firestore.rules               # Production Firestore security rules
+├── firebase-applet-config.json   # Optional Google Sign-In OAuth client config
 ├── server.ts                     # Unified Express backend, API routes, cron engine & SSE live sync
 ├── public/                       # Static assets, logos, promos, /digital-products covers, /uploads, /apps-files
 ├── private_digital_files/        # Pay-gated private downloadable files (excluded from Git & static serving)
 └── src/
     ├── main.tsx                  # React root bootstrap
     ├── App.tsx                   # Top-level routing & shell
-    ├── index.css                 # Tailwind v4 global styles, theme tokens & scroll utilities
+    ├── index.css                 # Tailwind v4 global styles, theme tokens & badge pulse animations
     ├── types/index.ts            # Shared TypeScript interfaces & domain models
     ├── context/                  # AppContext (state + SSE live sync), LanguageContext, ThemeContext
-    ├── data/                     # mockData.ts & digitalProducts.ts (30 pay-gated digital product catalog)
+    ├── data/                     # mockData.ts, marketplaceCatalog.ts & digitalProducts.ts
     ├── i18n/translations.ts      # Multilingual translation dictionaries
-    ├── lib/                      # Client helpers (firebase, sanitizeUrl, invoicePdf, sessionMemory, tracking)
-    ├── components/               # Customer UI & Admin modules (DigitalProductsMarketplace, AdminDigitalProductsManager, etc.)
+    ├── lib/                      # Client helpers (supabase, firebase auth popup, sanitizeUrl, invoicePdf, sessionMemory)
+    ├── components/               # Storefront UI & Admin modules (AdminDatabaseSupabaseManager, AdminAiAndDomainManager, etc.)
     └── server/                   # Server-only modules:
+        ├── supabase.ts           # @supabase/server + @supabase/supabase-js + jose JWKS + SQL schema + Storage backups
+        ├── aiOrchestrator.ts     # Multi-AI router (Gemini, Claude, OpenAI) + quotas & activity logs
+        ├── domainSync.ts         # Live DNS/SSL verification + Namecheap API sync for aptfleet.shop
+        ├── projectZipBundler.ts  # Full project & sanitized DB ZIP archive generator (v2.4.0)
         ├── auth.ts               # scrypt hashing, session tokens, 6-digit OTPs, lockout & RBAC
         ├── broadcastEngine.ts    # Multi-SMTP pool rotation, cooldowns, lead separation & failure tracking
-        ├── digitalProducts.ts    # Pay-gated digital downloads, private storage confinement & Gemini AI covers/copy
-        ├── mailer.ts             # Two-channel Nodemailer engine & HTML email templates
-        ├── mongo.ts              # Optional MongoDB persistence & local JSON fallback adapter
+        ├── digitalProducts.ts    # Pay-gated digital downloads, private storage confinement & AI covers/copy
+        ├── mailer.ts             # Two-channel Nodemailer engine & Aptfleet HTML email templates
         ├── security.ts           # Rate limiters, media upload validation, HTML escaping & sanitization
         ├── transactionValidator.ts # HMAC-signed verified deposit ledger & reconciliation
         ├── geminiHelper.ts       # Server-side Gemini API utility
@@ -131,10 +124,10 @@
 ### Prerequisites
 - **Node.js `>= 22.0.0`** (verify with `node -v`)
 - **npm `>= 10`** (included with Node.js 22)
-- An active **SMTP relay** (for live OTP, transactional, and newsletter delivery; without credentials the engine safely queues emails in simulation mode)
-- Optional: **Firebase project** with Firestore + Auth enabled
-- Optional: **MongoDB** URI (MongoDB Atlas or self-hosted) for persistent server-side document storage
-- Optional: **Gemini API key** for server-side AI concierge, banner generation, and editorial features
+- A **Supabase project** (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`) for durable PostgreSQL database & Storage persistence
+- An active **SMTP relay** (for live OTP, transactional, and newsletter delivery from `support@aptfleet.shop` / `admin@aptfleet.shop`; without credentials the engine safely queues emails in simulation mode)
+- Optional: **Gemini**, **Anthropic Claude**, or **OpenAI** API keys for AI concierge, banner generation, and editorial features
+- Optional: **Namecheap API credentials** (`NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, `NAMECHEAP_CLIENT_IP`) for automated DNS record synchronization on `aptfleet.shop`
 
 ### Step-by-Step Setup
 
@@ -149,7 +142,11 @@
    ```
    Open `.env` and populate your private credentials (see [Section 5](#5-environment-variables-reference)). Never commit `.env` to version control.
 
-3. **Generate strong HMAC & admin secrets**
+3. **Initialize Supabase tables & Storage buckets**
+   - Open your Supabase SQL Editor and run the schema generated in **Admin → Supabase & ZIP → SQL Schema** (or `GET /api/admin/database/schema`) to provision the 12 `aptfleet_*` tables and RLS policies.
+   - Create Storage buckets `aptfleet-media` and `aptfleet-backups` (or allow `supabase.ts` / Admin Sync to upload snapshots and mirrored assets using `SUPABASE_SECRET_KEY`).
+
+4. **Generate strong HMAC & admin secrets**
    ```bash
    # Generate two distinct 64-character hex secrets for ledger signing
    openssl rand -hex 32
@@ -159,13 +156,13 @@
    openssl rand -base64 24
    ```
 
-4. **Start the development server**
+5. **Start the development server**
    ```bash
    npm run dev
    ```
    The unified frontend and API server runs on `http://localhost:3000`.
 
-5. **Run TypeScript & production build checks**
+6. **Run TypeScript & production build checks**
    ```bash
    npm run lint    # Runs tsc --noEmit (strict type checking)
    npm run build   # Builds optimized production assets into /dist
@@ -187,7 +184,7 @@
 
 ## 5. Environment Variables Reference
 
-All private keys and credentials stay **server-side only** in `.env` (or your hosting provider's secret manager). Never hardcode secrets in source code or expose private keys to the browser.
+All private keys and credentials stay **server-side only** in `.env` (or your hosting provider's secret manager). Never hardcode secrets in source code, store secret keys in JSON state files, or expose private keys to the browser.
 
 ### Core Security & Access
 
@@ -196,7 +193,7 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `ADMIN_ACCESS_PASSCODE` | Recommended (Prod) | *(empty)* | Dedicated passcode for authenticating or claiming root Super-Admin access via `/admin`. |
 | `APEX_LEDGER_SECRET` | **Required (Prod)** | Dev fallback | HMAC secret used by `server.ts` for signing ledger integrity records. Use a 32+ byte random hex string. |
 | `LEDGER_HMAC_SECRET` | **Required (Prod)** | Dev fallback | HMAC secret used by `src/server/transactionValidator.ts` to verify deposit records and prevent tampering. |
-| `ADMIN_ALERT_EMAIL` | Optional | Primary admin email | Destination email for automated broadcast delivery failure & SMTP incident alerts. |
+| `ADMIN_ALERT_EMAIL` | Optional | `admin@aptfleet.shop` | Destination email for automated broadcast delivery failure & SMTP incident alerts. |
 
 ### Server & Runtime
 
@@ -206,20 +203,33 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `NODE_ENV` | Optional | `development` | Set to `production` when serving the compiled `/dist` bundle. |
 | `DISABLE_HMR` | Optional | `false` | Set to `true` in managed container environments to disable Vite WebSocket HMR & file watching. |
 
-### AI & External APIs
+### Supabase Database, Auth & Storage
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `GEMINI_API_KEY` | Optional | *(empty)* | Server-side Google Gemini API key powering the concierge chatbot, ops copilot, AI promo banners, and blog tools. |
-| `FIREBASE_API_KEY` | Optional | Config fallback | Firebase Web API key used server-side for Firebase identity token verification if overriding `firebase-applet-config.json`. |
+| `SUPABASE_URL` | **Required (Prod)** | `https://dbwnwxmeozbnqghknvae.supabase.co` | Supabase project REST/Auth/Storage endpoint URL. |
+| `SUPABASE_PUBLISHABLE_KEY` | **Required (Prod)** | *(empty)* | Supabase public/publishable client key (`sb_publishable_...`) safe for client context. |
+| `SUPABASE_SECRET_KEY` | **Required (Prod)** | *(empty)* | **Server-only** Supabase service/secret key (`sb_secret_...`). Read strictly from `process.env`; never sent to browsers or saved in runtime state files. |
+| `SUPABASE_JWKS_URL` | Recommended | `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | JWKS endpoint verified via `jose` (`createRemoteJWKSet`) for validating Supabase user JWTs. |
 
-### Database Persistence & Cloudflare Integration
+### Multi-AI Orchestration & Auth
+
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `MONGODB_URI` | Optional | *(empty)* | MongoDB connection string (`mongodb+srv://user:pass@cluster.mongodb.net/`). If omitted, server state uses local JSON fallback (`/.apex_admin_state.json`). |
-| `MONGODB_DB_NAME` | Optional | `apex_tesla_hub` | Explicit database name inside MongoDB (overrides any database name in `MONGODB_URI`). |
+| `GEMINI_API_KEY` | Optional | *(empty)* | Server-side Google Gemini API key powering the concierge chatbot, AI banners, digital product studio, and blog tools. |
+| `ANTHROPIC_API_KEY` | Optional | *(empty)* | Server-side Anthropic Claude API key for primary or automatic fallback inference. |
+| `OPENAI_API_KEY` | Optional | *(empty)* | Server-side OpenAI API key for GPT models (`gpt-4o-mini`, `gpt-4o`, `o3-mini`). |
+| `FIREBASE_API_KEY` | Optional | Config fallback | Optional override for Google Sign-In OAuth verification on the server. |
+
+### Domain Sync (Namecheap) & Cloudflare Edge
+
+| Variable | Required | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `NAMECHEAP_API_USER` | Optional | *(empty)* | Namecheap API username for syncing host records on `aptfleet.shop`. |
+| `NAMECHEAP_API_KEY` | Optional | *(empty)* | **Server-only** Namecheap XML API key (keep private in `.env` and allowlist server IP in Namecheap). |
+| `NAMECHEAP_CLIENT_IP` | Optional | *(empty)* | Whitelisted outbound IPv4 address registered with your Namecheap API settings. |
 | `CLOUDFLARE_ACCOUNT_ID` | Optional | *(empty)* | Cloudflare Account ID for Pages/Workers/D1/KV/R2 status & deployment via Admin Cloudflare Connect. |
-| `CLOUDFLARE_API_TOKEN` | Optional | *(empty)* | Write-only scoped Cloudflare API token (`Pages:Edit`, `Workers:Edit`, `D1:Edit`, `R2:Edit`). Stored encrypted/server-side in `.apex_cloudflare_secret.json` when saved via Admin UI. |
+| `CLOUDFLARE_API_TOKEN` | Optional | *(empty)* | Write-only scoped Cloudflare API token (`Pages:Edit`, `Workers:Edit`, `D1:Edit`, `R2:Edit`). |
 
 ### Default Fallback SMTP Variables
 
@@ -227,13 +237,13 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `SMTP_HOST` | Optional | *(empty)* | SMTP server hostname (e.g., `smtp.sendgrid.net`, `smtp.mailgun.org`, `smtp.gmail.com`). |
+| `SMTP_HOST` | Optional | *(empty)* | SMTP server hostname (e.g., `smtp.sendgrid.net`, `smtp.mailgun.org`, `mail.aptfleet.shop`). |
 | `SMTP_PORT` | Optional | `587` | SMTP port (`465` for implicit TLS/SSL, `587` for STARTTLS). |
 | `SMTP_SECURE` | Optional | `false` (`true` on 465) | Set to `true` for SSL/TLS (`465`), `false` for STARTTLS (`587`). |
 | `SMTP_USER` | Optional | *(empty)* | SMTP authentication username or API key identifier. |
 | `SMTP_PASS` | Optional | *(empty)* | SMTP password or provider app password. Never enter masked values (`•••`). |
-| `SMTP_FROM` | Optional | `no-reply@apex-tesla.io` | Default sender address (format: `email@domain.com` or `"Apex Tesla Hub" <email@domain.com>`). |
-| `SMTP_ALLOW_SELF_SIGNED` | Optional | `false` | **Keep `false` in production.** TLS certificate validation (`rejectUnauthorized: true`) is enforced by default. Only set to `true` for local/staging mail relays using self-signed certs. |
+| `SMTP_FROM` | Optional | `support@aptfleet.shop` | Default sender address (format: `support@aptfleet.shop` or `"Aptfleet" <support@aptfleet.shop>`). |
+| `SMTP_ALLOW_SELF_SIGNED` | Optional | `false` | **Keep `false` in production.** TLS certificate validation (`rejectUnauthorized: true`) is enforced by default. |
 
 ### Sample `.env` Template
 
@@ -244,17 +254,25 @@ PORT=3000
 
 # Security & Ledger Signing (replace with openssl rand -hex 32 outputs)
 ADMIN_ACCESS_PASSCODE=replace-with-strong-passcode
-ADMIN_ALERT_EMAIL=ops@yourdomain.com
+ADMIN_ALERT_EMAIL=admin@aptfleet.shop
 APEX_LEDGER_SECRET=replace-with-64-char-hex-secret
 LEDGER_HMAC_SECRET=replace-with-different-64-char-hex-secret
 
-# Server-Side AI & Firebase
-GEMINI_API_KEY=replace-with-gemini-api-key
-FIREBASE_API_KEY=replace-with-firebase-web-api-key
+# Supabase (Database, Auth JWKS & Storage)
+SUPABASE_URL=https://dbwnwxmeozbnqghknvae.supabase.co
+SUPABASE_PUBLISHABLE_KEY=replace-with-supabase-publishable-key
+SUPABASE_SECRET_KEY=replace-with-supabase-secret-key
+SUPABASE_JWKS_URL=https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json
 
-# Optional MongoDB Persistence
-MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/?retryWrites=true&w=majority
-MONGODB_DB_NAME=apex_tesla_hub
+# Server-Side Multi-AI Providers
+GEMINI_API_KEY=replace-with-gemini-api-key
+ANTHROPIC_API_KEY=replace-with-anthropic-api-key
+OPENAI_API_KEY=replace-with-openai-api-key
+
+# Optional Namecheap DNS Synchronization (aptfleet.shop)
+NAMECHEAP_API_USER=replace-with-namecheap-username
+NAMECHEAP_API_KEY=replace-with-namecheap-api-key
+NAMECHEAP_CLIENT_IP=replace-with-whitelisted-server-ip
 
 # Default Fallback SMTP (TLS verified by default)
 SMTP_HOST=smtp.yourprovider.com
@@ -262,7 +280,7 @@ SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=your-smtp-username
 SMTP_PASS=your-smtp-password
-SMTP_FROM="Apex Tesla Hub" <no-reply@yourdomain.com>
+SMTP_FROM="Aptfleet Support" <support@aptfleet.shop>
 SMTP_ALLOW_SELF_SIGNED=false
 ```
 
@@ -272,13 +290,13 @@ SMTP_ALLOW_SELF_SIGNED=false
 
 The platform enforces **strict two-channel SMTP isolation** so external marketing broadcasts and throttling never disrupt critical member or operational emails.
 
-| Channel | Internal ID | Configured In | Emails Routed Through This Channel |
+| Channel | Internal ID | Default Identity | Emails Routed Through This Channel |
 | :--- | :--- | :--- | :--- |
-| **Users Management SMTP** | `users_otp` | Email Marketing -> SMTP Config (Left panel — App SMTP) | • 6-digit Email Verification OTPs (signup, login, resend)<br>• Password Reset 6-digit OTP codes<br>• Registration welcome emails<br>• Newsletters & member campaigns (`all_users`, `plaid_members`, `newsletter_subscribers`, `all_registered_and_subscribers`)<br>• Deposit confirmation alerts<br>• Withdrawal request, approval & rejection/refund alerts<br>• Automated ROI investment maturity settlements<br>• Won-vehicle shipment & tracking updates<br>• Live asset target alerts & admin failure incident alerts |
-| **Bulk Marketing Broadcast SMTP Pool** | `marketing_continuous` | Email Marketing -> SMTP Config (Right panel — Multi-SMTP Pool) | • External & imported lead marketing campaigns (`non_broadcasted_imported`, `all_imported`, `external_leads`, `custom_list` / explicit `poolType: "bulk"`)<br>• Automatic per-relay send limits per cycle<br>• Daily quota caps, round-robin rotation & failover on 421/429/45x rate limits<br>• Full-pool cooldown windows & auto-resume |
+| **Users Management SMTP** | `users_otp` | `support@aptfleet.shop` / `admin@aptfleet.shop` | • 6-digit Email Verification OTPs (signup, login, resend)<br>• Password Reset 6-digit OTP codes<br>• Registration welcome emails<br>• Newsletters & member campaigns (`all_users`, `plaid_members`, `newsletter_subscribers`, `all_registered_and_subscribers`)<br>• Deposit confirmation alerts<br>• Withdrawal request, approval & rejection/refund alerts<br>• Automated ROI investment maturity settlements<br>• Won-vehicle shipment & tracking updates<br>• Live asset target alerts & admin failure incident alerts |
+| **Bulk Marketing Broadcast SMTP Pool** | `marketing_continuous` | Configured per pool relay | • External & imported lead marketing campaigns (`non_broadcasted_imported`, `all_imported`, `external_leads`, `custom_list` / explicit `poolType: "bulk"`)<br>• Automatic per-relay send limits per cycle<br>• Daily quota caps, round-robin rotation & failover on 421/429/45x rate limits<br>• Full-pool cooldown windows & auto-resume |
 
-### Best Practices for Email Deliverability
-1. Configure **SPF**, **DKIM**, and **DMARC** DNS records for both your transactional sender domain (Users Management SMTP) and your marketing subdomain (e.g. `mail.yourdomain.com` for the Bulk Pool).
+### Best Practices for Email Deliverability on `aptfleet.shop`
+1. Configure **SPF**, **DKIM**, and **DMARC** DNS records on `aptfleet.shop` for transactional mail (`support@aptfleet.shop`) and on a dedicated marketing subdomain for Bulk Pool relays.
 2. Always run **Test SMTP Connection** from **Admin -> Email Marketing -> SMTP Config** after saving credentials.
 3. Saved SMTP passwords are **write-only** on the server and returned masked (`hasPassword: true`); editing a host or label without typing a new password preserves the existing stored secret.
 4. Keep **Require Live SMTP Credentials** enabled in production so campaigns pause rather than silently queuing if a relay password is missing.
@@ -286,41 +304,63 @@ The platform enforces **strict two-channel SMTP isolation** so external marketin
 
 ---
 
-## 7. Database, Cloud Sync & Storage Setup
+## 7. Supabase Database, Storage & Project ZIP Export
 
-The app supports a layered persistence model:
+Aptfleet uses **Supabase** as its primary persistent cloud backend (`@supabase/server`, `@supabase/supabase-js`, and `jose` JWKS verification) paired with an automatic local JSON fallback (`/.apex_admin_state.json`) whenever `SUPABASE_SECRET_KEY` is absent in local development.
 
-### 1. Firebase Firestore & Authentication
-- Client configuration lives in `/firebase-applet-config.json` (project ID, app ID, auth domain, named Firestore database ID).
-- Security rules live in `/firestore.rules` and follow the strict data invariants documented in `/security_spec.md`.
-- Validate rules with ESLint (`@firebase/eslint-plugin-security-rules`) and deploy using the Firebase deployment workflow whenever `firestore.rules` changes.
-- In `/admin`, use the **Firestore Sync** button in the top header bar to connect Google Admin authentication and synchronize non-secret storefront & CMS settings to Firestore.
+### 1. Normalized `aptfleet_*` Tables (12 Tables)
+When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are configured, the backend synchronizes and persists records across 12 allowlisted PostgreSQL tables:
+- `aptfleet_site_state`
+- `aptfleet_users`
+- `aptfleet_sessions`
+- `aptfleet_deposit_requests`
+- `aptfleet_deposit_records`
+- `aptfleet_transaction_audits`
+- `aptfleet_investments`
+- `aptfleet_investment_activities`
+- `aptfleet_blog_posts`
+- `aptfleet_won_prizes`
+- `aptfleet_newsletter_subscribers`
+- `aptfleet_ai_logs`
 
-### 2. Optional MongoDB Persistence (Recommended for Multi-Restart / Cloud Containers)
-When `MONGODB_URI` is set, the server automatically connects and persists 12 collections:
-- `users`, `sessions`
-- `deposit_requests`, `deposit_records`, `transaction_audits`
-- `investments`, `investment_activities`
-- `blog_posts`, `won_prizes`
-- `user_notifications`, `newsletter_subscribers`
-- `site_state`
+All dynamic table and record operations run through strict server-side allowlists (`isAllowedSupabaseTable`, `isSafeRecordKey`, prototype-pollution guards) and parameterized Supabase client calls—preventing SQL injection and arbitrary table access.
 
-Manage and monitor MongoDB status directly inside **Admin -> Site Editor -> Global Rules / Database** (including manual sync and full JSON export via `/api/admin/database/export`).
+### 2. Supabase Storage & Automated Backups
+- Uploaded media and generated backups sync to **Supabase Storage** buckets (`aptfleet-media` and `aptfleet-backups`) when `storageBackupEnabled` is active.
+- Admins can inspect bucket snapshots, trigger an immediate **Sync Now** cycle, configure **Auto-Sync** on/off & sync intervals (`1–120` minutes), inspect real-time connection latency, and review live sync logs inside **Admin → Supabase & ZIP**.
 
-### 3. Local JSON Snapshot Fallback
-When `MONGODB_URI` is not configured, server state persists locally to `/.apex_admin_state.json`.
-> **Warning:** Ephemeral container filesystems wipe local files on container replacement/redeploy. For durable production hosting, configure `MONGODB_URI` (and mount persistent storage for `/public/uploads` if storing uploaded user/admin media locally).
-
-### 4. Cloudflare Connect & Multi-Database Comparison
-See the dedicated guide **[`CLOUDFLARE_AND_DATABASES_GUIDE.md`](./CLOUDFLARE_AND_DATABASES_GUIDE.md)** (and the interactive **Cloudflare Connect** tab inside `/admin`) for full connect/disconnect workflows, best processes, `wrangler.toml` generation, capabilities, and technical limitations covering:
-- **Cloudflare** (Pages, Workers, D1, KV, R2 — plus origin proxy notes for Node.js SMTP & SSE)
-- **MongoDB / MongoDB Atlas** (12-collection server document engine)
-- **MySQL** (Cloud SQL, RDS, PlanetScale & Cloudflare Hyperdrive pooling)
-- **Firebase & Firestore** (edge security rules, Google Admin sync & secret isolation)
+### 3. Table CRUD Explorer, JSON / SQL Exports & Full Project ZIP (`v2.4.0`)
+Inside **Admin → Supabase & ZIP**:
+- **Table CRUD Explorer**: Browse rows in any `aptfleet_*` table, insert/edit JSON payloads (`POST /api/admin/database/records/:table`), or delete records (`DELETE /api/admin/database/records/:table/:id`).
+- **One-Click Database Exports**:
+  - **JSON Snapshot Export** (`GET /api/admin/database/export?format=json`) — secrets redacted.
+  - **PostgreSQL Schema Export** (`GET /api/admin/database/export?format=sql`) — complete `CREATE TABLE IF NOT EXISTS` & RLS DDL script.
+- **One-Click Project ZIP Bundler (`v2.4.0`)** (`GET /api/admin/project/export-zip`):
+  - Packages `README.md`, `.env.example`, `supabase/schema.sql`, sanitized `database-backup/aptfleet-supabase-export.json`, and full application source code while strictly excluding `.env`, secret files, `node_modules`, `dist`, `private_digital_files`, and sensitive key fields.
 
 ---
 
-## 8. First-Time Admin Access & RBAC
+## 8. Multi-AI Orchestration & Namecheap Domain Sync
+
+Located in **Admin → AI & Domain** (`src/components/AdminAiAndDomainManager.tsx`):
+
+### 1. Multi-AI Orchestrator (`src/server/aiOrchestrator.ts`)
+- **Providers**: **Google Gemini** (`GEMINI_API_KEY`), **Anthropic Claude** (`ANTHROPIC_API_KEY`), and **OpenAI GPT** (`OPENAI_API_KEY`), plus deterministic fallback copy when no live key is configured.
+- **Admin Controls**:
+  - Enable/disable each provider independently and choose **Primary** + **Fallback** routing.
+  - Set default models (`gemini-4-hydrogen`, `claude-sonnet-4-20250514`, `gpt-4o-mini`, etc.), max tokens, daily request limits, global brand tone, and `autoEngagementSync`.
+  - Toggle individual AI features (`conciergeChatbot`, `diagnosticsScanner`, `promoBannerGenerator`, `marketingCopywriter`, `autoBlogRewriter`, `engagementGenerator`, `digitalProductGenerator`).
+  - Run **Test Provider Connection** (`POST /api/admin/ai-providers/test`) and inspect the live **AI Activity Log** (`GET /api/admin/ai-providers`).
+- All AI API keys are read strictly from server `process.env` and never saved to client storage or exposed in `/api/admin/state`.
+
+### 2. Namecheap DNS & SSL Synchronization (`aptfleet.shop`)
+- **Live DNS & TLS Verification** (`POST /api/admin/domain/verify`): Queries live `A`, `AAAA`, `CNAME`, `MX`, `TXT` (`SPF` / `DMARC`), and `NS` records via Node `dns` and inspects the live TLS certificate (`issuer`, `subject`, validity window, remaining days, protocol) via Node `tls`.
+- **Optional Namecheap XML API Sync**: When `NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, and `NAMECHEAP_CLIENT_IP` are configured on the server, admins can validate host records directly with Namecheap's `domains.dns.getHosts` endpoint.
+- **Recommended DNS Records UI**: Copy-ready table for `A (@)`, `CNAME (www)`, `MX`, `TXT (v=spf1 ...)`, and `_dmarc` TXT records, plus configurable `sslMode` (`Full (Strict)` / `Full` / `Flexible`), `support@aptfleet.shop`, and `admin@aptfleet.shop`.
+
+---
+
+## 9. First-Time Admin Access & RBAC
 
 ### Accessing the Admin Console
 - Navigate to **`/admin`** in your browser.
@@ -331,134 +371,89 @@ See the dedicated guide **[`CLOUDFLARE_AND_DATABASES_GUIDE.md`](./CLOUDFLARE_AND
 
 | Privilege ID | Scope Description |
 | :--- | :--- |
-| `super_admin` | Unrestricted access to all modules, feature switches & security policies |
+| `super_admin` | Unrestricted access to all modules, feature switches, Supabase DB/ZIP & AI/Domain orchestration |
 | `manage_admins` | Create/upgrade administrators, edit permissions & revoke access |
 | `manage_users` | Review user KYC, adjust vault balances, suspend/flag accounts & view visitor analytics |
-| `manage_investments` | Manage staking pools, TSLA stock plans, ROI cron engine & early maturity |
+| `manage_investments` | Manage staking pools, TSLA/APTF stock plans, ROI cron engine & early maturity |
 | `manage_withdrawals` | Confirm manual deposits, approve/reject withdrawals & configure withdrawal policies |
-| `manage_cars_store` | Manage Tesla inventory, MSRP, shipping rates, refund policy, orders, won prizes & coupons |
+| `manage_cars_store` | Manage vehicle inventory, MSRP, shipping rates, refund policy, orders, won prizes & coupons |
 | `manage_site_cms` | Edit site settings, custom pages, nav menus, store products, SEO/FAQs, webmaster & certificates |
 | `manage_marketing` | Manage spin wheel, scratch cards, promo pop-up, AI banners, ad slots, blog, engagement rewards, SMTP mailer & notifications |
-| `manage_fleet_ops` | Oversee service bays, Mobile Ranger dispatch & Gemini Ops AI copilot |
+| `manage_fleet_ops` | Oversee service bays, Mobile Ranger dispatch & Ops AI copilot |
 
 > Every authenticated admin can always view the **Docs / README** module regardless of assigned privilege subset.
 
 ---
 
-## 9. Admin Management & Operations Guide
+## 10. Admin Management & Operations Guide
 
 ### Deposits & Vault Reconciliation
 1. **Default Active & Toggleable Deposit Channels**:
-   - **Active by default**: `USDT (TRC-20)`, `BTC (Bitcoin SegWit)`, `XRP (XRP Ledger + Destination Tag)`, `DOGE (Dogecoin Mainnet)`, and `TRX (TRON Mainnet)` cold vaults — each displaying channel-specific blockchain TXID and optional sending wallet inputs (with zero Wire/CashApp/Zelle wording on crypto forms).
-   - **Disabled by default (Admin-Toggleable)**: `Bank Wire`, `CashApp`, and `Zelle` start toggled **OFF** (`enabled: false`) and hidden from member views. Administrators can toggle any channel ON or OFF anytime inside **Site Editor -> Gateways**; changes persist immediately to `/api/admin/state` and propagate across open user sessions via real-time SSE + `BroadcastChannel`.
+   - **Active by default**: `USDT (TRC-20)`, `BTC (Bitcoin SegWit)`, `XRP (XRP Ledger + Destination Tag)`, `DOGE (Dogecoin Mainnet)`, and `TRX (TRON Mainnet)` cold vaults.
+   - **Disabled by default (Admin-Toggleable)**: `Bank Wire`, `CashApp`, and `Zelle` start toggled **OFF** (`enabled: false`) and can be enabled anytime inside **Site Editor -> Gateways**.
 2. Open **Deposits Management** to review pending manual deposit requests submitted with blockchain TXIDs or payment references and receipt notes.
-3. Verify settled funds externally on-chain or in your payment processor before approving.
-4. Approving a request writes an **HMAC-signed deposit record** (`transactionValidator.ts`), reconciles the user's verified USD balance, emits an SSE live update to the user's dashboard, and sends a confirmation email via **Users Management SMTP**.
+3. Verify settled funds externally before approving. Approving writes an **HMAC-signed deposit record** (`transactionValidator.ts`), reconciles the user's verified USD balance, emits an SSE live update, and sends a confirmation email via **Users Management SMTP** (`support@aptfleet.shop`).
 
 ### Withdrawals Workflow
-1. Members submit withdrawal requests via `POST /api/withdrawals/requests` (an immediate *Pending Review* email is dispatched via **Users Management SMTP** and admins receive an alert).
-2. Open **Withdrawals Management** to inspect destination address, fee, net payout, and verified deposit eligibility.
-3. **Approve**: Enter the external payout TX hash. The request locks as `approved` and emails the member an approval/dispatch notice.
-4. **Reject**: Enter a rejection reason. The server **atomically refunds** the exact requested USD amount to the user's verified ledger once (preventing double refunds on concurrent clicks) and sends a decline/refund confirmation email.
+1. Members submit withdrawal requests via `POST /api/withdrawals/requests` (gated by verified benefits + minimum deposit check).
+2. **Approve**: Enter the external payout TX hash; the request locks as `approved` and dispatches an approval email.
+3. **Reject**: Enter a rejection reason; the server **atomically refunds** the exact USD amount once to prevent double refunds and sends a decline/refund email.
 
 ### Automated Investments & ROI Cron Engine
 - Manage staking pools and lock periods in **Investments & ROI Cron**.
-- View live cron status, toggle scheduled execution, adjust intervals, or trigger a manual settlement cycle (`Execute Cron ROI Cycle Now`).
 - Matured investments automatically credit principal + yield and dispatch certificate emails via **Users Management SMTP**.
 
 ### AI-Managed Social Auto-Share Engine (`Social Auto-Share`)
-- Located in **Admin -> Social Auto-Share** (`src/server/socialAutoShare.ts` + `src/components/AdminSocialAutoShareManager.tsx`).
-- **Unified Shareable Catalog**: Automatically indexes all published **Blog Posts**, in-stock **Shop Products**, and **Certified Tesla Services** alongside your official added social handles (synced with `Site Editor -> Social URLs` or quick-added inline).
-- **Strict Multi-Layer Anti-Duplicate Protection**:
-  - Every successful (`dispatched`) or prepared (`ready_intent`) share is permanently locked using **both** a canonical key (`contentType::itemId::handleId`, or `global_once`) **and** a **SHA-256 content fingerprint** (`sha256(contentType | normalizedTitle | normalizedSlugOrUrl)`).
-  - Prevents reposting the same blog post, product, or service twice — even if cloned or re-imported under a different ID.
-  - Only `failed` records remain automatically retryable; active locks require an explicit admin unlock confirmation to clear.
-- **Gemini AI Management**: Uses server-side Gemini (`gemini-4-hydrogen` / `gemini-3.1-flash-lite` via `generateContentWithQuotaGuard`) to rank unshared candidates across types (`aiSmartSelect`) and write platform-tailored captions respecting character limits + CamelCase hashtags, with deterministic fallback copy when quota/API key is unavailable.
-- **Delivery Connectors & Safeguards**:
-  - `ai_ready_intent`: Generates unique AI copy + 1-click official share intent links (`target="_blank" rel="noopener noreferrer"`).
-  - `telegram_bot`: Publishes live via `https://api.telegram.org`.
-  - `discord_webhook`: Posts rich embed cards via `https://discord.com/api/webhooks/...`.
-  - `webhook`: Sends signed JSON payloads to Zapier, Make, n8n, Buffer, or custom HTTPS endpoints (rejects non-HTTPS, credentials-in-URL, localhost/private/link-local/metadata IPs, and validates resolved DNS addresses before outbound requests).
-  - All webhook URLs, auth headers, and bot tokens are **write-only** (masked in admin responses, never returned to browsers, and completely stripped from unauthenticated `/api/admin/state`).
-- **Automated Triggers**: Runs on schedule via `social_auto_share_cron` (default every 120 minutes, synced with engine rules) and optionally auto-shares newly published blog articles after InsideEVs RSS sync or draft approval.
+- Automatically indexes published **Blog Posts**, in-stock **Shop Products**, and **Certified Services** alongside configured social handles.
+- Enforces SHA-256 content-fingerprint deduplication, HTTPS/SSRF outbound webhook validation, write-only token masking, and scheduled cron dispatch.
 
-### Site-Wide Admin-Managed Image Lightbox
-- Fullscreen `ImageLightbox` (`src/components/ImageLightbox.tsx`) enabled across:
-  - **Blog Posts** (`BlogNewsHub.tsx`): Article cover hero, inline article figures (combined multi-image gallery), featured story, related briefings carousel, and blog archive cards.
-  - **Products & Vehicle Showroom** (`ProductShop.tsx`, `TeslaCarSales.tsx`): All product & vehicle gallery cards.
-  - **Services, Wraps, Rentals & Fleet Pools** (`ServiceScheduler.tsx`, `CustomStudio.tsx`, `RentalFleet.tsx`, `InvestmentHub.tsx`): All 7 certified service option photos, garage vehicles, wrap previews, rental fleet cards, and staking pool visuals.
-- Supports keyboard navigation (`Esc`, `←`, `→`, `+`, `-`), **mobile touch swipe left/right**, click-to-zoom (`100% / 150% / 200%`), scrollable thumbnail strip, body scroll locking, and URL sanitization.
-- **Canonical Admin Controls**: Toggle `enableImageLightbox`, `enableBlogLightbox`, `enableProductLightbox`, `enableServiceLightbox`, `enableLightboxZoom`, and `enableLightboxThumbnails` in real time from **Admin -> Feature Toggles -> Media & Image Lightbox Controls**.
+### Site-Wide Image Lightbox & Vehicle Status Pulse Badges
+- Fullscreen `ImageLightbox` (`src/components/ImageLightbox.tsx`) supports keyboard navigation (`Esc`, `←`, `→`, `+`, `-`), touch swipe, click-to-zoom, and thumbnails—toggleable via **Feature Toggles**.
+- Vehicle status badges across fleet, rental, direct sales, dashboard, and shipment views use smooth CSS pulse animations (`.fleet-status-badge` / `.fleet-status-dot` in `src/index.css`) with automatic `prefers-reduced-motion` accessibility fallback.
 
 ### Pay-Gated Digital Products Marketplace & Dashboard Vault
-- Located in **Shop → Digital Downloads** (`src/components/DigitalProductsMarketplace.tsx`), **Dashboard → Digital Vault Downloads** (`src/components/Dashboard.tsx`), and **Admin → Digital Products** (`src/components/AdminDigitalProductsManager.tsx`).
-- **30 Niche EV & Trading Releases**: Pre-seeded across 6 categories (`EV Manuals & PDFs`, `Diagnostics & CAN Tools`, `Software & Utilities`, `Wraps & PPF Vectors`, `Fleet & Yield Calculators`, `TSLA & Crypto Tax Kits`).
-- **Strict Payment & Auth Gating**: Public catalog responses (`GET /api/digital-products`, `GET /api/admin/state`, and Firestore `admin_settings/digital_products`) run `stripPrivateDigitalFields` so `downloadUrl`, `localFileName`, `licenseInstructions`, and `sha256Checksum` never reach unauthenticated or unpaid callers. Uploaded binaries live exclusively inside `/private_digital_files/` (outside `/public/`) with `path.basename` + path-prefix containment and `X-Content-Type-Options: nosniff`.
-- **Storefront Features**: Custom box-art + technical spec slide pairs (`public/digital-products/`), fullscreen `ImageLightbox` galleries, **Related Products** recommendations, **3–5 Star Ratings & Verified Reviews**, and one-click **Social Share** counters.
-- **AI Product Studio (Admin)**: Admins can generate complete product listings (`POST /api/admin/digital-products/ai-generate`), generate/refresh cover artwork (`POST /api/admin/digital-products/:id/ai-cover`), and draft X/LinkedIn/Telegram/Email promo campaigns (`POST /api/admin/digital-products/:id/ai-promote`). Changes broadcast live across all open storefront & dashboard sessions via SSE.
-
-### Single-Source-of-Truth Admin Pages
-Controls are consolidated so each setting lives in one canonical place:
-- **Branding, Logos, Meta Tags & FAQs** -> `SEO & FAQs CMS`
-- **Google Analytics (`G-`/`GT-`/`UA-`), Search Engine Tags & Verification Files** -> `Webmaster Verification`
-- **Editorial Posts, Auto-Newsroom & 2-Link SEO Internal Linking** -> `Blog CMS`
-- **Digital Downloadable Products, Private File Uploads & AI Generator/Promos** -> `Digital Products`
-- **Official Apps, APK / iOS / PC Uploads, Smart OS Popup & 15-Spin Rewards** -> `Apps & Software`
-- **Strategic Partners Slider, Star Reviews & Portfolio USD** -> `Partners CMS`
-- **Cloudflare API Connect, `wrangler.toml` & Multi-DB Status** -> `Cloudflare Connect`
-- **AI Social Auto-Share, Handles & Anti-Duplicate Ledger** -> `Social Auto-Share`
-- **Dwell Time & Social Share Reward Tiers** -> `Engagement Rewards`
-- **Spin Wheel Slices, Odds & Cost** -> `Spins & Rewards CMS`
-- **Welcome Spin Auto Pop-Up Timing & Copy** -> `Auto Promo Pop-Up`
-- **Module Visibility & Image Lightbox Switches** -> `Feature Toggles`
-- **Two-Channel SMTP & Broadcast Engine** -> `Email Marketing Suite -> SMTP Config`
-- **Per-User Email Verification Overrides & Session Expiry (`20m` OTP TTL, `1440m` Session TTL, `120m` Idle Timeout)** -> `Users Management` / `Security`
-
-### Backups & Exports
-- Regularly export platform snapshots from **Site Editor -> Database / Backup** (`/api/admin/database/export`).
-- Export newsletter subscribers and imported leads as CSV before large cleanup operations.
-- Keep `/.apex_admin_state.json` excluded from public Git commits (contains hashed operational state).
+- 30 releases across 6 categories stored privately under `/private_digital_files/` (outside `/public/`), strictly stripped of download URLs/keys until wallet payment completes.
 
 ---
 
-## 10. Real-Time Live Sync Engine
+## 11. Real-Time Live Sync Engine
 
 Changes made in `/admin` or by members propagate automatically without manual page reloads:
-1. **Server-Sent Events (`GET /api/live-sync/stream`)**: Express broadcasts a lightweight versioned event payload (`{ version, scopes, ts }`) whenever server state mutates.
-2. **Same-Origin `BroadcastChannel` (`apex_tesla_live_sync_v1`)**: Instantly mirrors updates across multiple tabs in the same browser.
-3. **Focus & Visibility Refresh**: Automatically checks for updates when returning to a backgrounded tab.
-4. **Polling Fallback (`GET /api/live-sync/version`)**: Checks every 12 seconds if an intermediary proxy interrupts long-lived SSE connections.
-5. **Security Filtering**: Public `/api/admin/state` responses strip private slices (`withdrawalRequests`, `appSmtpProfiles`, `bulkSmtpProfiles`, secrets) for unauthenticated or non-admin callers.
+1. **Server-Sent Events (`GET /api/live-sync/stream`)**: Express broadcasts lightweight versioned events (`{ version, scopes, ts }`) whenever server state mutates.
+2. **Same-Origin `BroadcastChannel`**: Instantly mirrors updates across multiple tabs in the same browser.
+3. **Focus & Visibility Refresh**: Reconciles state when returning to a backgrounded tab.
+4. **Polling Fallback (`GET /api/live-sync/version`)**: Polls every 12 seconds if an intermediary proxy buffers SSE streams.
+5. **Security Filtering**: Public `/api/admin/state` and `/api/public/state` responses strip private slices (`withdrawalRequests`, `appSmtpProfiles`, `bulkSmtpProfiles`, secrets) for unauthenticated or non-admin callers.
 
 ---
 
-## 11. API Reference Summary
+## 12. API Reference Summary
 
 All admin endpoints enforce `authenticateToken` + `requireAdmin`. User-scoped endpoints enforce `authenticateToken` + `requireSelfOrAdmin`.
 
 | Group | Key Endpoints | Auth Level |
 | :--- | :--- | :--- |
-| **Auth & Security** | `POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}`, `GET /api/auth/{me,security-policy}`, `POST /api/auth/security-policy` | Public / Session / Admin |
-| **Digital Products Vault** | `GET /api/digital-products`, `GET /api/digital-products/my-vault`, `POST /api/digital-products/purchase`, `GET /api/digital-products/:id/{access,download}`, `POST /api/digital-products/:id/share`, `POST /api/admin/digital-products/{upload,upload-image,ai-generate}`, `GET /api/admin/digital-products/analytics`, `POST/PUT/DELETE /api/admin/digital-products(/:id)`, `POST /api/admin/digital-products/:id/{ai-cover,ai-promote}` | Public (sanitized) / Paid User / Admin |
-| **Apps & Software** | `GET /api/apps`, `POST /api/apps/upload`, `POST /api/apps`, `PUT/DELETE /api/apps/:id`, `GET/POST /api/apps/popup-config`, `POST /api/apps/:id/{track-download,claim-reward}`, `GET /api/apps/analytics` | Public / User / Admin |
+| **Auth & Security** | `POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}`, `GET/POST /api/auth/security-policy`, `GET /api/auth/me` | Public / Session / Admin |
+| **Supabase DB & Backups** | `GET /api/admin/database/{status,logs,schema,export,storage-backups}`, `POST /api/admin/database/{config,sync,logs/clear}`, `GET/POST /api/admin/database/records/:table`, `DELETE /api/admin/database/records/:table/:id` | Admin (`super_admin`) |
+| **Project ZIP Bundler** | `GET /api/admin/project/export-zip` | Admin (`super_admin`) |
+| **Multi-AI Orchestrator** | `GET/POST /api/admin/ai-providers`, `POST /api/admin/ai-providers/test` | Admin (`super_admin`) |
+| **Namecheap Domain Sync** | `GET /api/admin/domain/status`, `POST /api/admin/domain/{config,verify}` | Admin (`super_admin`) |
+| **Digital Products Vault** | `GET /api/digital-products`, `GET /api/digital-products/my-vault`, `POST /api/digital-products/purchase`, `GET /api/digital-products/:id/{access,download}`, `POST /api/admin/digital-products/{upload,upload-image,ai-generate}`, `POST/PUT/DELETE /api/admin/digital-products(/:id)` | Public (sanitized) / Paid User / Admin |
+| **Apps & Software** | `GET /api/apps`, `POST /api/apps/upload`, `POST/PUT/DELETE /api/apps(/:id)`, `GET/POST /api/apps/popup-config`, `POST /api/apps/:id/{track-download,claim-reward}`, `GET /api/apps/analytics` | Public / User / Admin |
 | **Partners & Cloudflare** | `GET/POST /api/partners`, `GET /api/cloudflare/status`, `POST /api/cloudflare/{connect,disconnect,config,deploy,wrangler-preview}` | Public / Admin |
-| **Live Sync** | `GET /api/live-sync/version`, `GET /api/live-sync/stream` | Public (non-PII version frame) |
-| **Admin State & Docs** | `GET /api/admin/state`, `POST /api/admin/state`, `GET /api/admin/readme` | Filtered Public / Admin |
-| **Database Ops** | `GET /api/admin/database/status`, `POST /api/admin/database/sync`, `GET /api/admin/database/export` | Admin |
-| **Deposits** | `POST /api/deposits/requests`, `GET /api/deposits/requests/mine`, `GET /api/deposits/requests`, `POST /api/deposits/requests/:id/review`, `GET /api/deposits/:userId`, `POST /api/deposits/record` | User / Admin |
-| **Withdrawals** | `GET /api/withdrawals/requests/mine`, `POST /api/withdrawals/requests`, `GET /api/withdrawals/requests`, `POST /api/withdrawals/requests/:id/review` | User / Admin (Verified Benefits) |
+| **Live Sync & Health** | `GET /api/health`, `GET /api/live-sync/version`, `GET /api/live-sync/stream` | Public (non-PII) |
+| **Admin State & Docs** | `GET/POST /api/admin/state`, `GET /api/public/state`, `GET /api/admin/readme` | Filtered Public / Admin |
+| **Deposits & Withdrawals** | `POST /api/deposits/requests`, `GET /api/deposits/requests{/mine}`, `POST /api/deposits/requests/:id/review`, `GET/POST /api/withdrawals/requests`, `POST /api/withdrawals/requests/:id/review` | User / Admin |
 | **Wallet & Audits** | `GET /api/wallet/:userId`, `POST /api/wallet/:userId/{consume,credit,adjust}`, `GET /api/security/transaction-audits` | Self / Admin |
-| **Investments & Cron** | `GET /api/investments`, `POST /api/investments/sync`, `POST /api/investments/:id/unstake`, `POST /api/investments/:id/claim`, `POST /api/investments/:id/force-mature`, `GET /api/cron/status`, `POST /api/cron/trigger` | Public / User / Admin |
-| **Stocks & Rewards** | `GET /api/stocks/holding`, `POST /api/stocks/{buy,sell}`, `GET /api/streak/config`, `POST /api/streak/checkin`, `POST /api/engagement/claim`, `POST /api/blog/seo-internal-links` | User / Admin |
-| **Promotions** | `GET /api/promotions/spin-config`, `POST /api/promotions/spin`, `POST /api/promotions/scratch`, `POST /api/promotions/activate-coupon`, `POST /api/promotions/claim-welcome-spins` | User / Admin |
-| **Vehicles & Orders** | `GET/POST/PUT/DELETE /api/cars`, `GET/POST /api/orders`, `GET/POST/PUT/DELETE /api/won-prizes`, `POST /api/won-prizes/:id/approve-shipment`, `POST /api/won-prizes/pay-fees`, `GET /api/tracking/:trackingNumber` | Public / User (Verified Benefits) / Admin |
-| **Mailer & Broadcasts** | `GET /api/mailer/channels-status`, `GET /api/mailer/state`, `GET /api/mailer/logs`, `POST /api/mailer/test`, `POST /api/mailer/send-campaign`, `POST /api/mailer/asset-alert`, `POST /api/mailer/broadcast/{start,pause,resume,cancel,rotate-smtp}` | Admin |
-| **AI Social Auto-Share** | `GET/POST /api/social-auto-share/state`, `POST /api/social-auto-share/{config,ai-draft,run,share-one}`, `POST /api/social-auto-share/records/:id/mark-published`, `DELETE /api/social-auto-share/records/:id` | Admin |
+| **Investments & Cron** | `GET /api/investments`, `POST /api/investments/{sync,:id/unstake,:id/claim,:id/force-mature}`, `GET /api/cron/status`, `POST /api/cron/trigger` | Public / User / Admin |
+| **Stocks, Rewards & Promos** | `GET /api/stocks/holding`, `POST /api/stocks/{buy,sell}`, `GET/POST /api/streak/{config,checkin}`, `POST /api/engagement/claim`, `POST /api/promotions/{spin,scratch,activate-coupon,claim-welcome-spins}` | User / Admin |
+| **Vehicles, Orders & Prizes** | `GET/POST/PUT/DELETE /api/cars`, `GET/POST /api/orders`, `GET/POST/PUT/DELETE /api/won-prizes`, `POST /api/won-prizes/{:id/approve-shipment,pay-fees}`, `GET /api/tracking/:trackingNumber` | Public / User / Admin |
+| **Mailer & Social Auto-Share** | `GET /api/mailer/{channels-status,state,logs}`, `POST /api/mailer/{test,send-campaign,asset-alert}`, `POST /api/mailer/broadcast/{start,pause,resume,cancel,rotate-smtp}`, `GET/POST /api/social-auto-share/*` | Admin |
 | **Media & SEO** | `POST /api/media/upload`, `GET /api/media/list`, `DELETE /api/media/delete`, `POST /api/seo/sync`, `GET/POST /api/verifications` | User / Admin |
 
 ---
 
-## 12. Production Deployment Guide
+## 13. Production Deployment Guide
 
 ### Standard Build & Start Workflow
 ```bash
@@ -471,7 +466,7 @@ NODE_ENV=production PORT=3000 npm run start
 ### Container / Cloud Run / VPS Notes
 - **Runtime**: Use Node.js 22 LTS (`node:22-alpine` or `node:22-slim`).
 - **Port**: Expose and route traffic to `3000` (or match `process.env.PORT`).
-- **Reverse Proxy & SSE**: If deploying behind Nginx, Cloudflare, or a load balancer, disable response buffering for `/api/live-sync/stream` so real-time events arrive immediately:
+- **Reverse Proxy & SSE**: Disable response buffering for `/api/live-sync/stream` so real-time events arrive immediately:
   ```nginx
   location /api/live-sync/stream {
       proxy_pass http://127.0.0.1:3000;
@@ -482,60 +477,55 @@ NODE_ENV=production PORT=3000 npm run start
       proxy_read_timeout 3600s;
   }
   ```
-- **HTTPS / TLS**: Always terminate HTTPS at the load balancer/proxy so session cookies, auth headers, and OTP flows stay encrypted in transit.
-- **Persistent Storage**: Set `MONGODB_URI` for durable database state across container restarts and rollouts. Back up `/public/uploads` if hosting user-uploaded payment receipts or custom media on disk.
-- **Secrets Injection**: Provide `.env` values through your platform's secret manager (Cloud Run Secret Manager, Railway/Render env groups, Fly secrets, Docker secrets) rather than baking `.env` into container images.
+- **HTTPS / TLS**: Terminate HTTPS at Cloudflare / Nginx / load balancer with `Full (Strict)` SSL so session cookies, auth headers, and OTP flows stay encrypted in transit.
+- **Persistent Storage**: Configure `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` so database state and Storage backups persist cleanly across container restarts and deployments.
+- **Secrets Injection**: Inject `.env` variables via your platform's secret manager rather than baking `.env` into container images.
 
 ### Post-Deployment Smoke Checks
 ```bash
 # 1. Verify storefront serves HTTP 200
-curl -s -o /dev/null -w "%{http_code}\n" https://your-domain.com/
+curl -s -o /dev/null -w "%{http_code}\n" https://aptfleet.shop/
 
-# 2. Verify live-sync version endpoint returns JSON
-curl -s https://your-domain.com/api/live-sync/version
+# 2. Verify live-sync version & health endpoints return JSON
+curl -s https://aptfleet.shop/api/health
+curl -s https://aptfleet.shop/api/live-sync/version
 
-# 3. Confirm protected admin/treasury routes reject unauthenticated requests (expect 401)
-curl -s -o /dev/null -w "%{http_code}\n" https://your-domain.com/api/mailer/channels-status
-curl -s -o /dev/null -w "%{http_code}\n" -X POST https://your-domain.com/api/withdrawals/requests
+# 3. Confirm protected admin/database/treasury routes reject unauthenticated requests (expect 401)
+curl -s -o /dev/null -w "%{http_code}\n" https://aptfleet.shop/api/admin/database/status
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://aptfleet.shop/api/withdrawals/requests
 ```
 
 ---
 
-## 13. Security Hardening & Compliance Checklist
+## 14. Security Hardening & Compliance Checklist
 
-Built-in protections already implemented across the codebase:
+Built-in protections enforced across the codebase:
 - **Password Security**: Per-user salted `crypto.scryptSync` (64-byte key length) with timing-safe comparison and automated login lockouts.
-- **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` `SameSite=Lax` cookies (`apex_sid`) synchronized with both absolute (`sessionTimeoutMinutes`, default 1440m) and sliding idle (`sessionIdleTimeoutMinutes`, default 120m) server expiration.
-- **20-Minute Benefit OTP & Admin Isolation**: Benefit-gated endpoints strictly enforce `403 EMAIL_VERIFICATION_REQUIRED_FOR_ACTION` for unverified users until a 6-digit OTP (20m TTL) is verified or waived by Admin. Admin sessions isolate `/admin` away from storefront customer routes.
-- **HMAC Ledger Integrity**: Deposits and vault credits are cross-checked against HMAC-signed records (`transactionValidator.ts`) with atomic single-refund protection on declined withdrawals.
-- **Input, Media & Pay-Gated File Hygiene**: Control-character stripping (`stripControlChars`), HTML escaping (`escapeHtml`) across all outbound emails, safe URL validation (`sanitizeUrl`), strict file-type/size validation on media & app binary uploads (`validateAndSaveSafeMedia` + `.apk`/`.ipa`/`.exe` allowlists), and strict pay-gated private storage under `/private_digital_files/` with path-traversal confinement (`path.basename`) + `X-Content-Type-Options: nosniff` + field stripping (`stripPrivateDigitalFields`) until `hasPurchased` verifies server-side payment.
-- **Rate Limiting**: Dedicated Express limiters (`globalApiLimiter`, `publicWriteLimiter`, `aiEndpointLimiter`, `uploadEndpointLimiter`).
-- **TLS Verification**: Nodemailer enforces valid TLS certificates by default (`rejectUnauthorized: true`).
-- **Firestore Security Rules**: Strict owner-only PII isolation, immutable role/audit fields, server-timestamp checks, and admin-only sensitive settings (see `/security_spec.md`).
+- **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` `SameSite=Lax` cookies synchronized with absolute and sliding idle server expiration, plus Supabase JWKS JWT verification via `jose`.
+- **XSS, SQLi & Prototype-Pollution Defense**: Explicit HTML escaping (`escapeHtml` / `escapeXml`) across email templates, SVGs, and invoice previews; safe URL sanitization (`sanitizeDisplayUrl`); strict table/key allowlists (`isAllowedSupabaseTable`, `isSafeRecordKey`); prototype-pollution key filtering (`__proto__`, `constructor`, `prototype`); and parameterized Supabase queries.
+- **Secret Isolation & Zip Redaction**: `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `NAMECHEAP_API_KEY`, `SMTP_PASS`, and `CLOUDFLARE_API_TOKEN` are strictly read server-side from `process.env` or write-only server vaults—never returned to browsers, never written into public state files, and automatically stripped/redacted from JSON exports and Project ZIP archives.
+- **SSRF & Path Traversal Prevention**: Outbound webhook URLs reject private/loopback/link-local IPs and non-HTTPS schemes with DNS resolution checks; uploaded media and pay-gated `/private_digital_files/` enforce `path.basename`, canonical path containment, magic-byte validation, and `X-Content-Type-Options: nosniff`.
+- **HMAC Ledger Integrity & Rate Limiting**: Deposits and vault credits are cross-checked against HMAC-signed records (`transactionValidator.ts`) with atomic single-refund protection on declined withdrawals, protected by `globalApiLimiter`, `publicWriteLimiter`, `aiEndpointLimiter`, and `uploadEndpointLimiter`.
 
 ### Pre-Launch Security Checklist
 - [ ] Replace default fallback values by setting unique `APEX_LEDGER_SECRET` and `LEDGER_HMAC_SECRET` in production env.
+- [ ] Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server secrets and apply `supabase/schema.sql` with RLS enabled.
 - [ ] Set a strong `ADMIN_ACCESS_PASSCODE` and verify no unused test/demo admin accounts remain.
-- [ ] Confirm `SMTP_ALLOW_SELF_SIGNED` is unset or `false`.
-- [ ] Verify SPF, DKIM, and DMARC records for your Users Management SMTP domain.
-- [ ] Connect `MONGODB_URI` with least-privilege DB credentials and IP/network restrictions.
-- [ ] Keep `.apex_cloudflare_secret.json`, `.env`, and `/.apex_admin_state.json` excluded from Git commits and public backups.
-- [ ] Deploy and lint `firestore.rules`; confirm anonymous reads cannot access `/users`, `/admin_settings/smtp_config`, or `/transaction_audits`.
-- [ ] Enable HTTPS with HSTS at your edge proxy / Cloudflare Proxy and bypass cache on `/api/live-sync/stream`.
-- [ ] Restrict `GEMINI_API_KEY` and `CLOUDFLARE_API_TOKEN` scopes and billing quotas.
-- [ ] Schedule periodic rotation for `ADMIN_ACCESS_PASSCODE`, Cloudflare API tokens, SMTP app passwords, and API keys.
+- [ ] Confirm `SMTP_ALLOW_SELF_SIGNED` is unset or `false` and verify SPF, DKIM, and DMARC records on `aptfleet.shop`.
+- [ ] Keep `.env`, `.apex_auth_sessions.json`, `.apex_cloudflare_secret.json`, and `/.apex_admin_state.json` excluded from Git commits and public backups.
+- [ ] Enable HTTPS (`Full (Strict)`) at your reverse proxy / Cloudflare Proxy and disable proxy buffering on `/api/live-sync/stream`.
+- [ ] Restrict `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and `NAMECHEAP_API_KEY` scopes, IP allowlists, and billing quotas.
 
 ---
 
-## 14. Troubleshooting & Maintenance
+## 15. Troubleshooting & Maintenance
 
 | Symptom | Likely Cause | Resolution |
 | :--- | :--- | :--- |
-| **Verification OTP or withdrawal emails not arriving** | Users Management SMTP lacks live password, port/TLS mismatch, or blocked by spam filter. | Open **Admin -> Email Marketing -> SMTP Config**, verify left panel (**Users Management SMTP**) host/port/user/password, run **Test SMTP**, and check **Unified Dispatch Log**. |
-| **SMTP `SELF_SIGNED_CERT_IN_CHAIN` error** | Local/private mail relay uses a self-signed certificate. | Prefer installing a valid TLS cert (Let's Encrypt). For non-production relays only, set `SMTP_ALLOW_SELF_SIGNED=true`. |
-| **Bulk broadcast paused on `paused_conditions`** | Enabled Bulk SMTP relays reached per-cycle/daily limits or lack credentials while live mode is required. | Inspect the active job warning in **Email Marketing**, add/enable Bulk SMTP relays, adjust cooldown, or let auto-resume restart after cooldown ends. Note: Member & newsletter campaigns use **Users Management SMTP** and won't be blocked by Bulk Pool limits. |
-| **MongoDB shows `local_json_fallback`** | `MONGODB_URI` is empty, unreachable, or rejected by Atlas IP allowlist. | Set `MONGODB_URI`, whitelist your server's outbound IP, and click **Sync / Reconnect** in **Site Editor -> Database**. |
-| **Firestore `PERMISSION_DENIED`** | Admin session isn't linked to a verified admin email in Firebase Auth, or user's email isn't verified. | Click **Connect Cloud Sync** in the `/admin` header, confirm `firestore.rules` is deployed, and review `/security_spec.md`. |
-| **Live updates delayed across tabs** | Reverse proxy is buffering SSE `/api/live-sync/stream`. | Disable proxy buffering (`proxy_buffering off;`) for `/api/live-sync/stream`. The app still syncs every 12s via `/api/live-sync/version`. |
+| **Supabase displays `local_json_fallback` mode** | `SUPABASE_SECRET_KEY` is unset or `aptfleet_*` tables have not been created yet. | Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server env, run the SQL schema from **Admin → Supabase & ZIP**, and click **Sync Now**. |
+| **Verification OTP or withdrawal emails not arriving** | Users Management SMTP lacks live password, port/TLS mismatch, or sender domain (`aptfleet.shop`) lacks SPF/DKIM. | Open **Admin → Email Marketing → SMTP Config** (`support@aptfleet.shop`), verify host/port/user/password, run **Test SMTP**, and check **Unified Dispatch Log**. |
+| **AI provider test returns key missing or error** | Provider key (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) unset or quota exceeded. | Configure the desired key in server `.env`, or enable **Fallback Provider** in **Admin → AI & Domain** (`deterministic` always remains available). |
+| **Namecheap DNS/SSL verification warns** | DNS propagation pending for `aptfleet.shop` or `NAMECHEAP_CLIENT_IP` not whitelisted in Namecheap API settings. | Verify `A`/`CNAME`/`TXT` records match your target host IP, allowlist your server IP in Namecheap, and re-run **Verify Live DNS & SSL**. |
+| **Live updates feel delayed across tabs** | Reverse proxy is buffering SSE `/api/live-sync/stream`. | Disable proxy buffering (`proxy_buffering off;`) for `/api/live-sync/stream`. The app still syncs every 12s via `/api/live-sync/version`. |
 | **Port 3000 already in use** | Stale Node/TSX process still listening on port 3000. | Stop the existing process or restart the runtime service before running `npm run dev` / `npm run start`. |
 | **TypeScript or build failure after edits** | Unresolved import or type mismatch. | Run `npm run lint` (`tsc --noEmit`) first to pinpoint exact line numbers, then run `npm run build`. |

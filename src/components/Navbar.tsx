@@ -946,7 +946,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     </div>
                   ) : (
                     <div className="px-4 py-3 border-b border-zinc-800">
-                      <p className="text-xs font-bold text-white mb-2">Welcome to Apex Tesla Hub</p>
+                      <p className="text-xs font-bold text-white mb-2">Welcome to Aptfleet</p>
                       <button
                         onClick={() => {
                           onOpenAuth();
@@ -1537,7 +1537,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                               isLight ? 'text-slate-900' : 'text-white'
                             }`}
                           >
-                            Apex Tesla Hub Account
+                            Aptfleet Account
                           </p>
                           <p className="text-xs text-zinc-400">
                             Sign in to manage service bays, rentals, and fleet yields.

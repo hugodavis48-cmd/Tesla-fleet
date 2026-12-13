@@ -844,7 +844,7 @@ function buildContentImages(
     createUniqueProceduralSvgFile({
       title: `${title} — Fleet & Range Analysis`,
       category,
-      excerpt: captions[1] || `Apex Tesla Hub operational insight for ${category} members`,
+      excerpt: captions[1] || `Aptfleet operational insight for ${category} members`,
       slug: `${slug}-fig2`,
       variantSeed: `inline-2-${Math.random().toString(36).slice(2, 7)}`,
     });
@@ -852,7 +852,7 @@ function buildContentImages(
   result.push({
     url: secondInlineUrl,
     alt: `${title} — fleet & ownership analysis`,
-    caption: captions[1] || `Apex Tesla Hub operational insight for ${category} members`,
+    caption: captions[1] || `Aptfleet operational insight for ${category} members`,
     placement: 'bottom',
   });
 
@@ -927,7 +927,7 @@ function buildFallbackEditorialSvg(params: {
   const cleanTitle = escapeSvgText(params.title.slice(0, 56));
   const cleanCat = escapeSvgText(params.category.toUpperCase().slice(0, 32));
   const cleanSub = escapeSvgText(
-    (params.excerpt || 'Apex Tesla Hub EV Telemetry & Engineering Brief').slice(0, 88)
+    (params.excerpt || 'Aptfleet EV Telemetry & Engineering Brief').slice(0, 88)
   );
   const seedInput = `${params.title}|${params.category}|${params.variantSeed || Math.random()}`;
   const hashHex = crypto.createHash('sha256').update(seedInput).digest('hex');
@@ -1009,7 +1009,7 @@ function buildFallbackEditorialSvg(params: {
   <text x="72" y="175" fill="#ffffff" font-family="sans-serif" font-size="35" font-weight="bold">${cleanTitle}</text>
   <text x="72" y="218" fill="#cbd5e1" font-family="sans-serif" font-size="18">${cleanSub}</text>
   <rect x="72" y="562" width="1056" height="4" rx="2" fill="url(#beam)" />
-  <text x="72" y="605" fill="${pal.p2}" font-family="monospace" font-size="15">APEX TESLA HUB // UNIQUE BRIEFING TELEMETRY · ${hashHex.slice(0, 8).toUpperCase()}</text>
+  <text x="72" y="605" fill="${pal.p2}" font-family="monospace" font-size="15">APTFLEET // UNIQUE BRIEFING TELEMETRY · ${hashHex.slice(0, 8).toUpperCase()}</text>
 </svg>`;
 }
 
@@ -1167,7 +1167,7 @@ Requirements:
 - Strictly zero <script> tags, zero external href images, zero event handlers.`,
     config: {
       systemInstruction:
-        'You are an automotive technical illustrator generating clean, high-contrast 16:9 SVG editorial hero illustrations for Apex Tesla Hub.',
+        'You are an automotive technical illustrator generating clean, high-contrast 16:9 SVG editorial hero illustrations for Aptfleet.',
     },
   });
 
@@ -1264,9 +1264,9 @@ export async function rewriteArticleWithGeminiAndSeo(params: {
     aiError = 'Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.';
   } else {
     const rewriteRes = await generateContentWithQuotaGuard(ai, {
-      contents: `Rewrite the following Tesla EV news report into an original, authoritative, deeply engaging SEO-optimized editorial briefing for Apex Tesla Hub.
+      contents: `Rewrite the following Tesla EV news report into an original, authoritative, deeply engaging SEO-optimized editorial briefing for Aptfleet.
 
-Source Publication: ${sourceUrl ? 'InsideEVs' : 'Apex Editorial'}
+Source Publication: ${sourceUrl ? 'InsideEVs' : 'Aptfleet Editorial'}
 Original Headline: ${source.title}
 Original Summary: ${source.excerpt || ''}
 Original Author: ${source.author || 'Editorial Desk'}
@@ -1289,7 +1289,7 @@ Editorial & SEO Requirements:
 8. Provide 2 descriptive editorial image captions for accompanying Tesla visuals.`,
       config: {
         systemInstruction:
-          'You are the Chief EV Editor and Technical SEO Architect at Apex Tesla Hub. Output strictly valid JSON matching the provided schema.',
+          'You are the Chief EV Editor and Technical SEO Architect at Aptfleet. Output strictly valid JSON matching the provided schema.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -1350,9 +1350,9 @@ Editorial & SEO Requirements:
           category: chosenCategory,
           excerpt: String(rawParsed.excerpt || source.excerpt || '').trim().slice(0, 220),
           content: String(rawParsed.content || '').trim(),
-          seoTitle: String(rawParsed.seoTitle || `${rawParsed.title || source.title} | Apex Tesla Hub`).slice(0, 68),
+          seoTitle: String(rawParsed.seoTitle || `${rawParsed.title || source.title} | Aptfleet`).slice(0, 68),
           metaDescription: String(rawParsed.metaDescription || rawParsed.excerpt || source.excerpt || '').slice(0, 162),
-          focusKeywords: String(rawParsed.focusKeywords || 'Tesla EV, InsideEVs update, Apex Tesla Hub'),
+          focusKeywords: String(rawParsed.focusKeywords || 'Tesla EV, InsideEVs update, Aptfleet'),
           schemaType: validSchema,
           tags: Array.isArray(rawParsed.tags) ? rawParsed.tags.slice(0, 6).map(String) : ['Tesla', 'EV News'],
           imageCaptions: Array.isArray(rawParsed.imageCaptions) ? rawParsed.imageCaptions.map(String) : [],
@@ -1418,7 +1418,7 @@ Editorial & SEO Requirements:
       `Telemetry across ${primaryTopic} deployments highlights accelerated software-defined architecture and lower total cost of ownership across North American and European corridors.`;
     const detailPara3 =
       paras[3] ||
-      `Apex Tesla Hub engineering specialists advise fleet operators and prospective owners to evaluate thermal battery conditioning, protective film coverage, and autonomous readiness alongside manufacturer rollouts.`;
+      `Aptfleet engineering specialists advise fleet operators and prospective owners to evaluate thermal battery conditioning, protective film coverage, and autonomous readiness alongside manufacturer rollouts.`;
 
     const categoryAngleBullets: Record<ServerBlogCategory, string[]> = {
       'Fleet & Staking Yield': [
@@ -1481,7 +1481,7 @@ Editorial & SEO Requirements:
         : titleBaseRaw;
     const fallbackSeoTitle =
       titleBase.length >= 28 ? `${titleBase} | Apex Hub` : `${titleBase} — Tesla EV Brief | Apex Hub`;
-    const metaRaw = `${trimWordBoundary(leadSummary, 102)}. Full ${primaryTopic} SEO brief & technical takeaways on Apex Tesla Hub.`;
+    const metaRaw = `${trimWordBoundary(leadSummary, 102)}. Full ${primaryTopic} SEO brief & technical takeaways on Aptfleet.`;
     const fallbackMeta = trimWordBoundary(metaRaw, 156);
     const keywordList = Array.from(
       new Set([
@@ -1489,7 +1489,7 @@ Editorial & SEO Requirements:
         ...topics,
         resolvedCategory.split(' ')[0],
         'InsideEVs Tesla news',
-        'Apex Tesla Hub',
+        'Aptfleet',
       ])
     ).slice(0, 6);
 
@@ -1510,7 +1510,7 @@ Editorial & SEO Requirements:
       tags: Array.from(new Set(['Tesla', ...topics.slice(0, 3), 'InsideEVs'])).slice(0, 5),
       imageCaptions: [
         `${trimWordBoundary(cleanSourceTitle, 64)} — hardware & telemetry view`,
-        `${primaryTopic} ownership & fleet impact brief — Apex Tesla Hub`,
+        `${primaryTopic} ownership & fleet impact brief — Aptfleet`,
       ],
     };
   }
@@ -1634,7 +1634,7 @@ Editorial & SEO Requirements:
     seoTitle: parsed.seoTitle,
     metaDescription: parsed.metaDescription,
     focusKeywords: parsed.focusKeywords,
-    canonicalUrl: `https://apex-tesla.io/?tab=blog&post=${finalSlug}`,
+    canonicalUrl: `https://aptfleet.shop/?tab=blog&post=${finalSlug}`,
     schemaType: parsed.schemaType,
     sourceName: sourceUrl ? 'InsideEVs' : undefined,
     sourceUrl: sourceUrl || undefined,

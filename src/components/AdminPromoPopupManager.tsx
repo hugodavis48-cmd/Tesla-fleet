@@ -359,7 +359,7 @@ export const AdminPromoPopupManager: React.FC<{ onNavigateTab?: (tab: string) =>
                       .filter(Boolean),
                   })
                 }
-                placeholder="Create & sign in to your Apex Tesla Hub account&#10;Verify your email address via 6-digit OTP code&#10;Activate your Promo Pass inside Promotions Hub"
+                placeholder="Create & sign in to your Aptfleet account&#10;Verify your email address via 6-digit OTP code&#10;Activate your Promo Pass inside Promotions Hub"
                 className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 leading-relaxed"
               />
             </div>

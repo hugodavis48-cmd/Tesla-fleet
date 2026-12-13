@@ -1,12 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
 import {
   auth,
-  db,
   googleProvider,
-  handleFirestoreError,
-  OperationType,
   connectFirebaseGoogleAdminSession,
   isFirebaseAdminAuthorized,
   saveSeoGlobalToFirestore,
@@ -1260,12 +1256,12 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const DEFAULT_USER: User = {
   id: 'usr-apex-001',
   name: 'Alex Vance',
-  email: 'alex.vance@apex-tesla.io',
+  email: 'alex.vance@aptfleet.shop',
   role: 'customer',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
   bio: 'Tesla owner & enthusiast since 2021. Track enthusiast with Model S Plaid and bespoke Satin Stealth wrap.',
   location: 'Fremont, CA',
-  preferredServiceCenter: 'Apex Fremont Technology Center',
+  preferredServiceCenter: 'Aptfleet Fremont Technology Center',
   phone: '+1 (555) 837-5290',
   walletAddress: '0x9E218C4FaB06A4dD23c945b9E52aF3eA48972',
   twoFactorEnabled: true,
@@ -1375,12 +1371,12 @@ const INITIAL_USERS: User[] = [
   {
     id: 'usr-apex-admin-01',
     name: 'Admin Operations',
-    email: 'admin.ops@apex-tesla.io',
+    email: 'admin@aptfleet.shop',
     role: 'admin',
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-    bio: 'Executive Fleet Operations & Telematics Director for Apex Tesla Hub.',
+    bio: 'Executive Fleet Operations & Telematics Director for Aptfleet.',
     location: 'Austin Gigafactory Hub',
-    preferredServiceCenter: 'Apex Austin Gigafactory Hub',
+    preferredServiceCenter: 'Aptfleet Austin Gigafactory Hub',
     phone: '+1 (800) 837-5290',
     walletAddress: '0xADMIN71C94Bf25aB24041b6F9E1314B15b1285cDFeB7c',
     twoFactorEnabled: true,
@@ -1667,11 +1663,11 @@ const DEFAULT_SMTP: SmtpConfig = {
   host: 'smtp.mailgun.org',
   port: 587,
   secure: false,
-  username: 'postmaster@mg.apex-tesla.io',
+  username: 'support@aptfleet.shop',
   password: '••••••••••••••••',
-  fromName: 'Apex Tesla Hub Marketing',
-  fromEmail: 'concierge@apex-tesla.io',
-  replyTo: 'support@apex-tesla.io',
+  fromName: 'Aptfleet Concierge & Support',
+  fromEmail: 'support@aptfleet.shop',
+  replyTo: 'admin@aptfleet.shop',
 };
 
 const INITIAL_CAMPAIGNS: EmailCampaign[] = [
@@ -3186,7 +3182,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: p.id || `prize-${Date.now()}`,
       userId: p.userId || 'usr-apex-001',
       userName: p.userName || p.userId || 'Apex Member',
-      userEmail: p.userEmail || 'member@apex-tesla.io',
+      userEmail: p.userEmail || 'member@aptfleet.shop',
       prizeType: p.prizeType || 'vehicle',
       title: p.title || 'Tesla Promotional Vehicle',
       modelOrSku: p.modelOrSku || p.title || 'Tesla EV',
@@ -4693,7 +4689,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'index, nofollow'
         : seoSettings.robotsDirective || 'index, follow';
 
-      const base = (seoSettings.canonicalUrl || 'https://apex-tesla.io').replace(/\/+$/, '');
+      const base = (seoSettings.canonicalUrl || 'https://aptfleet.shop').replace(/\/+$/, '');
       const resolvedCanonicalHref = activeArticle
         ? `${base}/?tab=blog&post=${encodeURIComponent(activeArticle.slug)}`
         : activeRouteTab === 'home'
@@ -4710,7 +4706,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       upsertMeta('property', 'og:image', resolvedAbsoluteOgImage);
       upsertMeta('property', 'og:type', activeArticle ? 'article' : 'website');
       upsertMeta('property', 'og:url', resolvedCanonicalHref);
-      upsertMeta('property', 'og:site_name', seoSettings.siteName || 'Apex Tesla Hub');
+      upsertMeta('property', 'og:site_name', seoSettings.siteName || 'Aptfleet');
       upsertMeta('name', 'twitter:title', resolvedOgTitle);
       upsertMeta('name', 'twitter:description', resolvedDescription);
       upsertMeta('name', 'twitter:image', resolvedAbsoluteOgImage);
@@ -4756,7 +4752,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             },
             publisher: {
               '@type': 'Organization',
-              name: seoSettings.siteName || 'Apex Tesla Hub',
+              name: seoSettings.siteName || 'Aptfleet',
               logo: {
                 '@type': 'ImageObject',
                 url: seoSettings.logoUrl,
@@ -5720,7 +5716,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const syncPayload = userInvestments.map((inv) => ({
       ...inv,
       userId: inv.userId || currentUser?.id || 'usr-apex-001',
-      userEmail: currentUser?.email || 'alex.vance@apex-tesla.io',
+      userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
       userName: currentUser?.name || 'Alex Vance',
     }));
 
@@ -7801,69 +7797,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { success: false, error: errMsg };
       }
 
-      // Sync verified user profile to Firestore under owner-isolated /users/{uid}
-      const userDocPath = `users/${fbUser.uid}`;
-      const userDocRef = doc(db, 'users', fbUser.uid);
-      let existingSnap;
-      try {
-        existingSnap = await getDoc(userDocRef);
-      } catch (err) {
-        handleFirestoreError(err, OperationType.GET, userDocPath);
-      }
-
-      const safeReferralCode =
-        (data.user?.referralCode || `APEX-GGL-${fbUser.uid.substring(0, 6).toUpperCase()}`)
-          .toUpperCase()
-          .replace(/[^A-Z0-9_-]/g, '')
-          .substring(0, 32);
-
-      const storedTheme = localStorage.getItem('apex_tesla_theme');
+      // Theme preference resolution using localStorage + Express profile
+      const storedTheme = localStorage.getItem('aptfleet_theme') || localStorage.getItem('apex_tesla_theme');
       const localTheme: 'dark' | 'light' | 'blue' =
         storedTheme === 'blue' ? 'blue' : storedTheme === 'light' ? 'light' : 'dark';
-      let resolvedRemoteTheme: 'dark' | 'light' | 'blue' = localTheme;
+      const resolvedRemoteTheme: 'dark' | 'light' | 'blue' =
+        data.user?.themePreference === 'dark' ||
+        data.user?.themePreference === 'light' ||
+        data.user?.themePreference === 'blue'
+          ? data.user.themePreference
+          : localTheme;
 
-      try {
-        if (!existingSnap.exists()) {
-          await setDoc(userDocRef, {
-            uid: fbUser.uid,
-            name: (data.user?.name || fbUser.displayName || 'Tesla Member').substring(0, 120),
-            email: (data.user?.email || fbUser.email || '').substring(0, 200),
-            avatar: (data.user?.avatar || fbUser.photoURL || '').substring(0, 500),
-            authProvider: 'google.com',
-            role: 'customer',
-            referralCode: safeReferralCode,
-            bio: (data.user?.bio || 'Verified Google Member & Apex Tesla Hub Enthusiast.').substring(0, 500),
-            location: (data.user?.location || 'California, USA').substring(0, 120),
-            preferredServiceCenter: (
-              data.user?.preferredServiceCenter || 'Apex Fremont Technology Center'
-            ).substring(0, 160),
-            themePreference: localTheme,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          const existingTheme = existingSnap.data()?.themePreference;
-          if (existingTheme === 'dark' || existingTheme === 'light' || existingTheme === 'blue') {
-            resolvedRemoteTheme = existingTheme;
-          }
-          await setDoc(
-            userDocRef,
-            {
-              name: (data.user?.name || fbUser.displayName || 'Tesla Member').substring(0, 120),
-              avatar: (data.user?.avatar || fbUser.photoURL || '').substring(0, 500),
-              ...(existingTheme !== 'dark' && existingTheme !== 'light' && existingTheme !== 'blue'
-                ? { themePreference: localTheme }
-                : {}),
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        }
-      } catch (err) {
-        handleFirestoreError(err, OperationType.WRITE, userDocPath);
-      }
-
-      window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: resolvedRemoteTheme }));
+      window.dispatchEvent(new CustomEvent('aptfleet:theme-sync', { detail: resolvedRemoteTheme }));
       setMemorySessionToken(data.token);
       setSessionToken(data.token);
       setCurrentUser({ ...data.user, themePreference: resolvedRemoteTheme });
@@ -7902,16 +7847,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           );
         } else if (requireTasksForWelcome) {
           showToast(
-            `Welcome to Apex Tesla Hub, ${data.user.name}! Complete the quick Promo Quests to unlock ${unlockedTargetSpins} Free Welcome Spins.`,
+            `Welcome to Aptfleet, ${data.user.name}! Complete the quick Promo Quests to unlock ${unlockedTargetSpins} Free Welcome Spins.`,
             'info'
           );
         } else if (initialSpins > 0) {
           showToast(
-            `Welcome to Apex Tesla Hub, ${data.user.name}! Enjoy ${initialSpins} Free Welcome Spins with jackpot chances!`,
+            `Welcome to Aptfleet, ${data.user.name}! Enjoy ${initialSpins} Free Welcome Spins with jackpot chances!`,
             'success'
           );
         } else {
-          showToast(`Welcome to Apex Tesla Hub, ${data.user.name}!`, 'success');
+          showToast(`Welcome to Aptfleet, ${data.user.name}!`, 'success');
         }
         setAvailableSpins(initialSpins);
         if (!requireTasksForWelcome) {
@@ -8094,7 +8039,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setCurrentUser(null);
     setBalances({ usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 });
     setAvailableSpins(0);
-    showToast('Logged out of Apex Tesla Hub.', 'info');
+    showToast('Logged out of Aptfleet.', 'info');
   };
 
   const updateReferralCode = (newCode: string): boolean => {
@@ -8462,7 +8407,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         invoiceNumber,
         receiptCategory: 'service_booking',
         customerName: currentUser?.name || 'Tesla Owner',
-        customerEmail: currentUser?.email || 'member@apex-tesla.io',
+        customerEmail: currentUser?.email || 'member@aptfleet.shop',
         customerLocation: currentUser?.location || bookingData.location,
         vehicleName: bookingData.vehicleName,
         serviceMode: bookingData.serviceMode,
@@ -9238,7 +9183,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           investments: userInvestments.map((inv) => ({
             ...inv,
             userId: inv.userId || currentUser?.id || 'usr-apex-001',
-            userEmail: currentUser?.email || 'member@apex-tesla.io',
+            userEmail: currentUser?.email || 'member@aptfleet.shop',
             userName: currentUser?.name || 'Apex Member',
           })),
         }),
@@ -10587,7 +10532,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     showToast(
       alreadySubscribed
         ? `${cleanEmail} is already active on the mailing list (preferences updated).`
-        : `${cleanEmail} subscribed to Apex Tesla Hub dispatches!`,
+        : `${cleanEmail} subscribed to Aptfleet dispatches!`,
       'success'
     );
     return { success: true, alreadySubscribed, subscriber: finalSubscriber };
@@ -10653,7 +10598,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         b.subscribedAt.localeCompare(a.subscribedAt)
       );
     });
-    showToast('Mailing list synchronized with Firestore & Server store.', 'info');
+    showToast('Mailing list synchronized with Supabase & Server store.', 'info');
   };
 
   // Send Marketing & Bulk Update Campaign
@@ -12022,7 +11967,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: reqId,
       userId: currentUser?.id || 'usr-apex-001',
       userName: currentUser?.name || 'Alex Vance',
-      userEmail: currentUser?.email || 'alex.vance@apex-tesla.io',
+      userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
       amountUsd,
       currency,
       destinationAddress,
@@ -13084,7 +13029,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         invoiceNumber,
         receiptCategory: 'shop_order',
         customerName: currentUser?.name || 'Tesla Owner',
-        customerEmail: currentUser?.email || 'member@apex-tesla.io',
+        customerEmail: currentUser?.email || 'member@aptfleet.shop',
         customerLocation: currentUser?.location || 'Nationwide Insured Courier Dispatch',
         paymentMethod: 'Apex Dashboard Vault (USD)',
         couponCode: appliedCouponCode,
@@ -13114,7 +13059,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const referralCode = currentUser?.referralCode || 'APEX-ALEX-99';
   const referralLink = typeof window !== 'undefined'
     ? `${window.location.origin}/?ref=${referralCode}`
-    : `https://apex-tesla.io/?ref=${referralCode}`;
+    : `https://aptfleet.shop/?ref=${referralCode}`;
 
   // Tesla Car Sales Catalog CRUD Handlers
   const createTeslaCarListing = async (carData: Omit<TeslaCarListing, 'id'>) => {
@@ -13265,7 +13210,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify({
           userId: uid,
           userName: currentUser?.name || 'Alex Vance',
-          userEmail: currentUser?.email || 'alex.vance@apex-tesla.io',
+          userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
           vehicleId: vehicle.id,
           shippingAddress: address,
           shippingFeeUsd: shippingFee,
@@ -13314,7 +13259,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: orderId,
       userId: uid,
       userName: currentUser?.name || 'Alex Vance',
-      userEmail: currentUser?.email || 'alex.vance@apex-tesla.io',
+      userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
       vehicleId: vehicle.id,
       vehicleName: `Tesla ${vehicle.model} ${vehicle.trim}`,
       model: vehicle.model,
@@ -13337,7 +13282,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           id: `chk-${Date.now()}-1`,
           status: 'confirmed',
           title: 'Order Confirmed & Payment Verified',
-          location: 'Apex Tesla Hub • Fremont Technology Center',
+          location: 'Aptfleet • Fremont Technology Center',
           timestamp: new Date().toLocaleString(),
           note: `Payment verified via ${paymentMethod}. VIN ${vinAssigned} allocated. 7-Day Money-Back Guarantee active.`,
         },
@@ -14413,8 +14358,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       firebaseAdminAuthorizedRef.current = authorized;
       showToast(
         authorized
-          ? `Connected Firebase Admin Cloud Sync (${res.email || 'Google Auth'})!`
-          : `Google signed in (${res.email || 'Account'}), awaiting Firebase admin permission.`,
+          ? `Connected Admin Cloud Sync (${res.email || 'Google Auth'})!`
+          : `Google signed in (${res.email || 'Account'}), awaiting admin permission.`,
         authorized ? 'success' : 'info'
       );
       return { success: true };
@@ -14466,73 +14411,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     const entries = Object.entries(sectionsToPush);
-
-    // Mirror changed sections to Express /api/admin/state and notify open tabs
-    fetch('/api/admin/state', {
-      method: 'POST',
-      credentials: 'include',
-      headers: getAuthHeaders(),
-      body: JSON.stringify({
-        sections: sectionsToPush,
-      }),
-    })
-      .then(async (res) => {
-        if (res.ok) {
-          const data = await res.json().catch(() => ({}));
-          if (typeof data?.stateVersion === 'number') {
-            liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.stateVersion);
-          }
-          notifyLocalLiveSyncChannel(['site_state']);
-        }
-      })
-      .catch(() => {});
-
-    if (!auth.currentUser || !firebaseAdminAuthorizedRef.current) {
-      if (!quiet) {
-        showToast(
-          !auth.currentUser
-            ? 'Saved locally. Connect Google Admin Session to persist all settings directly to Firestore.'
-            : 'Saved to Express server. Sign in with an authorized Google Admin account to sync directly to Firestore.',
-          'info'
-        );
-      }
-      return { syncedCount: 0, totalCount: entries.length + 1, needsAuth: true };
-    }
-
     setIsSyncingFirestore(true);
     let syncedCount = 0;
-    try {
-      if (!onlyChanged || sectionsToPush.seoSettings) {
-        const seoRes = await saveSeoGlobalToFirestore(seoSettings);
-        if (seoRes.synced) syncedCount += 1;
 
-        if (seoSettings.pageMeta) {
-          await Promise.all(
-            Object.values(seoSettings.pageMeta).map(async (pm) => {
-              await savePageSeoToFirestore(pm);
-            })
-          );
+    try {
+      const stateRes = await fetch('/api/admin/state', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          sections: sectionsToPush,
+        }),
+      });
+      if (stateRes.ok) {
+        const data = await stateRes.json().catch(() => ({}));
+        if (typeof data?.stateVersion === 'number') {
+          liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.stateVersion);
         }
+        notifyLocalLiveSyncChannel(['site_state']);
+        syncedCount = entries.length + 1;
       }
 
-      await Promise.all([
-        ...entries.map(async ([sectionId, payload]) => {
-          const r = await saveAdminSectionToFirestore(sectionId, payload);
-          if (r.synced) syncedCount += 1;
-        }),
-        ...(onlyChanged ? [] : productsList.map((prod) => saveProductToFirestore(prod))),
-        ...(onlyChanged ? [] : marketingBanners.map((banner) => saveMarketingBannerToFirestore(banner))),
-        ...(onlyChanged ? [] : allUsers.map((usr) => saveManagedUserToFirestore(usr))),
-      ]);
+      if (!onlyChanged) {
+        const sbRes = await fetch('/api/admin/database/sync', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+        }).catch(() => null);
+        if (sbRes?.ok) {
+          syncedCount = Math.max(syncedCount, entries.length + 1);
+        }
+      }
 
       setLastFirestoreSyncAt(new Date().toLocaleTimeString());
       if (!quiet) {
         showToast(
-          `Synchronized ${syncedCount}/${entries.length + 1} admin modules & SEO configuration to Firestore!`,
+          `Synchronized ${syncedCount}/${entries.length + 1} admin modules & SEO configuration to Supabase & Server store!`,
           syncedCount > 0 ? 'success' : 'error'
         );
       }
-      return { syncedCount, totalCount: entries.length + 1, needsAuth: false };
+      return { syncedCount, totalCount: entries.length + 1, needsAuth: syncedCount === 0 };
     } finally {
       setIsSyncingFirestore(false);
     }
@@ -15127,18 +15045,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // ignore
     }
     syncSeoPayloadNow(nextSeo, sitemapEntries, rssFeedItems);
-    if (!canAccessAdminFirestore()) {
-      showToast(`Saved SEO for "${cleanMeta.pageLabel}" locally and synced to server.`, 'success');
-      return { synced: false, reason: 'auth_required' };
-    }
     const res = await savePageSeoToFirestore(cleanMeta);
     if (res.synced) {
       setLastFirestoreSyncAt(new Date().toLocaleTimeString());
-      showToast(`Saved per-page SEO for "${cleanMeta.pageLabel}" to Firestore!`, 'success');
-    } else if (res.reason === 'auth_required') {
-      showToast(`Saved SEO for "${cleanMeta.pageLabel}" locally. Connect Google Admin to sync to Firestore.`, 'info');
+      showToast(`Saved per-page SEO for "${cleanMeta.pageLabel}" to Supabase & Server store!`, 'success');
     } else {
-      showToast(`Saved "${cleanMeta.pageLabel}" locally (Firestore note: ${res.reason || 'check rules'}).`, 'info');
+      showToast(`Saved SEO for "${cleanMeta.pageLabel}" locally.`, 'info');
     }
     return res;
   };

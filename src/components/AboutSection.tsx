@@ -198,13 +198,13 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigateToCertific
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-red-400">
           <Award className="w-3.5 h-3.5" />
-          <span>About Apex Tesla Hub</span>
+          <span>About Aptfleet</span>
         </div>
         <h1 className="font-heading font-black text-3xl sm:text-5xl text-white [text-wrap:balance]">
-          THE APEX EV ENGINEERING PHILOSOPHY
+          THE APTFLEET EV ENGINEERING PHILOSOPHY
         </h1>
         <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
-          Founded by seasoned Tesla master technicians and high-voltage performance specialists, Apex Tesla Hub merges automotive excellence with decentralized Web3 financial infrastructure.
+          Founded by seasoned Tesla master technicians and high-voltage performance specialists, Aptfleet merges automotive excellence with decentralized Web3 financial infrastructure.
         </p>
       </div>
 
@@ -423,7 +423,7 @@ export const AboutSection: React.FC<AboutSectionProps> = ({ onNavigateToCertific
                 Business Registration &amp; License to Operate
               </h3>
               <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-                Apex Tesla Hub LLC operates under active corporate registration and master EV automotive licensing. Swipe or switch slides to inspect official regulatory authorizations in protected on-site view mode.
+                Aptfleet LLC operates under active corporate registration and master EV automotive licensing. Swipe or switch slides to inspect official regulatory authorizations in protected on-site view mode.
               </p>
             </div>
 

@@ -91,8 +91,8 @@ const DEFAULT_BROADCAST_SETTINGS: BroadcastSettingsConfig = {
   cronAutoBroadcastNewLeads: false,
   cronAutoRotateAndResume: true,
   cronAutoBroadcastIntervalMinutes: 30,
-  cronCampaignTitle: 'Apex Tesla Automated Dispatch',
-  cronCampaignSubject: 'Exclusive Apex Tesla Hub Owner & Fleet Update',
+  cronCampaignTitle: 'Aptfleet Automated Dispatch',
+  cronCampaignSubject: 'Exclusive Aptfleet Owner & Fleet Update',
   cronCampaignBody: '',
   aiAutoOptimizeEnabled: false,
 };
@@ -123,7 +123,7 @@ const EMPTY_BULK_FORM: Partial<BulkSmtpProfile> = {
   secure: false,
   username: '',
   password: '',
-  fromName: 'Apex Tesla Campaigns',
+  fromName: 'Aptfleet Campaigns',
   fromEmail: '',
   replyTo: '',
   enabled: true,
@@ -139,9 +139,9 @@ const EMPTY_APP_SMTP_FORM: Partial<AppSmtpProfile> = {
   secure: false,
   username: '',
   password: '',
-  fromName: 'Apex Tesla Hub Concierge',
-  fromEmail: 'concierge@apex-tesla.io',
-  replyTo: 'support@apex-tesla.io',
+  fromName: 'Aptfleet Concierge',
+  fromEmail: 'support@aptfleet.shop',
+  replyTo: 'support@aptfleet.shop',
   enabled: true,
 };
 
@@ -210,7 +210,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
   const [appSmtpForm, setAppSmtpForm] = useState<Partial<AppSmtpProfile>>(EMPTY_APP_SMTP_FORM);
   const [isCreatingAppSmtp, setIsCreatingAppSmtp] = useState(false);
   const [isSavingAppSmtp, setIsSavingAppSmtp] = useState(false);
-  const [testRecipient, setTestRecipient] = useState(currentUser?.email || 'admin@apex-tesla.io');
+  const [testRecipient, setTestRecipient] = useState(currentUser?.email || 'admin@aptfleet.shop');
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [lastTestResult, setLastTestResult] = useState<TestEmailResult | null>(null);
 
@@ -232,7 +232,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
   const [isRunningCronNow, setIsRunningCronNow] = useState(false);
   const [scheduleTitle, setScheduleTitle] = useState('Scheduled Non-Broadcasted Lead Blast');
   const [scheduleSubject, setScheduleSubject] = useState(
-    prebuiltTemplates[0]?.subject || '⚡ Priority Apex Tesla Hub VIP Invitation'
+    prebuiltTemplates[0]?.subject || '⚡ Priority Aptfleet VIP Invitation'
   );
   const [scheduleBody, setScheduleBody] = useState(prebuiltTemplates[0]?.content || '');
   const [scheduleAudience, setScheduleAudience] = useState('non_broadcasted_imported');
@@ -247,7 +247,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
 
   // Campaign Composer & AI Copywriter
   const [selectedTemplate, setSelectedTemplate] = useState<EmailTemplate>(prebuiltTemplates[0]);
-  const [campaignTitle, setCampaignTitle] = useState(prebuiltTemplates[0]?.name || 'Apex Tesla Dispatch');
+  const [campaignTitle, setCampaignTitle] = useState(prebuiltTemplates[0]?.name || 'Aptfleet Dispatch');
   const [campaignSubject, setCampaignSubject] = useState(prebuiltTemplates[0]?.subject || '');
   const [campaignContent, setCampaignContent] = useState(prebuiltTemplates[0]?.content || '');
   const [campaignAudience, setCampaignAudience] = useState<string>('non_broadcasted_imported');
@@ -2777,7 +2777,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                       required
                       value={bulkForm.fromEmail || ''}
                       onChange={(e) => setBulkForm({ ...bulkForm, fromEmail: e.target.value })}
-                      placeholder="dispatch@apex-tesla.io"
+                      placeholder="support@aptfleet.shop"
                       className="w-full bg-black border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                     />
                   </div>
@@ -3783,7 +3783,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                   onChange={(e) =>
                     setPolicyDraft({ ...policyDraft, adminAlertEmail: e.target.value })
                   }
-                  placeholder={failureStats.adminAlertEmail || 'admin@apex-tesla.io'}
+                  placeholder={failureStats.adminAlertEmail || 'admin@aptfleet.shop'}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                 />
               </div>

@@ -59,7 +59,7 @@ export const SitemapRssPage: React.FC<SitemapRssPageProps> = ({ initialMode, onN
 
   const xmlPreview = useMemo(() => {
     const origin =
-      typeof window !== 'undefined' ? window.location.origin : seoSettings.canonicalUrl || 'https://apex-tesla.io';
+      typeof window !== 'undefined' ? window.location.origin : seoSettings.canonicalUrl || 'https://aptfleet.shop';
     if (mode === 'sitemap') {
       const urls = activeSitemap
         .map(
@@ -100,7 +100,7 @@ export const SitemapRssPage: React.FC<SitemapRssPageProps> = ({ initialMode, onN
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
             {mode === 'sitemap'
-              ? 'Structured navigation index of every Apex Tesla Hub showroom, staking yield pool, promotion, and member portal, synchronized directly with /sitemap.xml.'
+              ? 'Structured navigation index of every Aptfleet showroom, staking yield pool, promotion, and member portal, synchronized directly with /sitemap.xml.'
               : 'Subscribe to real-time updates covering vehicle inventory drops, TSLA Fast-ROI stock releases, promotional events, and service engineering advisories via /rss.xml.'}
           </p>
         </div>
@@ -211,7 +211,7 @@ export const SitemapRssPage: React.FC<SitemapRssPageProps> = ({ initialMode, onN
                 <p className="text-xs text-zinc-400 leading-relaxed">{item.description}</p>
               </div>
               <div className="flex items-center justify-between pt-3 border-t border-zinc-900 text-xs">
-                <span className="text-[11px] text-zinc-500">By Apex Tesla Editorial</span>
+                <span className="text-[11px] text-zinc-500">By Aptfleet Editorial</span>
                 <button
                   type="button"
                   onClick={() => onNavigate(item.linkTab)}

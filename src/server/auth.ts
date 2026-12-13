@@ -9,12 +9,12 @@ import {
   sendPasswordResetCodeEmail,
 } from './mailer.ts';
 import {
-  upsertUserInMongo,
-  deleteUserInMongo,
-  upsertSessionInMongo,
-  revokeUserSessionsInMongo,
-  syncOrHydrateAuthWithMongo,
-} from './mongo.ts';
+  upsertUserInSupabase,
+  deleteUserInSupabase,
+  upsertSessionInSupabase,
+  revokeUserSessionsInSupabase,
+  syncOrHydrateAuthWithSupabase,
+} from './supabase.ts';
 import {
   authBurstLimiter,
   clearSessionCookie,
@@ -539,7 +539,7 @@ function seedInitialUsers() {
     const alexUser: StoredUser = {
       id: 'usr-apex-001',
       name: 'Alex Vance',
-      email: 'alex.vance@apex-tesla.io',
+      email: 'alex.vance@aptfleet.shop',
       passwordHash: alexCreds.hash,
       passwordSalt: alexCreds.salt,
       role: 'customer',
@@ -595,14 +595,14 @@ function seedInitialUsers() {
     const adminUser: StoredUser = {
       id: 'usr-apex-admin-01',
       name: 'Admin Operations',
-      email: 'admin.ops@apex-tesla.io',
+      email: 'admin@aptfleet.shop',
       passwordHash: adminCreds.hash,
       passwordSalt: adminCreds.salt,
       role: 'admin',
       adminRoleLabel: 'Root Super-Admin',
       adminPrivileges: [...ALL_ADMIN_PRIVILEGES],
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-      bio: 'Executive Fleet Operations & Telematics Director for Apex Tesla Hub.',
+      bio: 'Executive Fleet Operations & Telematics Director for Aptfleet (aptfleet.shop).',
       location: 'Austin Gigafactory Hub',
       preferredServiceCenter: 'Apex Austin Gigafactory Hub',
       phone: '+1 (800) 837-5290',
@@ -787,12 +787,12 @@ function seedInitialUsers() {
 seedInitialUsers();
 hydrateAuthStore();
 
-export async function initAuthMongoStorage() {
-  const result = await syncOrHydrateAuthWithMongo({
+export async function initAuthSupabaseStorage() {
+  const result = await syncOrHydrateAuthWithSupabase({
     usersMap: usersDatabase,
     sessionsMap: sessionsDatabase,
   });
-  if (result.source === 'mongo') {
+  if (result.source === 'supabase') {
     persistAuthStore();
   }
   return result;
@@ -819,7 +819,7 @@ export function getAuthenticatedUser(req: Request): StoredUser | null {
   const check = isSessionExpiredOrIdle(session);
   if (check.invalid) {
     session.status = 'expired';
-    void upsertSessionInMongo(session);
+    void upsertSessionInSupabase(session);
     return null;
   }
   const user = Array.from(usersDatabase.values()).find((u) => u.id === session.userId);
@@ -846,7 +846,7 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   const check = isSessionExpiredOrIdle(session);
   if (check.invalid) {
     session.status = 'expired';
-    void upsertSessionInMongo(session);
+    void upsertSessionInSupabase(session);
     clearSessionCookie(req, res);
     return res.status(401).json({ error: check.reason || 'Session has expired. Please sign in again.', code: 'SESSION_EXPIRED' });
   }
@@ -859,7 +859,7 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
     session.status = 'revoked';
     clearSessionCookie(req, res);
-    return res.status(403).json({ error: `Account is currently ${user.accountStatus}. Contact Apex Support.` });
+    return res.status(403).json({ error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.shop).` });
   }
 
   // Update session last active time
@@ -1008,7 +1008,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
       // non-fatal spin init
     }
     persistAuthStore();
-    void upsertUserInMongo(newUser);
+    void upsertUserInSupabase(newUser);
 
     // Dispatch verification OTP email when verification is mandatory during signup; otherwise user can request OTP anytime via mini popup or Dashboard
     let verificationMailStatus: string = 'deferred';
@@ -1069,7 +1069,7 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
       welcomeReferralHook({ userId: newUser.id, email: newUser.email, referralCode: newUser.referredBy });
     }
     persistAuthStore();
-    void upsertSessionInMongo(session);
+    void upsertSessionInSupabase(session);
     setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     let emailNotificationStatus: string = verificationMailStatus;
@@ -1227,8 +1227,8 @@ authRouter.post('/verify-email', authBurstLimiter, async (req: Request, res: Res
     }
 
     persistAuthStore();
-    void upsertUserInMongo(user);
-    void upsertSessionInMongo(session);
+    void upsertUserInSupabase(user);
+    void upsertSessionInSupabase(session);
 
     try {
       await sendRegistrationNotificationEmail({
@@ -1295,7 +1295,7 @@ authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, r
     user.verificationLastSentAt = Date.now();
     failedOtpByEmail.delete(`verify:${emailRaw}`);
     persistAuthStore();
-    void upsertUserInMongo(user);
+    void upsertUserInSupabase(user);
 
     const mailRes = await sendEmailVerificationCodeEmail({
       email: user.email,
@@ -1381,7 +1381,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
     }
     if (user && (user.accountStatus === 'banned' || user.accountStatus === 'suspended')) {
       return res.status(403).json({
-        error: `Account is currently ${user.accountStatus}. Contact Apex Support.`,
+        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.shop).`,
       });
     }
 
@@ -1403,7 +1403,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
         avatar:
           googleAccount.photoUrl ||
           'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
-        bio: 'Verified Google Member & Apex Tesla Hub Enthusiast.',
+        bio: 'Verified Google Member & Aptfleet Enthusiast.',
         location: (typeof location === 'string' && location.trim()) || 'California, USA',
         preferredServiceCenter:
           (typeof preferredServiceCenter === 'string' && preferredServiceCenter.trim()) ||
@@ -1463,8 +1463,8 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
       welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
     }
     persistAuthStore();
-    void upsertUserInMongo(user);
-    void upsertSessionInMongo(session);
+    void upsertUserInSupabase(user);
+    void upsertSessionInSupabase(session);
     setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     let emailNotificationStatus: string | undefined;
@@ -1489,7 +1489,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
       isNewUser,
       emailNotificationStatus,
       message: isNewUser
-        ? `Google account verified! Welcome to Apex Tesla Hub, ${user.name}.`
+        ? `Google account verified! Welcome to Aptfleet, ${user.name}.`
         : `Welcome back via Google, ${user.name}!`,
       token,
       user: sanitizeUser(user, token),
@@ -1509,7 +1509,9 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
 
 // 1C. PUBLIC SANDBOX DEMO CUSTOMER SESSION (Customer role ONLY, rate-limited, no hardcoded admin creds)
 authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response) => {
-  const demoUser = usersDatabase.get('alex.vance@apex-tesla.io');
+  const demoUser =
+    usersDatabase.get('alex.vance@aptfleet.shop') ||
+    usersDatabase.get('alex.vance@apex-tesla.io');
   if (!demoUser || demoUser.role !== 'customer') {
     return res.status(404).json({ error: 'Demo customer profile is unavailable.' });
   }
@@ -1532,7 +1534,7 @@ authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response
 
   sessionsDatabase.set(token, session);
   persistAuthStore();
-  void upsertSessionInMongo(session);
+  void upsertSessionInSupabase(session);
   setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
   return res.json({
@@ -1664,7 +1666,7 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
         user.verificationCodeAttempts = 0;
         user.verificationLastSentAt = Date.now();
         persistAuthStore();
-        void upsertUserInMongo(user);
+        void upsertUserInSupabase(user);
         try {
           await sendEmailVerificationCodeEmail({
             email: user.email,
@@ -1703,7 +1705,7 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
 
     sessionsDatabase.set(token, session);
     persistAuthStore();
-    void upsertSessionInMongo(session);
+    void upsertSessionInSupabase(session);
     setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     return res.json({
@@ -1733,7 +1735,7 @@ authRouter.get('/admin/status', (_req: Request, res: Response) => {
     envPasscodeConfigured: envConfigured,
     adminPasscodeClaimed: envConfigured || adminPasscodeClaimed,
     needsInitialSetup: !envConfigured && !adminPasscodeClaimed,
-    adminEmail: 'admin.ops@apex-tesla.io',
+    adminEmail: 'admin@aptfleet.shop',
   });
 });
 
@@ -1746,10 +1748,11 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
   }
 
   const { email, password } = req.body || {};
-  const targetEmail = (typeof email === 'string' && email.trim() ? email.trim() : 'admin.ops@apex-tesla.io').toLowerCase();
-  const rootAdmin = usersDatabase.get('admin.ops@apex-tesla.io');
-  if (!rootAdmin || targetEmail !== rootAdmin.email.toLowerCase()) {
-    return res.status(400).json({ error: 'Initial administrator claim applies to admin.ops@apex-tesla.io.' });
+  const targetEmail = (typeof email === 'string' && email.trim() ? email.trim() : 'admin@aptfleet.shop').toLowerCase();
+  const rootAdmin =
+    usersDatabase.get('admin@aptfleet.shop') || usersDatabase.get('admin.ops@apex-tesla.io');
+  if (!rootAdmin || (targetEmail !== rootAdmin.email.toLowerCase() && targetEmail !== 'admin@aptfleet.shop')) {
+    return res.status(400).json({ error: 'Initial administrator claim applies to admin@aptfleet.shop.' });
   }
 
   const pwError = validatePasswordStrength(password, 10);
@@ -1779,8 +1782,8 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
 
   sessionsDatabase.set(token, session);
   persistAuthStore();
-  void upsertUserInMongo(rootAdmin);
-  void upsertSessionInMongo(session);
+  void upsertUserInSupabase(rootAdmin);
+  void upsertSessionInSupabase(session);
   setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
   return res.json({
@@ -1861,7 +1864,11 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
 
     const configuredPasscode = getConfiguredAdminPasscode();
     let isMatch = false;
-    if (configuredPasscode && user.email.toLowerCase() === 'admin.ops@apex-tesla.io') {
+    if (
+      configuredPasscode &&
+      (user.email.toLowerCase() === 'admin@aptfleet.shop' ||
+        user.email.toLowerCase() === 'admin.ops@apex-tesla.io')
+    ) {
       // Configured ADMIN_ACCESS_PASSCODE overrides any seeded default passcode
       isMatch = timingSafeCompareStrings(password, configuredPasscode);
     } else {
@@ -1904,7 +1911,7 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
 
     sessionsDatabase.set(token, session);
     persistAuthStore();
-    void upsertSessionInMongo(session);
+    void upsertSessionInSupabase(session);
     setSessionCookie(req, res, token, getSessionMaxAgeSeconds());
 
     return res.json({
@@ -1953,7 +1960,7 @@ authRouter.post('/logout', (req: Request, res: Response) => {
     const session = sessionsDatabase.get(token)!;
     session.status = 'revoked';
     persistAuthStore();
-    void upsertSessionInMongo(session);
+    void upsertSessionInSupabase(session);
   }
   clearSessionCookie(req, res);
 
@@ -1971,7 +1978,7 @@ authRouter.post('/revoke-all-sessions', authenticateToken, (req: Request, res: R
     }
   }
   persistAuthStore();
-  void revokeUserSessionsInMongo(user.id, currentSession.id);
+  void revokeUserSessionsInSupabase(user.id, currentSession.id);
 
   return res.json({
     success: true,
@@ -2034,7 +2041,7 @@ authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
     user.pinSet = true;
   }
   persistAuthStore();
-  void upsertUserInMongo(user);
+  void upsertUserInSupabase(user);
 
   return res.json({
     success: true,
@@ -2082,7 +2089,7 @@ authRouter.put('/change-password', authenticateToken, authBurstLimiter, (req: Re
   user.passwordSalt = salt;
   user.passwordHash = hash;
   persistAuthStore();
-  void upsertUserInMongo(user);
+  void upsertUserInSupabase(user);
 
   return res.json({
     success: true,
@@ -2149,7 +2156,7 @@ authRouter.post('/password-reset/request', authBurstLimiter, async (req: Request
     user.passwordResetAttempts = 0;
     user.passwordResetLastSentAt = Date.now();
     persistAuthStore();
-    void upsertUserInMongo(user);
+    void upsertUserInSupabase(user);
 
     try {
       await sendPasswordResetCodeEmail({
@@ -2254,7 +2261,7 @@ authRouter.post('/password-reset/confirm', authBurstLimiter, async (req: Request
 
     if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
       return res.status(403).json({
-        error: `Account is currently ${user.accountStatus}. Contact Apex Support.`,
+        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.shop).`,
       });
     }
 
@@ -2279,8 +2286,8 @@ authRouter.post('/password-reset/confirm', authBurstLimiter, async (req: Request
       }
     }
     persistAuthStore();
-    void upsertUserInMongo(user);
-    void revokeUserSessionsInMongo(user.id);
+    void upsertUserInSupabase(user);
+    void revokeUserSessionsInSupabase(user.id);
 
     return res.json({
       success: true,
@@ -2424,7 +2431,7 @@ authRouter.patch(
     }
 
     persistAuthStore(['users', 'security_policy']);
-    void upsertUserInMongo(target);
+    void upsertUserInSupabase(target);
 
     return res.json({
       success: true,
@@ -2513,7 +2520,7 @@ authRouter.post(
       target.verificationLastSentAt = Date.now();
       failedOtpByEmail.delete(`verify:${clean}`);
       persistAuthStore();
-      void upsertUserInMongo(target);
+      void upsertUserInSupabase(target);
       try {
         await sendEmailVerificationCodeEmail({
           email: target.email,
@@ -2534,7 +2541,7 @@ authRouter.post(
     }
 
     persistAuthStore(['users', 'security_policy']);
-    void upsertUserInMongo(target);
+    void upsertUserInSupabase(target);
 
     return res.json({
       success: true,
@@ -2566,10 +2573,10 @@ authRouter.patch(
       for (const sess of sessionsDatabase.values()) {
         if (sess.userId === target.id) sess.status = 'revoked';
       }
-      void revokeUserSessionsInMongo(target.id);
+      void revokeUserSessionsInSupabase(target.id);
     }
     persistAuthStore();
-    void upsertUserInMongo(target);
+    void upsertUserInSupabase(target);
     return res.json({ success: true, user: sanitizeUser(target) });
   }
 );
@@ -2687,7 +2694,7 @@ authRouter.post(
         adminRoleLabel: (adminRoleLabel && String(adminRoleLabel).trim()) || 'Delegated Administrator',
         adminPrivileges: Array.from(new Set(requestedPrivileges)),
         avatar,
-        bio: `${(adminRoleLabel && String(adminRoleLabel).trim()) || 'Delegated Administrator'} at Apex Tesla Hub.`,
+        bio: `${(adminRoleLabel && String(adminRoleLabel).trim()) || 'Delegated Administrator'} at Aptfleet.`,
         location: (location && String(location).trim()) || 'Austin Gigafactory Hub',
         preferredServiceCenter: 'Apex Austin Gigafactory Hub',
         phone: (phone && String(phone).trim()) || '',
@@ -2704,7 +2711,7 @@ authRouter.post(
 
       usersDatabase.set(normalizedEmail, newAdmin);
       persistAuthStore();
-      void upsertUserInMongo(newAdmin);
+      void upsertUserInSupabase(newAdmin);
 
       return res.status(201).json({
         success: true,
@@ -2752,7 +2759,7 @@ authRouter.put(
       targetAdmin.adminRoleLabel = adminRoleLabel.trim();
     }
     persistAuthStore();
-    void upsertUserInMongo(targetAdmin);
+    void upsertUserInSupabase(targetAdmin);
 
     return res.json({
       success: true,
@@ -2793,8 +2800,8 @@ authRouter.delete(
 
     usersDatabase.delete(targetAdmin.email.toLowerCase());
     persistAuthStore();
-    void revokeUserSessionsInMongo(targetAdmin.id);
-    void deleteUserInMongo(targetAdmin.email);
+    void revokeUserSessionsInSupabase(targetAdmin.id);
+    void deleteUserInSupabase(targetAdmin.email);
 
     return res.json({
       success: true,
@@ -2863,7 +2870,7 @@ authRouter.post(
           adminRoleLabel: (adminRoleLabel && String(adminRoleLabel).trim()) || 'Upgraded Administrator',
           adminPrivileges: requestedPrivileges,
           avatar: avatar || 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-          bio: `${(adminRoleLabel && String(adminRoleLabel).trim()) || 'Upgraded Administrator'} at Apex Tesla Hub.`,
+          bio: `${(adminRoleLabel && String(adminRoleLabel).trim()) || 'Upgraded Administrator'} at Aptfleet.`,
           location: location || 'United States',
           preferredServiceCenter: preferredServiceCenter || 'Apex Austin Gigafactory Hub',
           phone: phone || '',
@@ -2894,11 +2901,11 @@ authRouter.post(
           }
         }
         if (actor.id !== target.id) {
-          void revokeUserSessionsInMongo(target.id);
+          void revokeUserSessionsInSupabase(target.id);
         }
       }
       persistAuthStore();
-      void upsertUserInMongo(target);
+      void upsertUserInSupabase(target);
 
       return res.json({
         success: true,
@@ -2967,7 +2974,7 @@ export function creditStoredUserReferralEarnings(
     referrer.referredUsers = arr.slice(0, 100);
   }
   persistAuthStore();
-  void upsertUserInMongo(referrer);
+  void upsertUserInSupabase(referrer);
   if (authStateChangeHook) {
     authStateChangeHook(['users']);
   }

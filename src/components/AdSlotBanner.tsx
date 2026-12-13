@@ -235,7 +235,7 @@ export const AdSlotBanner: React.FC<AdSlotBannerProps> = ({
                       </span>
                       <span className={`text-[11px] flex items-center gap-1 ${isLight || isBlue ? 'text-slate-500' : 'text-zinc-400'}`}>
                         <Sparkles className="w-3 h-3 text-amber-500 shrink-0" />
-                        <span className="truncate">Apex Tesla Partner Placement</span>
+                        <span className="truncate">Aptfleet Partner Placement</span>
                       </span>
                     </div>
                   </div>

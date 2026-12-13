@@ -101,7 +101,7 @@ export const CustomPageView: React.FC<CustomPageViewProps> = ({ page, onNavigate
         <div className="pt-6 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-xs text-zinc-400">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>Verified Apex Tesla Hub Information Portal</span>
+            <span>Verified Aptfleet Information Portal</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button

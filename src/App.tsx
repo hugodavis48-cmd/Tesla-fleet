@@ -146,7 +146,7 @@ const MainAppContent: React.FC = () => {
   }, [isAdminSession, activeTab]);
 
   React.useEffect(() => {
-    trackVisitorAction('Session Initialized', activeTab, 'Loaded Apex Tesla Hub portal');
+    trackVisitorAction('Session Initialized', activeTab, 'Loaded Aptfleet portal');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

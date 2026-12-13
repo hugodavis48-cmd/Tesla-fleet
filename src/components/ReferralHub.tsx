@@ -118,7 +118,7 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
 
   // Social share URLs
   const shareText = encodeURIComponent(
-    `Join me on Apex Tesla Hub for certified maintenance, bespoke body wraps, rentals & fleet yield! Use my invite code ${displayUser.referralCode} for $25 welcome credit + 5 free spins: `
+    `Join me on Aptfleet for certified maintenance, bespoke body wraps, rentals & fleet yield! Use my invite code ${displayUser.referralCode} for $25 welcome credit + 5 free spins: `
   );
   const twitterShareUrl = `https://twitter.com/intent/tweet?text=${shareText}&url=${encodeURIComponent(referralLink)}`;
   const telegramShareUrl = `https://t.me/share/url?url=${encodeURIComponent(referralLink)}&text=${shareText}`;
@@ -612,7 +612,7 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-600/10 border border-emerald-500/30 text-emerald-400 text-xs font-semibold uppercase tracking-wider">
           <Gift className="w-3.5 h-3.5" />
-          <span>Apex Tesla Ambassador & Referral Protocol</span>
+          <span>Aptfleet Ambassador &amp; Referral Protocol</span>
         </div>
         <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           INVITE FRIENDS • EARN <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">$25–$200 CREDITS</span>
@@ -1603,7 +1603,7 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
           tab="referrals"
           itemId="ambassador-program"
           itemType="referral_program"
-          itemTitle={`Apex Tesla ${marketingPercent}% Lifetime Sales & Ambassador Rewards`}
+          itemTitle={`Aptfleet ${marketingPercent}% Lifetime Sales & Ambassador Rewards`}
           summary={`Earn ${marketingPercent}% continuous commissions on sold products, services, stocks & investments!`}
         />
 

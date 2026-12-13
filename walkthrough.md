@@ -1,33 +1,28 @@
+# Aptfleet (`aptfleet.shop`) — Platform Migration & Security Walkthrough (`v2.4.0`)
+
+## Summary of Implemented Features
+- **Supabase Persistence, Storage & Live Monitor**: Replaced prior MongoDB/Firestore database adapters with `@supabase/server`, `@supabase/supabase-js`, and `jose` JWKS token verification across 12 allowlisted `aptfleet_*` PostgreSQL tables plus Supabase Storage bucket backups (`aptfleet-media` and `aptfleet-backups`). Added Admin real-time connection monitor, sync log viewer, table CRUD explorer, auto-sync scheduling, SQL/JSON exports, and one-click Project ZIP bundling (`v2.4.0`).
+- **Multi-AI Orchestrator**: Built server-side AI routing across Google Gemini (`@google/genai`), Anthropic Claude, and OpenAI GPT with per-feature switches, daily limits, live connection tests, and inference activity logs in Admin.
+- **Namecheap DNS & SSL Sync (`aptfleet.shop`)**: Added live DNS (`A`, `AAAA`, `CNAME`, `MX`, `SPF`, `DMARC`, `NS`) and TLS certificate inspection alongside optional Namecheap XML API host synchronization and email configuration (`support@aptfleet.shop` & `admin@aptfleet.shop`).
+- **Aptfleet Rebrand & Fleet Status Animations**: Rebranded customer storefront, Admin suite, emails, generated PDFs/SVGs, and documentation to **Aptfleet** (`aptfleet.shop`), and added accessible CSS pulse animations (`.fleet-status-badge` / `.fleet-status-dot` with `prefers-reduced-motion`) across fleet views.
+
+---
+
 # Security Summary
 
-Apex Tesla Hub has been audited, extended, and hardened across authentication, session/cookie lifetimes, benefit gating, file upload safety, Firestore security rules, and view isolation:
-
-- **Non-Mandatory Signup Verification & Server-Side Benefit Gating**: New customer accounts are created active without mandatory email OTP confirmation at signup (`requireEmailVerificationForNewUsers: false`) and immediately receive 10 complimentary welcome spins (plus referral bonus spins when referred). However, `isUserEmailVerifiedForBenefits` / `requireEmailVerifiedForBenefits` enforce email verification (`20`-minute expiring 6-digit OTP via `/api/auth/resend-verification` & `/api/auth/verify-email`, or Admin Override via `/api/auth/admin/users/:userId/override-verification`) before permitting daily streak rewards, content/share earnings, app download rewards (`+15` free spins + fixed USD), withdrawals, free vehicle shipment fee execution, or order tracking access.
-- **Session, Token & Cookie Expiry + Brute-Force Protection**: Server sessions (`apex_sid` `HttpOnly` cookie and bearer session tokens) enforce synchronized absolute expiry (`sessionTimeoutMinutes`, default `1440`) and inactivity idle expiry (`sessionIdleTimeoutMinutes`, default `120`), purging expired sessions, clearing cookies cleanly on timeout/logout, rate-limiting login/OTP attempts, and returning explicit failure vs. success confirmation states.
-- **Admin vs. Customer View Isolation**: Admin sessions strictly lock out customer storefront views, menus, footer, and interactive promos on the client (`App.tsx`, `Navbar.tsx`, `Footer.tsx`, `AppDownloadPromoPopup.tsx`) while server RBAC (`requireAdmin` + `requirePrivilege`) blocks customer tokens (`403`) on `/api/auth/admins`, `/api/auth/admin/security-settings`, `/api/apps/analytics`, and `/api/admin/cloudflare/*`.
-- **Safe File Uploads, Secrets Isolation & Unknown API Routing**: Admin-uploaded app packages (`.apk`, `.ipa`, `.exe`, `.dmg`, `.msi`, `.zip`, `.deb`, `.appimage`, `.mobileconfig`) are extension/size-validated (`<= 50 MB`) and served with `X-Content-Type-Options: nosniff`; Cloudflare API tokens stay exclusively in server-side `.apex_cloudflare_secret.json` / `process.env` (excluded from public `/api/admin/state` and `.gitignore`); unknown `/api/*` routes return JSON `404` instead of SPA HTML; `firestore.rules` passes `npx eslint firestore.rules` with `0` errors.
-- **Pay-Gated Digital Products Vault & Private File Confinement**: All `30` digital products (`PDF Guides & Manuals`, `Diagnostics & CAN Tools`, `Software & Firmware Utilities`, `PPF & Wrap Templates`, `Fleet & Staking Calculators`, `TSLA & Crypto Tax Kits`) strip private `downloadUrl`, `localFileName`, `licenseInstructions`, and `sha256Checksum` via `stripPrivateDigitalFields` across `GET /api/digital-products`, `GET /api/admin/state`, and Firestore public sync (`admin_settings/digital_products`). Admin binary uploads save strictly inside `/private_digital_files/` outside `/public` using extension/signature checks and `path.basename` traversal confinement, while `/api/digital-products/:id/access` and `/download` enforce `authenticateToken` + server-side purchase verification (`403 PAYMENT_REQUIRED` unless owned or admin) with `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`.
+- **Strict Server-Side Secret Isolation**: `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `NAMECHEAP_API_KEY`, `CLOUDFLARE_API_TOKEN`, and `SMTP_PASS` are read exclusively from server `process.env` or write-only server vaults—never bundled with `VITE_` client exposure, never written to runtime JSON state, and automatically redacted by `sanitizeSnapshotForExport()` in DB exports and Project ZIP bundles.
+- **Injection & Prototype-Pollution Defenses**:
+  - Supabase table CRUD routes enforce `isAllowedSupabaseTable()` against the explicit 12-table `aptfleet_*` allowlist and validate record identifiers via `isSafeRecordKey()` (blocking `__proto__`, `constructor`, `prototype`, and unsafe characters).
+  - Outbound HTML emails, SVG renders, and invoice outputs escape interpolated user data (`escapeHtml` / `escapeXml`) and filter unsafe URL schemes (`sanitizeDisplayUrl`).
+- **SSRF, Path Traversal & Pay-Gating**:
+  - Domain verification strictly validates public hostnames (`isValidPublicHostname`, blocking `localhost`, `.local`, `.internal`, `.arpa`); outbound webhook connectors validate HTTPS and reject loopback/private/link-local targets.
+  - Private digital deliverables remain confined under `/private_digital_files/` outside `/public/` with `path.basename()` + directory prefix containment, `X-Content-Type-Options: nosniff`, and payment verification before revealing keys or download links.
+- **Authentication, Session & Treasury Integrity**:
+  - Admin endpoints enforce `authenticateToken` + `requireAdmin` + RBAC scope checks (`super_admin`), backed by `scryptSync` password hashes, `HttpOnly` `SameSite=Lax` cookies, absolute/idle expirations, rate limiters, and HMAC-signed ledger records with atomic withdrawal refund locking.
 
 ## PoC Verification
 
-All checks were executed against the compiled TypeScript/Vite build and live Express server on `http://127.0.0.1:3000`:
-
-1. **Build, TypeScript & Firestore Rules**:
-   - `npm run lint` (`tsc --noEmit`): exited `0`.
-   - Vite production build (`compile_applet`): succeeded cleanly.
-   - `npx eslint firestore.rules`: exited `0`.
-2. **Signup Welcome Spins, Session Cookie Expiry & 20-Min OTP Gating**:
-   - `POST /api/auth/signup` with referral code returned `201`, `emailVerified: false`, `requiresEmailVerification: false`, `HttpOnly` `apex_sid` cookie with `Max-Age=86400`, and `welcome_referral_10_plus_spins` (`12` spins on `POST /api/promotions/claim-welcome-spins`).
-   - All `7` gated endpoints (`POST /api/streak/checkin`, `POST /api/engagement/claim`, `POST /api/withdrawals/requests`, `POST /api/apps/app-android-apk/claim-reward`, `POST /api/won-prizes/pay-fees`, `GET /api/tracking/APEX-TRACK-123`, `GET /api/orders`) returned `403 EMAIL_VERIFICATION_REQUIRED_FOR_ACTION` while unverified.
-   - `POST /api/auth/verify-email` with invalid OTP returned `400 OTP_INVALID` (`4 attempt(s) remaining`); `POST /api/auth/logout` revoked session (`GET /api/auth/me` returned `401`).
-3. **Verified Benefit Access, App Rewards & RBAC Isolation**:
-   - Verified customer session (`POST /api/auth/demo-customer`) accessed `GET /api/orders` (`200`), claimed `POST /api/apps/app-pc-desktop/claim-reward` (`200`, `usdAwarded: 20`, `spinsAwarded: 15`), was blocked from duplicate claim (`409 alreadyClaimed: true`), and received `403` across `/api/auth/admins`, `/api/auth/admin/security-settings`, `/api/apps/analytics`, and `/api/admin/cloudflare/status`.
-4. **Auto-Blog 2-Link Internal SEO, Partners & Cloudflare Secret Hygiene**:
-   - All `48` stored blog posts returned `minLinks: 2` / `maxLinks: 2` `/?tab=blog&post=<slug>` internal links.
-   - Public `/api/partners` returned `8` partners (Bitcoin, USDT, TRON, XRP, X, TikTok, EV & Institutional Finance); `/api/admin/state` confirmed no `cloudflare_config.apiToken` or user records exposed.
-5. **Pay-Gated Digital Products Marketplace (30 Releases) & Vault Delivery**:
-   - `GET /api/digital-products` returned `200` with `30` catalog items and `0` leaked private fields (`downloadUrl`, `localFileName`, `licenseInstructions`, `sha256Checksum`); `GET /digital-products/dp-01.svg` & `dp-01-spec.svg` returned `200 image/svg+xml`.
-   - Unauthenticated `GET /api/digital-products/dp-01/access`, `GET /api/digital-products/dp-01/download`, and `POST /api/digital-products/purchase` returned `401`; `GET /api/admin/state` confirmed `digital_purchases` omitted and `0` leaked fields.
-   - Authenticated unpaid customer session (`POST /api/auth/demo-customer`) received `403` on `/access`, `/download`, and `POST /api/admin/digital-products/upload`; `validateAndSaveDigitalProductFile` rejected `.php` and HTML/script polyglot payloads, and `resolveSafePrivateDigitalFile("../../etc/passwd")` returned `null`.
-   - Purchasing `dp-06` via `POST /api/digital-products/purchase` returned `200` with verified invoice ID, unlocked `GET /api/digital-products/my-vault` (`vaultCount: 1`), `GET /api/digital-products/dp-06/access` (`200`, `hasLicenseKey: true`), and `GET /api/digital-products/dp-06/download` (`200`, `1402` bytes, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store`).
-
+- **Build & Type Safety**: Verified zero TypeScript compiler errors (`npm run lint` / `tsc --noEmit`), production Vite bundle compilation (`npm run build`), and ESLint checks (`npm run lint` / `lint_applet`).
+- **Secret Scan**: Audited source tree and generated Project ZIP exclusion rules to confirm no hardcoded provider secrets or `.env` files are exposed or included in client bundles or downloadable archives.
+- **Unauthenticated Access Rejection**: Confirmed protected admin endpoints (such as `GET /api/admin/database/status` and `POST /api/withdrawals/requests`) return HTTP `401` without a valid authenticated session token.
+- **Runtime Smoke Checks**: Verified `/` serves HTTP `200` and `/api/health` + `/api/live-sync/version` respond cleanly with JSON telemetry on port `3000`.

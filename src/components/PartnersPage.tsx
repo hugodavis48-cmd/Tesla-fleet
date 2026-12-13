@@ -47,10 +47,10 @@ export const PartnersPage: React.FC = () => {
               <Award className="w-4 h-4" /> Strategic Liquidity, EV &amp; Media Alliance
             </span>
             <h1 className="text-3xl sm:text-4xl font-heading font-extrabold text-white tracking-tight">
-              Apex Tesla Hub Global Partners
+              Aptfleet Global Partners
             </h1>
             <p className="text-sm text-zinc-400 leading-relaxed">
-              Verified blockchain networks, social amplification platforms, EV hardware innovators, and institutional asset managers holding active liquidity portfolios and co-signed settlement channels with Apex Tesla Hub.
+              Verified blockchain networks, social amplification platforms, EV hardware innovators, and institutional asset managers holding active liquidity portfolios and co-signed settlement channels with Aptfleet.
             </p>
           </div>
 

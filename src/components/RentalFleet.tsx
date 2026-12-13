@@ -53,7 +53,7 @@ export const RentalFleet: React.FC<RentalFleetProps> = ({ onOpenDeposit, onNavig
       <div className="text-center max-w-3xl mx-auto space-y-3">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-600/10 border border-amber-500/30 text-amber-400 text-xs font-semibold uppercase tracking-wider">
           <Car className="w-3.5 h-3.5" />
-          <span>Apex Luxury & Exotic Tesla Fleet</span>
+          <span>Aptfleet Luxury &amp; Exotic EV Fleet</span>
         </div>
         <h1 className="font-heading font-black text-3xl sm:text-5xl text-white">
           EXPERIENCE HIGH-PERFORMANCE TESLAS
@@ -106,9 +106,15 @@ export const RentalFleet: React.FC<RentalFleetProps> = ({ onOpenDeposit, onNavig
                 </button>
 
                 <div className="absolute bottom-3 left-4 pointer-events-none">
-                  <span className="px-2.5 py-0.5 rounded-full bg-red-600/80 text-white text-[10px] font-bold uppercase tracking-wider">
-                    {vehicle.year} {vehicle.model}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="px-2.5 py-0.5 rounded-full bg-red-600/80 text-white text-[10px] font-bold uppercase tracking-wider">
+                      {vehicle.year} {vehicle.model}
+                    </span>
+                    <span className="fleet-status-badge px-2 py-0.5 rounded-full bg-emerald-950/85 border border-emerald-500/40 text-emerald-300 text-[10px] font-semibold inline-flex items-center gap-1">
+                      <span className="fleet-status-dot w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      <span>Ready for Dispatch</span>
+                    </span>
+                  </div>
                   <h3 className="font-heading font-bold text-lg text-white mt-1">
                     {vehicle.trim}
                   </h3>

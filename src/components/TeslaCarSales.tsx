@@ -469,8 +469,8 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                       >
                         <Maximize2 className="w-3.5 h-3.5" />
                       </button>
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-950/80 backdrop-blur-md border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 flex items-center gap-1 pointer-events-none">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                      <span className="fleet-status-badge px-2.5 py-1 rounded-lg bg-emerald-950/80 backdrop-blur-md border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5 pointer-events-none">
+                        <span className="fleet-status-dot w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                         <span>In Stock ({car.stockCount})</span>
                       </span>
                     </div>
@@ -636,7 +636,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
             <div className="px-6 py-4 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between">
               <div>
                 <span className="text-[10px] font-mono text-red-400 font-bold tracking-widest uppercase">
-                  Apex Tesla Catalog • Official Spec Sheet
+                  Aptfleet Catalog • Official Spec Sheet
                 </span>
                 <h3 className="text-lg font-heading font-black text-white">
                   {viewingCar.year} Tesla {viewingCar.model} {viewingCar.trim}
@@ -754,7 +754,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                 </div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-0.5">
                   <span className="text-zinc-400">Enclosed Carrier Partners:</span>
-                  <span className="font-semibold text-zinc-300">Reliable Carriers, Apex Logistics</span>
+                  <span className="font-semibold text-zinc-300">Reliable Carriers, Aptfleet Logistics</span>
                 </div>
               </div>
 
@@ -1035,7 +1035,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                     </div>
 
                     <p className="text-[11px] text-zinc-400">
-                      Transported exclusively in climate-controlled enclosed carriers by Reliable Carriers & Apex Dedicated Logistics to ensure zero road debris or paint chips.
+                      Transported exclusively in climate-controlled enclosed carriers by Reliable Carriers &amp; Aptfleet Dedicated Logistics to ensure zero road debris or paint chips.
                     </p>
                   </div>
 
@@ -1112,7 +1112,7 @@ export const TeslaCarSales: React.FC<TeslaCarSalesProps> = ({
                         <strong className="text-emerald-400 block mb-0.5">
                           I accept the 7-Day / 1,000-Mile 100% Money-Back Guarantee Refund Terms
                         </strong>
-                        I understand that upon delivery, I have {vehicleRefundPolicy.trialDays} days or up to {vehicleRefundPolicy.maxMileage.toLocaleString()} miles to road-test my Tesla. If I am not completely satisfied for any reason, Apex Tesla Hub will provide a 100% full refund and arrange complimentary enclosed carrier return pickup.
+                        I understand that upon delivery, I have {vehicleRefundPolicy.trialDays} days or up to {vehicleRefundPolicy.maxMileage.toLocaleString()} miles to road-test my Tesla. If I am not completely satisfied for any reason, Aptfleet will provide a 100% full refund and arrange complimentary enclosed carrier return pickup.
                       </label>
                     </div>
                   </div>

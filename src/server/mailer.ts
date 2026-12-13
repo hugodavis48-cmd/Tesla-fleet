@@ -150,14 +150,14 @@ export function getResolvedSmtpSettings(
   const fromName = (
     explicitOverride?.fromName ||
     base.fromName ||
-    (channel === 'users_otp' ? 'Apex Tesla Hub Security' : 'Apex Tesla Hub Dispatch')
+    (channel === 'users_otp' ? 'Aptfleet Support & Security' : 'Aptfleet Dispatch')
   ).trim();
   const fromEmail = (
     explicitOverride?.fromEmail ||
     base.fromEmail ||
     (envFrom.includes('<') ? envFrom.match(/<([^>]+)>/)?.[1] : envFrom) ||
     user ||
-    (channel === 'users_otp' ? 'security@apex-tesla.io' : 'dispatch@apex-tesla.io')
+    (channel === 'users_otp' ? 'support@aptfleet.shop' : 'admin@aptfleet.shop')
   ).trim();
 
   const fromHeader =
@@ -372,7 +372,7 @@ export async function sendSmtpNotification(options: {
   return {
     success: true,
     status: 'queued',
-    messageId: `<que-${Date.now()}@apex-tesla.io>`,
+    messageId: `<que-${Date.now()}@aptfleet.shop>`,
     host: logEntry.host || 'local-mailer-queue',
     channel: resolvedChannel,
     smtpLabel: smtp.label,
@@ -410,10 +410,10 @@ export async function sendStrictSmtpEmail(options: {
   const passRaw = String(p.password || p.pass || '').trim();
   const pass = passRaw && !passRaw.includes('•••') ? passRaw : '';
   const fromName = String(
-    p.fromName || (isUsersChannel ? 'Apex Tesla Hub' : 'Apex Tesla Hub Broadcast')
+    p.fromName || (isUsersChannel ? 'Aptfleet Support' : 'Aptfleet Broadcast')
   ).trim();
   const fromEmail = String(
-    p.fromEmail || user || (isUsersChannel ? 'no-reply@apex-tesla.io' : 'broadcast@apex-tesla.io')
+    p.fromEmail || user || (isUsersChannel ? 'support@aptfleet.shop' : 'admin@aptfleet.shop')
   ).trim();
   const replyTo = String(p.replyTo || fromEmail).trim();
   const smtpLabel = String(
@@ -425,7 +425,7 @@ export async function sendStrictSmtpEmail(options: {
 
   if (!hasLiveCreds) {
     if (options.allowSimulatedQueue) {
-      const msgId = `<sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@apex-tesla.io>`;
+      const msgId = `<sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@aptfleet.shop>`;
       recordLog({
         id: baseId,
         channel: resolvedChannel,
@@ -551,18 +551,18 @@ export async function sendRegistrationNotificationEmail(params: {
   referralCode?: string;
   provider?: 'email' | 'google';
 }) {
-  const subject = `Welcome to Apex Tesla Hub, ${params.name} — Account Activated`;
+  const subject = `Welcome to Aptfleet, ${params.name} — Account Activated`;
   const text = [
     `Hello ${params.name},`,
     '',
-    `Your Apex Tesla Hub member account (${params.email}) has been successfully created via ${params.provider === 'google' ? 'Google OAuth' : 'Email Registration'}.`,
+    `Your Aptfleet member account (${params.email}) has been successfully created via ${params.provider === 'google' ? 'Google OAuth' : 'Email Registration'}.`,
     `Membership Tier: ${params.tier || 'Standard'}`,
     `Home Region: ${params.location || 'United States'}`,
     `Personal Referral Code: ${params.referralCode || 'N/A'}`,
     '',
     'You can now access your Member Dashboard, book Tesla service & wraps, enter Wheel & Scratch promotions, and manage your fleet vault.',
     '',
-    'Apex Tesla Hub Concierge Desk',
+    'Aptfleet Concierge Desk',
   ].join('\n');
 
   const safeName = escapeHtml(stripControlChars(params.name, 120));
@@ -574,7 +574,7 @@ export async function sendRegistrationNotificationEmail(params: {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #dc2626;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
-        <span style="color: #ef4444; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Account Security</span>
+        <span style="color: #ef4444; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Account Security</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Welcome Aboard, ${safeName}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
@@ -585,7 +585,7 @@ export async function sendRegistrationNotificationEmail(params: {
         <div>Region: <strong>${safeLoc}</strong></div>
         <div>Referral Code: <strong style="color: #f59e0b;">${safeCode}</strong></div>
       </div>
-      <p style="font-size: 11px; color: #71717a;">Automated alert dispatched via Apex Tesla Hub SMTP Notification Utility.</p>
+      <p style="font-size: 11px; color: #71717a;">Automated alert dispatched via Aptfleet SMTP Notification Utility.</p>
     </div>
   `;
 
@@ -620,7 +620,7 @@ export async function sendDepositNotificationEmail(params: {
     '',
     'Your funds are immediately available for vehicle purchases, service scheduling, investments, wheel spins, and scratch cards.',
     '',
-    'Apex Tesla Hub Treasury',
+    'Aptfleet Treasury',
   ]
     .filter(Boolean)
     .join('\n');
@@ -631,11 +631,11 @@ export async function sendDepositNotificationEmail(params: {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #10b981;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
-        <span style="color: #10b981; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Vault Treasury • Deposit Alert</span>
+        <span style="color: #10b981; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet Vault Treasury • Deposit Alert</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Deposit Confirmed: ${escapeHtml(formattedUsd)}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
-        Hello ${safeName}, your deposit into your Apex Tesla Hub vault has been settled on-ledger.
+        Hello ${safeName}, your deposit into your Aptfleet vault has been settled on-ledger.
       </p>
       <div style="background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; margin: 16px 0; font-family: monospace; font-size: 12px;">
         <div>Asset Credited: <strong style="color: #10b981;">${escapeHtml(params.amount)} ${safeCurrency}</strong></div>
@@ -643,7 +643,7 @@ export async function sendDepositNotificationEmail(params: {
         <div>TX Reference: <strong style="color: #38bdf8;">${safeTxHash}</strong></div>
         ${params.newBalanceUsd !== undefined ? `<div>New Vault USD Balance: <strong style="color: #ffffff;">$${escapeHtml(params.newBalanceUsd.toLocaleString())}</strong></div>` : ''}
       </div>
-      <p style="font-size: 11px; color: #71717a;">Automated treasury alert dispatched via Apex Tesla Hub SMTP Notification Utility.</p>
+      <p style="font-size: 11px; color: #71717a;">Automated treasury alert dispatched via Aptfleet SMTP Notification Utility.</p>
     </div>
   `;
 
@@ -724,7 +724,7 @@ export async function sendWithdrawalNotificationEmail(params: {
       ? `Updated Vault USD Balance: $${Number(params.newBalanceUsd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : '',
     '',
-    'Apex Tesla Hub Treasury',
+    'Aptfleet Treasury',
   ]
     .filter(Boolean)
     .join('\n');
@@ -732,7 +732,7 @@ export async function sendWithdrawalNotificationEmail(params: {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid ${statusMeta.color};">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
-        <span style="color: ${statusMeta.color}; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Vault Treasury • ${escapeHtml(statusMeta.badge)}</span>
+        <span style="color: ${statusMeta.color}; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet Vault Treasury • ${escapeHtml(statusMeta.badge)}</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(statusMeta.badge)}: ${escapeHtml(formattedAmount)}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
@@ -752,7 +752,7 @@ export async function sendWithdrawalNotificationEmail(params: {
             : ''
         }
       </div>
-      <p style="font-size: 11px; color: #71717a;">Automated treasury alert dispatched via Apex Tesla Hub Users Management SMTP.</p>
+      <p style="font-size: 11px; color: #71717a;">Automated treasury alert dispatched via Aptfleet Users Management SMTP.</p>
     </div>
   `;
 
@@ -785,7 +785,7 @@ export async function sendMaturityNotificationEmail(params: {
   const safeCertId = escapeHtml(stripControlChars(params.certificateId, 100));
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #dc2626;">
-      <h2 style="color: #ef4444; margin-top: 0;">⚡ Apex Tesla Hub — Investment Matured</h2>
+      <h2 style="color: #ef4444; margin-top: 0;">⚡ Aptfleet — Investment Matured</h2>
       <p>Dear ${safeRecipient}, your stake in <strong>${safePoolTitle}</strong> has completed its lock period.</p>
       <div style="background: #18181b; padding: 14px; border-radius: 10px; font-family: monospace; font-size: 13px; color: #10b981;">
         PRINCIPAL: $${escapeHtml(params.principalUsd.toLocaleString())}<br/>
@@ -819,14 +819,14 @@ export function buildBulkCampaignHtml(campaignTitle: string, bodyContent: string
   return `
     <div style="font-family: Arial, sans-serif; max-width: 620px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #27272a;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
-        <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Dispatch Bulletin</span>
+        <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Dispatch Bulletin</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(stripControlChars(campaignTitle, 180))}</h2>
       </div>
       <div style="font-size: 14px; color: #d4d4d8; line-height: 1.65;">
         ${safeBodyHtml}
       </div>
       <div style="margin-top: 24px; padding-top: 14px; border-top: 1px solid #27272a; font-size: 11px; color: #71717a;">
-        You are receiving this official update as a registered Apex Tesla Hub member or mailing list subscriber.
+        You are receiving this official update as a registered Aptfleet member or mailing list subscriber.
       </div>
     </div>
   `;
@@ -868,9 +868,9 @@ export async function sendWonVehicleShipmentNotificationEmail(params: {
   adminEmail?: string;
   note?: string;
 }) {
-  const safeName = params.recipientName || 'Apex Tesla Member';
+  const safeName = params.recipientName || 'Aptfleet Member';
   const trackText = params.trackingNumber || 'Pending Assignment';
-  const carrierText = params.carrierName || 'Apex Bonded Enclosed EV Carrier';
+  const carrierText = params.carrierName || 'Aptfleet Bonded Enclosed EV Carrier';
   const subject = `Won Vehicle Shipment Update (${params.statusLabel}): ${params.vehicleTitle}`;
 
   const text = [
@@ -886,7 +886,7 @@ export async function sendWonVehicleShipmentNotificationEmail(params: {
     '',
     'Sign in to your Member Dashboard -> Pending Shipments to inspect live status and track your delivery.',
     '',
-    'Apex Tesla Hub Logistics & Title Desk',
+    'Aptfleet Logistics & Title Desk',
   ]
     .filter(Boolean)
     .join('\n');
@@ -894,7 +894,7 @@ export async function sendWonVehicleShipmentNotificationEmail(params: {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #10b981;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
-        <span style="color: #10b981; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Won Vehicle Logistics</span>
+        <span style="color: #10b981; font-weight: bold; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Won Vehicle Logistics</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Shipment Status: ${escapeHtml(params.statusLabel)}</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
@@ -911,7 +911,7 @@ export async function sendWonVehicleShipmentNotificationEmail(params: {
       <p style="font-size: 12px; color: #a1a1aa;">
         Open your Member Dashboard under <strong>Pending Shipments</strong> to review confirmation details and track live transit.
       </p>
-      <p style="font-size: 11px; color: #71717a;">Automated logistics alert dispatched via Apex Tesla Hub SMTP Notification Utility.</p>
+      <p style="font-size: 11px; color: #71717a;">Automated logistics alert dispatched via Aptfleet SMTP Notification Utility.</p>
     </div>
   `;
 
@@ -949,7 +949,7 @@ export async function sendAdminFailureNotificationEmail(params: {
   )}`;
 
   const lines = [
-    'Apex Tesla Hub — Automated Broadcast Failure & SMTP Incident Alert',
+    'Aptfleet — Automated Broadcast Failure & SMTP Incident Alert',
     `Trigger Source: ${params.triggerSource || 'Real-time Broadcast Monitor'}`,
     `Campaign: ${params.campaignTitle}`,
     `Total Unresolved Failures: ${params.totalUnresolved}`,
@@ -988,7 +988,7 @@ export async function sendAdminFailureNotificationEmail(params: {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 720px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #e11d48;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 14px; margin-bottom: 18px;">
-        <span style="color: #fb7185; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Broadcast Incident Alert</span>
+        <span style="color: #fb7185; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Broadcast Incident Alert</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">${escapeHtml(
           String(params.totalUnresolved)
         )} Email Delivery Failure(s) Reported</h2>
@@ -1037,24 +1037,24 @@ export async function sendEmailVerificationCodeEmail(params: {
   const safeName = stripControlChars(params.name || 'Tesla Member', 80);
   const safeCode = stripControlChars(params.code, 12);
   const ttl = Math.max(5, Math.min(60, Math.round(params.ttlMinutes || 15)));
-  const subject = `Your Apex Tesla Hub Verification Code: ${safeCode}`;
+  const subject = `Your Aptfleet Verification Code: ${safeCode}`;
 
   const text = [
     `Hello ${safeName},`,
     '',
-    `Use this 6-digit verification code to verify your email address on Apex Tesla Hub:`,
+    `Use this 6-digit verification code to verify your email address on Aptfleet:`,
     '',
     `Verification Code: ${safeCode}`,
     '',
     `This code expires in ${ttl} minutes. Do not share this code with anyone.`,
     '',
-    'If you did not create or access an account on Apex Tesla Hub, you can safely ignore this message.',
+    'If you did not create or access an account on Aptfleet, you can safely ignore this message.',
   ].join('\n');
 
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #27272a;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 12px; margin-bottom: 16px;">
-        <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Identity Security</span>
+        <span style="color: #ef4444; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Identity Security</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Verify Your Email Address</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
@@ -1091,12 +1091,12 @@ export async function sendPasswordResetCodeEmail(params: {
   const safeCode = stripControlChars(params.code, 12);
   const ttl = Math.max(5, Math.min(60, Math.round(params.ttlMinutes || 15)));
   const safeIp = stripControlChars(params.ipAddress || 'Unknown IP', 64);
-  const subject = `Password Reset Security Code: ${safeCode} — Apex Tesla Hub`;
+  const subject = `Password Reset Security Code: ${safeCode} — Aptfleet`;
 
   const text = [
     `Hello ${safeName},`,
     '',
-    `A password reset request was received for your Apex Tesla Hub account (Origin IP: ${safeIp}).`,
+    `A password reset request was received for your Aptfleet account (Origin IP: ${safeIp}).`,
     '',
     `Password Reset Code: ${safeCode}`,
     '',
@@ -1107,7 +1107,7 @@ export async function sendPasswordResetCodeEmail(params: {
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 28px; border-radius: 16px; border: 1px solid #f59e0b;">
       <div style="border-bottom: 1px solid #27272a; padding-bottom: 12px; margin-bottom: 16px;">
-        <span style="color: #f59e0b; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Password Recovery</span>
+        <span style="color: #f59e0b; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Password Recovery</span>
         <h2 style="margin: 6px 0 0; color: #ffffff; font-size: 20px;">Password Reset Verification Code</h2>
       </div>
       <p style="font-size: 14px; color: #d4d4d8; line-height: 1.6;">
@@ -1145,10 +1145,10 @@ export async function sendAssetAlertEmail(params: {
   const safeTarget = stripControlChars(params.targetValue || '', 60);
   const safeCurrent = stripControlChars(params.currentValue || '', 60);
   const subject = `⚡ [ALERT] Tesla Fleet Asset Target Reached: ${safeTitle} (${safeMetric}: ${safeCurrent})`;
-  const text = `Apex Tesla Hub Asset Alert\n\nAsset: ${safeTitle}\nMetric: ${safeMetric}\nTarget: ${safeTarget}\nCurrent: ${safeCurrent}\n`;
+  const text = `Aptfleet Asset Alert\n\nAsset: ${safeTitle}\nMetric: ${safeMetric}\nTarget: ${safeTarget}\nCurrent: ${safeCurrent}\n`;
   const html = `
     <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 24px; border-radius: 16px; border: 1px solid #27272a;">
-      <span style="color: #f59e0b; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Apex Tesla Hub • Live Asset Alert</span>
+      <span style="color: #f59e0b; font-weight: bold; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase;">Aptfleet • Live Asset Alert</span>
       <h2 style="margin: 8px 0 12px; color: #ffffff; font-size: 19px;">${escapeHtml(safeTitle)}</h2>
       <div style="background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 14px; font-family: monospace; font-size: 12px; line-height: 1.7;">
         <div>Metric: <strong style="color: #ffffff;">${escapeHtml(safeMetric)}</strong></div>

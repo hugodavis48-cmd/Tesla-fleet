@@ -53,7 +53,7 @@ function buildFallbackInvoiceDetails(
     invoiceNumber: booking?.invoiceNumber || `${prefix}-${cleanNumericSuffix}`,
     receiptCategory,
     customerName: user?.name || 'Tesla Member',
-    customerEmail: user?.email || 'member@apex-tesla.io',
+    customerEmail: user?.email || 'member@aptfleet.shop',
     customerLocation: user?.location || booking?.location || 'Fremont, CA, USA',
     vehicleName: booking?.vehicleName,
     serviceMode: booking?.serviceMode,
@@ -108,7 +108,7 @@ function drawQrVerificationBox(
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://apex-tesla.io';
+      : 'https://aptfleet.shop';
   const verifyPayload = `${origin}/?tab=dashboard&verify=${encodeURIComponent(invoiceNumber)}&tx=${encodeURIComponent(
     txHash
   )}&amount=${Number(totalUsd || 0).toFixed(2)}&status=${paid ? 'PAID' : 'PENDING'}`;
@@ -240,13 +240,13 @@ function renderPdfInvoiceDocument(
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text('APEX TESLA HUB', margin, 18);
+  doc.text('APTFLEET', margin, 18);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
   doc.text('Certified EV Performance, Autonomous Fleet & Storefront Division', margin, 24.5);
-  doc.text('3500 Deer Creek Rd, Palo Alto / Fremont Hub, CA · billing@apex-tesla.io', margin, 29.5);
+  doc.text('3500 Deer Creek Rd, Palo Alto / Fremont Hub, CA · support@aptfleet.shop', margin, 29.5);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
@@ -475,7 +475,7 @@ function renderPdfInvoiceDocument(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(15, 23, 42);
-  doc.text('Apex Tesla Hub 2-Year Warranty & Fitment Guarantee', margin, footerY);
+  doc.text('Aptfleet 2-Year Warranty & Fitment Guarantee', margin, footerY);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
@@ -486,7 +486,7 @@ function renderPdfInvoiceDocument(
     footerY + 4.5
   );
   doc.text(
-    `Generated automatically by Apex Tesla Hub Billing Engine · Reference: ${invoiceNumber}`,
+    `Generated automatically by Aptfleet Billing Engine · Reference: ${invoiceNumber}`,
     margin,
     footerY + 9
   );
@@ -534,7 +534,7 @@ export function downloadServiceInvoicePdf(
     invoiceNumber,
     receiptCategory: 'service_booking',
     customerName: user?.name || 'Tesla Owner',
-    customerEmail: user?.email || 'member@apex-tesla.io',
+    customerEmail: user?.email || 'member@aptfleet.shop',
     customerLocation: user?.location || booking.location,
     vehicleName: booking.vehicleName,
     serviceMode: booking.serviceMode,

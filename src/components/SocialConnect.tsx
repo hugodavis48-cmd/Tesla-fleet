@@ -35,7 +35,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'facebook',
       name: 'Facebook Community',
-      handle: 'facebook.com/groups/apexteslahub',
+      handle: 'facebook.com/groups/aptfleet',
       category: 'Owners Club & Regional Meets',
       membersCount: '54,200+ Members',
       url: 'https://www.facebook.com',
@@ -48,7 +48,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'pinterest',
       name: 'Pinterest Wrap Studio',
-      handle: 'pinterest.com/apexteslawraps',
+      handle: 'pinterest.com/aptfleet',
       category: 'Color Inspiration & Moodboards',
       membersCount: '128,000+ Followers',
       url: 'https://www.pinterest.com',
@@ -61,7 +61,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'threads',
       name: 'Threads Feed',
-      handle: '@apexteslahub',
+      handle: '@aptfleet',
       category: 'Real-time Pulse & Dispatch',
       membersCount: '38,500+ Followers',
       url: 'https://www.threads.net',
@@ -74,7 +74,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'instagram',
       name: 'Instagram Visuals',
-      handle: '@apex.teslahub',
+      handle: '@aptfleet.shop',
       category: 'Daily Delivery Reels & 4K Photos',
       membersCount: '92,400+ Followers',
       url: 'https://www.instagram.com',
@@ -87,7 +87,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'tiktok',
       name: 'TikTok Workshop ASMR',
-      handle: '@apexteslahub',
+      handle: '@aptfleet',
       category: 'Shortform Wraps & Drag Races',
       membersCount: '215,000+ Followers',
       url: 'https://www.tiktok.com',
@@ -100,7 +100,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'twitter',
       name: 'X (Twitter) Ops',
-      handle: '@ApexTeslaHub',
+      handle: '@aptfleet',
       category: 'Announcements & Crypto Staking',
       membersCount: '76,800+ Followers',
       url: 'https://twitter.com',
@@ -113,7 +113,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'youtube',
       name: 'YouTube Engineering',
-      handle: 'youtube.com/@ApexTeslaGarage',
+      handle: 'youtube.com/@aptfleet',
       category: 'Deep Dives & Tutorials',
       membersCount: '164,000+ Subscribers',
       url: 'https://www.youtube.com',
@@ -126,7 +126,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'discord',
       name: 'Discord VIP DAO',
-      handle: 'discord.gg/apextesla',
+      handle: 'discord.gg/aptfleet',
       category: '24/7 Community & Alpha',
       membersCount: '28,900+ Online',
       url: 'https://discord.com',
@@ -142,7 +142,7 @@ export const SocialConnect: React.FC = () => {
       handle: '+1 (800) 555-APEX (2739)',
       category: 'VIP Direct Desk & Wire Support',
       membersCount: '19,400+ Subscribed',
-      url: 'https://wa.me/18005552739?text=Hi%20Apex%20Tesla%20Hub!%20I%20am%20inquiring%20about%20vehicle%20service%2C%20rental%20or%20fleet%20investments.',
+      url: 'https://wa.me/18005552739?text=Hi%20Aptfleet!%20I%20am%20inquiring%20about%20vehicle%20service%2C%20rental%20or%20fleet%20investments.',
       description: 'Instant, encrypted concierge desk for high-volume deposits, manual bank wire clearance, exotic rental reservations, and bespoke wraps.',
       color: 'from-emerald-600 to-teal-700',
       badge: 'DIRECT DESK',
@@ -168,7 +168,7 @@ export const SocialConnect: React.FC = () => {
     })
     .filter((ch): ch is SocialChannel => ch !== null);
 
-  const shareUrl = window.location.origin || 'https://apex-tesla.io';
+  const shareUrl = window.location.origin || 'https://aptfleet.shop';
   const shareText = `Check out ${siteSettings.siteName}: Vehicle maintenance, custom 3M wraps, crypto deposits, and $${siteSettings.maxScratchPrizeUsd.toLocaleString()} jackpots!`;
 
   const handleCopyLink = () => {
@@ -177,7 +177,7 @@ export const SocialConnect: React.FC = () => {
     const res = trackSocialShareActivity({
       platform: 'copy_link',
       pageTab: 'social',
-      targetTitle: 'Apex Tesla Hub Platform Link',
+      targetTitle: 'Aptfleet Platform Link',
     });
     if (!res.awardedCents) {
       showToast('Platform link copied to clipboard!', 'success');
@@ -224,7 +224,7 @@ export const SocialConnect: React.FC = () => {
           <span>Connected Ecosystem & Global Network</span>
         </div>
         <h1 className="font-heading font-black text-3xl sm:text-5xl text-white tracking-tight">
-          CONNECT WITH APEX TESLA
+          CONNECT WITH APTFLEET
         </h1>
         <p className="text-zinc-400 text-sm sm:text-base leading-relaxed">
           Join over 750,000 Tesla drivers, performance builders, and crypto investors across our verified social channels. Get instant announcements, share your builds, and access exclusive community perks.
@@ -239,7 +239,7 @@ export const SocialConnect: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-white font-heading font-black text-xl">
               <Share2 className="w-5 h-5 text-red-500" />
-              <span>Share Apex Tesla Hub With Friends</span>
+              <span>Share Aptfleet With Friends</span>
             </div>
             <p className="text-xs text-zinc-400 max-w-xl">
               Spread the word about our zero-fee crypto payments, certified maintenance bays, and $80,000 scratch card giveaways.

@@ -122,16 +122,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
     ? siteSettings.siteName.split('//').map((s) => s.trim())
     : [siteSettings.siteName, ''];
 
-  const privacyText = `Apex Tesla Hub is committed to protecting your privacy and digital assets.
+  const privacyText = `Aptfleet is committed to protecting your privacy and digital assets.
 1. Data Collection: We collect only necessary vehicle telematics (VIN, error codes, odometer, SoC) to perform maintenance and schedule technician dispatches.
 2. Cryptographic Security: All crypto transactions (BTC, USDT, XRP, BNB) are executed via non-custodial or multi-signature cold storage vaults. We never share user identity or financial logs with third parties.
 3. Cookies & Local Session: Client session data is stored securely in local encrypted storage. No tracking pixels or surveillance marketing telemetry is employed.`;
 
-  const termsText = `Terms of Service - Apex Tesla Hub:
-1. Certified Service & Repairs: All mechanical, electrical, and wrap customization services performed at Apex facilities or via Mobile Rangers include a 2-Year / 24,000-mile warranty.
+  const termsText = `Terms of Service - Aptfleet:
+1. Certified Service & Repairs: All mechanical, electrical, and wrap customization services performed at Aptfleet facilities or via Mobile Rangers include a 2-Year / 24,000-mile warranty.
 2. Promotional Gaming & Scratch Cards: Spin-and-Win Wheel and purchasable Scratch & Win cards ($50 to $${siteSettings.maxScratchPrizeUsd.toLocaleString()} tiers) operate via provably fair algorithmic randomness. Prizes are credited immediately to user dashboard balances.
 3. Staking & Yield: Vehicle and Supercharger staking APYs (14.8% to 22.6%) reflect distributed commercial fleet operations. Yield payouts are automated daily.
-4. Independent Affiliation: Apex Tesla Hub is an independent engineering and customization network dedicated to Tesla vehicle owners and enthusiasts.`;
+4. Independent Affiliation: Aptfleet is an independent engineering and customization network dedicated to Tesla vehicle owners and enthusiasts.`;
 
   if (currentUser?.role === 'admin') {
     return null;

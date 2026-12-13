@@ -70,7 +70,7 @@ export const ShareEarnBar: React.FC<ShareEarnBarProps> = ({
   const itemLimitReached = usedForThisItem >= maxPerItem;
   const globalLimitReached = usedTotalToday >= maxTotalToday;
 
-  const shareMessage = `${itemTitle} — ${summary || 'Explore verified Tesla & APTF investments on Apex Tesla Hub.'}`;
+  const shareMessage = `${itemTitle} — ${summary || 'Explore verified Tesla & APTF investments on Aptfleet.'}`;
 
   const handleCopyShare = async () => {
     try {

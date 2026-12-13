@@ -109,16 +109,44 @@ import {
   stripOriginalSourceAttributionLabel,
 } from './src/server/insideEvsAutoBlog.ts';
 import {
-  closeMongoConnection,
-  exportAllMongoCollections,
-  getMongoStatus,
-  isMongoConnected,
+  exportAllSupabaseTables,
+  getSupabaseStatus,
+  getSupabaseRuntimeConfig,
+  getPublicSupabaseClientConfig,
+  updateSupabaseRuntimeConfig,
+  hydrateSupabaseRuntimeConfig,
+  getSupabaseSyncLogs,
+  clearSupabaseSyncLogs,
+  generateSupabaseSchemaSql,
+  listSupabaseTableRecords,
+  upsertSupabaseTableRecord,
+  deleteSupabaseTableRecord,
+  listSupabaseStorageBackups,
+  uploadMediaToSupabaseStorage,
+  isAllowedSupabaseTable,
+  isSupabaseConnected,
   isSafeRecordKey,
-  loadFullStateFromMongo,
-  syncFullSnapshotToMongoNow,
-  syncStatePatchToMongo,
-} from './src/server/mongo.ts';
-import { initAuthMongoStorage } from './src/server/auth.ts';
+  loadFullStateFromSupabase,
+  syncFullSnapshotToSupabaseNow,
+  syncStatePatchToSupabase,
+} from './src/server/supabase.ts';
+import { initAuthSupabaseStorage } from './src/server/auth.ts';
+import {
+  getAiProvidersAdminSnapshot,
+  getAiProvidersConfig,
+  hydrateAiProvidersConfig,
+  updateAiProvidersConfig,
+  runOrchestratedAiPrompt,
+  type AiProviderId,
+} from './src/server/aiOrchestrator.ts';
+import {
+  getDomainStatusSnapshot,
+  getDomainSyncConfig,
+  hydrateDomainSyncConfig,
+  updateDomainSyncConfig,
+  verifyDomainDnsAndSsl,
+} from './src/server/domainSync.ts';
+import { buildProjectExportZip } from './src/server/projectZipBundler.ts';
 import {
   generateContentWithQuotaGuard,
   isGeminiTextQuotaHealthy,
@@ -233,21 +261,38 @@ app.post('/api/gemini/support', aiEndpointLimiter, async (req, res) => {
       return res.status(400).json({ error: 'Messages array is required.' });
     }
 
-    const systemInstruction = `You are the Apex Tesla Hub AI Concierge & Senior Service Specialist.
-Apex Tesla Hub is a premier all-in-one ecosystem for Tesla owners and enthusiasts offering:
+    const systemInstruction = `You are the Aptfleet AI Concierge & Senior Service Specialist (aptfleet.shop).
+Aptfleet is a premier all-in-one ecosystem for EV owners and fleet investors offering:
 1. Scheduled Maintenance & Mechanical Fixes: HV battery health checks, drive unit diagnostics, brake fluid flush, HEPA filter replacement, suspension alignment, Ranger mobile dispatch.
 2. Customization & Styling: Bespoke color wraps (Stealth Satin Black, Liquid Silver Chrome, Miami Blue, British Racing Green, Forged Carbon), full-body Paint Protection Film (PPF), ceramic coatings, forged wheels, aero spoilers, yoke steering wheel retrofits.
-3. Fleet Rentals: High-performance Tesla fleet including Cybertruck Cyberbeast, Model S Plaid (1,020 HP), Roadster Founders Edition, Model X Tri-Motor, and Model Y Performance.
+3. Fleet Rentals: High-performance EV fleet including Cybertruck Cyberbeast, Model S Plaid (1,020 HP), Roadster Founders Edition, Model X Tri-Motor, and Model Y Performance.
 4. Vehicle & Fleet Investment: Decentralized fleet revenue-sharing pools, Supercharger node staking with up to 18.5% APY, daily crypto dividend distributions.
-5. Promotions: Daily Spin-and-Win Wheel (credits, Tesla merchandise, car giveaways up to $80,000 cash) and Purchasable Scratch & Win cards ($50 to $80,000 max jackpot winnings).
+5. Promotions: Daily Spin-and-Win Wheel (credits, merchandise, car giveaways up to $80,000 cash) and Purchasable Scratch & Win cards ($50 to $80,000 max jackpot winnings).
 6. Treasury Deposits: Admin-verified manual settlements via Bank Wire, CashApp, Zelle, BTC Cold Vault, and USDT (TRC20) Cold Vault — credited directly after administrator confirmation.
-7. Ambassador & Referral Rewards: Every registered customer gets a unique invite link and custom referral code. When a friend signs up and completes their first deposit, the referrer receives tier-based Platform Credits from $25 minimum up to $200 maximum ($25 Standard, $75 Silver Ambassador, $125 Plaid Member, $200 Founders Club) directly into their vault plus 2 Free Wheel Spins. The friend receives a $25 welcome service credit and 5 Free Spins upon sign up.
+7. Ambassador & Referral Rewards: Every registered customer gets a unique invite link and custom referral code. When a friend signs up and completes their first deposit, the referrer receives tier-based Platform Credits from $25 minimum up to $200 maximum directly into their vault plus 2 Free Wheel Spins.
+Support Email: support@aptfleet.shop
 
 Customer context:
 ${userVehicle ? `Current User Vehicle: ${JSON.stringify(userVehicle)}` : 'Customer vehicle: Not specified'}
 ${currentContext ? `Active Context: ${currentContext}` : ''}
 
-Tone: Futuristic, highly technical, courteous, confident, and concise. Format responses with neat bullet points, markdown bold highlights, and clear next steps. If a diagnostic issue or service is discussed, recommend booking a service slot or consulting our mobile ranger technicians.`;
+Tone: Futuristic, highly technical, courteous, confident, and concise. Format responses with neat bullet points, markdown bold highlights, and clear next steps.`;
+
+    const activeAi = getAiProvidersConfig();
+    if (activeAi.activeProvider !== 'gemini') {
+      const convoPrompt = messages
+        .map((m: { role: string; content: string }) => `${m.role === 'assistant' ? 'Assistant' : 'User'}: ${m.content}`)
+        .join('\n');
+      const orchRes = await runOrchestratedAiPrompt({
+        geminiClient: ai,
+        feature: 'conciergeChatbot',
+        promptText: convoPrompt,
+        systemInstruction,
+      });
+      if (orchRes.ok && orchRes.text) {
+        return res.json({ text: orchRes.text, aiPowered: true, providerUsed: orchRes.providerUsed, modelUsed: orchRes.modelUsed });
+      }
+    }
 
     // Format conversation history for Gemini
     const contents = messages.map((m: { role: string; content: string }) => ({
@@ -262,11 +307,20 @@ Tone: Futuristic, highly technical, courteous, confident, and concise. Format re
       },
     });
     if (aiRes.ok && aiRes.text) {
-      return res.json({ text: aiRes.text, aiPowered: true });
+      return res.json({ text: aiRes.text, aiPowered: true, providerUsed: 'gemini', modelUsed: aiRes.modelUsed });
+    }
+    const fallbackOrch = await runOrchestratedAiPrompt({
+      geminiClient: null,
+      feature: 'conciergeChatbot',
+      promptText: messages.map((m: { role: string; content: string }) => `${m.role}: ${m.content}`).join('\n'),
+      systemInstruction,
+    });
+    if (fallbackOrch.ok && fallbackOrch.text) {
+      return res.json({ text: fallbackOrch.text, aiPowered: true, providerUsed: fallbackOrch.providerUsed, modelUsed: fallbackOrch.modelUsed });
     }
       // Graceful fallback if API key is pending
       const lastUserMsg = messages[messages.length - 1]?.content?.toLowerCase() || '';
-      let reply = "Welcome to Apex Tesla Hub Service. Our technicians are ready to assist with your Model S, 3, X, Y, Cybertruck, or Roadster. How can we optimize your vehicle today?";
+      let reply = "Welcome to Aptfleet Support (support@aptfleet.shop). Our technicians are ready to assist with your Model S, 3, X, Y, Cybertruck, or Roadster. How can we optimize your vehicle today?";
       if (lastUserMsg.includes('referral') || lastUserMsg.includes('invite') || lastUserMsg.includes('friend')) {
         reply = "You can earn tier-based Platform Credits from $25 up to $200 ($25 Standard, $75 Silver Ambassador, $125 Plaid Member, $200 Founders Club) directly in your dashboard vault for every friend who joins via your unique invite link and makes their first deposit! Your friend also gets $25 welcome credits and 5 free promotional spins. Access your link anytime in the **Refer & Earn** tab.";
       } else if (lastUserMsg.includes('wrap') || lastUserMsg.includes('color')) {
@@ -294,7 +348,7 @@ app.post('/api/gemini/admin', aiEndpointLimiter, authenticateToken, requireAdmin
   try {
     const { prompt, adminStats } = req.body;
 
-    const systemInstruction = `You are the Apex Tesla Hub Executive Fleet Operations & Intelligence AI.
+    const systemInstruction = `You are the Aptfleet Executive Fleet Operations & Intelligence AI (aptfleet.shop).
 You help platform administrators oversee:
 - Active service bays and mobile Ranger dispatch efficiency
 - Fleet rental telemetry, utilization rate, and maintenance scheduling
@@ -305,22 +359,19 @@ You help platform administrators oversee:
 
 Respond with crisp executive summaries, data-driven suggestions, operational status flags, and actionable recommendations.`;
 
-    const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: [
-        {
-          parts: [
-            {
-              text: `Platform Real-time Stats: ${JSON.stringify(adminStats || {})}\n\nAdmin Prompt: ${prompt}`,
-            },
-          ],
-        },
-      ],
-      config: {
-        systemInstruction,
-      },
+    const orchRes = await runOrchestratedAiPrompt({
+      geminiClient: ai,
+      feature: 'admin_copilot',
+      promptText: `Platform Real-time Stats: ${JSON.stringify(adminStats || {})}\n\nAdmin Prompt: ${prompt}`,
+      systemInstruction,
     });
-    if (aiRes.ok && aiRes.text) {
-      return res.json({ text: aiRes.text, aiPowered: true });
+    if (orchRes.ok && orchRes.text) {
+      return res.json({
+        text: orchRes.text,
+        aiPowered: true,
+        providerUsed: orchRes.providerUsed,
+        modelUsed: orchRes.modelUsed,
+      });
     }
       return res.json({
         text: `**Fleet Intelligence Briefing:**\n- All 18 Service Bays Operating at 92% efficiency.\n- Active Rental Fleet: 24/28 units booked (85.7% utilization).\n- Crypto Inflow (24h): +4.28 BTC, +14,200 USDT, +8,400 XRP processed with 100% on-chain verification.\n- Recommended Action: Restock Satin Stealth Black 3M Vinyl rolls and allocate 2 extra Mobile Rangers for Fremont & Austin service zones.`,
@@ -335,12 +386,12 @@ Respond with crisp executive summaries, data-driven suggestions, operational sta
   }
 });
 
-// Tesla Diagnostic Code & Symptom Scanner
+// EV Diagnostic Code & Symptom Scanner
 app.post('/api/gemini/diagnostics', aiEndpointLimiter, async (req, res) => {
   try {
     const { query, modelYear } = req.body;
 
-    const prompt = `Perform an instant diagnostic breakdown for this Tesla issue/code:
+    const prompt = `Perform an instant diagnostic breakdown for this EV issue/code:
 Vehicle: ${modelYear || 'Tesla Generic'}
 Symptom or Error Code: ${query}
 
@@ -351,22 +402,27 @@ Provide a concise breakdown:
 4. DIY / Reset Step (if safe, e.g. scroll-wheel reset or power cycle)
 5. Service Bay Recommendation`;
 
-    const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are an ASE-certified master Tesla diagnostic engineer with deep expertise in CAN bus signals, thermal loops, High Voltage pyrofuses, and motor inverters.',
-      },
+    const orchRes = await runOrchestratedAiPrompt({
+      geminiClient: ai,
+      feature: 'diagnosticsScanner',
+      promptText: prompt,
+      systemInstruction:
+        'You are an ASE-certified master EV diagnostic engineer at Aptfleet with deep expertise in CAN bus signals, thermal loops, High Voltage pyrofuses, and motor inverters.',
     });
-    if (aiRes.ok && aiRes.text) {
-      return res.json({ analysis: aiRes.text, aiPowered: true });
+    if (orchRes.ok && orchRes.text) {
+      return res.json({
+        analysis: orchRes.text,
+        aiPowered: true,
+        providerUsed: orchRes.providerUsed,
+        modelUsed: orchRes.modelUsed,
+      });
     }
       return res.json({
         analysis: `### Diagnostic Analysis for: ${query}
 - **Probable Root Cause**: High Voltage Contactors or 16V Low Voltage Li-ion subsystem warning flag.
 - **Urgency Level**: Medium - Safe to drive to nearest service hub within 72 hours.
 - **Estimated Service Time**: 1.5 - 3 hours.
-- **Recommended Action**: Book Bay 4 diagnostic scan or dispatch a Mobile Ranger. Schedule appointment via your Apex Dashboard.`,
+- **Recommended Action**: Book Bay 4 diagnostic scan or dispatch a Mobile Ranger. Schedule appointment via your Aptfleet Dashboard.`,
       });
   } catch (err: unknown) {
     const error = err as Error;
@@ -410,7 +466,7 @@ app.post('/api/gemini/generate-banner', aiEndpointLimiter, authenticateToken, re
     const cleanGoal = campaignGoal || 'Earn High Yield on TSLA Stocks, Cybertruck Sales & Referral Bonuses';
 
     const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: `Create a high-converting ${is3dHd ? '3D / HD ' : ''}digital marketing banner specification for Apex Tesla Hub.
+      contents: `Create a high-converting ${is3dHd ? '3D / HD ' : ''}digital marketing banner specification for Aptfleet (aptfleet.shop).
 Campaign Goal: ${cleanGoal}
 Banner Format: ${size} (${dimensions} px)
 Featured Vehicle: ${carRenderModel}
@@ -420,7 +476,7 @@ Target Section: ${targetTab}
 Note: Mention referral benefits or VIP rewards where natural, keep headline punchy (max 8-10 words), subheadline concise (max 18 words), and CTA under 4 words.`,
       config: {
         systemInstruction:
-          'You are a senior growth designer and conversion copywriter for Apex Tesla Hub (Tesla car sales, wraps, fleet staking, TSLA fast ROI plans, Spin & Win Tesla car jackpots, $25–$200 tiered referral rewards). Output strictly valid JSON matching the schema.',
+          'You are a senior growth designer and conversion copywriter for Aptfleet (EV car sales, wraps, fleet staking, TSLA fast ROI plans, Spin & Win car jackpots, $25–$200 tiered referral rewards). Output strictly valid JSON matching the schema.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -569,9 +625,9 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
         ? passRaw
         : (storedProfile?.password || process.env.SMTP_PASS || '').trim();
     const fromName =
-      smtpConfig?.fromName || storedProfile?.fromName || 'Apex Tesla Hub Operations';
+      smtpConfig?.fromName || storedProfile?.fromName || 'Aptfleet Operations';
     const fromEmail =
-      smtpConfig?.fromEmail || storedProfile?.fromEmail || user || 'concierge@apex-tesla.io';
+      smtpConfig?.fromEmail || storedProfile?.fromEmail || user || 'support@aptfleet.shop';
 
     if (!host || !user || !pass) {
       if (poolType !== 'bulk' && storedProfile?.id) {
@@ -624,11 +680,11 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
       const info = await transporter.sendMail({
         from: `"${safeFromName}" <${safeFromEmail}>`,
         to: stripControlChars(testEmail, 180),
-        subject: `⚡ Apex Tesla Hub — ${channelLabel} Test Successful`,
-        text: `This is a test email sent from Apex Tesla Hub (${channelLabel}).\nHost: ${host}:${port}\nTLS/SSL: ${secure ? 'Enabled' : 'STARTTLS'}\nTimestamp: ${new Date().toISOString()}`,
+        subject: `⚡ Aptfleet — ${channelLabel} Test Successful`,
+        text: `This is a test email sent from Aptfleet (${channelLabel}).\nHost: ${host}:${port}\nTLS/SSL: ${secure ? 'Enabled' : 'STARTTLS'}\nTimestamp: ${new Date().toISOString()}`,
         html: `
           <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #09090b; color: #f4f4f5; padding: 24px; border-radius: 12px; border: 1px solid #dc2626;">
-            <h2 style="color: #dc2626; margin-top: 0;">⚡ Apex Tesla Hub — Mailer Engine</h2>
+            <h2 style="color: #dc2626; margin-top: 0;">⚡ Aptfleet — Mailer Engine</h2>
             <p>Your SMTP handshake and test email dispatch succeeded!</p>
             ${otpNoteHtml}
             <div style="background: #18181b; padding: 14px; border-radius: 8px; font-family: monospace; font-size: 13px; color: #10b981;">
@@ -638,7 +694,7 @@ app.post('/api/mailer/test', authenticateToken, requireAdmin, async (req, res) =
               RECIPIENT: ${safeRecipient}<br/>
               TIME: ${escapeHtml(new Date().toUTCString())}
             </div>
-            <p style="color: #a1a1aa; font-size: 12px; margin-top: 16px;">Apex Tesla Hub • Executive Operations • Automated Telematics &amp; Marketing</p>
+            <p style="color: #a1a1aa; font-size: 12px; margin-top: 16px;">Aptfleet (aptfleet.shop) • Executive Operations • Automated Telematics &amp; Marketing</p>
           </div>
         `,
       });
@@ -786,7 +842,7 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
     let failed = 0;
     const messageBody =
       String(bodyHtml || '').trim() ||
-      `Hello,\n\nImportant fleet, service, and platform bulletin from Apex Tesla Hub: ${subject || campaignTitle}.\n\nVisit your Member Dashboard for live details.`;
+      `Hello,\n\nImportant fleet, service, and platform bulletin from Aptfleet (aptfleet.shop): ${subject || campaignTitle}.\n\nVisit your Member Dashboard for live details.`;
 
     // Route newsletters & signed-up member campaigns through Users Management SMTP (`users_otp`);
     // reserve the Bulk Broadcast pool (`marketing_continuous`) for explicit external/imported lead campaigns.
@@ -835,8 +891,8 @@ app.post('/api/mailer/send-campaign', authenticateToken, requireAdmin, async (re
       try {
         const result = await sendBulkNewsletterEmail({
           recipientEmail: email,
-          campaignTitle: String(campaignTitle || 'Apex Tesla Hub Dispatch'),
-          subject: String(subject || 'Apex Tesla Hub Official Update'),
+          campaignTitle: String(campaignTitle || 'Aptfleet Dispatch'),
+          subject: String(subject || 'Aptfleet Official Update'),
           bodyContent: messageBody,
           smtpOverride: resolvedOverride,
           channel: targetChannel,
@@ -956,50 +1012,42 @@ app.post('/api/gemini/marketing', aiEndpointLimiter, authenticateToken, requireA
   try {
     const { objective, audience, campaignType, specialOffer } = req.body || {};
 
-    const prompt = `Generate a high-converting email marketing broadcast for Apex Tesla Hub (Tesla maintenance, 3M wraps, Cybertruck rentals, and fleet investments).
+    const prompt = `Generate a high-converting email marketing broadcast for Aptfleet (aptfleet.shop — EV maintenance, 3M wraps, Cybertruck rentals, and fleet investments).
 Objective: ${stripControlChars(String(objective || 'Drive service bookings and custom wraps'), 400)}
-Target Audience: ${stripControlChars(String(audience || 'Registered Tesla Owners & Plaid Club Members'), 200)}
+Target Audience: ${stripControlChars(String(audience || 'Registered EV Owners & Plaid Club Members'), 200)}
 Campaign Type: ${stripControlChars(String(campaignType || 'Promotional Flash Sale'), 160)}
 Tone / Offer Focus: ${stripControlChars(String(specialOffer || '20% off Satin Stealth wraps and complimentary HV battery check'), 240)}
 
 Return JSON with subject, previewText (max 90 chars), body (ready-to-send email copy with clear CTA), and optimalSendTip.`;
 
-    const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are an elite automotive performance marketing director writing high-converting email copy for luxury electric vehicle owners.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            subject: { type: Type.STRING },
-            previewText: { type: Type.STRING },
-            body: { type: Type.STRING },
-            optimalSendTip: { type: Type.STRING },
-          },
-          required: ['subject', 'previewText', 'body', 'optimalSendTip'],
-        },
-      },
+    const orchRes = await runOrchestratedAiPrompt({
+      geminiClient: ai,
+      feature: 'marketingCopywriter',
+      promptText: prompt,
+      systemInstruction:
+        'You are an elite automotive performance marketing director at Aptfleet writing high-converting email copy for luxury electric vehicle owners. Output valid JSON.',
+      jsonResponse: true,
     });
 
-    if (!aiRes.ok || !aiRes.text) {
-      return res.status(aiRes.quotaExhausted ? 429 : 503).json({
+    if (!orchRes.ok || !orchRes.text) {
+      return res.status(503).json({
         error:
-          aiRes.errorMessage ||
-          'Gemini AI service unavailable. Verify GEMINI_API_KEY configuration in Settings > Secrets.',
+          orchRes.error ||
+          'AI service unavailable. Verify GEMINI_API_KEY / ANTHROPIC_API_KEY / OPENAI_API_KEY in Settings > Secrets.',
         aiPowered: false,
       });
     }
 
-    const parsed = JSON.parse(aiRes.text);
+    const cleanedJson = orchRes.text.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+    const parsed = JSON.parse(cleanedJson);
     return res.json({
       subject: String(parsed.subject || ''),
       previewText: String(parsed.previewText || ''),
       body: String(parsed.body || ''),
       optimalSendTip: String(parsed.optimalSendTip || ''),
       text: `${parsed.subject}\n\n${parsed.body}`,
-      modelUsed: aiRes.modelUsed,
+      providerUsed: orchRes.providerUsed,
+      modelUsed: orchRes.modelUsed,
       aiPowered: true,
     });
   } catch (error: any) {
@@ -1445,7 +1493,7 @@ function seedServerInvestments() {
     const inv1: ServerInvestment = {
       id: 'inv-alex-robotaxi',
       userId: 'usr-apex-001',
-      userEmail: 'alex.vance@apex-tesla.io',
+      userEmail: 'alex.vance@aptfleet.shop',
       userName: 'Alex Vance',
       poolId: 'pool-robotaxi-01',
       poolTitle: 'Autonomous Robotaxi Fleet (Model Y & Cybercab)',
@@ -1467,7 +1515,7 @@ function seedServerInvestments() {
     const inv2: ServerInvestment = {
       id: 'inv-alex-supercharger',
       userId: 'usr-apex-001',
-      userEmail: 'alex.vance@apex-tesla.io',
+      userEmail: 'alex.vance@aptfleet.shop',
       userName: 'Alex Vance',
       poolId: 'pool-supercharger-02',
       poolTitle: 'Megawatt Supercharger Mega-Node (Austin V4 Hub)',
@@ -1489,7 +1537,7 @@ function seedServerInvestments() {
     const inv3: ServerInvestment = {
       id: 'inv-alex-plaid',
       userId: 'usr-apex-001',
-      userEmail: 'alex.vance@apex-tesla.io',
+      userEmail: 'alex.vance@aptfleet.shop',
       userName: 'Alex Vance',
       poolId: 'pool-plaid-track-03',
       poolTitle: 'Plaid Track Rental Fleet (Nürburgring & Laguna Seca)',
@@ -1735,7 +1783,7 @@ app.post('/api/mailer/broadcast/start', authenticateToken, requireAdmin, (req, r
 
   const result = broadcastEngine.startBroadcastJob(
     {
-      campaignTitle: String(campaignTitle || 'Apex Tesla Broadcast'),
+      campaignTitle: String(campaignTitle || 'Aptfleet Broadcast'),
       subject: String(subject || ''),
       bodyContent: String(bodyContent || ''),
       targetAudience: String(targetAudience || 'non_broadcasted_imported'),
@@ -2564,13 +2612,13 @@ const socialAutoShareEngine = new SocialAutoShareEngine({
 });
 
 const DEFAULT_SERVER_SOCIAL_HANDLES: SocialHandleInput[] = [
-  { id: 'soc-1', platform: 'twitter', label: 'X (Twitter)', url: 'https://x.com/ApexTeslaHub', handle: '@ApexTeslaHub', enabled: true },
-  { id: 'soc-2', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/apexteslahub', handle: '@apexteslahub', enabled: true },
-  { id: 'soc-3', platform: 'youtube', label: 'YouTube', url: 'https://youtube.com/@ApexTeslaHub', handle: '@ApexTeslaHub', enabled: true },
-  { id: 'soc-4', platform: 'telegram', label: 'Telegram', url: 'https://t.me/apexteslahub', handle: 't.me/apexteslahub', enabled: true },
-  { id: 'soc-5', platform: 'discord', label: 'Discord', url: 'https://discord.gg/apextesla', handle: 'discord.gg/apextesla', enabled: true },
-  { id: 'soc-6', platform: 'linkedin', label: 'LinkedIn', url: 'https://linkedin.com/company/apex-tesla-hub', handle: 'Apex Tesla Hub', enabled: true },
-  { id: 'soc-7', platform: 'facebook', label: 'Facebook', url: 'https://facebook.com/ApexTeslaHub', handle: 'ApexTeslaHub', enabled: true },
+  { id: 'soc-1', platform: 'twitter', label: 'X (Twitter)', url: 'https://x.com/aptfleet', handle: '@aptfleet', enabled: true },
+  { id: 'soc-2', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/aptfleet', handle: '@aptfleet', enabled: true },
+  { id: 'soc-3', platform: 'youtube', label: 'YouTube', url: 'https://youtube.com/@aptfleet', handle: '@aptfleet', enabled: true },
+  { id: 'soc-4', platform: 'telegram', label: 'Telegram', url: 'https://t.me/aptfleet', handle: 't.me/aptfleet', enabled: true },
+  { id: 'soc-5', platform: 'discord', label: 'Discord', url: 'https://discord.gg/aptfleet', handle: 'discord.gg/aptfleet', enabled: true },
+  { id: 'soc-6', platform: 'linkedin', label: 'LinkedIn', url: 'https://linkedin.com/company/aptfleet', handle: 'Aptfleet', enabled: true },
+  { id: 'soc-7', platform: 'facebook', label: 'Facebook', url: 'https://facebook.com/aptfleet', handle: 'Aptfleet', enabled: true },
 ];
 
 function sanitizeIncomingSocialLinks(rawLinks: unknown): SocialHandleInput[] {
@@ -2735,7 +2783,7 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
             prizeType: 'vehicle',
             title: '2026 Tesla Promotional Vehicle',
             userName: wp.userId || 'Apex Member',
-            userEmail: 'member@apex-tesla.io',
+            userEmail: 'member@aptfleet.shop',
             image: '/promo-plaid.jpg',
             estimatedValueUsd: 42490,
             processingFeeUsd: 450,
@@ -2958,6 +3006,15 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
         }
       }
       serverCronJobs = merged;
+    }
+    if (raw.supabase_config && typeof raw.supabase_config === 'object') {
+      hydrateSupabaseRuntimeConfig(raw.supabase_config);
+    }
+    if (raw.ai_providers_config && typeof raw.ai_providers_config === 'object') {
+      hydrateAiProvidersConfig(raw.ai_providers_config);
+    }
+    if (raw.domain_sync_config && typeof raw.domain_sync_config === 'object') {
+      hydrateDomainSyncConfig(raw.domain_sync_config);
     }
   } catch {
     // ignore hydration error
@@ -3239,7 +3296,7 @@ registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
     serverUserNotifications.unshift({
       id: `notif-signup-tasks-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       title: `Complete Onboarding Tasks to Unlock ${spinsAdded} Free Spins`,
-      message: `Welcome to Apex Tesla Hub! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock ${spinsAdded} Free Welcome Spins${referredBy ? ' (including +2 referral bonus)' : ''}.`,
+      message: `Welcome to Aptfleet! Verify your email via 6-digit OTP and activate your Promo Pass in Promotions Hub to unlock ${spinsAdded} Free Welcome Spins${referredBy ? ' (including +2 referral bonus)' : ''}.`,
       type: 'info',
       createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
       targetType: 'user',
@@ -3268,7 +3325,7 @@ registerPostSignupSpinsHook(({ userId, email, referredBy }) => {
   serverUserNotifications.unshift({
     id: `notif-signup-spins-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     title: `${spinsAdded} Welcome Free Spins Credited!`,
-    message: `Welcome to Apex Tesla Hub! ${spinsAdded} free promotional spins${referredBy ? ' (including referral bonus)' : ''} are ready in Spin & Win. Wins credit directly to your vault.`,
+    message: `Welcome to Aptfleet! ${spinsAdded} free promotional spins${referredBy ? ' (including referral bonus)' : ''} are ready in Spin & Win. Wins credit directly to your vault.`,
     type: 'success',
     createdAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
     targetType: 'user',
@@ -3503,6 +3560,9 @@ function buildFullServerSnapshot(): Record<string, any> {
     investmentActivities: serverInvestmentActivities.slice(0, 200),
     wonPrizesList: Array.from(serverWonPrizes.values()).slice(0, 100),
     userNotifications: serverUserNotifications.slice(0, 200),
+    supabase_config: getSupabaseRuntimeConfig(),
+    ai_providers_config: getAiProvidersConfig(),
+    domain_sync_config: getDomainSyncConfig(),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -5545,7 +5605,7 @@ app.post('/api/promotions/spin', authenticateToken, requireSelfOrAdmin, (req, re
   const {
     userId,
     userName = 'Apex Member',
-    userEmail = 'member@apex-tesla.io',
+    userEmail = 'member@aptfleet.shop',
     useFreeSpin = false,
     spinCostUsd = 150,
     clientWalletUsd,
@@ -5859,7 +5919,7 @@ app.post('/api/promotions/scratch', authenticateToken, requireSelfOrAdmin, (req,
   const {
     userId,
     userName = 'Apex Member',
-    userEmail = 'member@apex-tesla.io',
+    userEmail = 'member@aptfleet.shop',
     tierId,
     tier,
     clientWalletUsd,
@@ -6230,7 +6290,7 @@ app.put('/api/won-prizes/:id', authenticateToken, requireAdmin, async (req, res)
     return res.status(404).json({ error: 'Won prize record not found.' });
   }
   const updates = req.body || {};
-  const callerEmail = (req as any).user?.email || 'admin.ops@apex-tesla.io';
+  const callerEmail = (req as any).user?.email || 'admin@aptfleet.shop';
   const nowIso = new Date().toISOString();
 
   const p = Number(updates.processingFeeUsd ?? existing.processingFeeUsd ?? 0) || 0;
@@ -6362,7 +6422,7 @@ app.post('/api/won-prizes/:id/approve-shipment', authenticateToken, requireAdmin
     return res.status(400).json({ error: 'Required shipping & processing fees must be paid or verified before approving shipment.' });
   }
 
-  const callerEmail = (req as any).user?.email || 'admin.ops@apex-tesla.io';
+  const callerEmail = (req as any).user?.email || 'admin@aptfleet.shop';
   const nowIso = new Date().toISOString();
   const resolvedTracking =
     String(trackingNumber || existing.trackingNumber || '').trim() ||
@@ -6543,7 +6603,7 @@ app.post('/api/won-prizes/pay-fees', authenticateToken, requireSelfOrAdmin, (req
     id: prizeId,
     userId,
     userName: (req as any).user?.name || shippingAddress.fullName || 'Apex Member',
-    userEmail: (req as any).user?.email || 'member@apex-tesla.io',
+    userEmail: (req as any).user?.email || 'member@aptfleet.shop',
     prizeType: 'vehicle',
     title: '2026 Tesla Promotional Vehicle',
     modelOrSku: 'Tesla EV',
@@ -6779,7 +6839,7 @@ app.post('/api/deposits/requests/:id/review', authenticateToken, requireAdmin, (
 
     reqItem.status = 'rejected';
     reqItem.reviewedAt = nowIso;
-    reqItem.reviewedByAdminEmail = caller?.email || 'admin@apex-tesla.io';
+    reqItem.reviewedByAdminEmail = caller?.email || 'admin@aptfleet.shop';
     reqItem.rejectionReason = reasonText;
     if (adminNote) reqItem.adminNote = String(adminNote).trim().slice(0, 300);
 
@@ -6825,7 +6885,7 @@ app.post('/api/deposits/requests/:id/review', authenticateToken, requireAdmin, (
 
   reqItem.status = 'approved';
   reqItem.reviewedAt = nowIso;
-  reqItem.reviewedByAdminEmail = caller?.email || 'admin@apex-tesla.io';
+  reqItem.reviewedByAdminEmail = caller?.email || 'admin@aptfleet.shop';
   reqItem.confirmedTxReference = confirmedRef;
   if (adminNote) reqItem.adminNote = String(adminNote).trim().slice(0, 300);
 
@@ -7257,7 +7317,7 @@ app.post('/api/investments/stake', publicWriteLimiter, authenticateToken, (req, 
     const newInv: ServerInvestment = {
       id: stakeId,
       userId,
-      userEmail: caller.email || 'member@apex-tesla.io',
+      userEmail: caller.email || 'member@aptfleet.shop',
       userName: caller.name || 'Apex Member',
       poolId: stripControlChars(poolId || 'pool-robotaxi-01', 120),
       poolTitle: cleanTitle,
@@ -8704,7 +8764,7 @@ let serverShippingSettings = {
   freeShippingEligibleTiers: ['Plaid Member', 'Founders Club'],
   estimatedDays: '3 - 7 Business Days',
   carrierPartners: ['Reliable Carriers Inc.', 'Apex Enclosed Logistics', 'Montway Auto Transport'],
-  trackingPortalUrl: 'https://tracking.apex-tesla.io/v',
+  trackingPortalUrl: 'https://tracking.aptfleet.shop/v',
   ...(initialPersistedCarState.shipping_settings && typeof initialPersistedCarState.shipping_settings === 'object'
     ? (initialPersistedCarState.shipping_settings as Record<string, any>)
     : {}),
@@ -8716,7 +8776,7 @@ let serverRefundPolicy = {
   moneyBackGuaranteePercent: 100,
   inspectionRequired: true,
   termsSummary:
-    'Every Tesla purchased through Apex Tesla Hub includes our 7-Day or 1,000-Mile 100% Money-Back Guarantee. If the vehicle fails to satisfy your performance or quality expectations, return it to any Apex Center or request complimentary carrier retrieval for a full refund minus incidental road tolls.',
+    'Every Tesla purchased through Aptfleet includes our 7-Day or 1,000-Mile 100% Money-Back Guarantee. If the vehicle fails to satisfy your performance or quality expectations, return it to any Apex Center or request complimentary carrier retrieval for a full refund minus incidental road tolls.',
   ...(initialPersistedCarState.refund_policy && typeof initialPersistedCarState.refund_policy === 'object'
     ? (initialPersistedCarState.refund_policy as Record<string, any>)
     : {}),
@@ -9453,7 +9513,7 @@ app.post('/api/orders', authenticateToken, requireSelfOrAdmin, (req, res) => {
 // ============================================================================
 // MEDIA UPLOAD (BINARY MAGIC-BYTE VALIDATED IMAGES/VIDEOS WITH ANTI-EXPLOIT GUARD)
 // ============================================================================
-app.post('/api/media/upload', uploadEndpointLimiter, authenticateToken, (req, res) => {
+app.post('/api/media/upload', uploadEndpointLimiter, authenticateToken, async (req, res) => {
   try {
     const { filename, fileName, dataUrl, base64Data: altDataUrl } = req.body || {};
     const resolvedDataUrl = typeof dataUrl === 'string' ? dataUrl : altDataUrl;
@@ -9472,9 +9532,28 @@ app.post('/api/media/upload', uploadEndpointLimiter, authenticateToken, (req, re
       return res.status(result.statusCode).json({ error: result.error });
     }
 
+    let supabaseStorageUrl: string | undefined;
+    try {
+      const savedFilePath = path.join(uploadsDir, result.outName);
+      if (fs.existsSync(savedFilePath)) {
+        const buf = fs.readFileSync(savedFilePath);
+        const sbRes = await uploadMediaToSupabaseStorage({
+          filename: result.outName,
+          buffer: buf,
+          contentType: result.mimeType,
+        });
+        if (sbRes.uploaded) {
+          supabaseStorageUrl = sbRes.publicUrl;
+        }
+      }
+    } catch {
+      // non-fatal Supabase Storage mirror
+    }
+
     return res.json({
       success: true,
       url: result.publicUrl,
+      supabaseStorageUrl,
       mimeType: result.mimeType,
       filename: result.outName,
       sizeBytes: result.sizeBytes,
@@ -9669,7 +9748,7 @@ registerAuthSecurityChangeHook((policy) => {
   } catch {
     // non-fatal on read-only filesystem
   }
-  syncStatePatchToMongo({ auth_security_config: policy });
+  syncStatePatchToSupabase({ auth_security_config: policy });
 });
 
 // Reconcile auth_security_config between .apex_auth_sessions.json and .apex_admin_state.json on boot
@@ -9752,7 +9831,7 @@ const writeServerAdminState = (patch: Record<string, unknown>) => {
   } catch {
     // non-fatal on read-only filesystem
   }
-  syncStatePatchToMongo(safePatch);
+  syncStatePatchToSupabase(safePatch);
   broadcastLiveSyncEvent(inferScopesFromPatch(safePatch));
 };
 
@@ -9786,10 +9865,10 @@ const writeServerAdminState = (patch: Record<string, unknown>) => {
 })();
 
 let serverSeoState: Record<string, any> = {
-  siteTitle: 'Apex Tesla Hub - Service, Customization, Rentals & Fleet Yield',
+  siteTitle: 'Aptfleet - Service, Customization, Rentals & Fleet Yield',
   metaDescription:
     'Comprehensive Tesla vehicle hub for certified maintenance, 3M vinyl wraps & custom accessories, exotic fleet rentals, decentralized staking yields, TSLA stocks, and spin & scratch Tesla giveaways.',
-  canonicalUrl: 'https://apex-tesla.io/',
+  canonicalUrl: 'https://aptfleet.shop/',
   logoUrl: '/logo.jpg',
   faviconUrl: '/favicon.jpg',
   ...(readServerAdminState().seoSettings as Record<string, any> | undefined),
@@ -9805,7 +9884,7 @@ let serverSitemapEntries: Array<{
   disallowCrawl?: boolean;
   lastMod: string;
 }> = (readServerAdminState().sitemapEntries as any) || [
-  { path: 'home', title: 'Apex Tesla Hub Home', priority: 1.0, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
+  { path: 'home', title: 'Aptfleet Home', priority: 1.0, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
   { path: 'vehicles', title: 'Buy Factory Tesla Vehicles', priority: 0.95, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
   { path: 'stocks', title: 'TSLA Stocks & Fast-ROI Plans', priority: 0.9, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
   { path: 'investment', title: 'Autonomous Fleet Staking', priority: 0.9, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
@@ -9814,7 +9893,7 @@ let serverSitemapEntries: Array<{
   { path: 'rentals', title: 'Exotic Tesla Rental Fleet', priority: 0.85, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-11' },
   { path: 'promotions', title: 'Spin & Win + $80,000 Scratch Cards', priority: 0.85, changeFreq: 'daily', isActive: true, lastMod: '2026-12-11' },
   { path: 'banners', title: '3D/HD Banners & Short Promo Videos', priority: 0.8, changeFreq: 'daily', isActive: true, lastMod: '2026-11-12' },
-  { path: 'about', title: 'About Apex Tesla Hub', priority: 0.85, changeFreq: 'monthly', isActive: true, lastMod: '2026-11-15' },
+  { path: 'about', title: 'About Aptfleet', priority: 0.85, changeFreq: 'monthly', isActive: true, lastMod: '2026-11-15' },
   { path: 'certificates', title: 'Business & License Certificates', priority: 0.8, changeFreq: 'monthly', isActive: true, lastMod: '2026-11-12' },
   { path: 'blog', title: 'EV News & Engineering Blog', priority: 0.9, changeFreq: 'daily', isActive: true, lastMod: '2026-11-15' },
   { path: 'faq', title: 'Frequently Asked Questions', priority: 0.7, changeFreq: 'weekly', isActive: true, lastMod: '2026-11-12' },
@@ -9927,7 +10006,9 @@ app.get('/api/admin/state', (req, res) => {
       state: adminState,
       version: serverLiveSyncVersion,
       geminiConfigured: Boolean(ai),
-      mongoConnected: isMongoConnected(),
+      supabaseConnected: isSupabaseConnected(),
+      aiProviders: getAiProvidersAdminSnapshot(),
+      domainSync: getDomainStatusSnapshot(),
     });
   }
   const {
@@ -9958,6 +10039,9 @@ app.get('/api/admin/state', (req, res) => {
     newsletterSubscribers: _ns,
     cloudflare_config: _cfc,
     cloudflareConfig: _cfc2,
+    supabase_config: _sbc,
+    ai_providers_config: _aipc,
+    domain_sync_config: _dsc,
     app_download_logs: _adl,
     app_task_progress: rawAppTaskProgress,
     promo_task_progress: rawPromoTaskProgress,
@@ -10014,7 +10098,15 @@ app.get('/api/admin/state', (req, res) => {
     state: publicState,
     version: serverLiveSyncVersion,
     geminiConfigured: Boolean(ai),
-    mongoConnected: isMongoConnected(),
+    supabaseConnected: isSupabaseConnected(),
+    aiConfigSummary: {
+      activeProvider: getAiProvidersConfig().activeProvider,
+      features: getAiProvidersConfig().features,
+    },
+    domainInfo: {
+      primaryDomain: getDomainSyncConfig().primaryDomain,
+      supportEmail: getDomainSyncConfig().supportEmail,
+    },
   });
 });
 
@@ -10050,7 +10142,7 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         success: true,
         policy: nextPolicy,
         stateVersion: serverLiveSyncVersion,
-        mongoSynced: isMongoConnected(),
+        supabaseSynced: isSupabaseConnected(),
       });
     }
     if (section === 'cron_jobs_config' || section === 'cronJobs') {
@@ -10076,14 +10168,14 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         success: true,
         cronJobs: serverCronJobs,
         stateVersion: serverLiveSyncVersion,
-        mongoSynced: isMongoConnected(),
+        supabaseSynced: isSupabaseConnected(),
       });
     }
     writeServerAdminState({ [section]: value });
     return res.json({
       success: true,
       stateVersion: serverLiveSyncVersion,
-      mongoSynced: isMongoConnected(),
+      supabaseSynced: isSupabaseConnected(),
     });
   }
   if (sections && typeof sections === 'object' && !Array.isArray(sections)) {
@@ -10131,64 +10223,345 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
     return res.json({
       success: true,
       stateVersion: serverLiveSyncVersion,
-      mongoSynced: isMongoConnected(),
+      supabaseSynced: isSupabaseConnected(),
     });
   }
   return res.status(400).json({ error: 'section/value or sections object required' });
 });
 
+function getProjectPackageVersion(): string {
+  try {
+    const pkgPath = path.resolve(process.cwd(), 'package.json');
+    if (fs.existsSync(pkgPath)) {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
+      if (pkg?.version) return String(pkg.version);
+    }
+  } catch {
+    // fallback
+  }
+  return '2.4.0';
+}
+
+function getLocalTableCountsFallback(): Record<string, number> {
+  const st = readServerAdminState();
+  return {
+    aptfleet_site_state: Object.keys(st).length,
+    aptfleet_investments: serverInvestments.size,
+    aptfleet_investment_activities: serverInvestmentActivities.length,
+    aptfleet_won_prizes: serverWonPrizes.size,
+    aptfleet_blog_posts: Array.isArray(st.blog_posts) ? st.blog_posts.length : 0,
+    aptfleet_newsletter_subscribers: Array.isArray(st.newsletterSubscribers) ? st.newsletterSubscribers.length : 0,
+  };
+}
+
+// Public non-secret Supabase client config for browser SDK initialization
+app.get('/api/public/supabase-config', (_req, res) => {
+  return res.json({
+    success: true,
+    projectVersion: getProjectPackageVersion(),
+    ...getPublicSupabaseClientConfig(),
+  });
+});
+
 app.get('/api/admin/database/status', authenticateToken, requireAdmin, async (_req, res) => {
   try {
-    const status = await getMongoStatus();
-    return res.json({ success: true, ...status });
+    const status = await getSupabaseStatus(getLocalTableCountsFallback());
+    const storageBackups = await listSupabaseStorageBackups();
+    return res.json({
+      success: true,
+      projectVersion: getProjectPackageVersion(),
+      ...status,
+      storageBackups,
+    });
   } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to read database status.' });
+    return res.status(500).json({ error: err?.message || 'Failed to read Supabase status.' });
+  }
+});
+
+app.post('/api/admin/database/config', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const caller = getAuthenticatedUser(req);
+    const updated = updateSupabaseRuntimeConfig(req.body || {}, caller?.email || 'admin@aptfleet.shop');
+    writeServerAdminState({ supabase_config: updated });
+    const status = await getSupabaseStatus(getLocalTableCountsFallback());
+    return res.json({
+      success: true,
+      message: 'Supabase configuration saved and applied immediately.',
+      config: updated,
+      status,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to update Supabase config.' });
   }
 });
 
 app.post('/api/admin/database/sync', authenticateToken, requireAdmin, async (_req, res) => {
   try {
-    const authSync = await initAuthMongoStorage();
+    const authSync = await initAuthSupabaseStorage();
     const snapshot = buildFullServerSnapshot();
-    const synced = await syncFullSnapshotToMongoNow(snapshot);
-    const status = await getMongoStatus();
-    if (!synced) {
-      return res.status(503).json({
-        success: false,
-        error: 'MongoDB is not connected. Set MONGODB_URI in your environment settings to enable MongoDB persistence.',
-        status,
-      });
-    }
+    const syncRes = await syncFullSnapshotToSupabaseNow(snapshot);
+    const status = await getSupabaseStatus(getLocalTableCountsFallback());
+    const storageBackups = await listSupabaseStorageBackups();
     return res.json({
-      success: true,
-      message: 'All server state, users, sessions, ledger records, and blog content synced to MongoDB.',
+      success: syncRes.synced,
+      message: syncRes.synced
+        ? 'All server state, users, sessions, ledger records, and blog content synced to Supabase (+ Storage backup).'
+        : syncRes.error || 'Supabase secret key not configured — local JSON store synced cleanly.',
+      backupPath: syncRes.backupPath,
       authSync,
       status,
+      storageBackups,
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Database sync failed.' });
   }
 });
 
-app.get('/api/admin/database/export', authenticateToken, requireAdmin, async (_req, res) => {
+app.get('/api/admin/database/logs', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({ success: true, logs: getSupabaseSyncLogs(100) });
+});
+
+app.post('/api/admin/database/logs/clear', authenticateToken, requireAdmin, (_req, res) => {
+  clearSupabaseSyncLogs();
+  return res.json({ success: true, logs: getSupabaseSyncLogs(50) });
+});
+
+app.get('/api/admin/database/schema', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({
+    success: true,
+    sql: generateSupabaseSchemaSql(),
+  });
+});
+
+app.get('/api/admin/database/records/:table', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const collections = await exportAllMongoCollections();
-    if (collections) {
+    const tableName = String(req.params.table || '').trim();
+    if (!isAllowedSupabaseTable(tableName)) {
+      return res.status(400).json({ error: 'Table name is not in the allowlist.' });
+    }
+    const result = await listSupabaseTableRecords(tableName, 100);
+    if (result.source === 'supabase' && !result.error) {
+      return res.json({ success: true, ...result });
+    }
+    // Provide structured local fallback rows so Admin can inspect & edit state even before SQL tables are created
+    const st = readServerAdminState();
+    let localRows: any[] = [];
+    if (tableName === 'aptfleet_site_state') {
+      localRows = Object.entries(st).map(([k, v]) => ({
+        state_key: k,
+        payload_json: v,
+        updated_at: (st.updatedAt as string) || new Date().toISOString(),
+      }));
+    } else if (tableName === 'aptfleet_investments') {
+      localRows = Array.from(serverInvestments.values());
+    } else if (tableName === 'aptfleet_investment_activities') {
+      localRows = serverInvestmentActivities;
+    } else if (tableName === 'aptfleet_won_prizes') {
+      localRows = Array.from(serverWonPrizes.values());
+    } else if (tableName === 'aptfleet_blog_posts') {
+      localRows = Array.isArray(st.blog_posts) ? st.blog_posts : [];
+    } else if (tableName === 'aptfleet_newsletter_subscribers') {
+      localRows = Array.isArray(st.newsletterSubscribers) ? st.newsletterSubscribers : [];
+    }
+    return res.json({
+      success: true,
+      source: 'local',
+      rows: localRows.slice(0, 100),
+      note: result.error || 'Displaying local cached records (connect SUPABASE_SECRET_KEY & create tables for live remote rows).',
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to read table records.' });
+  }
+});
+
+app.post('/api/admin/database/records/:table', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const tableName = String(req.params.table || '').trim();
+    if (!isAllowedSupabaseTable(tableName)) {
+      return res.status(400).json({ error: 'Table name is not in the allowlist.' });
+    }
+    const { record } = req.body || {};
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      return res.status(400).json({ error: 'A valid JSON record object is required.' });
+    }
+    if (tableName === 'aptfleet_site_state' && typeof record.state_key === 'string') {
+      if (!isSafeRecordKey(record.state_key)) {
+        return res.status(400).json({ error: 'Invalid state_key.' });
+      }
+      writeServerAdminState({ [record.state_key]: record.payload_json ?? record.payload ?? {} });
+    }
+    const upsertRes = await upsertSupabaseTableRecord(tableName, record as Record<string, unknown>);
+    return res.json({
+      success: true,
+      remoteSynced: upsertRes.synced,
+      message: upsertRes.synced
+        ? `Record saved to Supabase table ${tableName}.`
+        : `Saved locally (${upsertRes.error || 'Supabase secret key unset'}).`,
+      data: upsertRes.data || record,
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to upsert record.' });
+  }
+});
+
+app.delete('/api/admin/database/records/:table/:id', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const tableName = String(req.params.table || '').trim();
+    const idVal = String(req.params.id || '').trim();
+    const idColumn = String(req.query.idColumn || (tableName === 'aptfleet_site_state' ? 'state_key' : 'id')).trim();
+    if (!isAllowedSupabaseTable(tableName)) {
+      return res.status(400).json({ error: 'Table name is not in the allowlist.' });
+    }
+    const delRes = await deleteSupabaseTableRecord(tableName, idColumn, idVal);
+    return res.json({
+      success: true,
+      remoteDeleted: delRes.synced,
+      message: delRes.synced
+        ? `Deleted ${idColumn}=${idVal} from ${tableName}.`
+        : delRes.error || 'Deleted locally.',
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to delete record.' });
+  }
+});
+
+app.get('/api/admin/database/export', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const format = String(req.query.format || 'json').toLowerCase();
+    if (format === 'sql') {
+      const sql = generateSupabaseSchemaSql();
+      res.setHeader('Content-Type', 'application/sql; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="aptfleet-supabase-schema-v${getProjectPackageVersion()}.sql"`);
+      return res.send(sql);
+    }
+    const tables = await exportAllSupabaseTables();
+    if (tables) {
       return res.json({
         success: true,
-        source: 'mongodb',
+        source: 'supabase',
+        projectVersion: getProjectPackageVersion(),
         exportedAt: new Date().toISOString(),
-        collections,
+        schemaSql: generateSupabaseSchemaSql(),
+        collections: tables,
       });
     }
     return res.json({
       success: true,
       source: 'local_json_fallback',
+      projectVersion: getProjectPackageVersion(),
       exportedAt: new Date().toISOString(),
+      schemaSql: generateSupabaseSchemaSql(),
       snapshot: buildFullServerSnapshot(),
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'Database export failed.' });
+  }
+});
+
+app.get('/api/admin/database/storage-backups', authenticateToken, requireAdmin, async (_req, res) => {
+  const backups = await listSupabaseStorageBackups();
+  return res.json({ success: true, backups });
+});
+
+app.get('/api/admin/project/export-zip', authenticateToken, requireAdmin, async (_req, res) => {
+  try {
+    const version = getProjectPackageVersion();
+    const { buffer, filename, fileCount } = await buildProjectExportZip({
+      rootDir: process.cwd(),
+      projectVersion: version,
+      databaseSnapshot: buildFullServerSnapshot(),
+    });
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('X-Project-Version', version);
+    res.setHeader('X-Bundled-Files', String(fileCount));
+    return res.send(buffer);
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to build project ZIP archive.' });
+  }
+});
+
+// ============================================================================
+// ADMIN MULTI-AI ORCHESTRATOR ROUTES (GEMINI, CLAUDE, OPENAI)
+// ============================================================================
+app.get('/api/admin/ai-providers', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({
+    success: true,
+    ...getAiProvidersAdminSnapshot(),
+  });
+});
+
+app.post('/api/admin/ai-providers', authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const caller = getAuthenticatedUser(req);
+    const updated = updateAiProvidersConfig(req.body || {}, caller?.email || 'admin@aptfleet.shop');
+    writeServerAdminState({ ai_providers_config: updated });
+    return res.json({
+      success: true,
+      message: `AI orchestrator saved (active: ${updated.activeProvider}, fallback: ${updated.fallbackProvider}).`,
+      ...getAiProvidersAdminSnapshot(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to update AI settings.' });
+  }
+});
+
+app.post('/api/admin/ai-providers/test', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const provider = String(req.body?.provider || getAiProvidersConfig().activeProvider) as AiProviderId;
+    const result = await runOrchestratedAiPrompt({
+      geminiClient: ai,
+      feature: 'connection_test',
+      preferredProvider: ['gemini', 'claude', 'openai'].includes(provider) ? provider : undefined,
+      promptText: 'Reply in one short sentence confirming Aptfleet AI connectivity for aptfleet.shop.',
+      systemInstruction: 'Return a concise one-sentence operational readiness confirmation.',
+    });
+    return res.json({
+      success: result.ok,
+      ...result,
+      snapshot: getAiProvidersAdminSnapshot(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'AI connection test failed.' });
+  }
+});
+
+// ============================================================================
+// NAMECHEAP DOMAIN (aptfleet.shop) DNS VERIFICATION & SSL SYNCHRONIZATION
+// ============================================================================
+app.get('/api/admin/domain/status', authenticateToken, requireAdmin, (_req, res) => {
+  return res.json({
+    success: true,
+    ...getDomainStatusSnapshot(),
+  });
+});
+
+app.post('/api/admin/domain/config', authenticateToken, requireAdmin, (req, res) => {
+  try {
+    const caller = getAuthenticatedUser(req);
+    const updated = updateDomainSyncConfig(req.body || {}, caller?.email || 'admin@aptfleet.shop');
+    writeServerAdminState({ domain_sync_config: updated });
+    return res.json({
+      success: true,
+      message: `Domain settings updated for ${updated.primaryDomain}.`,
+      ...getDomainStatusSnapshot(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'Failed to save domain settings.' });
+  }
+});
+
+app.post('/api/admin/domain/verify', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const domain = typeof req.body?.domain === 'string' ? req.body.domain : undefined;
+    const report = await verifyDomainDnsAndSsl(domain);
+    return res.json({
+      success: true,
+      report,
+      ...getDomainStatusSnapshot(),
+    });
+  } catch (err: any) {
+    return res.status(500).json({ error: err?.message || 'DNS & SSL verification failed.' });
   }
 });
 
@@ -10345,7 +10718,7 @@ app.get('/api/verifications', (req, res) => {
   const st = readServerAdminState();
   const cfg = (st.site_verifications || {
     entries: [],
-    robotsTxtCustom: `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${(serverSeoState.canonicalUrl || 'https://apex-tesla.io/').replace(/\/+$/, '')}/sitemap.xml`,
+    robotsTxtCustom: `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: ${(serverSeoState.canonicalUrl || 'https://aptfleet.shop/').replace(/\/+$/, '')}/sitemap.xml`,
     autoPingSearchEngines: true,
     updatedAt: new Date().toISOString().slice(0, 10),
   }) as Record<string, any>;
@@ -10682,14 +11055,14 @@ app.post('/api/gemini/generate-promo-video', aiEndpointLimiter, authenticateToke
     const slidePool = ['/promo-cyberbeast.jpg', '/promo-plaid.jpg', '/promo-robotaxi.jpg'];
 
     const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: `Create a punchy 3-scene high-converting promotional short video storyboard for Apex Tesla Hub.
+      contents: `Create a punchy 3-scene high-converting promotional short video storyboard for Aptfleet.
 Campaign Topic: ${topic}
 Target Route: ${targetTab}
 Duration: ${durationSec} seconds
 Each scene needs a crisp title (max 5 words), short subtitle (max 14 words), and a bold metric badge (max 4 words).`,
       config: {
         systemInstruction:
-          'You are a creative director producing short vertical/widescreen Tesla EV & fintech reels for Apex Tesla Hub. Output strictly valid JSON matching the schema.',
+          'You are a creative director producing short vertical/widescreen Tesla EV & fintech reels for Aptfleet. Output strictly valid JSON matching the schema.',
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -10721,7 +11094,7 @@ Each scene needs a crisp title (max 5 words), short subtitle (max 14 words), and
         const parsed = JSON.parse(aiRes.text);
         const scenes = (Array.isArray(parsed.scenes) ? parsed.scenes.slice(0, 4) : []).map(
           (s: any, idx: number) => ({
-            title: s.title || 'APEX TESLA SHOWCASE',
+            title: s.title || 'APTFLEET SHOWCASE',
             subtitle: s.subtitle || topic,
             metric: s.metric || '2026 EDITION',
             bgImage: slidePool[idx % slidePool.length],
@@ -10745,7 +11118,7 @@ Each scene needs a crisp title (max 5 words), short subtitle (max 14 words), and
                 ? scenes
                 : [
                     {
-                      title: 'APEX TESLA HUB 2026',
+                      title: 'APTFLEET HUB 2026',
                       subtitle: topic,
                       metric: 'INSTANT DISPATCH',
                       bgImage: slidePool[0],
@@ -10838,7 +11211,7 @@ const serverVisitorLogs: ServerVisitorLog[] = [
     pageTab: 'vehicles',
     details: 'Inspected 2026 Cybertruck Cyberbeast specs & financing',
     userName: 'Marcus Vance',
-    userEmail: 'marcus.v@apex-tesla.io',
+    userEmail: 'marcus.v@aptfleet.shop',
     screenSize: '430x932',
     timestamp: new Date(Date.now() - 4 * 60000).toISOString(),
   },
@@ -11271,7 +11644,7 @@ async function runInsideEvsAutoBlogSyncCycle(
         });
       if (runningSlugs.includes(post.slug)) {
         post.slug = `${post.slug.slice(0, 62)}-${Math.random().toString(36).slice(2, 6)}`;
-        post.canonicalUrl = `https://apex-tesla.io/?tab=blog&post=${post.slug}`;
+        post.canonicalUrl = `https://aptfleet.shop/?tab=blog&post=${post.slug}`;
       }
       if (findDuplicateArticleReason(post, [...posts, ...newPosts])) {
         continue;
@@ -11539,7 +11912,7 @@ app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) =>
     const category = (body.category || config.defaultCategory || 'EV Engineering & Diagnostics') as ServerBlogCategory;
     const excerpt = String(body.excerpt || '').trim() || content.replace(/[#*-]/g, '').trim().slice(0, 155);
     const cleanSlug = requestedSlug || `article-${Date.now().toString(36)}`;
-    const focusKeywords = String(body.focusKeywords || '').trim() || 'Tesla, EV engineering, Apex Tesla Hub';
+    const focusKeywords = String(body.focusKeywords || '').trim() || 'Tesla, EV engineering, Aptfleet';
     const linkedContent = injectRelatedInternalLinks(
       content,
       {
@@ -11630,7 +12003,7 @@ app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) =>
     }
 
     const today = new Date().toISOString().split('T')[0];
-    const seoTitle = String(body.seoTitle || '').trim() || `${title} | Apex Tesla Hub`;
+    const seoTitle = String(body.seoTitle || '').trim() || `${title} | Aptfleet`;
     const metaDescription = String(body.metaDescription || '').trim() || excerpt;
     const wordCount = linkedContent.split(/\s+/).filter(Boolean).length;
     const status = body.status === 'draft' || body.status === 'scheduled' ? body.status : 'published';
@@ -11655,7 +12028,7 @@ app.post('/api/blog/posts', authenticateToken, requireAdmin, async (req, res) =>
       seoTitle,
       metaDescription,
       focusKeywords,
-      canonicalUrl: `https://apex-tesla.io/?tab=blog&post=${cleanSlug}`,
+      canonicalUrl: `https://aptfleet.shop/?tab=blog&post=${cleanSlug}`,
       schemaType: body.schemaType === 'TechArticle' || body.schemaType === 'BlogPosting' ? body.schemaType : 'NewsArticle',
       sourceName: body.sourceName ? String(body.sourceName).trim() : undefined,
       sourceUrl: body.sourceUrl ? String(body.sourceUrl).trim() : undefined,
@@ -11726,7 +12099,7 @@ app.put('/api/blog/posts/:id', authenticateToken, requireAdmin, async (req, res)
       content,
       slug: cleanSlug,
       coverImageUrl,
-      canonicalUrl: `https://apex-tesla.io/?tab=blog&post=${cleanSlug}`,
+      canonicalUrl: `https://aptfleet.shop/?tab=blog&post=${cleanSlug}`,
       updatedAt: today,
     };
     const nextPosts = posts.map((p) => (p.id === id ? updatedPost : p));
@@ -12547,7 +12920,7 @@ app.post('/api/apps', authenticateToken, requireAdmin, (req, res) => {
       ? body.actionSteps.slice(0, 8).map((s: any) => stripControlChars(String(s), 200)).filter(Boolean)
       : [
           'Download or open the package for your device',
-          'Sign in with your verified Apex Tesla Hub email',
+          'Sign in with your verified Aptfleet email',
           'Return to Dashboard -> Apps & Claim 15 Free Spins + USD reward',
         ],
     rewardUsd: Math.max(0, Math.min(500, Number(body.rewardUsd ?? 10))),
@@ -13863,7 +14236,7 @@ app.get('/api/digital-products/:id/download', authenticateToken, (req, res) => {
     product,
     licenseKey: owned?.licenseKey || 'APX-DP-ADMIN-VERIFIED',
     buyerName: caller.name || caller.email || 'Verified Buyer',
-    buyerEmail: caller.email || 'member@apex-tesla.io',
+    buyerEmail: caller.email || 'member@aptfleet.shop',
   });
   res.setHeader('Content-Type', generated.mimeType);
   res.setHeader(
@@ -14709,7 +15082,7 @@ setInterval(() => {
   }
 }, 60000);
 
-async function initServerMongoPersistence(): Promise<void> {
+async function initServerSupabasePersistence(): Promise<void> {
   const applyStartupBlogNormalization = (list: any[]) => {
     const cleanedAttribution = list.map((p: any) =>
       p && typeof p.content === 'string' && /Original Source Attribution/i.test(p.content)
@@ -14732,10 +15105,10 @@ async function initServerMongoPersistence(): Promise<void> {
   };
 
   try {
-    const authRes = await initAuthMongoStorage();
-    const mongoState = await loadFullStateFromMongo();
-    if (mongoState) {
-      const merged = { ...readServerAdminState(), ...mongoState };
+    const authRes = await initAuthSupabaseStorage();
+    const supabaseState = await loadFullStateFromSupabase();
+    if (supabaseState) {
+      const merged = { ...readServerAdminState(), ...supabaseState };
       if (Array.isArray(merged.blog_posts)) {
         const normalized = applyStartupBlogNormalization(merged.blog_posts);
         merged.blog_posts = normalized.posts;
@@ -14766,7 +15139,7 @@ async function initServerMongoPersistence(): Promise<void> {
         serverRssItems = merged.rssFeedItems;
       }
       console.log(
-        `[MongoDB] Hydrated site state & ${authRes.userCount} user account(s) from MongoDB.`
+        `[Supabase] Hydrated site state & ${authRes.userCount} user account(s) from Supabase.`
       );
     } else {
       const localState = readServerAdminState();
@@ -14791,18 +15164,30 @@ async function initServerMongoPersistence(): Promise<void> {
           writeServerAdminState({ blog_posts: normalized.posts });
         }
       }
-      if (isMongoConnected()) {
+      if (isSupabaseConnected()) {
         const initialSnapshot = buildFullServerSnapshot();
-        await syncFullSnapshotToMongoNow(initialSnapshot);
+        await syncFullSnapshotToSupabaseNow(initialSnapshot);
         console.log(
-          `[MongoDB] Seeded initial platform state & ${authRes.userCount} user account(s) into MongoDB.`
+          `[Supabase] Seeded initial platform state & ${authRes.userCount} user account(s) into Supabase.`
         );
       }
     }
   } catch (err: any) {
-    console.warn('[MongoDB] Startup hydration fallback to local store:', err?.message || err);
+    console.warn('[Supabase] Startup hydration fallback to local store:', err?.message || err);
   }
 }
+
+// Periodic Supabase Auto-Sync Scheduler (respects Admin syncIntervalMinutes & autoSyncEnabled)
+let lastAutoSupabaseSyncAtMs = 0;
+setInterval(() => {
+  const cfg = getSupabaseRuntimeConfig();
+  if (!cfg.enabled || !cfg.autoSyncEnabled) return;
+  const intervalMs = Math.max(1, Number(cfg.syncIntervalMinutes) || 5) * 60000;
+  if (Date.now() - lastAutoSupabaseSyncAtMs >= intervalMs) {
+    lastAutoSupabaseSyncAtMs = Date.now();
+    void syncFullSnapshotToSupabaseNow(buildFullServerSnapshot());
+  }
+}, 60000);
 
 // Vite middleware setup for Development or Static serving for Production
 async function startServer() {
@@ -14811,30 +15196,10 @@ async function startServer() {
 
   // Health probe endpoints for Cloud Run / load balancers
   app.get('/api/health', (_req, res) => {
-    return res.status(200).json({ ok: true, port: PORT, status: 'healthy' });
+    return res.status(200).json({ ok: true, port: PORT, status: 'healthy', brand: 'Aptfleet', domain: 'aptfleet.shop' });
   });
   app.get('/healthz', (_req, res) => {
     return res.status(200).send('ok');
-  });
-
-  // Graceful fallback middleware if MongoDB is offline (direct TCP blocked in container)
-  app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    const errName = String(err?.name || '');
-    const errMsg = String(err?.message || '');
-    if (
-      errName === 'MongooseError' ||
-      errName === 'MongoNetworkError' ||
-      errName === 'MongoServerSelectionError' ||
-      errName === 'MongoNotConnectedError' ||
-      errMsg.includes('buffering timed out')
-    ) {
-      console.warn('[AI Studio] Database offline — returning graceful fallback response');
-      if (req.method === 'GET') {
-        return res.json(req.path.endsWith('s') || req.path.endsWith('s/') ? [] : {});
-      }
-      return res.status(503).json({ error: 'Service temporarily unavailable (database offline)' });
-    }
-    next(err);
   });
 
   // Never serve SPA index.html for unknown /api/* routes
@@ -14860,24 +15225,23 @@ async function startServer() {
       if (fs.existsSync(indexFile)) {
         return res.sendFile(indexFile);
       }
-      return res.status(200).send('Apex Tesla Hub server ready');
+      return res.status(200).send('Aptfleet server ready');
     });
   }
 
   const shutdown = async () => {
-    await closeMongoConnection();
     httpServer.close(() => process.exit(0));
   };
   process.once('SIGINT', () => void shutdown());
   process.once('SIGTERM', () => void shutdown());
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`Apex Tesla Hub server running on http://0.0.0.0:${PORT}`);
-    void initServerMongoPersistence();
+    console.log(`Aptfleet (aptfleet.shop) server running on http://0.0.0.0:${PORT}`);
+    void initServerSupabasePersistence();
   });
 }
 
 startServer().catch((err) => {
-  console.error('Failed to start Apex Tesla Hub server:', err);
+  console.error('Failed to start Aptfleet server:', err);
   process.exit(1);
 });

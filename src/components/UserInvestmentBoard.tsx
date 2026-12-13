@@ -93,10 +93,10 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
   const getWhatsAppShareUrl = (inv: UserInvestment) => {
     const isRunning = inv.status === 'running' || !inv.status;
     const shareText = isRunning
-      ? `🚗⚡ I am actively earning ${inv.apy}% APY with my $${inv.amountInvestedUsd.toLocaleString()} stake in the ${inv.poolTitle} on Apex Tesla Hub! Check out decentralized fleet yields:`
-      : `🏆 Just completed my ${inv.durationDays}-day investment plan in the ${inv.poolTitle} on Apex Tesla Hub! Earned $${inv.earnedDividendsUsd.toFixed(2)} ROI on $${inv.amountInvestedUsd.toLocaleString()} capital.`;
+      ? `🚗⚡ I am actively earning ${inv.apy}% APY with my $${inv.amountInvestedUsd.toLocaleString()} stake in the ${inv.poolTitle} on Aptfleet! Check out decentralized fleet yields:`
+      : `🏆 Just completed my ${inv.durationDays}-day investment plan in the ${inv.poolTitle} on Aptfleet! Earned $${inv.earnedDividendsUsd.toFixed(2)} ROI on $${inv.amountInvestedUsd.toLocaleString()} capital.`;
 
-    const url = typeof window !== 'undefined' ? window.location.origin : 'https://apex-tesla.io';
+    const url = typeof window !== 'undefined' ? window.location.origin : 'https://aptfleet.shop';
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}%20${encodeURIComponent(url)}`;
   };
 
@@ -558,7 +558,7 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
               </div>
 
               <div className="pt-2 text-[10px] text-zinc-500 leading-relaxed border-t border-zinc-800">
-                Cryptographically validated against Apex Tesla Hub Autonomous Operations smart contract. Non-fungible verification hash: {selectedCertificate.txHash || '0x712a88...c1e90'}.
+                Cryptographically validated against Aptfleet Autonomous Operations smart contract. Non-fungible verification hash: {selectedCertificate.txHash || '0x712a88...c1e90'}.
               </div>
             </div>
 

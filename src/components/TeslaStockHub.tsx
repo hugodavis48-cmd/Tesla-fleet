@@ -275,7 +275,7 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
         itemId={selectedSymbol}
         itemType="stock"
         itemTitle={selectedSymbol === 'APTF' ? 'APTF Official App Stock & Automated Yield Plans' : 'Tesla (TSLA) Spot & Fast-ROI Stock Hub'}
-        summary={`Trade $${selectedSymbol} live on Apex Tesla Hub and earn 5% referral rewards on every sale or plan subscription.`}
+        summary={`Trade $${selectedSymbol} live on Aptfleet and earn 5% referral rewards on every sale or plan subscription.`}
       />
 
       {/* Combined APTF + TSLA Spot Portfolio Summary Banner */}

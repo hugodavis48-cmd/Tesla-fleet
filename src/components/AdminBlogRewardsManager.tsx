@@ -257,7 +257,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
     content: '',
     seoTitle: '',
     metaDescription: '',
-    focusKeywordsText: 'Tesla diagnostics, Apex Tesla Hub',
+    focusKeywordsText: 'Tesla diagnostics, Aptfleet',
     schemaType: 'NewsArticle',
     sourceName: '',
     sourceUrl: '',
@@ -369,7 +369,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
         '## Executive Technical Overview\n\nEnter high-precision technical details, fleet metrics, and customer ownership insights here.\n\n## Key Ownership Takeaways\n\n- Verified cleanroom & high-voltage diagnostic precision\n- Transparent USDT, BTC, XRP, and BNB vault settlement',
       seoTitle: '',
       metaDescription: '',
-      focusKeywordsText: 'Tesla engineering, EV diagnostics, Apex Tesla Hub',
+      focusKeywordsText: 'Tesla engineering, EV diagnostics, Aptfleet',
       schemaType: 'NewsArticle',
       sourceName: '',
       sourceUrl: '',
@@ -524,12 +524,12 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
         draft.excerpt.trim() ||
         draft.content.replace(/[#*-]/g, '').trim().slice(0, 155),
       content: draft.content.trim(),
-      seoTitle: draft.seoTitle.trim() || `${draft.title.trim()} | Apex Tesla Hub`,
+      seoTitle: draft.seoTitle.trim() || `${draft.title.trim()} | Aptfleet`,
       metaDescription:
         draft.metaDescription.trim() ||
         draft.excerpt.trim() ||
         draft.content.replace(/[#*-]/g, '').trim().slice(0, 155),
-      focusKeywords: draft.focusKeywordsText.trim() || 'Tesla, Apex Tesla Hub',
+      focusKeywords: draft.focusKeywordsText.trim() || 'Tesla, Aptfleet',
       schemaType: draft.schemaType,
       sourceName: draft.sourceName.trim() || (draft.sourceUrl.trim() ? 'InsideEVs' : undefined),
       sourceUrl: draft.sourceUrl.trim() || undefined,
@@ -814,7 +814,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                             ...prev,
                             title: nextTitle,
                             slug: editingPostId ? prev.slug : slugify(nextTitle),
-                            seoTitle: prev.seoTitle || `${nextTitle} | Apex Tesla Hub`,
+                            seoTitle: prev.seoTitle || `${nextTitle} | Aptfleet`,
                           }));
                         }}
                         placeholder="e.g. How 800V Cybertruck Architecture Optimizes Fleet Supercharging"
@@ -3474,7 +3474,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
             </div>
           </div>
 
-          {/* Tracked Page Dwell & Social Share Activity Stream (Firestore Synced) */}
+          {/* Tracked Page Dwell & Social Share Activity Stream (Supabase Synced) */}
           <div className="rounded-3xl bg-zinc-950 border border-zinc-800 p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
               <div>
@@ -3482,7 +3482,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                   Tracked Page Dwell &amp; Social Share Stream ({engagementActivities.length})
                 </h3>
                 <p className="text-xs text-zinc-400">
-                  Lightweight Firestore-synced engagement telemetry recording verified page dwell intervals and social share clicks.
+                  Lightweight Supabase-synced engagement telemetry recording verified page dwell intervals and social share clicks.
                 </p>
               </div>
             </div>
