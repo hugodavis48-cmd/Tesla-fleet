@@ -49,16 +49,31 @@ export interface BroadcastEngineHostCallbacks {
 const DEFAULT_APP_SMTP_PROFILES: AppSmtpProfile[] = [
   {
     id: 'app-smtp-primary',
-    label: 'Primary App Transactional Relay',
-    host: 'smtp.mailgun.org',
-    port: 587,
-    secure: false,
-    username: 'support@mg.aptfleet.shop',
+    label: 'Primary App Transactional Relay (support@aptfleet.shop)',
+    host: process.env.SMTP_HOST || 'mail.privateemail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
+    username: process.env.SMTP_USER || 'support@aptfleet.shop',
     password: '',
-    fromName: 'Aptfleet Concierge',
+    fromName: 'Aptfleet Support & Security',
     fromEmail: 'support@aptfleet.shop',
     replyTo: 'support@aptfleet.shop',
     enabled: true,
+    lastTestedAt: null,
+    lastTestStatus: null,
+  },
+  {
+    id: 'app-smtp-admin',
+    label: 'Admin Operations Relay (admin@aptfleet.shop)',
+    host: process.env.SMTP_HOST || 'mail.privateemail.com',
+    port: Number(process.env.SMTP_PORT) || 465,
+    secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
+    username: 'admin@aptfleet.shop',
+    password: '',
+    fromName: 'Aptfleet Admin Operations',
+    fromEmail: 'admin@aptfleet.shop',
+    replyTo: 'admin@aptfleet.shop',
+    enabled: false,
     lastTestedAt: null,
     lastTestStatus: null,
   },
@@ -336,7 +351,22 @@ export class BroadcastEngine {
       this.appSmtpProfiles.find((p) => p.id === this.activeAppSmtpId && p.enabled) ||
       this.appSmtpProfiles.find((p) => p.enabled) ||
       this.appSmtpProfiles[0];
-    if (active) {
+    if (active && active.password?.trim()) {
+      setRuntimeSmtpConfig({
+        label: active.label || 'Users Management & OTP SMTP',
+        host: active.host,
+        port: active.port,
+        secure: active.secure,
+        username: active.username,
+        password: active.password || '',
+        fromName: active.fromName,
+        fromEmail: active.fromEmail,
+        replyTo: active.replyTo || active.fromEmail,
+      });
+    } else if (process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS) {
+      // Fall back cleanly to .env SMTP_* credentials when no runtime profile password is set
+      setRuntimeSmtpConfig({});
+    } else if (active) {
       setRuntimeSmtpConfig({
         label: active.label || 'Users Management & OTP SMTP',
         host: active.host,
@@ -453,21 +483,39 @@ export class BroadcastEngine {
     const r = raw as Record<string, any>;
 
     if (Array.isArray(r.appSmtpProfiles) && r.appSmtpProfiles.length > 0) {
-      this.appSmtpProfiles = r.appSmtpProfiles.map((p: any, idx: number) => ({
-        id: String(p.id || `app-smtp-${idx + 1}`),
-        label: String(p.label || `App SMTP #${idx + 1}`),
-        host: String(p.host || ''),
-        port: Number(p.port) || 587,
-        secure: Boolean(p.secure),
-        username: String(p.username || ''),
-        password: String(p.password || ''),
-        fromName: String(p.fromName || 'Aptfleet Concierge'),
-        fromEmail: String(p.fromEmail || 'support@aptfleet.shop'),
-        replyTo: String(p.replyTo || p.fromEmail || ''),
-        enabled: p.enabled !== false,
-        lastTestedAt: p.lastTestedAt || null,
-        lastTestStatus: p.lastTestStatus || null,
-      }));
+      this.appSmtpProfiles = r.appSmtpProfiles.map((p: any, idx: number) => {
+        const rawPass = String(p.password || '');
+        const rawUser = String(p.username || '');
+        const isUnconfiguredLegacyPlaceholder =
+          !rawPass.trim() &&
+          (rawUser === 'postmaster@mg.apex-tesla.io' ||
+            rawUser === 'support@mg.aptfleet.shop' ||
+            p.host === 'smtp.mailgun.org');
+        if (isUnconfiguredLegacyPlaceholder) {
+          return {
+            ...DEFAULT_APP_SMTP_PROFILES[0],
+            id: String(p.id || `app-smtp-${idx + 1}`),
+            enabled: p.enabled !== false,
+            lastTestedAt: p.lastTestedAt || null,
+            lastTestStatus: p.lastTestStatus || null,
+          };
+        }
+        return {
+          id: String(p.id || `app-smtp-${idx + 1}`),
+          label: String(p.label || `App SMTP #${idx + 1}`),
+          host: String(p.host || ''),
+          port: Number(p.port) || 465,
+          secure: Boolean(p.secure),
+          username: rawUser,
+          password: rawPass,
+          fromName: String(p.fromName || 'Aptfleet Support & Security'),
+          fromEmail: String(p.fromEmail || 'support@aptfleet.shop'),
+          replyTo: String(p.replyTo || p.fromEmail || ''),
+          enabled: p.enabled !== false,
+          lastTestedAt: p.lastTestedAt || null,
+          lastTestStatus: p.lastTestStatus || null,
+        };
+      });
     } else if (r.smtpConfig && typeof r.smtpConfig === 'object') {
       const legacy = r.smtpConfig;
       this.appSmtpProfiles[0] = {

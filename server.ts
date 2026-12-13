@@ -1,6 +1,6 @@
+import 'dotenv/config';
 import express from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
-import dotenv from 'dotenv';
 import crypto from 'crypto';
 import fs from 'fs';
 import http from 'http';
@@ -187,8 +187,6 @@ import {
   seedOrHydrateDigitalProducts,
   validateAndSaveDigitalProductFile,
 } from './src/server/digitalProducts.ts';
-
-dotenv.config();
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
