@@ -18,10 +18,10 @@
 
 ### A. Best Connect Process
 1. **Configure Supabase Environment Variables** in your server secret manager or `.env`:
-   - `SUPABASE_URL=https://dbwnwxmeozbnqghknvae.supabase.co`
-   - `SUPABASE_PUBLISHABLE_KEY=<your sb_publishable_... key>`
+   - `SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co`
+   - `SUPABASE_PUBLISHABLE_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF`
    - `SUPABASE_SECRET_KEY=<your full unmasked sb_secret_... key>` *(server-only; never expose in browser code or `VITE_` vars)*
-   - `SUPABASE_JWKS_URL=https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json`
+   - `SUPABASE_JWKS_URL=https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json`
 2. **Provision the 12 `aptfleet_*` PostgreSQL Tables**:
    - Open **Admin Dashboard → Supabase & ZIP → SQL Schema** (or call `GET /api/admin/database/schema`), copy the full PostgreSQL DDL script (`CREATE TABLE IF NOT EXISTS` + Row-Level Security policies), and execute it in your Supabase **SQL Editor**.
 3. **Create Supabase Storage Buckets**:

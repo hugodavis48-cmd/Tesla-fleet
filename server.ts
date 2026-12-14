@@ -9653,8 +9653,17 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
     } else if (k === 'cron_jobs_config' || k === 'cronJobs' || k === 'tsla_quote' || k === 'aptf_quote' || k === 'stock_plans') {
       scopes.add('investments');
       scopes.add('site_state');
-    } else if (k === 'supabase_config' || k === 'ai_providers_config' || k === 'domain_sync_config') {
-      scopes.add(k);
+    } else if (k === 'supabase_config') {
+      scopes.add('supabase_config');
+      scopes.add('supabase_db');
+      scopes.add('site_state');
+    } else if (k === 'ai_providers_config') {
+      scopes.add('ai_providers_config');
+      scopes.add('ai_providers');
+      scopes.add('site_state');
+    } else if (k === 'domain_sync_config') {
+      scopes.add('domain_sync_config');
+      scopes.add('domain_sync');
       scopes.add('site_state');
     } else if (k !== 'updatedAt') {
       scopes.add('site_state');
@@ -15242,6 +15251,34 @@ async function initServerSupabasePersistence(): Promise<void> {
         domain_sync_config: getDomainSyncConfig(),
         ai_providers_config: getAiProvidersConfig(),
         aptfleetStoreBrandMigratedV1: true,
+      });
+    }
+
+    const latestState = readServerAdminState();
+    const curSupabaseCfg =
+      latestState.supabase_config && typeof latestState.supabase_config === 'object'
+        ? (latestState.supabase_config as Record<string, any>)
+        : {};
+    const curAiCfg =
+      latestState.ai_providers_config && typeof latestState.ai_providers_config === 'object'
+        ? (latestState.ai_providers_config as Record<string, any>)
+        : {};
+    if (
+      latestState.supabaseProjectMigratedV2 !== true ||
+      String(curSupabaseCfg.supabaseUrl || '').includes('dbwnwxmeozbnqghknvae') ||
+      String(curAiCfg.globalSystemTone || '').includes('aptfleet.shop')
+    ) {
+      const migratedAiCfg =
+        typeof curAiCfg.globalSystemTone === 'string'
+          ? {
+              ...curAiCfg,
+              globalSystemTone: curAiCfg.globalSystemTone.replace(/aptfleet\.shop/gi, 'aptfleet.store'),
+            }
+          : curAiCfg;
+      writeServerAdminState({
+        supabase_config: getSupabaseRuntimeConfig(),
+        ...(Object.keys(migratedAiCfg).length > 0 ? { ai_providers_config: migratedAiCfg } : {}),
+        supabaseProjectMigratedV2: true,
       });
     }
 

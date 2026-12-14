@@ -207,8 +207,8 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `SUPABASE_URL` | **Required (Prod)** | `https://dbwnwxmeozbnqghknvae.supabase.co` | Supabase project REST/Auth/Storage endpoint URL. |
-| `SUPABASE_PUBLISHABLE_KEY` | **Required (Prod)** | *(empty)* | Supabase public/publishable client key (`sb_publishable_...`) safe for client context. |
+| `SUPABASE_URL` | **Required (Prod)** | `https://bvzgmajasahgrytqaepi.supabase.co` | Supabase project REST/Auth/Storage endpoint URL. |
+| `SUPABASE_PUBLISHABLE_KEY` | **Required (Prod)** | `sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF` | Supabase public/publishable client key (`sb_publishable_...`) safe for client context. |
 | `SUPABASE_SECRET_KEY` | **Required (Prod)** | *(empty)* | **Server-only** Supabase service/secret key (`sb_secret_...`). Read strictly from `process.env`; never sent to browsers or saved in runtime state files. |
 | `SUPABASE_JWKS_URL` | Recommended | `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | JWKS endpoint verified via `jose` (`createRemoteJWKSet`) for validating Supabase user JWTs. |
 
@@ -256,10 +256,10 @@ APEX_LEDGER_SECRET=replace-with-64-char-hex-secret
 LEDGER_HMAC_SECRET=replace-with-different-64-char-hex-secret
 
 # Supabase (Database, Auth JWKS & Storage)
-SUPABASE_URL=https://dbwnwxmeozbnqghknvae.supabase.co
-SUPABASE_PUBLISHABLE_KEY=replace-with-supabase-publishable-key
+SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF
 SUPABASE_SECRET_KEY=replace-with-supabase-secret-key
-SUPABASE_JWKS_URL=https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json
+SUPABASE_JWKS_URL=https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json
 
 # Server-Side Multi-AI Providers
 GEMINI_API_KEY=replace-with-gemini-api-key

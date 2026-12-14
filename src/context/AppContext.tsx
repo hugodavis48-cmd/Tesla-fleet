@@ -44,6 +44,15 @@ import {
 import { normalizeFeatureToggles } from '../lib/featureVisibility';
 import { getMemorySessionToken, setMemorySessionToken } from '../lib/sessionMemory';
 import {
+  broadcastAuthProfileSync,
+  exchangeSupabaseTokenForAppSession,
+  resetBrowserSupabaseClient,
+  signOutSupabaseClient,
+  subscribeAuthProfileSync,
+  subscribeSupabaseAuthSession,
+  syncAppUserProfile,
+} from '../lib/supabase';
+import {
   CryptoCurrency,
   ProductItem,
   RentalVehicle,
@@ -6111,19 +6120,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const nextTheme = (event as CustomEvent<unknown>).detail;
       if (nextTheme !== 'dark' && nextTheme !== 'light' && nextTheme !== 'blue') return;
       setCurrentUser((prev) => (prev ? { ...prev, themePreference: nextTheme } : prev));
-      if (sessionToken) {
+      const activeTok = getMemorySessionToken() || sessionToken;
+      if (activeTok) {
         fetch('/api/auth/profile', {
           method: 'PUT',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${sessionToken}`,
+            Authorization: `Bearer ${activeTok}`,
           },
           body: JSON.stringify({ themePreference: nextTheme }),
-        }).catch(() => {});
+        })
+          .then((r) => {
+            if (r.ok) {
+              broadcastAuthProfileSync('profile_updated');
+            }
+          })
+          .catch(() => {});
       }
     };
+    window.addEventListener('aptfleet:theme-changed', handleThemeChanged);
     window.addEventListener('apex:theme-changed', handleThemeChanged);
-    return () => window.removeEventListener('apex:theme-changed', handleThemeChanged);
+    return () => {
+      window.removeEventListener('aptfleet:theme-changed', handleThemeChanged);
+      window.removeEventListener('apex:theme-changed', handleThemeChanged);
+    };
   }, [sessionToken]);
 
   const hasAdminPrivilege = (privilege: AdminPrivilege): boolean => {
@@ -6168,6 +6189,164 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setToastMessage(null);
     }, 4500);
   }, []);
+
+  const sessionTokenRef = useRef<string | null>(sessionToken);
+  const currentUserRef = useRef<User | null>(currentUser);
+  const supabaseAuthActiveRef = useRef<boolean>(false);
+  const lastFocusSyncAtRef = useRef<number>(0);
+
+  useEffect(() => {
+    sessionTokenRef.current = sessionToken;
+  }, [sessionToken]);
+
+  useEffect(() => {
+    currentUserRef.current = currentUser;
+  }, [currentUser]);
+
+  const clearAuthClientState = useCallback(() => {
+    try {
+      localStorage.removeItem('apex_session_token');
+      localStorage.removeItem('apex_user');
+      localStorage.removeItem('apex_balances');
+      localStorage.removeItem('apex_available_spins_v1');
+    } catch {
+      // ignore storage errors
+    }
+    setMemorySessionToken(null);
+    setSessionToken(null);
+    setCurrentUser(null);
+    setBalances({ usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 });
+    setAvailableSpins(0);
+  }, []);
+
+  const applySyncedUserFromServer = useCallback(
+    (incomingUser: User, incomingToken?: string | null, opts?: { silent?: boolean }) => {
+      if (incomingToken) {
+        setMemorySessionToken(incomingToken);
+        setSessionToken(incomingToken);
+      }
+      const prev = currentUserRef.current;
+      const isSameAccount =
+        Boolean(prev) &&
+        (prev!.id === incomingUser.id ||
+          prev!.email?.toLowerCase() === incomingUser.email?.toLowerCase());
+
+      if (isSameAccount && !opts?.silent && prev) {
+        const prevPrivKey = JSON.stringify([...(prev.adminPrivileges || [])].sort());
+        const nextPrivKey = JSON.stringify([...(incomingUser.adminPrivileges || [])].sort());
+        if (prev.role !== incomingUser.role || prevPrivKey !== nextPrivKey) {
+          showToast(
+            incomingUser.role === 'admin'
+              ? `Account role & permissions synchronized (${incomingUser.adminRoleLabel || 'Administrator'}).`
+              : 'Your account role permissions were updated.',
+            'info'
+          );
+        }
+      }
+
+      setCurrentUser((cur) => {
+        if (!cur) return incomingUser;
+        if (
+          cur.id !== incomingUser.id &&
+          cur.email?.toLowerCase() !== incomingUser.email?.toLowerCase()
+        ) {
+          return incomingUser;
+        }
+        return { ...cur, ...incomingUser };
+      });
+
+      if (
+        incomingUser.themePreference === 'dark' ||
+        incomingUser.themePreference === 'light' ||
+        incomingUser.themePreference === 'blue'
+      ) {
+        window.dispatchEvent(
+          new CustomEvent('aptfleet:theme-sync', { detail: incomingUser.themePreference })
+        );
+      }
+    },
+    [showToast]
+  );
+
+  const syncSessionUserNow = useCallback(
+    async (opts?: { clearOn401?: boolean; silent?: boolean }) => {
+      const tok = getMemorySessionToken() || sessionTokenRef.current;
+      const result = await syncAppUserProfile(tok);
+      if (result.status === 401) {
+        if (opts?.clearOn401 !== false && (currentUserRef.current || tok)) {
+          clearAuthClientState();
+        }
+        return false;
+      }
+      if (result.user) {
+        applySyncedUserFromServer(result.user, result.token || null, { silent: opts?.silent });
+        return true;
+      }
+      return false;
+    },
+    [applySyncedUserFromServer, clearAuthClientState]
+  );
+
+  // Supabase Auth session listener + cross-tab / window-focus user profile & role synchronization
+  useEffect(() => {
+    const unsubSupabase = subscribeSupabaseAuthSession({
+      onSessionActive: async (sbSession, event) => {
+        supabaseAuthActiveRef.current = true;
+        const hasLocalSession = Boolean(getMemorySessionToken() || sessionTokenRef.current);
+        const exchanged = await exchangeSupabaseTokenForAppSession(sbSession.access_token, {
+          syncProfileOnly: event === 'INITIAL_SESSION' && hasLocalSession,
+        });
+        if (exchanged.success && exchanged.user) {
+          applySyncedUserFromServer(exchanged.user, exchanged.token || null, {
+            silent: event === 'INITIAL_SESSION',
+          });
+          if (event === 'SIGNED_IN') {
+            broadcastAuthProfileSync('login');
+          }
+        }
+      },
+      onSignedOut: () => {
+        // Only clear app session if the active login came from Supabase Auth (preserves standard & /admin sessions)
+        if (
+          supabaseAuthActiveRef.current ||
+          currentUserRef.current?.verificationSource === 'supabase_auth'
+        ) {
+          supabaseAuthActiveRef.current = false;
+          clearAuthClientState();
+        }
+      },
+    });
+
+    const unsubBroadcast = subscribeAuthProfileSync((msg) => {
+      if (msg.reason === 'logout') {
+        if (currentUserRef.current || getMemorySessionToken()) {
+          supabaseAuthActiveRef.current = false;
+          clearAuthClientState();
+        }
+        return;
+      }
+      void syncSessionUserNow({ clearOn401: true });
+    });
+
+    const handleVisibilityOrFocus = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (!currentUserRef.current?.id && !getMemorySessionToken()) return;
+      const now = Date.now();
+      if (now - lastFocusSyncAtRef.current < 15_000) return;
+      lastFocusSyncAtRef.current = now;
+      void syncSessionUserNow({ clearOn401: true });
+    };
+
+    window.addEventListener('focus', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+
+    return () => {
+      unsubSupabase();
+      unsubBroadcast();
+      window.removeEventListener('focus', handleVisibilityOrFocus);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+    };
+  }, [applySyncedUserFromServer, clearAuthClientState, syncSessionUserNow]);
 
   // Real-time deposit status monitor: updates user balance & fires toast notification when admin Confirms or Rejects
   useEffect(() => {
@@ -6280,6 +6459,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // ignore
       }
 
+      if (isAll || scopeSet.has('supabase_db') || scopeSet.has('supabase_config')) {
+        resetBrowserSupabaseClient();
+      }
+
       // 1. Public & CMS site state (works for guests, users, and admins)
       if (
         isAll ||
@@ -6289,8 +6472,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         scopeSet.has('security_policy') ||
         scopeSet.has('withdrawals') ||
         scopeSet.has('ai_providers') ||
+        scopeSet.has('ai_providers_config') ||
         scopeSet.has('domain_sync') ||
-        scopeSet.has('supabase_db')
+        scopeSet.has('domain_sync_config') ||
+        scopeSet.has('supabase_db') ||
+        scopeSet.has('supabase_config')
       ) {
         fetch('/api/admin/state', { credentials: 'include', cache: 'no-store', headers })
           .then((res) => (res.ok ? res.json() : null))
@@ -6430,19 +6616,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       if (!uid) return;
 
-      // 2c. Live authenticated session user sync (privileges, emailVerified, waive status, tier, status)
+      // 2c. Live authenticated session user sync (privileges, role, emailVerified, waive status, tier, status)
       if (isAll || scopeSet.has('users') || scopeSet.has('security_policy')) {
         fetch('/api/auth/me', { credentials: 'include', cache: 'no-store', headers })
-          .then((res) => (res.ok ? res.json() : null))
+          .then(async (res) => {
+            if (isDisposed) return null;
+            if (res.status === 401) {
+              clearAuthClientState();
+              return null;
+            }
+            return res.ok ? res.json() : null;
+          })
           .then((data) => {
             if (isDisposed || !data?.user) return;
-            setCurrentUser((prev) => {
-              if (!prev) return data.user;
-              if (prev.id !== data.user.id && prev.email.toLowerCase() !== String(data.user.email || '').toLowerCase()) {
-                return prev;
-              }
-              return { ...prev, ...data.user };
-            });
+            applySyncedUserFromServer(data.user, data.token || null);
           })
           .catch(() => {});
       }
@@ -6899,6 +7086,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ) {
         window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: data.user.themePreference }));
       }
+      broadcastAuthProfileSync('login');
       showToast(data.message || `Welcome back, ${data.user.name}!`, 'success');
       return { success: true };
     } catch {
@@ -6930,6 +7118,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ) {
         window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: data.user.themePreference }));
       }
+      broadcastAuthProfileSync('login');
       showToast(data.message || `Signed in as ${data.user.name}!`, 'success');
       return true;
     } catch {
@@ -6964,6 +7153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       ) {
         window.dispatchEvent(new CustomEvent('apex:theme-sync', { detail: data.user.themePreference }));
       }
+      broadcastAuthProfileSync('login');
       showToast(data.message || `Admin console unlocked for ${data.user.name}.`, 'success');
       return { success: true };
     } catch {
@@ -6994,6 +7184,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setMemorySessionToken(data.token);
       setSessionToken(data.token);
       setCurrentUser(data.user);
+      broadcastAuthProfileSync('login');
       showToast(data.message || 'Root Administrator portal initialized!', 'success');
       return { success: true };
     } catch {
@@ -7093,6 +7284,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
       notifyLocalLiveSyncChannel(['users']);
+      broadcastAuthProfileSync('role_updated');
       showToast(data.message || `${payload.name || payload.email} promoted to Administrator!`, 'success');
       return { success: true };
     } catch {
@@ -7128,6 +7320,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
       notifyLocalLiveSyncChannel(['users']);
+      broadcastAuthProfileSync('role_updated');
       showToast(data.message || 'Administrator privileges updated!', 'success');
       return { success: true };
     } catch {
@@ -7154,6 +7347,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setAdminsList((prev) => prev.filter((a) => a.id !== adminId));
       notifyLocalLiveSyncChannel(['users']);
+      broadcastAuthProfileSync('role_updated');
       showToast(data.message || 'Administrator access revoked.', 'info');
       return { success: true };
     } catch {
@@ -7386,6 +7580,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         showToast(data.message || 'Email verified! All account rewards & withdrawals are now unlocked.', 'success');
       }
+      broadcastAuthProfileSync('login');
       return { success: true, message: data.message };
     } catch {
       const err = 'Unable to verify email code right now.';
@@ -7851,6 +8046,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setMemorySessionToken(data.token);
       setSessionToken(data.token);
       setCurrentUser({ ...data.user, themePreference: resolvedRemoteTheme });
+      broadcastAuthProfileSync('login');
 
       fetch(`/api/wallet/${encodeURIComponent(data.user.id)}`, {
         credentials: 'include',
@@ -7965,6 +8161,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const data = await res.json();
           if (data.user) {
             setCurrentUser(data.user);
+            broadcastAuthProfileSync('profile_updated');
             showToast('Profile and bio details updated successfully!', 'success');
             return true;
           }
@@ -8069,15 +8266,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
 
     await signOut(auth).catch(() => {});
-    localStorage.removeItem('apex_session_token');
-    localStorage.removeItem('apex_user');
-    localStorage.removeItem('apex_balances');
-    localStorage.removeItem('apex_available_spins_v1');
-    setMemorySessionToken(null);
-    setSessionToken(null);
-    setCurrentUser(null);
-    setBalances({ usd: 0, btc: 0, usdt: 0, xrp: 0, bnb: 0 });
-    setAvailableSpins(0);
+    await signOutSupabaseClient();
+    supabaseAuthActiveRef.current = false;
+    clearAuthClientState();
+    broadcastAuthProfileSync('logout');
     showToast('Logged out of Aptfleet.', 'info');
   };
 

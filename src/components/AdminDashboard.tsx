@@ -5290,7 +5290,7 @@ export const AdminDashboard: React.FC = () => {
                         </span>
                       </div>
                       <span className="font-mono text-[11px] text-zinc-400 truncate max-w-full">
-                        Endpoint: {supabaseStatus.supabaseUrl || 'https://dbwnwxmeozbnqghknvae.supabase.co'}
+                        Endpoint: {supabaseStatus.supabaseUrl || 'https://bvzgmajasahgrytqaepi.supabase.co'}
                       </span>
                     </div>
 

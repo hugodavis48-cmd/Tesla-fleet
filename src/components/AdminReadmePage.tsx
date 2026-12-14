@@ -140,14 +140,14 @@ const ENV_VARS: EnvVarDoc[] = [
     name: 'SUPABASE_URL',
     group: 'Supabase DB & Storage',
     requirement: 'Required (Prod)',
-    defaultVal: 'https://dbwnwxmeozbnqghknvae.supabase.co',
+    defaultVal: 'https://bvzgmajasahgrytqaepi.supabase.co',
     description: 'Supabase REST, Auth & Storage endpoint used by @supabase/server and @supabase/supabase-js.',
   },
   {
     name: 'SUPABASE_PUBLISHABLE_KEY',
     group: 'Supabase DB & Storage',
     requirement: 'Required (Prod)',
-    defaultVal: '(empty)',
+    defaultVal: 'sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF',
     description: 'Supabase public publishable key (sb_publishable_...) safe for client authentication contexts.',
   },
   {
@@ -261,10 +261,10 @@ APEX_LEDGER_SECRET=replace-with-64-char-hex-secret
 LEDGER_HMAC_SECRET=replace-with-different-64-char-hex-secret
 
 # Supabase Database, Auth JWKS & Storage
-SUPABASE_URL=https://dbwnwxmeozbnqghknvae.supabase.co
-SUPABASE_PUBLISHABLE_KEY=replace-with-supabase-publishable-key
+SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF
 SUPABASE_SECRET_KEY=replace-with-supabase-secret-key
-SUPABASE_JWKS_URL=https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json
+SUPABASE_JWKS_URL=https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json
 
 # Server-Side Multi-AI Providers
 GEMINI_API_KEY=replace-with-gemini-api-key

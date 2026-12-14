@@ -14,6 +14,9 @@ import {
   upsertSessionInSupabase,
   revokeUserSessionsInSupabase,
   syncOrHydrateAuthWithSupabase,
+  verifySupabaseJwtToken,
+  fetchUserRowFromSupabase,
+  isSupabaseConnected,
 } from './supabase.ts';
 import {
   authBurstLimiter,
@@ -92,7 +95,7 @@ export interface StoredUser {
   emailVerifiedAt?: string;
   emailVerificationWaivedByAdmin?: boolean;
   verificationOverrideByAdminEmail?: string;
-  verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy';
+  verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy' | 'supabase_auth';
   verificationCodeHash?: string;
   verificationCodeExpiresAt?: number;
   verificationCodeAttempts?: number;
@@ -103,6 +106,7 @@ export interface StoredUser {
   passwordResetLastSentAt?: number;
   referralCredited?: boolean;
   emailVerificationRewardClaimed?: boolean;
+  updatedAt?: string;
 }
 
 export interface AuthSecurityConfig {
@@ -796,6 +800,118 @@ export async function initAuthSupabaseStorage() {
     persistAuthStore();
   }
   return result;
+}
+
+async function reconcileUserWithSupabaseRow(
+  user: StoredUser
+): Promise<{ updated: boolean; revoked: boolean }> {
+  if (!isSupabaseConnected() || !user?.email) {
+    return { updated: false, revoked: false };
+  }
+  try {
+    const row = await fetchUserRowFromSupabase(user.email);
+    if (!row || !row.payload_json || typeof row.payload_json !== 'object') {
+      return { updated: false, revoked: false };
+    }
+    const remote = row.payload_json as Partial<StoredUser>;
+    const remoteTs = row.updated_at ? Date.parse(String(row.updated_at)) : 0;
+    const localTs = user.updatedAt ? Date.parse(String(user.updatedAt)) : 0;
+    const remoteIsNewer = !localTs || (Number.isFinite(remoteTs) && remoteTs > localTs);
+    if (!remoteIsNewer) {
+      return { updated: false, revoked: false };
+    }
+
+    let changed = false;
+    const nextRole =
+      row.role === 'admin' || remote.role === 'admin'
+        ? 'admin'
+        : row.role === 'customer' || remote.role === 'customer'
+        ? 'customer'
+        : user.role;
+
+    if (nextRole !== user.role) {
+      user.role = nextRole;
+      changed = true;
+    }
+    if (Array.isArray(remote.adminPrivileges)) {
+      const validPrivs = Array.from(
+        new Set(
+          remote.adminPrivileges.filter((p): p is AdminPrivilege =>
+            ALL_ADMIN_PRIVILEGES.includes(p as AdminPrivilege)
+          )
+        )
+      );
+      const prevKey = JSON.stringify([...(user.adminPrivileges || [])].sort());
+      const nextKey = JSON.stringify([...validPrivs].sort());
+      if (prevKey !== nextKey) {
+        user.adminPrivileges = validPrivs;
+        changed = true;
+      }
+    }
+    if (typeof remote.adminRoleLabel === 'string' && remote.adminRoleLabel !== user.adminRoleLabel) {
+      user.adminRoleLabel = stripControlChars(remote.adminRoleLabel, 80);
+      changed = true;
+    }
+    if (
+      (remote.tier === 'Standard' || remote.tier === 'Plaid Member' || remote.tier === 'Founders Club') &&
+      remote.tier !== user.tier
+    ) {
+      user.tier = remote.tier;
+      changed = true;
+    }
+    if (
+      (remote.accountStatus === 'active' ||
+        remote.accountStatus === 'suspended' ||
+        remote.accountStatus === 'flagged' ||
+        remote.accountStatus === 'banned') &&
+      remote.accountStatus !== user.accountStatus
+    ) {
+      user.accountStatus = remote.accountStatus;
+      changed = true;
+    }
+    if (typeof remote.emailVerified === 'boolean' && remote.emailVerified !== user.emailVerified) {
+      user.emailVerified = remote.emailVerified;
+      changed = true;
+    }
+    if (
+      typeof remote.emailVerificationWaivedByAdmin === 'boolean' &&
+      remote.emailVerificationWaivedByAdmin !== user.emailVerificationWaivedByAdmin
+    ) {
+      user.emailVerificationWaivedByAdmin = remote.emailVerificationWaivedByAdmin;
+      changed = true;
+    }
+    if (
+      (remote.themePreference === 'dark' ||
+        remote.themePreference === 'light' ||
+        remote.themePreference === 'blue') &&
+      remote.themePreference !== user.themePreference
+    ) {
+      user.themePreference = remote.themePreference;
+      changed = true;
+    }
+    if (typeof remote.name === 'string' && remote.name.trim() && remote.name !== user.name) {
+      user.name = stripControlChars(remote.name, 120);
+      changed = true;
+    }
+
+    const revoked = user.accountStatus === 'banned' || user.accountStatus === 'suspended';
+    if (revoked) {
+      for (const sess of sessionsDatabase.values()) {
+        if (sess.userId === user.id && sess.status === 'active') {
+          sess.status = 'revoked';
+        }
+      }
+      changed = true;
+    }
+
+    if (changed) {
+      user.updatedAt = row.updated_at || new Date().toISOString();
+      persistAuthStore(['users']);
+    }
+    return { updated: changed, revoked };
+  } catch {
+    return { updated: false, revoked: false };
+  }
 }
 
 function isSessionExpiredOrIdle(session: ServerSession): { invalid: boolean; reason?: string } {
@@ -1507,6 +1623,219 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
   }
 });
 
+// 1B-2. SUPABASE AUTH SESSION EXCHANGE & PROFILE SYNC (Verifies Supabase JWT via JWKS)
+authRouter.post('/supabase/session', authBurstLimiter, async (req: Request, res: Response) => {
+  try {
+    const authHeader = String(req.headers.authorization || '').trim();
+    const bearerToken = authHeader.toLowerCase().startsWith('bearer ')
+      ? authHeader.slice(7).trim()
+      : '';
+    const accessToken =
+      typeof req.body?.accessToken === 'string' && req.body.accessToken.trim()
+        ? req.body.accessToken.trim()
+        : bearerToken;
+
+    if (!accessToken || accessToken.length < 20 || accessToken.length > 8192) {
+      return res.status(401).json({ error: 'Valid Supabase access token is required.' });
+    }
+
+    const verified = await verifySupabaseJwtToken(accessToken);
+    if (!verified.valid || !verified.payload) {
+      return res.status(401).json({
+        error: 'Invalid or expired Supabase session token.',
+      });
+    }
+
+    const payload = verified.payload as Record<string, any>;
+    const rawEmail = typeof payload.email === 'string' ? payload.email.trim().toLowerCase() : '';
+    if (!rawEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || rawEmail.length > 200) {
+      return res.status(401).json({ error: 'Supabase token does not contain a valid email claim.' });
+    }
+
+    const syncProfileOnly = Boolean(req.body?.syncProfileOnly);
+    const referralCodeInput =
+      typeof req.body?.referralCode === 'string' && req.body.referralCode.trim()
+        ? req.body.referralCode.trim().toUpperCase()
+        : undefined;
+
+    // Check if caller already has a valid Express session
+    const callerToken = extractSessionTokenFromRequest(req);
+    const callerSession = callerToken ? sessionsDatabase.get(callerToken) : undefined;
+    const callerSessionValid = Boolean(
+      callerSession &&
+        callerSession.status === 'active' &&
+        !isSessionExpiredOrIdle(callerSession).invalid
+    );
+
+    let user = usersDatabase.get(rawEmail);
+    let isNewUser = false;
+
+    if (!user && isSupabaseConnected()) {
+      const remoteRow = await fetchUserRowFromSupabase(rawEmail);
+      if (remoteRow?.payload_json && typeof remoteRow.payload_json === 'object') {
+        const rp = remoteRow.payload_json as Partial<StoredUser>;
+        const randomCreds = hashPassword(crypto.randomBytes(32).toString('hex'));
+        user = {
+          ...(rp as StoredUser),
+          id: String(rp.id || remoteRow.id || `usr-sb-${Date.now()}`),
+          email: rawEmail,
+          name: stripControlChars(String(rp.name || rawEmail.split('@')[0]), 120),
+          passwordHash: rp.passwordHash || randomCreds.hash,
+          passwordSalt: rp.passwordSalt || randomCreds.salt,
+          role: remoteRow.role === 'admin' || rp.role === 'admin' ? 'admin' : 'customer',
+          adminPrivileges: Array.isArray(rp.adminPrivileges)
+            ? rp.adminPrivileges.filter((p): p is AdminPrivilege =>
+                ALL_ADMIN_PRIVILEGES.includes(p as AdminPrivilege)
+              )
+            : undefined,
+          updatedAt: remoteRow.updated_at || new Date().toISOString(),
+        };
+        usersDatabase.set(rawEmail, user);
+      }
+    }
+
+    const callerMatchesUser = Boolean(
+      user && callerSessionValid && callerSession && callerSession.userId === user.id
+    );
+
+    if (user && (user.accountStatus === 'banned' || user.accountStatus === 'suspended')) {
+      return res.status(403).json({
+        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.store).`,
+        code: 'ACCOUNT_RESTRICTED',
+      });
+    }
+
+    // Strict portal separation: never allow unauthenticated admin sign-in through customer Supabase exchange
+    if (user && user.role === 'admin' && !(callerMatchesUser && syncProfileOnly)) {
+      return res.status(403).json({
+        error: 'Administrator accounts must authenticate through the dedicated /admin gateway.',
+      });
+    }
+
+    const userMeta =
+      payload.user_metadata && typeof payload.user_metadata === 'object'
+        ? (payload.user_metadata as Record<string, any>)
+        : {};
+    const emailVerifiedClaim = Boolean(
+      payload.email_verified ?? payload.email_confirmed_at ?? userMeta.email_verified ?? true
+    );
+
+    if (!user) {
+      isNewUser = true;
+      const randomCreds = hashPassword(crypto.randomBytes(32).toString('hex'));
+      const displayName =
+        stripControlChars(
+          String(userMeta.full_name || userMeta.name || rawEmail.split('@')[0]),
+          120
+        ) || rawEmail.split('@')[0].toUpperCase();
+      const userCode = `APEX-${
+        displayName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 5).toUpperCase() || 'SBA'
+      }-${Math.floor(10 + Math.random() * 90)}`;
+      const safeAvatar =
+        sanitizeSafeHttpUrl(String(userMeta.avatar_url || userMeta.picture || ''), false) ||
+        'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80';
+
+      user = {
+        id: `usr-sb-${String(payload.sub || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 14) || Date.now()}`,
+        name: displayName,
+        email: rawEmail,
+        passwordHash: randomCreds.hash,
+        passwordSalt: randomCreds.salt,
+        role: 'customer',
+        avatar: safeAvatar,
+        bio: 'Verified Aptfleet Member synchronized via Supabase Auth.',
+        location: 'California, USA',
+        preferredServiceCenter: 'Aptfleet Fremont Technology Center',
+        phone: '',
+        walletAddress: `0x${crypto.randomBytes(20).toString('hex')}`,
+        twoFactorEnabled: true,
+        pinSet: false,
+        memberSince: new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+        tier: 'Standard',
+        referralCode: userCode,
+        referredBy: referralCodeInput,
+        referralEarningsUsd: 0,
+        referralCount: 0,
+        referredUsers: [],
+        accountStatus: 'active',
+        emailVerified: emailVerifiedClaim,
+        emailVerifiedAt: emailVerifiedClaim ? new Date().toISOString() : undefined,
+        verificationSource: 'supabase_auth',
+        updatedAt: new Date().toISOString(),
+      };
+      usersDatabase.set(rawEmail, user);
+      try {
+        postSignupSpinsHook?.({ userId: user.id, email: user.email, referredBy: user.referredBy });
+      } catch {
+        // non-fatal
+      }
+      if (user.referredBy && welcomeReferralHook && !user.referralCredited) {
+        user.referralCredited = true;
+        welcomeReferralHook({ userId: user.id, email: user.email, referralCode: user.referredBy });
+      }
+    } else {
+      const reconciled = await reconcileUserWithSupabaseRow(user);
+      if (reconciled.revoked) {
+        clearSessionCookie(req, res);
+        return res.status(403).json({
+          error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.store).`,
+        });
+      }
+      if (emailVerifiedClaim && !user.emailVerified && user.verificationSource !== 'admin_manual') {
+        user.emailVerified = true;
+        user.emailVerifiedAt = new Date().toISOString();
+        user.verificationSource = 'supabase_auth';
+        user.updatedAt = new Date().toISOString();
+      }
+    }
+
+    let session: ServerSession;
+    if (callerMatchesUser && callerSession) {
+      callerSession.lastActive = new Date().toISOString();
+      callerSession.expiresAt = computeSessionExpiryIso();
+      session = callerSession;
+    } else {
+      const token = generateToken();
+      const userAgent = String(req.headers['user-agent'] || 'Web Browser');
+      const clientIp = getRequestClientIp(req);
+      session = {
+        id: `sess-sb-${Date.now()}`,
+        token,
+        userId: user.id,
+        device: userAgent.includes('Mobile') ? 'Mobile Browser (Supabase)' : 'Desktop Browser (Supabase)',
+        ip: clientIp,
+        loginAt: new Date().toISOString().replace('T', ' ').substring(0, 19),
+        expiresAt: computeSessionExpiryIso(),
+        lastActive: new Date().toISOString(),
+        status: 'active',
+      };
+      sessionsDatabase.set(token, session);
+    }
+
+    persistAuthStore(['users']);
+    void upsertUserInSupabase(user);
+    void upsertSessionInSupabase(session);
+    setSessionCookie(req, res, session.token, getSessionMaxAgeSeconds());
+
+    return res.status(isNewUser ? 201 : 200).json({
+      success: true,
+      isNewUser,
+      token: session.token,
+      user: sanitizeUser(user, session.token),
+      session: {
+        id: session.id,
+        device: session.device,
+        ip: session.ip,
+        loginAt: session.loginAt,
+        expiresAt: session.expiresAt,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error synchronizing Supabase Auth session:', error);
+    return res.status(500).json({ error: 'Failed to synchronize Supabase session.' });
+  }
+});
+
 // 1C. PUBLIC SANDBOX DEMO CUSTOMER SESSION (Customer role ONLY, rate-limited, no hardcoded admin creds)
 authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response) => {
   const demoUser =
@@ -1942,9 +2271,20 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
 });
 
 // 3. GET CURRENT AUTHENTICATED USER & SESSION (/me)
-authRouter.get('/me', authenticateToken, (req: Request, res: Response) => {
+authRouter.get('/me', authenticateToken, async (req: Request, res: Response) => {
   const user = (req as any).user as StoredUser;
   const session = (req as any).session as ServerSession;
+
+  const synced = await reconcileUserWithSupabaseRow(user);
+  if (synced.revoked || user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
+    session.status = 'revoked';
+    clearSessionCookie(req, res);
+    persistAuthStore(['users']);
+    return res.status(401).json({
+      error: `Account is currently ${user.accountStatus}. Session terminated.`,
+      code: 'ACCOUNT_RESTRICTED',
+    });
+  }
 
   return res.json({
     success: true,
@@ -2048,7 +2388,8 @@ authRouter.put('/profile', authenticateToken, (req: Request, res: Response) => {
     user.pin = `${salt}:${hash}`;
     user.pinSet = true;
   }
-  persistAuthStore();
+  user.updatedAt = new Date().toISOString();
+  persistAuthStore(['users']);
   void upsertUserInSupabase(user);
 
   return res.json({
@@ -2583,7 +2924,8 @@ authRouter.patch(
       }
       void revokeUserSessionsInSupabase(target.id);
     }
-    persistAuthStore();
+    target.updatedAt = new Date().toISOString();
+    persistAuthStore(['users']);
     void upsertUserInSupabase(target);
     return res.json({ success: true, user: sanitizeUser(target) });
   }
@@ -2766,7 +3108,8 @@ authRouter.put(
     if (adminRoleLabel && typeof adminRoleLabel === 'string' && adminRoleLabel.trim()) {
       targetAdmin.adminRoleLabel = adminRoleLabel.trim();
     }
-    persistAuthStore();
+    targetAdmin.updatedAt = new Date().toISOString();
+    persistAuthStore(['users']);
     void upsertUserInSupabase(targetAdmin);
 
     return res.json({
@@ -2912,7 +3255,8 @@ authRouter.post(
           void revokeUserSessionsInSupabase(target.id);
         }
       }
-      persistAuthStore();
+      target.updatedAt = new Date().toISOString();
+      persistAuthStore(['users']);
       void upsertUserInSupabase(target);
 
       return res.json({

@@ -1,8 +1,8 @@
 {
   "seoSettings": {
-    "siteTitle": "Apex Tesla Hub - Service, Customization, Rentals & Fleet Yield",
+    "siteTitle": "Aptfleet - Service, Customization, Rentals & Fleet Yield",
     "metaDescription": "Comprehensive Tesla vehicle hub for certified maintenance, 3M vinyl wraps & custom accessories, exotic fleet rentals, decentralized staking yields, TSLA stocks, and spin & scratch Tesla giveaways.",
-    "canonicalUrl": "https://apex-tesla.io/",
+    "canonicalUrl": "https://aptfleet.store/",
     "logoUrl": "/logo.jpg",
     "faviconUrl": "/favicon.jpg",
     "keywords": "Tesla Service, Tesla Wraps, Cybertruck Sales, TSLA Stocks, Tesla Fleet Staking, Spin and Win Tesla, Apex Tesla Hub",
@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-14T06:08:45.843Z",
+  "updatedAt": "2026-12-14T07:06:23.609Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -438,9 +438,9 @@
     }
   ],
   "site_settings": {
-    "siteName": "APEX // TESLA",
+    "siteName": "APTFLEET",
     "siteTagline": "Service • Wraps • Fleet",
-    "heroBadge": "APEX TESLA ECOSYSTEM 2026 • Mobile Ranger & Center Bays Active",
+    "heroBadge": "Aptfleet ECOSYSTEM 2026 • Mobile Ranger & Center Bays Active",
     "heroHeadline": "THE ULTIMATE TESLA VEHICLE HUB",
     "heroSubtitle": "Certified maintenance & diagnostics, bespoke vinyl color wraps, high-downforce custom accessories, exotic fleet rentals, and decentralized vehicle yield pools with seamless crypto funding.",
     "announcementBanner": "⚡ Flash Promotion: Zero deposit fees across BTC, USDT, XRP & BNB • $150 Spin & Win + $80,000 Scratch Jackpots Open!",
@@ -450,7 +450,9 @@
     "maxScratchPrizeUsd": 80000,
     "hourlyBayRateUsd": 185,
     "maintenanceMode": false,
-    "enableCryptoDeposits": true
+    "enableCryptoDeposits": true,
+    "contactEmail": "support@aptfleet.store",
+    "supportEmail": "support@aptfleet.store"
   },
   "currencies": [
     {
@@ -3155,8 +3157,8 @@
       "id": "soc-twitter",
       "platform": "twitter",
       "label": "X (Twitter) Ops",
-      "url": "https://twitter.com/ApexTeslaHub",
-      "handle": "@ApexTeslaHub",
+      "url": "https://twitter.com/aptfleet",
+      "handle": "@aptfleet",
       "enabled": true,
       "showInHeader": true,
       "showInFooter": true
@@ -3165,8 +3167,8 @@
       "id": "soc-telegram",
       "platform": "telegram",
       "label": "Telegram VIP Alpha Channel",
-      "url": "https://t.me/apexteslahub",
-      "handle": "t.me/apexteslahub",
+      "url": "https://t.me/aptfleet",
+      "handle": "t.me/aptfleet",
       "enabled": true,
       "showInHeader": true,
       "showInFooter": true
@@ -3195,8 +3197,8 @@
       "id": "soc-youtube",
       "platform": "youtube",
       "label": "YouTube Garage & Telematics",
-      "url": "https://youtube.com/@ApexTeslaGarage",
-      "handle": "@ApexTeslaGarage",
+      "url": "https://youtube.com/@aptfleet",
+      "handle": "@aptfleet",
       "enabled": true,
       "showInHeader": false,
       "showInFooter": true
@@ -4559,8 +4561,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-13T23:22:15.765Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-14T07:06:07.890Z",
+      "runsCount": 188,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -4569,8 +4571,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-13T23:22:15.774Z",
-      "runsCount": 72,
+      "lastRunAt": "2026-12-14T07:06:07.945Z",
+      "runsCount": 73,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4579,8 +4581,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-13T23:22:15.784Z",
-      "runsCount": 155,
+      "lastRunAt": "2026-12-14T07:06:07.978Z",
+      "runsCount": 156,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4589,8 +4591,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-13T23:22:15.793Z",
-      "runsCount": 69,
+      "lastRunAt": "2026-12-14T07:06:08.011Z",
+      "runsCount": 70,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4599,9 +4601,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-13T23:22:15.804Z",
-      "runsCount": 178,
-      "lastSummary": "Synced Official APTF ($187) & NASDAQ: TSLA ($326.94) telemetry feeds."
+      "lastRunAt": "2026-12-14T07:06:08.039Z",
+      "runsCount": 179,
+      "lastSummary": "Synced Official APTF ($186.56) & NASDAQ: TSLA ($326.97) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -4609,8 +4611,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-13T23:22:15.821Z",
-      "runsCount": 84,
+      "lastRunAt": "2026-12-14T07:06:08.095Z",
+      "runsCount": 85,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4619,8 +4621,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-13T23:22:15.831Z",
-      "runsCount": 14,
+      "lastRunAt": "2026-12-14T07:06:08.113Z",
+      "runsCount": 15,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4629,9 +4631,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-13T23:22:15.831Z",
-      "runsCount": 8,
-      "lastSummary": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.)."
+      "lastRunAt": "2026-12-14T07:06:08.113Z",
+      "runsCount": 9,
+      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -4639,8 +4641,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-13T23:22:15.846Z",
-      "runsCount": 22,
+      "lastRunAt": "2026-12-14T07:06:08.116Z",
+      "runsCount": 23,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4649,8 +4651,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-13T23:22:15.854Z",
-      "runsCount": 9,
+      "lastRunAt": "2026-12-14T07:06:08.145Z",
+      "runsCount": 10,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -4659,9 +4661,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-13T23:22:15.873Z",
-      "runsCount": 5,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 13 duplicate(s) skipped."
+      "lastRunAt": "2026-12-14T07:06:08.194Z",
+      "runsCount": 6,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 16 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -4669,8 +4671,8 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-13T23:22:15.877Z",
-      "runsCount": 5,
+      "lastRunAt": "2026-12-14T07:06:08.206Z",
+      "runsCount": 6,
       "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
     }
   ],
@@ -7352,8 +7354,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-13T23:22:15.765Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-14T07:06:07.890Z",
+      "runsCount": 188,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -7362,8 +7364,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-13T23:22:15.774Z",
-      "runsCount": 72,
+      "lastRunAt": "2026-12-14T07:06:07.945Z",
+      "runsCount": 73,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -7372,8 +7374,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-13T23:22:15.784Z",
-      "runsCount": 155,
+      "lastRunAt": "2026-12-14T07:06:07.978Z",
+      "runsCount": 156,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -7382,8 +7384,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-13T23:22:15.793Z",
-      "runsCount": 69,
+      "lastRunAt": "2026-12-14T07:06:08.011Z",
+      "runsCount": 70,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -7392,9 +7394,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-13T23:22:15.804Z",
-      "runsCount": 178,
-      "lastSummary": "Synced Official APTF ($187) & NASDAQ: TSLA ($326.94) telemetry feeds."
+      "lastRunAt": "2026-12-14T07:06:08.039Z",
+      "runsCount": 179,
+      "lastSummary": "Synced Official APTF ($186.56) & NASDAQ: TSLA ($326.97) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -7402,8 +7404,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-13T23:22:15.821Z",
-      "runsCount": 84,
+      "lastRunAt": "2026-12-14T07:06:08.095Z",
+      "runsCount": 85,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -7412,8 +7414,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-13T23:22:15.831Z",
-      "runsCount": 14,
+      "lastRunAt": "2026-12-14T07:06:08.113Z",
+      "runsCount": 15,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -7422,9 +7424,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-13T23:22:15.831Z",
-      "runsCount": 8,
-      "lastSummary": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.)."
+      "lastRunAt": "2026-12-14T07:06:08.113Z",
+      "runsCount": 9,
+      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -7432,8 +7434,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-13T23:22:15.846Z",
-      "runsCount": 22,
+      "lastRunAt": "2026-12-14T07:06:08.116Z",
+      "runsCount": 23,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -7442,8 +7444,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-13T23:22:15.854Z",
-      "runsCount": 9,
+      "lastRunAt": "2026-12-14T07:06:08.145Z",
+      "runsCount": 10,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -7452,9 +7454,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-13T23:22:15.873Z",
-      "runsCount": 5,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 13 duplicate(s) skipped."
+      "lastRunAt": "2026-12-14T07:06:08.194Z",
+      "runsCount": 6,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 16 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -7462,8 +7464,8 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-13T23:22:15.877Z",
-      "runsCount": 5,
+      "lastRunAt": "2026-12-14T07:06:08.206Z",
+      "runsCount": 6,
       "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
     }
   ],
@@ -7501,7 +7503,7 @@
       "seoTitle": "Nobody Can Agree On What A Robotaxi Should Look | Apex Hub",
       "metaDescription": "Tesla, Zoox, Waymo, and now Rivian all have different ideas of what the driverless future should look. Full Robotaxi SEO brief & technical takeaways on",
       "focusKeywords": "Tesla, Robotaxi, Fleet, InsideEVs Tesla news, Aptfleet",
-      "canonicalUrl": "https://aptfleet.shop/?tab=blog&post=nobody-can-agree-on-what-a-robotaxi-should-look-like",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=nobody-can-agree-on-what-a-robotaxi-should-look-like",
       "schemaType": "NewsArticle",
       "sourceName": "InsideEVs",
       "sourceUrl": "https://insideevs.com/news/818619/what-should-a-robotaxi-look-like/",
@@ -11723,11 +11725,22 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-13T23:22:16.789Z",
-    "lastSyncStatus": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.).",
+    "lastSyncAt": "2026-12-14T07:06:09.156Z",
+    "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
     "totalSyncedCount": 46
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxmxiemc",
+      "timestamp": "2026-12-14T07:06:09.156Z",
+      "status": "success",
+      "fetchedCount": 25,
+      "importedCount": 0,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "message": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
+      "importedTitles": []
+    },
     {
       "id": "ablog-mxmgxv11",
       "timestamp": "2026-12-13T23:22:16.789Z",
@@ -12292,7 +12305,7 @@
   "spotHoldings": {},
   "engagementClaims": {
     "usr-apex-001": {
-      "dateKey": "2026-12-13",
+      "dateKey": "2026-12-14",
       "claimedUsdToday": 0,
       "recentKeys": [],
       "completedActionTypes": [],
@@ -12787,15 +12800,15 @@
   "appSmtpProfiles": [
     {
       "id": "app-smtp-primary",
-      "label": "Primary App Transactional Relay (support@aptfleet.shop)",
+      "label": "Primary App Transactional Relay (support@aptfleet.store)",
       "host": "mail.privateemail.com",
       "port": 465,
       "secure": true,
-      "username": "support@aptfleet.shop",
+      "username": "support@aptfleet.store",
       "password": "",
       "fromName": "Aptfleet Support & Security",
-      "fromEmail": "support@aptfleet.shop",
-      "replyTo": "support@aptfleet.shop",
+      "fromEmail": "support@aptfleet.store",
+      "replyTo": "support@aptfleet.store",
       "enabled": true,
       "lastTestedAt": null,
       "lastTestStatus": null
@@ -12820,7 +12833,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-13",
+      "sentTodayDate": "2026-12-14",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -12846,7 +12859,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-13",
+      "sentTodayDate": "2026-12-14",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -12990,6 +13003,13 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1797231968095-9v9r",
+      "timestamp": "2026-12-14T07:06:08.095Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1797204135821-r9cw",
       "timestamp": "2026-12-13T23:22:15.821Z",
@@ -13619,8 +13639,8 @@
         "handleId": "soc-twitter",
         "platform": "twitter",
         "label": "X (Twitter) Ops",
-        "handle": "@ApexTeslaHub",
-        "profileUrl": "https://twitter.com/ApexTeslaHub",
+        "handle": "@aptfleet",
+        "profileUrl": "https://twitter.com/aptfleet",
         "autoShareEnabled": true,
         "deliveryMode": "ai_ready_intent",
         "webhookUrl": "",
@@ -13634,8 +13654,8 @@
         "handleId": "soc-telegram",
         "platform": "telegram",
         "label": "Telegram VIP Alpha Channel",
-        "handle": "t.me/apexteslahub",
-        "profileUrl": "https://t.me/apexteslahub",
+        "handle": "t.me/aptfleet",
+        "profileUrl": "https://t.me/aptfleet",
         "autoShareEnabled": true,
         "deliveryMode": "ai_ready_intent",
         "webhookUrl": "",
@@ -13679,8 +13699,8 @@
         "handleId": "soc-youtube",
         "platform": "youtube",
         "label": "YouTube Garage & Telematics",
-        "handle": "@ApexTeslaGarage",
-        "profileUrl": "https://youtube.com/@ApexTeslaGarage",
+        "handle": "@aptfleet",
+        "profileUrl": "https://youtube.com/@aptfleet",
         "autoShareEnabled": true,
         "deliveryMode": "ai_ready_intent",
         "webhookUrl": "",
@@ -13691,12 +13711,534 @@
         "customHashtags": ""
       }
     },
-    "lastRunAt": "2026-12-13T23:22:16.094Z",
-    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 13 duplicate(s) skipped.",
-    "totalCyclesRun": 5,
+    "lastRunAt": "2026-12-14T07:06:23.589Z",
+    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 16 duplicate(s) skipped.",
+    "totalCyclesRun": 6,
     "updatedAt": "2026-12-09T07:17:59.244Z"
   },
   "socialAutoShareRecords": [
+    {
+      "id": "shr-mxmxipqp-4r5o",
+      "contentType": "product",
+      "itemId": "prod-charger-pro",
+      "itemTitle": "Apex Smart Megawatt Level 2 Wall Connector (80A)",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-charger-pro&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "d24cb86af42cbf7e4c152c9b51174a32",
+      "dedupKey": "product::prod-charger-pro::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "Now Available: Apex Smart Megawatt Level 2 Wall Connector (80A) ($650)\n\nWi-Fi enabled home charger with automatic solar charging sync, dynamic load balancing, and NACS cable with motorized charge port door opener.\n\nExplore specs & order →\n#TeslaAccessory #ChargingTech #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#ChargingTech",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-14T07:06:23.569Z",
+      "updatedAt": "2026-12-14T07:06:23.569Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxipq6-emdz",
+      "contentType": "product",
+      "itemId": "prod-charger-pro",
+      "itemTitle": "Apex Smart Megawatt Level 2 Wall Connector (80A)",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-charger-pro&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "d24cb86af42cbf7e4c152c9b51174a32",
+      "dedupKey": "product::prod-charger-pro::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "Now Available: Apex Smart Megawatt Level 2 Wall Connector (80A) ($650)\n\nWi-Fi enabled home charger with automatic solar charging sync, dynamic load balancing, and NACS cable with motorized charge port door opener.\n\nExplore specs & order →\n#TeslaAccessory #ChargingTech #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#ChargingTech",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-14T07:06:23.550Z",
+      "updatedAt": "2026-12-14T07:06:23.550Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxippg-la4l",
+      "contentType": "product",
+      "itemId": "prod-charger-pro",
+      "itemTitle": "Apex Smart Megawatt Level 2 Wall Connector (80A)",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-charger-pro&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "d24cb86af42cbf7e4c152c9b51174a32",
+      "dedupKey": "product::prod-charger-pro::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "Now Available: Apex Smart Megawatt Level 2 Wall Connector (80A) ($650)\n\nWi-Fi enabled home charger with automatic solar charging sync, dynamic load balancing, and NACS cable with motorized charge port door opener.\n\nExplore specs & order →\n#TeslaAccessory #ChargingTech #ApexTeslaHub #Tesla",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#ChargingTech",
+        "#ApexTeslaHub",
+        "#Tesla"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-14T07:06:23.524Z",
+      "updatedAt": "2026-12-14T07:06:23.524Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxipn5-53ce",
+      "contentType": "product",
+      "itemId": "prod-charger-pro",
+      "itemTitle": "Apex Smart Megawatt Level 2 Wall Connector (80A)",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-charger-pro&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "d24cb86af42cbf7e4c152c9b51174a32",
+      "dedupKey": "product::prod-charger-pro::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "Engineering perfection for your home charging infrastructure. The Apex Smart Megawatt Level 2 Wall Connector delivers a robust 80A of high-output power, fully integrated with Wi-Fi connectivity and intelligent dynamic load balancing for seamless daily operations. \n\nDesigned for the discerning EV owner, it features automatic solar charging synchronization and an integrated NACS cable complete with a motorized charge port door opener for effortless, hands-free connection. \n\nSecure your fleet's home energy command center today. Available now at aptfleet.shop for $650.",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#ChargingTech",
+        "#EVCharging",
+        "#Aptfleet"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dshop%26product%3Dprod-charger-pro%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_product&text=Engineering%20perfection%20for%20your%20home%20charging%20infrastructure.%20The%20Apex%20Smart%20Megawatt%20Level%202%20Wall%20Connector%20delivers%20a%20robust%2080A%20of%20high-output%20power%2C%20fully%20integrated%20with%20Wi-Fi%20connectivity%20and%20intelligent%20dynamic%20load%20balancing%20for%20seamless%20daily%20operations.%20%0A%0ADesigned%20for%20the%20discerning%20EV%20owner%2C%20it%20features%20automatic%20solar%20charging%20synchronization%20and%20an%20integrated%20NACS%20cable%20complete%20with%20a%20motorized%20charge%20port%20door%20opener%20for%20effortless%2C%20hands-free%20connection.%20%0A%0ASecure%20your%20fleet's%20home%20energy%20command%20center%20today.%20Available%20now%20at%20aptfleet.shop%20for%20%24650.%20%23TeslaAccessory%20%23ChargingTech%20%23EVCharging%20%23Aptfleet",
+      "createdAt": "2026-12-14T07:06:23.441Z",
+      "updatedAt": "2026-12-14T07:06:23.441Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxip1g-2zrg",
+      "contentType": "product",
+      "itemId": "prod-charger-pro",
+      "itemTitle": "Apex Smart Megawatt Level 2 Wall Connector (80A)",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-charger-pro&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "d24cb86af42cbf7e4c152c9b51174a32",
+      "dedupKey": "product::prod-charger-pro::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "Engineering perfection for your garage. The Apex Smart Megawatt 80A L2 Charger delivers Wi-Fi connectivity, solar sync, dynamic load balancing, and a motorized NACS port opener. Elevate your daily charging experience.",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#ChargingTech",
+        "#EVCharging",
+        "#Aptfleet"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=Engineering%20perfection%20for%20your%20garage.%20The%20Apex%20Smart%20Megawatt%2080A%20L2%20Charger%20delivers%20Wi-Fi%20connectivity%2C%20solar%20sync%2C%20dynamic%20load%20balancing%2C%20and%20a%20motorized%20NACS%20port%20opener.%20Elevate%20your%20daily%20charging%20experience.%20%23TeslaAccessory%20%23ChargingTech%20%23EVCharging%20%23Aptfleet&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dshop%26product%3Dprod-charger-pro%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_product",
+      "createdAt": "2026-12-14T07:06:22.660Z",
+      "updatedAt": "2026-12-14T07:06:22.660Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxiokh-d3qy",
+      "contentType": "product",
+      "itemId": "prod-charger-pro",
+      "itemTitle": "Apex Smart Megawatt Level 2 Wall Connector (80A)",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-charger-pro&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "d24cb86af42cbf7e4c152c9b51174a32",
+      "dedupKey": "product::prod-charger-pro::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "Elevate your home charging architecture with the Apex Smart Megawatt Level 2 Wall Connector. Engineered for the discerning EV owner, this 80A powerhouse delivers lightning-fast power backed by intelligent Wi-Fi connectivity, dynamic load balancing, and seamless solar charging sync.\n\nFeaturing an integrated NACS cable equipped with a motorized charge port door opener, it redefines effortless daily replenishment for your high-performance fleet. Available now for $650.\n\nConnect with our engineering concierge at +1 (800) 555-APEX to secure yours.",
+      "hashtags": [
+        "#ApexCharging",
+        "#TeslaAccessory",
+        "#EVConcierge",
+        "#SmartFleet"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=Elevate%20your%20home%20charging%20architecture%20with%20the%20Apex%20Smart%20Megawatt%20Level%202%20Wall%20Connector.%20Engineered%20for%20the%20discerning%20EV%20owner%2C%20this%2080A%20powerhouse%20delivers%20lightning-fast%20power%20backed%20by%20intelligent%20Wi-Fi%20connectivity%2C%20dynamic%20load%20balancing%2C%20and%20seamless%20solar%20charging%20sync.%0A%0AFeaturing%20an%20integrated%20NACS%20cable%20equipped%20with%20a%20motorized%20charge%20port%20door%20opener%2C%20it%20redefines%20effortless%20daily%20replenishment%20for%20your%20high-performance%20fleet.%20Available%20now%20for%20%24650.%0A%0AConnect%20with%20our%20engineering%20concierge%20at%20%2B1%20(800)%20555-APEX%20to%20secure%20yours.%20%23ApexCharging%20%23TeslaAccessory%20%23EVConcierge%20%23SmartFleet%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dshop%26product%3Dprod-charger-pro%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_product",
+      "createdAt": "2026-12-14T07:06:22.049Z",
+      "updatedAt": "2026-12-14T07:06:22.049Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxinv6-2ol9",
+      "contentType": "product",
+      "itemId": "prod-plaid-ceramic-brakes",
+      "itemTitle": "Apex Track Carbon-Ceramic Matrix Brake Rotor Kit",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-plaid-ceramic-brakes&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "ea3e24adaa310c68e9b2712fae1802b1",
+      "dedupKey": "product::prod-plaid-ceramic-brakes::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "Engineering a heavy luxury EV for high-speed track duty demands uncompromised deceleration physics. Our Apex Track Carbon-Ceramic Matrix Rotor Kit features massive 410mm C/SiC ventilated discs paired with forged 6-piston monobloc front calipers and track-grade high-temp pads. Designed for zero thermal fade from 200 mph, this precision upgrade sheds critical unsprung mass while delivering absolute pedal confidence lap after lap. Elevate your fleet's capability at aptfleet.shop.",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#WheelsAndPerformance",
+        "#Aptfleet",
+        "#TrackReady"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-14T07:06:21.138Z",
+      "updatedAt": "2026-12-14T07:06:21.138Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmximwp-n6s6",
+      "contentType": "product",
+      "itemId": "prod-plaid-ceramic-brakes",
+      "itemTitle": "Apex Track Carbon-Ceramic Matrix Brake Rotor Kit",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-plaid-ceramic-brakes&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "ea3e24adaa310c68e9b2712fae1802b1",
+      "dedupKey": "product::prod-plaid-ceramic-brakes::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "Engineered for relentless deceleration. The Apex Track Carbon-Ceramic Matrix Brake Rotor Kit redefines stopping power for your Tesla platform. Featuring 410mm carbon-silicon carbide ventilated discs paired with forged 6-piston monobloc front calipers and track-grade high-temperature pads, this system delivers absolute fade-free performance from speeds exceeding 200 mph. Shed unsprung weight, eliminate thermal degradation, and command total confidence on both street and circuit. Available now for serious enthusiasts. Tap the link in our bio to elevate your fleet's dynamic capability.",
+      "hashtags": [
+        "#Aptfleet",
+        "#TeslaPerformance",
+        "#TrackReady",
+        "#CarbonCeramic"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-14T07:06:19.897Z",
+      "updatedAt": "2026-12-14T07:06:19.897Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxim6a-6ngh",
+      "contentType": "product",
+      "itemId": "prod-plaid-ceramic-brakes",
+      "itemTitle": "Apex Track Carbon-Ceramic Matrix Brake Rotor Kit",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-plaid-ceramic-brakes&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "ea3e24adaa310c68e9b2712fae1802b1",
+      "dedupKey": "product::prod-plaid-ceramic-brakes::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "Engineering a Tesla platform to dominate the circuit requires uncompromising deceleration architecture. Introducing the Apex Track Carbon-Ceramic Matrix Brake Rotor Kit.\n\nEngineered for high-output EV applications, this system features 410mm carbon-silicon carbide (C/SiC) ventilated discs paired with forged 6-piston monobloc front calipers and track-grade high-temp pads. Experience absolutely fade-free stopping power, even under severe thermal loads from 200 mph.\n\nInvestment: $6,500\n\nUpgrade your fleet's stopping threshold today.",
+      "hashtags": [
+        "#ApexTesla",
+        "#TeslaPerformance",
+        "#CarbonCeramic",
+        "#EVEngineering"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-14T07:06:18.946Z",
+      "updatedAt": "2026-12-14T07:06:18.946Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxiliz-vgp5",
+      "contentType": "product",
+      "itemId": "prod-plaid-ceramic-brakes",
+      "itemTitle": "Apex Track Carbon-Ceramic Matrix Brake Rotor Kit",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-plaid-ceramic-brakes&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "ea3e24adaa310c68e9b2712fae1802b1",
+      "dedupKey": "product::prod-plaid-ceramic-brakes::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "Engineering absolute deceleration authority. The Apex Track Carbon-Ceramic Matrix Brake Rotor Kit is now available in the Aptfleet VIP catalog for $6,500.\n\nCrafted for extreme thermal threshold management, this system features 410mm carbon-silicon carbide (C/SiC) ventilated discs paired with forged 6-piston monobloc front calipers and track-grade high-temperature pads. Designed to eliminate brake fade entirely under high-velocity deceleration from 200 mph.\n\nPrecision stopping power for uncompromising EV performance architectures. Secure your allocation through our concierge.",
+      "hashtags": [
+        "#AptfleetVip",
+        "#TeslaAccessory",
+        "#WheelsAndPerformance",
+        "#ElectricVehicle"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dshop%26product%3Dprod-plaid-ceramic-brakes%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_product&text=Engineering%20absolute%20deceleration%20authority.%20The%20Apex%20Track%20Carbon-Ceramic%20Matrix%20Brake%20Rotor%20Kit%20is%20now%20available%20in%20the%20Aptfleet%20VIP%20catalog%20for%20%246%2C500.%0A%0ACrafted%20for%20extreme%20thermal%20threshold%20management%2C%20this%20system%20features%20410mm%20carbon-silicon%20carbide%20(C%2FSiC)%20ventilated%20discs%20paired%20with%20forged%206-piston%20monobloc%20front%20calipers%20and%20track-grade%20high-temperature%20pads.%20Designed%20to%20eliminate%20brake%20fade%20entirely%20under%20high-velocity%20deceleration%20from%20200%20mph.%0A%0APrecision%20stopping%20power%20for%20uncompromising%20EV%20performance%20architectures.%20Secure%20your%20allocation%20through%20our%20concierge.%20%23AptfleetVip%20%23TeslaAccessory%20%23WheelsAndPerformance%20%23ElectricVehicle",
+      "createdAt": "2026-12-14T07:06:18.107Z",
+      "updatedAt": "2026-12-14T07:06:18.107Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxikuw-zp0v",
+      "contentType": "product",
+      "itemId": "prod-plaid-ceramic-brakes",
+      "itemTitle": "Apex Track Carbon-Ceramic Matrix Brake Rotor Kit",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-plaid-ceramic-brakes&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "ea3e24adaa310c68e9b2712fae1802b1",
+      "dedupKey": "product::prod-plaid-ceramic-brakes::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "Engineering perfection for high-speed endurance. The Apex Track Carbon-Ceramic Matrix Brake Rotor Kit delivers fade-free stopping power from 200 mph with 410mm C/SiC discs and 6-piston monoblocs. Secure your fleet upgrade today.",
+      "hashtags": [
+        "#TeslaAccessory",
+        "#WheelsAndPerformance",
+        "#EVFleet",
+        "#Aptfleet"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=Engineering%20perfection%20for%20high-speed%20endurance.%20The%20Apex%20Track%20Carbon-Ceramic%20Matrix%20Brake%20Rotor%20Kit%20delivers%20fade-free%20stopping%20power%20from%20200%20mph%20with%20410mm%20C%2FSiC%20discs%20and%206-piston%20monoblocs.%20Secure%20your%20fleet%20upgrade%20today.%20%23TeslaAccessory%20%23WheelsAndPerformance%20%23EVFleet%20%23Aptfleet&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dshop%26product%3Dprod-plaid-ceramic-brakes%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_product",
+      "createdAt": "2026-12-14T07:06:17.240Z",
+      "updatedAt": "2026-12-14T07:06:17.240Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxikb6-rkl0",
+      "contentType": "product",
+      "itemId": "prod-plaid-ceramic-brakes",
+      "itemTitle": "Apex Track Carbon-Ceramic Matrix Brake Rotor Kit",
+      "itemUrl": "https://apex-tesla.io/?tab=shop&product=prod-plaid-ceramic-brakes&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_product",
+      "itemImageUrl": "/img-supercharger-node.jpg",
+      "contentHash": "ea3e24adaa310c68e9b2712fae1802b1",
+      "dedupKey": "product::prod-plaid-ceramic-brakes::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "Engineering precision meets ultimate stopping power. The Apex Track Carbon-Ceramic Matrix Brake Rotor Kit redefines heavy-duty performance for your Tesla. Featuring 410mm C/SiC ventilated discs and forged 6-piston monobloc front calipers with track-grade high-temp pads, experience zero brake fade from 200 mph. Elevate your fleet's capability with motorsport-grade engineering. Available now at $6,500. Connect directly with your Aptfleet EV Concierge at +1 (800) 555-APEX to secure your allocation today.",
+      "hashtags": [
+        "#AptfleetVip",
+        "#TeslaPerformance",
+        "#CarbonCeramic",
+        "#EvUpgrade"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=Engineering%20precision%20meets%20ultimate%20stopping%20power.%20The%20Apex%20Track%20Carbon-Ceramic%20Matrix%20Brake%20Rotor%20Kit%20redefines%20heavy-duty%20performance%20for%20your%20Tesla.%20Featuring%20410mm%20C%2FSiC%20ventilated%20discs%20and%20forged%206-piston%20monobloc%20front%20calipers%20with%20track-grade%20high-temp%20pads%2C%20experience%20zero%20brake%20fade%20from%20200%20mph.%20Elevate%20your%20fleet's%20capability%20with%20motorsport-grade%20engineering.%20Available%20now%20at%20%246%2C500.%20Connect%20directly%20with%20your%20Aptfleet%20EV%20Concierge%20at%20%2B1%20(800)%20555-APEX%20to%20secure%20your%20allocation%20today.%20%23AptfleetVip%20%23TeslaPerformance%20%23CarbonCeramic%20%23EvUpgrade%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dshop%26product%3Dprod-plaid-ceramic-brakes%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_product",
+      "createdAt": "2026-12-14T07:06:16.530Z",
+      "updatedAt": "2026-12-14T07:06:16.530Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxijlp-ozbj",
+      "contentType": "blog",
+      "itemId": "blog-plaid-track-mode-telemetry",
+      "itemTitle": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-plaid.jpg",
+      "contentHash": "05760c71df1bd8a403d064cc406fdbdc",
+      "dedupKey": "blog::blog-plaid-track-mode-telemetry::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "Unlocking 1,020 horsepower safely demands rigorous engineering. Our latest telemetry deep-dive on the Model S Plaid covers tri-motor torque vectoring thresholds, forged unsprung mass reduction, and carbon-ceramic thermal dissipation limits for sustained high-speed track sessions. Master your heavy EV's thermal and braking dynamics with data-backed precision before your next paddock appearance.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#EVEngineering",
+        "#ModelSPlaid"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-14T07:06:15.613Z",
+      "updatedAt": "2026-12-14T07:06:15.613Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxihzh-cwq0",
+      "contentType": "blog",
+      "itemId": "blog-plaid-track-mode-telemetry",
+      "itemTitle": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-plaid.jpg",
+      "contentHash": "05760c71df1bd8a403d064cc406fdbdc",
+      "dedupKey": "blog::blog-plaid-track-mode-telemetry::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "Unlocking 1,020 horsepower demands absolute thermal and mechanical precision. Our latest engineering breakdown dives deep into preparing the Model S Plaid for sustained track-day performance.\n\nFrom managing extreme tri-motor torque vectoring under hard braking to optimizing unsprung mass with forged wheels, heavy EVs require a fundamentally different approach to deceleration. We analyze the exact thermal limits of carbon-ceramic rotors and why upgrading your brake fluid is non-negotiable before pushing past triple-digit speeds.\n\nRead the full technical deep dive on the blog.",
+      "hashtags": [
+        "#TeslaPlaid",
+        "#EVEngineering",
+        "#TrackPrep",
+        "#TeslaNews"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-14T07:06:13.517Z",
+      "updatedAt": "2026-12-14T07:06:13.517Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxih8u-q1n4",
+      "contentType": "blog",
+      "itemId": "blog-plaid-track-mode-telemetry",
+      "itemTitle": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-plaid.jpg",
+      "contentHash": "05760c71df1bd8a403d064cc406fdbdc",
+      "dedupKey": "blog::blog-plaid-track-mode-telemetry::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "Engineering a 1,020 HP Model S Plaid for sustained track performance requires more than raw tri-motor torque vectoring. Our latest technical brief dives deep into mitigating thermal soak, optimizing forged unsprung wheel mass, and upgrading to carbon-ceramic architecture with high-temp fluid. When managing these kinetic loads, precision data is non-negotiable. Read the full diagnostic breakdown on the Aptfleet blog.",
+      "hashtags": [
+        "#TeslaPlaid",
+        "#EVEngineering",
+        "#TrackPrep",
+        "#Aptfleet"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-14T07:06:12.558Z",
+      "updatedAt": "2026-12-14T07:06:12.558Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxigoi-vdiw",
+      "contentType": "blog",
+      "itemId": "blog-plaid-track-mode-telemetry",
+      "itemTitle": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-plaid.jpg",
+      "contentHash": "05760c71df1bd8a403d064cc406fdbdc",
+      "dedupKey": "blog::blog-plaid-track-mode-telemetry::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "Unlocking 1,020 horsepower demands absolute thermal and structural precision. Our engineering division just dropped a deep-dive analysis on prepping the Model S Plaid for track deployment.\n\nWe break down the physics of tri-motor torque vectoring, the critical unsprung weight reduction of forged wheels, and managing thermal saturation limits with carbon-ceramic braking systems.\n\nElevate your fleet performance with data-backed engineering insights. Read the full diagnostic briefing on our blog.",
+      "hashtags": [
+        "#AptfleetEngineering",
+        "#ModelSPlaid",
+        "#TeslaPerformance",
+        "#EVDiagnostics"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dmodel-s-plaid-carbon-ceramic-track-prep-telemetry%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=Unlocking%201%2C020%20horsepower%20demands%20absolute%20thermal%20and%20structural%20precision.%20Our%20engineering%20division%20just%20dropped%20a%20deep-dive%20analysis%20on%20prepping%20the%20Model%20S%20Plaid%20for%20track%20deployment.%0A%0AWe%20break%20down%20the%20physics%20of%20tri-motor%20torque%20vectoring%2C%20the%20critical%20unsprung%20weight%20reduction%20of%20forged%20wheels%2C%20and%20managing%20thermal%20saturation%20limits%20with%20carbon-ceramic%20braking%20systems.%0A%0AElevate%20your%20fleet%20performance%20with%20data-backed%20engineering%20insights.%20Read%20the%20full%20diagnostic%20briefing%20on%20our%20blog.%20%23AptfleetEngineering%20%23ModelSPlaid%20%23TeslaPerformance%20%23EVDiagnostics",
+      "createdAt": "2026-12-14T07:06:11.826Z",
+      "updatedAt": "2026-12-14T07:06:11.826Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxifw0-8txx",
+      "contentType": "blog",
+      "itemId": "blog-plaid-track-mode-telemetry",
+      "itemTitle": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-plaid.jpg",
+      "contentHash": "05760c71df1bd8a403d064cc406fdbdc",
+      "dedupKey": "blog::blog-plaid-track-mode-telemetry::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "Extracting maximum performance from a 1,020 HP Model S Plaid requires precision engineering. Explore our data-backed breakdown on managing tri-motor thermal limits, reducing unsprung weight, and upgrading to carbon-ceramics for track day endurance.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EV",
+        "#Aptfleet",
+        "#EVEngineering"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=Extracting%20maximum%20performance%20from%20a%201%2C020%20HP%20Model%20S%20Plaid%20requires%20precision%20engineering.%20Explore%20our%20data-backed%20breakdown%20on%20managing%20tri-motor%20thermal%20limits%2C%20reducing%20unsprung%20weight%2C%20and%20upgrading%20to%20carbon-ceramics%20for%20track%20day%20endurance.%20%23TeslaNews%20%23EV%20%23Aptfleet%20%23EVEngineering&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dmodel-s-plaid-carbon-ceramic-track-prep-telemetry%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T07:06:10.800Z",
+      "updatedAt": "2026-12-14T07:06:10.800Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmxifct-b304",
+      "contentType": "blog",
+      "itemId": "blog-plaid-track-mode-telemetry",
+      "itemTitle": "Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=model-s-plaid-carbon-ceramic-track-prep-telemetry&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "/promo-plaid.jpg",
+      "contentHash": "05760c71df1bd8a403d064cc406fdbdc",
+      "dedupKey": "blog::blog-plaid-track-mode-telemetry::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "Engineering a 1,020 HP Model S Plaid for track supremacy requires uncompromising precision. Our latest engineering brief details how integrating carbon-ceramic thermal thresholds, optimized forged unsprung weight, and advanced tri-motor torque vectoring unlocks maximum sustainable performance without thermal fade. Read the full diagnostic breakdown on aptfleet.shop, then reply to this message to consult with your dedicated Aptfleet EV concierge.",
+      "hashtags": [
+        "#TeslaNews",
+        "#EVEngineering",
+        "#ModelSPlaid",
+        "#Aptfleet"
+      ],
+      "aiGenerated": true,
+      "modelUsed": "gemini-3.5-flash-lite",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=Engineering%20a%201%2C020%20HP%20Model%20S%20Plaid%20for%20track%20supremacy%20requires%20uncompromising%20precision.%20Our%20latest%20engineering%20brief%20details%20how%20integrating%20carbon-ceramic%20thermal%20thresholds%2C%20optimized%20forged%20unsprung%20weight%2C%20and%20advanced%20tri-motor%20torque%20vectoring%20unlocks%20maximum%20sustainable%20performance%20without%20thermal%20fade.%20Read%20the%20full%20diagnostic%20breakdown%20on%20aptfleet.shop%2C%20then%20reply%20to%20this%20message%20to%20consult%20with%20your%20dedicated%20Aptfleet%20EV%20concierge.%20%23TeslaNews%20%23EVEngineering%20%23ModelSPlaid%20%23Aptfleet%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dmodel-s-plaid-carbon-ceramic-track-prep-telemetry%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T07:06:10.108Z",
+      "updatedAt": "2026-12-14T07:06:10.108Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
     {
       "id": "shr-mxmgxuhg-0nju",
       "contentType": "blog",
@@ -16483,6 +17025,132 @@
     }
   ],
   "socialAutoShareLogs": [
+    {
+      "id": "sashlog-mxmxipqp-a68l",
+      "timestamp": "2026-12-14T07:06:23.569Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Smart Megawatt Level 2 Wall Connector (80A)\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxipq6-al1c",
+      "timestamp": "2026-12-14T07:06:23.550Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Smart Megawatt Level 2 Wall Connector (80A)\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxipph-uvro",
+      "timestamp": "2026-12-14T07:06:23.525Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Smart Megawatt Level 2 Wall Connector (80A)\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxipn5-6wkh",
+      "timestamp": "2026-12-14T07:06:23.441Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Smart Megawatt Level 2 Wall Connector (80A)\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxip1h-opwf",
+      "timestamp": "2026-12-14T07:06:22.661Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Smart Megawatt Level 2 Wall Connector (80A)\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxiokh-rkdj",
+      "timestamp": "2026-12-14T07:06:22.049Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Smart Megawatt Level 2 Wall Connector (80A)\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxinv6-43dk",
+      "timestamp": "2026-12-14T07:06:21.138Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Track Carbon-Ceramic Matrix Brake Rotor Kit\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmximwq-vlar",
+      "timestamp": "2026-12-14T07:06:19.898Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Track Carbon-Ceramic Matrix Brake Rotor Kit\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxim6a-s2n5",
+      "timestamp": "2026-12-14T07:06:18.946Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Track Carbon-Ceramic Matrix Brake Rotor Kit\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxiliz-0w9b",
+      "timestamp": "2026-12-14T07:06:18.107Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Track Carbon-Ceramic Matrix Brake Rotor Kit\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxikux-6quu",
+      "timestamp": "2026-12-14T07:06:17.241Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Track Carbon-Ceramic Matrix Brake Rotor Kit\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxikb6-19ad",
+      "timestamp": "2026-12-14T07:06:16.530Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [product] \"Apex Track Carbon-Ceramic Matrix Brake Rotor Kit\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxijlp-gwui",
+      "timestamp": "2026-12-14T07:06:15.613Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxihzi-eqtd",
+      "timestamp": "2026-12-14T07:06:13.518Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxih8u-hayt",
+      "timestamp": "2026-12-14T07:06:12.558Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxigoj-rek4",
+      "timestamp": "2026-12-14T07:06:11.827Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxifw1-1txo",
+      "timestamp": "2026-12-14T07:06:10.801Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmxifct-bi2m",
+      "timestamp": "2026-12-14T07:06:10.109Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Preparing a 1,020 HP Model S Plaid for Track Day: Carbon Ceramics & Brake Fluid\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
     {
       "id": "sashlog-mxmgxuhg-indk",
       "timestamp": "2026-12-13T23:22:16.084Z",
@@ -20341,7 +21009,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-13T23:22:15.855Z",
+    "lastVerifiedAt": "2026-12-14T07:06:08.146Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -20633,7 +21301,7 @@
     "sessionIdleTimeoutMinutes": 120,
     "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-14T06:08:45.422Z",
+    "updatedAt": "2026-12-14T06:30:36.568Z",
     "updatedBy": "system"
   },
   "app_popup_config": {
@@ -22720,10 +23388,10 @@
     "exchange": "NASDAQ",
     "isOfficialAppStock": false,
     "dividendYieldPercent": 0,
-    "price": 326.94,
-    "changeUsd": 2.04,
-    "changePercent": 0.63,
-    "change24h": 0.63,
+    "price": 326.97,
+    "changeUsd": 0.22,
+    "changePercent": 0.07,
+    "change24h": 0.07,
     "high24h": 334.8,
     "low24h": 319.2,
     "dayHigh": 334.8,
@@ -22733,12 +23401,8 @@
     "peRatio": 92.4,
     "week52High": 358.64,
     "week52Low": 138.8,
-    "updatedAt": "2026-12-13T23:22:15.804Z",
+    "updatedAt": "2026-12-14T07:06:08.039Z",
     "history": [
-      {
-        "time": "12:30",
-        "price": 326.75
-      },
       {
         "time": "13:00",
         "price": 327.3
@@ -22790,6 +23454,10 @@
       {
         "time": "23:22",
         "price": 326.94
+      },
+      {
+        "time": "07:06",
+        "price": 326.97
       }
     ]
   },
@@ -22799,10 +23467,10 @@
     "exchange": "APEX / NYSE",
     "isOfficialAppStock": true,
     "dividendYieldPercent": 6.4,
-    "price": 187,
-    "changeUsd": 6.4,
-    "changePercent": 3.54,
-    "change24h": 3.54,
+    "price": 186.56,
+    "changeUsd": 5.31,
+    "changePercent": 2.93,
+    "change24h": 2.93,
     "high24h": 187.2,
     "low24h": 175.9,
     "dayHigh": 187.2,
@@ -22812,12 +23480,8 @@
     "peRatio": 38.4,
     "week52High": 192.4,
     "week52Low": 102.15,
-    "updatedAt": "2026-12-13T23:22:15.804Z",
+    "updatedAt": "2026-12-14T07:06:08.039Z",
     "history": [
-      {
-        "time": "12:30",
-        "price": 181.25
-      },
       {
         "time": "13:00",
         "price": 181.9
@@ -22869,6 +23533,10 @@
       {
         "time": "23:22",
         "price": 187
+      },
+      {
+        "time": "07:06",
+        "price": 186.56
       }
     ]
   },
@@ -23757,9 +24425,9 @@
   ],
   "supabase_config": {
     "enabled": true,
-    "supabaseUrl": "https://dbwnwxmeozbnqghknvae.supabase.co",
-    "publishableKey": "",
-    "jwksUrl": "https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json",
+    "supabaseUrl": "https://bvzgmajasahgrytqaepi.supabase.co",
+    "publishableKey": "sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF",
+    "jwksUrl": "https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json",
     "storageBucket": "aptfleet-media",
     "backupBucket": "aptfleet-backups",
     "tablePrefix": "aptfleet_",
@@ -23771,7 +24439,7 @@
   "ai_providers_config": {
     "activeProvider": "gemini",
     "fallbackProvider": "claude",
-    "globalSystemTone": "Futuristic, precise, courteous Aptfleet engineering & EV concierge tone for aptfleet.shop.",
+    "globalSystemTone": "Futuristic, precise, courteous Aptfleet engineering & EV concierge tone for aptfleet.store.",
     "autoEngagementSync": true,
     "features": {
       "conciergeChatbot": true,
@@ -23795,9 +24463,9 @@
         ],
         "maxTokens": 2048,
         "dailyLimit": 2500,
-        "requestsToday": 0,
-        "lastUsedAt": null,
-        "lastError": null
+        "requestsToday": 16,
+        "lastUsedAt": "2026-12-14T07:06:23.441Z",
+        "lastError": "Free-tier Gemini quota reached; using built-in editorial synthesis until quota resets (select a billing-enabled key in Settings > Secrets for higher limits)."
       },
       "claude": {
         "id": "claude",
@@ -23835,15 +24503,16 @@
     "updatedAt": "2026-12-13T23:21:45.614Z"
   },
   "domain_sync_config": {
-    "primaryDomain": "aptfleet.shop",
-    "wwwSubdomain": "www.aptfleet.shop",
+    "primaryDomain": "aptfleet.store",
+    "wwwSubdomain": "www.aptfleet.store",
     "registrar": "Namecheap",
-    "targetOriginHost": "aptfleet.shop",
+    "targetOriginHost": "aptfleet.store",
     "targetOriginIp": "34.117.59.81",
     "sslMode": "Full (Strict)",
     "autoSyncDns": true,
-    "supportEmail": "support@aptfleet.shop",
-    "adminEmail": "admin@aptfleet.shop",
+    "supportEmail": "support@aptfleet.store",
+    "adminEmail": "admin@aptfleet.store",
     "updatedAt": "2026-12-13T23:21:45.614Z"
-  }
+  },
+  "aptfleetStoreBrandMigratedV1": true
 }

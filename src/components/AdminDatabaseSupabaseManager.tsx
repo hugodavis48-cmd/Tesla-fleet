@@ -87,10 +87,10 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
   const [autoSyncEnabled, setAutoSyncEnabled] = useState(true);
   const [storageBackupEnabled, setStorageBackupEnabled] = useState(true);
   const [syncIntervalMinutes, setSyncIntervalMinutes] = useState(5);
-  const [supabaseUrl, setSupabaseUrl] = useState('https://dbwnwxmeozbnqghknvae.supabase.co');
+  const [supabaseUrl, setSupabaseUrl] = useState('https://bvzgmajasahgrytqaepi.supabase.co');
   const [publishableKey, setPublishableKey] = useState('');
   const [jwksUrl, setJwksUrl] = useState(
-    'https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json'
+    'https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json'
   );
   const [storageBucket, setStorageBucket] = useState('aptfleet-media');
   const [backupBucket, setBackupBucket] = useState('aptfleet-backups');
@@ -132,10 +132,10 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
         setAutoSyncEnabled(data.autoSyncEnabled);
         setStorageBackupEnabled(data.storageBackupEnabled);
         setSyncIntervalMinutes(data.syncIntervalMinutes || 5);
-        setSupabaseUrl(data.supabaseUrl || 'https://dbwnwxmeozbnqghknvae.supabase.co');
+        setSupabaseUrl(data.supabaseUrl || 'https://bvzgmajasahgrytqaepi.supabase.co');
         setJwksUrl(
           data.jwksUrl ||
-            'https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json'
+            'https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json'
         );
         setStorageBucket(data.storageBucket || 'aptfleet-media');
         setBackupBucket(data.backupBucket || 'aptfleet-backups');
@@ -698,7 +698,7 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
                 type="url"
                 value={supabaseUrl}
                 onChange={(e) => setSupabaseUrl(e.target.value)}
-                placeholder="https://dbwnwxmeozbnqghknvae.supabase.co"
+                placeholder="https://bvzgmajasahgrytqaepi.supabase.co"
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white font-mono"
               />
             </div>

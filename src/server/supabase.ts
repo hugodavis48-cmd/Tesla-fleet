@@ -69,11 +69,11 @@ export interface SupabaseStatusSnapshot {
   recentLogs: SupabaseSyncLogEntry[];
 }
 
-export const DEFAULT_SUPABASE_URL = 'https://dbwnwxmeozbnqghknvae.supabase.co';
+export const DEFAULT_SUPABASE_URL = 'https://bvzgmajasahgrytqaepi.supabase.co';
 export const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
-  'sb_publishable_Xrii2Bjl5XkbOUEIoBGN8A_hcAyIvAr';
+  'sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF';
 export const DEFAULT_SUPABASE_JWKS_URL =
-  'https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json';
+  'https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json';
 
 export const ALLOWED_SUPABASE_TABLES = [
   'aptfleet_site_state',
@@ -240,20 +240,26 @@ export function getSupabaseRuntimeConfig(): SupabaseRuntimeConfig {
 export function hydrateSupabaseRuntimeConfig(raw: unknown): void {
   if (!raw || typeof raw !== 'object') return;
   const r = raw as Record<string, unknown>;
+  const legacyHost = 'dbwnwxmeozbnqghknvae.supabase.co';
+  const legacyPubKey = 'sb_publishable_Xrii2Bjl5XkbOUEIoBGN8A_hcAyIvAr';
+  const rawUrl = typeof r.supabaseUrl === 'string' ? r.supabaseUrl.trim() : '';
+  const rawPub = typeof r.publishableKey === 'string' ? r.publishableKey.trim() : '';
+  const rawJwks = typeof r.jwksUrl === 'string' ? r.jwksUrl.trim() : '';
+
   runtimeConfig = {
     enabled: typeof r.enabled === 'boolean' ? r.enabled : runtimeConfig.enabled,
     supabaseUrl:
-      typeof r.supabaseUrl === 'string' && isValidHttpsSupabaseUrl(r.supabaseUrl.trim())
-        ? r.supabaseUrl.trim()
-        : runtimeConfig.supabaseUrl,
+      rawUrl && isValidHttpsSupabaseUrl(rawUrl) && !rawUrl.includes(legacyHost)
+        ? rawUrl
+        : DEFAULT_SUPABASE_URL,
     publishableKey:
-      typeof r.publishableKey === 'string' && r.publishableKey.trim().length <= 300
-        ? r.publishableKey.trim()
-        : runtimeConfig.publishableKey,
+      rawPub && rawPub.length <= 300 && rawPub !== legacyPubKey
+        ? rawPub
+        : DEFAULT_SUPABASE_PUBLISHABLE_KEY,
     jwksUrl:
-      typeof r.jwksUrl === 'string' && r.jwksUrl.trim().startsWith('https://')
-        ? r.jwksUrl.trim()
-        : runtimeConfig.jwksUrl,
+      rawJwks && rawJwks.startsWith('https://') && !rawJwks.includes(legacyHost)
+        ? rawJwks
+        : DEFAULT_SUPABASE_JWKS_URL,
     storageBucket:
       typeof r.storageBucket === 'string' && /^[a-z0-9_-]{2,64}$/.test(r.storageBucket.trim())
         ? r.storageBucket.trim()
@@ -1162,6 +1168,36 @@ export async function upsertUserInSupabase(user: any): Promise<void> {
     );
   } catch {
     // non-fatal
+  }
+}
+
+export async function fetchUserRowFromSupabase(email: string): Promise<{
+  id?: string;
+  email?: string;
+  role?: string;
+  payload_json?: Record<string, any>;
+  updated_at?: string;
+} | null> {
+  if (!runtimeConfig.enabled) return null;
+  const client = getSupabaseAdminClient();
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  if (!client || !cleanEmail) return null;
+  try {
+    const { data, error } = await client
+      .from('aptfleet_users')
+      .select('id, email, role, payload_json, updated_at')
+      .eq('email', cleanEmail)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as {
+      id?: string;
+      email?: string;
+      role?: string;
+      payload_json?: Record<string, any>;
+      updated_at?: string;
+    };
+  } catch {
+    return null;
   }
 }
 

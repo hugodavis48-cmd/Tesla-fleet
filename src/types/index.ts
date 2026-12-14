@@ -61,7 +61,7 @@ export interface User {
   emailVerifiedAt?: string;
   emailVerificationWaivedByAdmin?: boolean;
   verificationOverrideByAdminEmail?: string;
-  verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy';
+  verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy' | 'supabase_auth';
 }
 
 export interface AuthSecurityConfig {
