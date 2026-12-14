@@ -1,0 +1,72 @@
+{
+  "hosting": {
+    "public": "dist",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**"
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/uploads/**",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/apps-files/**",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/generated-blog/**",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/sitemap.xml",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/rss.xml",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/robots.txt",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "/BingSiteAuth.xml",
+        "run": {
+          "serviceId": "aptfleet-api",
+          "region": "us-central1"
+        }
+      },
+      {
+        "source": "**",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}

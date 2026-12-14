@@ -27,6 +27,7 @@ import {
   Lock,
   Globe,
   Bot,
+  Flame,
 } from 'lucide-react';
 import { getMemorySessionToken } from '../lib/sessionMemory';
 
@@ -53,7 +54,8 @@ interface AdminReadmePageProps {
     mode?: string;
     latencyMs?: number | null;
   } | null;
-  firebaseCloudConnected?: boolean;
+  firebaseHostingConnected?: boolean;
+  firebaseHostingProjectId?: string;
   onShowToast?: (message: string, type?: 'success' | 'error') => void;
 }
 
@@ -65,6 +67,7 @@ type DocSectionId =
   | 'smtp'
   | 'database'
   | 'ai_domain'
+  | 'firebase'
   | 'rbac'
   | 'operations'
   | 'api'
@@ -155,7 +158,7 @@ const ENV_VARS: EnvVarDoc[] = [
     group: 'Supabase DB & Storage',
     requirement: 'Required (Prod)',
     defaultVal: '(empty)',
-    description: 'Server-only Supabase secret key (sb_secret_...). Strictly read from process.env; never exposed to browsers.',
+    description: 'Server-only Supabase secret key (sb_secret_... or SUPABASE_SERVICE_ROLE_KEY alias). Strictly read from process.env; never exposed to browsers.',
   },
   {
     name: 'SUPABASE_JWKS_URL',
@@ -163,6 +166,20 @@ const ENV_VARS: EnvVarDoc[] = [
     requirement: 'Recommended (Prod)',
     defaultVal: '<SUPABASE_URL>/auth/v1/.well-known/jwks.json',
     description: 'JWKS endpoint verified via jose for validating Supabase JWT bearer tokens.',
+  },
+  {
+    name: 'VITE_SUPABASE_URL',
+    group: 'Supabase DB & Storage',
+    requirement: 'Optional',
+    defaultVal: 'https://bvzgmajasahgrytqaepi.supabase.co',
+    description: 'Public Supabase URL exposed to the Vite SPA bundle (non-secret client config).',
+  },
+  {
+    name: 'VITE_SUPABASE_ANON_KEY',
+    group: 'Supabase DB & Storage',
+    requirement: 'Optional',
+    defaultVal: '(publishable fallback)',
+    description: 'Public Supabase anon/publishable key for client auth contexts (never place service/secret keys in VITE_* vars).',
   },
   {
     name: 'GEMINI_API_KEY',
@@ -198,6 +215,20 @@ const ENV_VARS: EnvVarDoc[] = [
     requirement: 'Optional',
     defaultVal: '(empty)',
     description: 'Write-only scoped Cloudflare API Token (stored server-side only; never sent to browsers).',
+  },
+  {
+    name: 'ALLOWED_ORIGINS',
+    group: 'Namecheap & Cloudflare',
+    requirement: 'Recommended (Prod)',
+    defaultVal: 'https://aptfleet.store,https://www.aptfleet.store',
+    description: 'Comma-separated HTTPS origins permitted across Cloud Run & Firebase Hosting rewrites (honors x-fh-requested-host).',
+  },
+  {
+    name: 'FIREBASE_TOKEN',
+    group: 'Namecheap & Cloudflare',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Optional CI/CLI token used when triggering automated firebase deploy --only hosting runs from Admin -> Firebase Deploy.',
   },
   {
     name: 'SMTP_HOST',
@@ -253,6 +284,7 @@ const ENV_VARS: EnvVarDoc[] = [
 const SAMPLE_ENV_TEMPLATE = `# Runtime
 NODE_ENV=production
 PORT=3000
+ALLOWED_ORIGINS=https://aptfleet.store,https://www.aptfleet.store,https://optimal-bongo-ncf5x.web.app
 
 # Security & Ledger Signing (generate with: openssl rand -hex 32)
 ADMIN_ACCESS_PASSCODE=replace-with-strong-passcode
@@ -265,6 +297,8 @@ SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF
 SUPABASE_SECRET_KEY=replace-with-supabase-secret-key
 SUPABASE_JWKS_URL=https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json
+VITE_SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co
+VITE_SUPABASE_ANON_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF
 
 # Server-Side Multi-AI Providers
 GEMINI_API_KEY=replace-with-gemini-api-key
@@ -305,6 +339,8 @@ const SECURITY_CHECKLIST_ITEMS = [
   { id: 'hmac_secrets', label: 'Set unique 64-char hex APEX_LEDGER_SECRET & LEDGER_HMAC_SECRET in production env' },
   { id: 'supabase_keys', label: 'Configure SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY & SUPABASE_JWKS_URL in .env' },
   { id: 'supabase_schema', label: 'Apply generated supabase/schema.sql (12 aptfleet_* tables + RLS policies) in Supabase SQL Editor' },
+  { id: 'firebase_rewrites', label: 'Sync firebase.json & .firebaserc (Cloud Run /api/** rewrite before ** SPA fallback) and verify /dist build' },
+  { id: 'namecheap_cleanup', label: 'Remove conflicting Namecheap Parking Page / URL Redirect records on @ and www, then verify TXT + A/CNAME + SSL' },
   { id: 'admin_passcode', label: 'Configure strong ADMIN_ACCESS_PASSCODE and remove unused test admin accounts' },
   { id: 'smtp_tls', label: 'Keep SMTP_ALLOW_SELF_SIGNED unset or false to enforce TLS certificate verification' },
   { id: 'smtp_dns', label: 'Verify SPF, DKIM, and DMARC records on aptfleet.store for support@aptfleet.store & admin@aptfleet.store' },
@@ -328,8 +364,9 @@ const PRIVILEGE_SCOPES = [
 ];
 
 const CANONICAL_PAGE_MAP = [
-  { area: 'Supabase Live Monitor, Sync Logs, Table CRUD & Project ZIP', tab: 'supabase_db', label: 'Supabase & ZIP' },
-  { area: 'Gemini / Claude / OpenAI Routing & aptfleet.store DNS/SSL', tab: 'ai_domain_sync', label: 'AI & Domain' },
+  { area: 'Database Setup, 12-Table Readiness, Sync Logs, CRUD & ZIP', tab: 'supabase_db', label: 'Database & ZIP' },
+  { area: 'AI Providers & Domain Verification (Namecheap + Firebase TXT + SSL)', tab: 'ai_domain_sync', label: 'AI & Domain' },
+  { area: 'Firebase Hosting Connect, Auto-Sync files, /dist Build & Deploy', tab: 'firebase_connect', label: 'Firebase Deploy' },
   { area: 'Branding, Logos, Meta Tags & FAQs', tab: 'seo_faq_cms', label: 'SEO & FAQs CMS' },
   { area: 'Google Analytics (G-/GT-/UA-) & Search Verification', tab: 'webmaster_verify', label: 'Webmaster Tools' },
   { area: 'Pay-Gated Digital Products, Private Uploads & AI Studio', tab: 'digital_products', label: 'Digital Products' },
@@ -353,12 +390,17 @@ const API_GROUPS = [
   {
     group: 'Supabase DB, Backups & ZIP',
     auth: 'Admin (super_admin)',
-    routes: 'GET /api/admin/database/{status,logs,schema,export,storage-backups}, POST /api/admin/database/{config,sync,logs/clear}, GET/POST /api/admin/database/records/:table, DELETE /api/admin/database/records/:table/:id, GET /api/admin/project/export-zip',
+    routes: 'GET /api/admin/database/{status,logs,schema,export,storage-backups}, POST /api/admin/database/{config,sync,logs/clear,validate-migrations,verify-buckets,validate-rls}, GET/POST /api/admin/database/records/:table, DELETE /api/admin/database/records/:table/:id, GET /api/admin/project/export-zip',
   },
   {
-    group: 'Multi-AI & Namecheap Domain',
+    group: 'Multi-AI & Domain Verification',
     auth: 'Admin (super_admin)',
     routes: 'GET/POST /api/admin/ai-providers, POST /api/admin/ai-providers/test, GET /api/admin/domain/status, POST /api/admin/domain/{config,verify}',
+  },
+  {
+    group: 'Firebase Connect, Auto-Sync & Deploy',
+    auth: 'Admin (super_admin)',
+    routes: 'GET /api/admin/firebase/status, POST /api/admin/firebase/{connect,config,sync,verify-sync,deploy,disconnect}',
   },
   {
     group: 'Auth, OTP & Overrides',
@@ -459,9 +501,14 @@ const TROUBLESHOOTING_ITEMS = [
     resolution: 'Add the provider key to server .env, adjust daily quotas or select an active fallback provider in Admin -> AI & Domain.',
   },
   {
-    symptom: 'Namecheap DNS verification reports missing records or SSL mismatch',
-    cause: 'DNS propagation is still in progress for aptfleet.store or www.aptfleet.store.',
-    resolution: 'Open Namecheap -> Domain List -> Manage next to aptfleet.store -> Advanced DNS, verify A/CNAME/MX/TXT records match, and click Verify Live DNS & SSL.',
+    symptom: 'Domain verification warns on Parking Page IP or missing Firebase TXT',
+    cause: 'Default Namecheap Parking Page A/Redirect records on @ or www are conflicting with 199.36.158.100 or Firebase Hosting TXT verification.',
+    resolution: 'Open Namecheap -> Domain List -> Manage next to aptfleet.store -> Advanced DNS, delete Parking Page / URL Redirect records, publish A (199.36.158.100), CNAME (www), and Firebase TXT, then click Verify Live DNS & SSL.',
+  },
+  {
+    symptom: 'Firebase Deploy shows CLI login or token required',
+    cause: 'Local container does not have a logged-in firebase CLI session or FIREBASE_TOKEN configured.',
+    resolution: 'Connect & auto-sync firebase.json/.firebaserc in Admin -> Firebase Deploy, build /dist cleanly, then set FIREBASE_TOKEN in server env or run firebase deploy --only hosting from your workstation.',
   },
   {
     symptom: 'SMTP SELF_SIGNED_CERT_IN_CHAIN error',
@@ -491,8 +538,9 @@ const NAV_SECTIONS: { id: DocSectionId; label: string; icon: React.ComponentType
   { id: 'setup', label: 'Setup & Scripts', icon: Terminal },
   { id: 'env', label: 'Env Variables', icon: Key },
   { id: 'smtp', label: 'Two-Channel SMTP', icon: Mail },
-  { id: 'database', label: 'Supabase & ZIP Export', icon: Database },
-  { id: 'ai_domain', label: 'AI & Domain Sync', icon: Globe },
+  { id: 'database', label: 'Database Setup & ZIP', icon: Database },
+  { id: 'ai_domain', label: 'AI & Domain Verify', icon: Globe },
+  { id: 'firebase', label: 'Firebase Deploy', icon: Flame },
   { id: 'rbac', label: 'Admin & RBAC', icon: Users },
   { id: 'operations', label: 'Operations Runbook', icon: Layers },
   { id: 'api', label: 'API & Live Sync', icon: Activity },
@@ -507,7 +555,8 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   onNavigateTab,
   smtpChannelsStatus,
   mongoDbStatus: supabaseStatus,
-  firebaseCloudConnected = false,
+  firebaseHostingConnected = false,
+  firebaseHostingProjectId = 'optimal-bongo-ncf5x',
   onShowToast,
 }) => {
   const [viewMode, setViewMode] = useState<'guide' | 'raw'>('guide');
@@ -670,7 +719,11 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   );
   const showAiDomain = matchesSection(
     'ai_domain',
-    'ai providers gemini claude anthropic openai gpt namecheap dns verification ssl tls https aptfleet.store www.aptfleet.store a record cname mx spf dmarc'
+    'ai providers gemini claude anthropic openai gpt namecheap dns verification ssl tls https aptfleet.store www.aptfleet.store a record cname mx spf dmarc firebase txt'
+  );
+  const showFirebase = matchesSection(
+    'firebase',
+    'firebase hosting connect auto sync deploy firebase.json .firebaserc cloud run aptfleet-api us-central1 dist optimal-bongo-ncf5x'
   );
   const showRbac = matchesSection(
     'rbac',
@@ -684,10 +737,10 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
     (activeSection === 'all' || activeSection === 'api') &&
     (!q ||
       filteredApiGroups.length > 0 ||
-      'api rest endpoints live sync sse server-sent events broadcastchannel polling version stream export-zip ai-providers domain'.includes(q));
+      'api rest endpoints live sync sse server-sent events broadcastchannel polling version stream export-zip ai-providers domain firebase'.includes(q));
   const showDeploy = matchesSection(
     'deploy',
-    'deploy deployment production docker cloud run vps nginx reverse proxy buffering sse https tls full strict smoke test curl port 3000 aptfleet.store www.aptfleet.store'
+    'deploy deployment production docker cloud run vps nginx reverse proxy buffering sse https tls full strict smoke test curl port 3000 aptfleet.store www.aptfleet.store firebase hosting'
   );
   const showSecurity = matchesSection(
     'security',
@@ -695,7 +748,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   );
   const showTroubleshooting =
     (activeSection === 'all' || activeSection === 'troubleshooting') &&
-    (!q || filteredTroubleshooting.length > 0 || 'troubleshooting error fix supabase otp self_signed_cert paused_conditions namecheap dns ai port 3000'.includes(q));
+    (!q || filteredTroubleshooting.length > 0 || 'troubleshooting error fix supabase otp self_signed_cert paused_conditions namecheap dns ai port 3000 firebase'.includes(q));
 
   const anyVisible =
     showOverview ||
@@ -704,6 +757,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
     showSmtp ||
     showDatabase ||
     showAiDomain ||
+    showFirebase ||
     showRbac ||
     showOperations ||
     showApi ||
@@ -810,7 +864,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
         </div>
 
         {/* Live Environment Readiness Strip (non-secret indicators) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 pt-2 border-t border-zinc-800/80 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5 pt-2 border-t border-zinc-800/80 text-xs">
           <button
             type="button"
             onClick={() => onNavigateTab?.('email_marketing', 'smtp')}
@@ -866,19 +920,35 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
             className="p-3 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-purple-500/40 text-left flex items-center justify-between gap-2 transition cursor-pointer"
           >
             <div className="min-w-0">
-              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Domain &amp; HTTPS Sync</span>
+              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Domain Verification</span>
               <span className="font-mono text-[11px] text-white truncate block">
-                {firebaseCloudConnected ? 'aptfleet.store · Auth Linked' : 'aptfleet.store · Namecheap'}
+                aptfleet.store · Namecheap
+              </span>
+            </div>
+            <span className="px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase border shrink-0 bg-cyan-500/15 border-cyan-500/40 text-cyan-300">
+              DNS/SSL
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigateTab?.('firebase_connect')}
+            className="p-3 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-orange-500/40 text-left flex items-center justify-between gap-2 transition cursor-pointer"
+          >
+            <div className="min-w-0">
+              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Firebase Hosting</span>
+              <span className="font-mono text-[11px] text-white truncate block">
+                {firebaseHostingProjectId} · Auto-Sync
               </span>
             </div>
             <span
               className={`px-2 py-0.5 rounded text-[9px] font-mono font-bold uppercase border shrink-0 ${
-                firebaseCloudConnected
+                firebaseHostingConnected
                   ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300'
+                  : 'bg-orange-500/15 border-orange-500/40 text-orange-300'
               }`}
             >
-              {firebaseCloudConnected ? 'SYNCED' : 'DNS'}
+              {firebaseHostingConnected ? 'CONNECTED' : 'SETUP'}
             </span>
           </button>
 
@@ -888,7 +958,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
             className="p-3 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-emerald-500/40 text-left flex items-center justify-between gap-2 transition cursor-pointer"
           >
             <div className="min-w-0">
-              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Supabase Persistence</span>
+              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Database Setup</span>
               <span className="font-mono text-[11px] text-white truncate block">
                 {supabaseStatus?.connected
                   ? `Supabase Live (${supabaseStatus.latencyMs ?? 0}ms)`
@@ -1109,16 +1179,18 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                   id="folder_tree"
                   label="Repository Layout"
                   code={`├── README.md                     # Primary Aptfleet project & operations documentation
-├── security_spec.md              # Data invariants & adversarial security checklist
-├── walkthrough.md                # Security summary & PoC verification notes
+├── firebase.json                 # Auto-synced Firebase Hosting & Cloud Run (/api/**) rewrites
+├── .firebaserc                   # Auto-synced Firebase project alias (optimal-bongo-ncf5x)
+├── index.html                    # Auto-synced SEO, canonical & OpenGraph metadata
+├── .apex_admin_state.json        # Atomic file persistence across all admin & public pages
 ├── .env.example                  # Environment variable template (no secrets)
 ├── server.ts                     # Unified Express API, cron engine & SSE live sync
 ├── public/                       # Static assets, certificates & /uploads media
 └── src/
     ├── context/                  # AppContext (SSE live sync), Language, Theme
-    ├── components/               # Storefront UI, AdminDatabaseSupabaseManager, AdminAiAndDomainManager
-    ├── lib/                      # supabase, firebase auth popup, sanitizeUrl, invoicePdf, sessionMemory
-    └── server/                   # supabase, aiOrchestrator, domainSync, projectZipBundler, auth, mailer, security`}
+    ├── components/               # Storefront UI, AdminDatabaseSupabaseManager, AdminAiAndDomainManager, AdminFirebaseHostingManager
+    ├── lib/                      # supabase, firebase, sanitizeUrl, invoicePdf, sessionMemory
+    └── server/                   # supabase, firebaseHosting, aiOrchestrator, domainSync, projectZipBundler, auth, mailer, security`}
                 />
               </section>
             )}
@@ -1391,10 +1463,52 @@ npm run dev`}
 
                   <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
                     <span className="font-heading font-bold text-sm text-cyan-300 block">
-                      Namecheap DNS &amp; Dual-Host HTTPS/SSL Sync
+                      Namecheap DNS, Firebase TXT &amp; Dual-Host HTTPS/SSL Sync
                     </span>
                     <p className="text-zinc-300 leading-relaxed">
-                      Configure <code className="text-zinc-200">A</code>, <code className="text-zinc-200">CNAME</code>, <code className="text-zinc-200">MX</code>, <code className="text-zinc-200">SPF</code>, and <code className="text-zinc-200">DMARC</code> records inside <strong>Namecheap → Domain List → Manage → Advanced DNS</strong>, then verify live DNS records, TLS port 443 certificates, and HTTPS reachability across both <code className="text-zinc-200">https://aptfleet.store</code> and <code className="text-zinc-200">https://www.aptfleet.store</code>.
+                      Remove conflicting Namecheap default Parking Page / URL Redirect records on <code className="text-zinc-200">@</code> and <code className="text-zinc-200">www</code>, publish <code className="text-zinc-200">A (199.36.158.100)</code>, <code className="text-zinc-200">CNAME (www)</code>, <code className="text-zinc-200">MX</code>, <code className="text-zinc-200">SPF</code>, <code className="text-zinc-200">_dmarc</code>, and Firebase verification <code className="text-zinc-200">TXT</code> records, then verify live DNS conflicts, TLS port 443 certificates, and HTTPS reachability across both <code className="text-zinc-200">aptfleet.store</code> and <code className="text-zinc-200">www.aptfleet.store</code>. Saving automatically updates <code className="text-zinc-200">index.html</code> canonical meta, <code className="text-zinc-200">firebase.json</code>, and <code className="text-zinc-200">.apex_admin_state.json</code>.
+                    </p>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* 6b. FIREBASE CONNECT, AUTO-SYNC & DEPLOY */}
+            {showFirebase && (
+              <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-800 pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <Flame className="w-5 h-5 text-orange-400 shrink-0" />
+                    <h4 className="font-heading font-bold text-base sm:text-lg text-white">
+                      Firebase Connect, Auto-Sync &amp; Hosting Deploy ({firebaseHostingProjectId})
+                    </h4>
+                  </div>
+                  {onNavigateTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigateTab('firebase_connect')}
+                      className="px-3 py-1.5 rounded-xl bg-orange-500/20 hover:bg-orange-500/30 border border-orange-500/40 text-orange-200 text-[11px] font-bold flex items-center gap-1 w-fit cursor-pointer"
+                    >
+                      <span>Open Firebase Deploy Panel</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+                    <span className="font-heading font-bold text-sm text-orange-300 block">
+                      Persistent Auto-Sync Across Config &amp; SEO Files
+                    </span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      Connecting or updating Firebase Hosting settings or Domain Verification automatically writes <code className="text-zinc-200">/firebase.json</code> (Cloud Run <code className="text-zinc-200">aptfleet-api</code> rewrites for <code className="text-zinc-200">/api/**</code> before <code className="text-zinc-200">**</code> SPA fallback), <code className="text-zinc-200">/.firebaserc</code>, <code className="text-zinc-200">/index.html</code> canonical tags, and <code className="text-zinc-200">/.apex_admin_state.json</code> while broadcasting SSE updates to every open page.
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
+                    <span className="font-heading font-bold text-sm text-emerald-300 block">
+                      One-Click Build /dist &amp; Deploy Hosting
+                    </span>
+                    <p className="text-zinc-300 leading-relaxed">
+                      Trigger <code className="text-zinc-200">npm run build</code> to verify <code className="text-zinc-200">/dist</code> readiness or run <code className="text-zinc-200">firebase deploy --only hosting --project {firebaseHostingProjectId}</code> directly from <strong>Firebase Deploy</strong> (with <code className="text-zinc-200">FIREBASE_TOKEN</code> or CLI login). Centralized sync replaces scattered per-tab sync buttons across Admin.
                     </p>
                   </div>
                 </div>
@@ -1553,24 +1667,23 @@ npm run dev`}
                 </div>
                 <CodeBlock
                   id="prod_build"
-                  label="Production Build & Start"
+                  label="Firebase Hosting + Cloud Run Deploy"
                   code={`npm ci
 npm run lint        # confirm 0 TypeScript errors
 npm run build       # builds optimized assets into /dist
-NODE_ENV=production PORT=3000 npm run start`}
+npx firebase deploy --only hosting --project optimal-bongo-ncf5x`}
                 />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-zinc-300">
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1">
-                    <span className="font-bold text-white block">Hosting &amp; Container Requirements</span>
+                    <span className="font-bold text-white block">Cloud Run Backend &amp; Firebase Rewrites</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Deploy on Node.js 22 LTS (<code className="text-zinc-200">node:22-slim</code>), bind port{' '}
-                      <code className="text-zinc-200">3000</code>, inject secrets via your platform&apos;s secret manager (never bake <code className="text-zinc-200">.env</code> into images), and enforce HTTPS <code className="text-zinc-200">Full (Strict)</code> at your edge proxy.
+                      Deploy <code className="text-zinc-200">server.ts</code> on Cloud Run (<code className="text-zinc-200">aptfleet-api</code> in <code className="text-zinc-200">us-central1</code>) with <code className="text-zinc-200">ALLOWED_ORIGINS</code> set and secrets injected via Cloud Run env vars. Ensure <code className="text-zinc-200">/api/**</code> rewrites appear before <code className="text-zinc-200">** → /index.html</code> in <code className="text-zinc-200">firebase.json</code>.
                     </p>
                   </div>
                   <div className="p-3.5 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1">
-                    <span className="font-bold text-white block">Durable Supabase Persistence &amp; Storage</span>
+                    <span className="font-bold text-white block">Durable Supabase &amp; Namecheap Cutover</span>
                     <p className="text-zinc-400 leading-relaxed">
-                      Provide <code className="text-zinc-200">SUPABASE_URL</code>, <code className="text-zinc-200">SUPABASE_PUBLISHABLE_KEY</code>, <code className="text-zinc-200">SUPABASE_SECRET_KEY</code>, and <code className="text-zinc-200">SUPABASE_JWKS_URL</code> so database rows and Storage backups persist cleanly across rollouts.
+                      Configure <code className="text-zinc-200">SUPABASE_URL</code>, <code className="text-zinc-200">SUPABASE_PUBLISHABLE_KEY</code>, <code className="text-zinc-200">SUPABASE_SECRET_KEY</code>, and <code className="text-zinc-200">SUPABASE_JWKS_URL</code>, then map <code className="text-zinc-200">aptfleet.store</code> &amp; <code className="text-zinc-200">www.aptfleet.store</code> in Namecheap Advanced DNS after clearing default Parking Page records.
                     </p>
                   </div>
                 </div>

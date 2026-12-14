@@ -159,7 +159,7 @@ export const AdminNewsletterManager: React.FC<AdminNewsletterManagerProps> = ({
             className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-white flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
-            <span>Sync Supabase</span>
+            <span>Refresh List</span>
           </button>
           <button
             type="button"

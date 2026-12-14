@@ -18,6 +18,8 @@ import {
   X,
   ToggleLeft,
   ToggleRight,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
@@ -45,6 +47,7 @@ interface SupabaseStatusResponse {
   publishableKeyPreview: string;
   hasPublishableKey: boolean;
   hasSecretKey: boolean;
+  secretKeySource?: 'SUPABASE_SECRET_KEY' | 'SUPABASE_SERVICE_ROLE_KEY' | 'none';
   storageBucket: string;
   backupBucket: string;
   tablePrefix: string;
@@ -56,14 +59,18 @@ interface SupabaseStatusResponse {
   lastSyncAt: string | null;
   lastError: string | null;
   latencyMs: number | null;
+  readyTables?: string[];
+  missingTables?: string[];
   tableCounts: Record<string, number>;
   allowedTables: string[];
   recentLogs: SupabaseSyncLogEntry[];
   storageBackups?: Array<{ name: string; size?: number; createdAt?: string; publicUrl?: string }>;
   jwksReachable?: boolean;
   storageBucketsStatus?: {
-    mediaBucket: { name: string; exists: boolean; public?: boolean };
-    backupBucket: { name: string; exists: boolean; public?: boolean };
+    mediaBucketReady?: boolean;
+    backupBucketReady?: boolean;
+    mediaBucket?: { name: string; exists: boolean; public?: boolean };
+    backupBucket?: { name: string; exists: boolean; public?: boolean };
   };
 }
 
@@ -108,6 +115,68 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
   const [isRecordModalOpen, setIsRecordModalOpen] = useState(false);
   const [recordJsonDraft, setRecordJsonDraft] = useState('{\n  "id": "custom_record_1"\n}');
   const [isSavingRecord, setIsSavingRecord] = useState(false);
+
+  // Interactive Schema Setup, Storage Bucket & One-Click RLS Validation
+  const [migrationReport, setMigrationReport] = useState<{
+    checkedAt: string;
+    totalTables: number;
+    migratedCount: number;
+    missingCount: number;
+    allMigrated: boolean;
+    summary: string;
+    tables: Array<{
+      tableName: string;
+      primaryKey: string;
+      exists: boolean;
+      rowCount: number;
+      status: 'migrated' | 'missing' | 'unconfigured';
+      detail: string;
+    }>;
+  } | null>(null);
+  const [bucketReport, setBucketReport] = useState<{
+    checkedAt: string;
+    allReady: boolean;
+    summary: string;
+    mediaBucket: {
+      name: string;
+      exists: boolean;
+      public: boolean | null;
+      reachable: boolean;
+      sampleObjectCount: number;
+      createdNow: boolean;
+      error: string | null;
+    };
+    backupBucket: {
+      name: string;
+      exists: boolean;
+      public: boolean | null;
+      reachable: boolean;
+      createdNow: boolean;
+      error: string | null;
+    };
+  } | null>(null);
+  const [rlsReport, setRlsReport] = useState<{
+    checkedAt: string;
+    totalTables: number;
+    protectedCount: number;
+    emptyZeroAnonCount: number;
+    exposedCount: number;
+    missingCount: number;
+    overallPass: boolean;
+    summary: string;
+    tables: Array<{
+      tableName: string;
+      tableExists: boolean;
+      adminRowCount: number | null;
+      anonRowCount: number | null;
+      anonErrorCode: string | null;
+      status: string;
+      detail: string;
+    }>;
+  } | null>(null);
+  const [isCheckingMigrations, setIsCheckingMigrations] = useState(false);
+  const [isVerifyingBuckets, setIsVerifyingBuckets] = useState(false);
+  const [isValidatingRls, setIsValidatingRls] = useState(false);
 
   const authHeaders = useCallback((): Record<string, string> => {
     const tok = getMemorySessionToken();
@@ -448,6 +517,88 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
     }
   };
 
+  const handleCheckMigrations = async () => {
+    setIsCheckingMigrations(true);
+    try {
+      const res = await fetch('/api/admin/database/validate-migrations', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (data.status) setStatus(data.status);
+      if (res.ok && data.report) {
+        setMigrationReport(data.report);
+        showToast(
+          data.report.summary || 'SQL migration status check completed.',
+          data.report.allMigrated ? 'success' : 'info'
+        );
+      } else {
+        showToast(data?.error || 'Migration status check failed.', 'error');
+      }
+    } catch {
+      showToast('Failed to reach migration check endpoint.', 'error');
+    } finally {
+      setIsCheckingMigrations(false);
+    }
+  };
+
+  const handleVerifyBuckets = async (ensureMediaBucket = false) => {
+    setIsVerifyingBuckets(true);
+    try {
+      const res = await fetch('/api/admin/database/verify-buckets', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...authHeaders(),
+        },
+        body: JSON.stringify({ ensureMediaBucket }),
+      });
+      const data = await res.json();
+      if (data.status) setStatus(data.status);
+      if (res.ok && data.report) {
+        setBucketReport(data.report);
+        showToast(
+          data.report.summary || 'Storage bucket verification completed.',
+          data.report.allReady ? 'success' : 'info'
+        );
+      } else {
+        showToast(data?.error || 'Storage bucket check failed.', 'error');
+      }
+    } catch {
+      showToast('Failed to reach bucket verification endpoint.', 'error');
+    } finally {
+      setIsVerifyingBuckets(false);
+    }
+  };
+
+  const handleValidateRls = async () => {
+    setIsValidatingRls(true);
+    try {
+      const res = await fetch('/api/admin/database/validate-rls', {
+        method: 'POST',
+        credentials: 'include',
+        headers: authHeaders(),
+      });
+      const data = await res.json();
+      if (data.status) setStatus(data.status);
+      if (res.ok && data.report) {
+        setRlsReport(data.report);
+        showToast(
+          data.report.summary || 'One-click RLS validation completed.',
+          data.report.overallPass ? 'success' : 'error'
+        );
+      } else {
+        showToast(data?.error || 'RLS validation failed.', 'error');
+      }
+    } catch {
+      showToast('Failed to reach RLS validation endpoint.', 'error');
+    } finally {
+      setIsValidatingRls(false);
+    }
+  };
+
   const allowedTables = status?.allowedTables || [
     'aptfleet_site_state',
     'aptfleet_users',
@@ -520,8 +671,24 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
             >
               <Lock className="w-3 h-3" />
               <span>
-                SUPABASE_SECRET_KEY:{' '}
-                {status?.hasSecretKey ? 'Configured in Server Secrets' : 'Missing in .env'}
+                {status?.secretKeySource === 'SUPABASE_SERVICE_ROLE_KEY'
+                  ? 'SUPABASE_SERVICE_ROLE_KEY'
+                  : 'SUPABASE_SECRET_KEY'}
+                : {status?.hasSecretKey ? 'Configured in Server Secrets' : 'Missing in .env'}
+              </span>
+            </span>
+
+            <span
+              className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 ${
+                (status?.readyTables?.length || 0) === (status?.allowedTables?.length || 12) &&
+                status?.connected
+                  ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                  : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+              }`}
+            >
+              <Database className="w-3 h-3" />
+              <span>
+                Schema: {status?.readyTables?.length ?? 0}/{status?.allowedTables?.length ?? 12} Tables
               </span>
             </span>
 
@@ -539,16 +706,26 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
             {status?.storageBucketsStatus && (
               <span
                 className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 ${
-                  status.storageBucketsStatus.mediaBucket?.exists &&
-                  status.storageBucketsStatus.backupBucket?.exists
+                  (status.storageBucketsStatus.mediaBucketReady ??
+                    status.storageBucketsStatus.mediaBucket?.exists) &&
+                  (status.storageBucketsStatus.backupBucketReady ??
+                    status.storageBucketsStatus.backupBucket?.exists)
                     ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
                     : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
                 }`}
               >
                 <HardDrive className="w-3 h-3" />
                 <span>
-                  Buckets: {status.storageBucketsStatus.mediaBucket?.exists ? 'media OK' : 'media pending'} ·{' '}
-                  {status.storageBucketsStatus.backupBucket?.exists ? 'backups OK' : 'backups pending'}
+                  Buckets:{' '}
+                  {status.storageBucketsStatus.mediaBucketReady ??
+                  status.storageBucketsStatus.mediaBucket?.exists
+                    ? 'media OK'
+                    : 'media pending'}{' '}
+                  ·{' '}
+                  {status.storageBucketsStatus.backupBucketReady ??
+                  status.storageBucketsStatus.backupBucket?.exists
+                    ? 'backups OK'
+                    : 'backups pending'}
                 </span>
               </span>
             )}
@@ -662,6 +839,287 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
           ))}
         </div>
       )}
+
+      {/* Interactive Schema Setup: SQL Migrations, aptfleet-media Bucket & One-Click RLS Validation */}
+      <div
+        className={`p-5 rounded-3xl border space-y-5 ${
+          isLight ? 'bg-white border-zinc-200' : 'bg-zinc-900/80 border-zinc-800'
+        }`}
+      >
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h4 className="font-heading font-bold text-sm flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <span>Interactive Schema Setup, Storage Buckets &amp; RLS Validation</span>
+            </h4>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              Verify PostgreSQL table migrations across all 12 <code>aptfleet_*</code> tables, confirm <code>{status?.storageBucket || 'aptfleet-media'}</code> storage bucket access, and run one-click Row Level Security isolation checks.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleCheckMigrations()}
+              disabled={isCheckingMigrations}
+              className="px-3.5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-sky-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Database className={`w-3.5 h-3.5 ${isCheckingMigrations ? 'animate-spin' : ''}`} />
+              <span>{isCheckingMigrations ? 'Checking Tables...' : 'Check SQL Migrations'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleVerifyBuckets(false)}
+              disabled={isVerifyingBuckets}
+              className="px-3.5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-cyan-300 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <HardDrive className={`w-3.5 h-3.5 ${isVerifyingBuckets ? 'animate-spin' : ''}`} />
+              <span>{isVerifyingBuckets ? 'Verifying...' : `Verify ${status?.storageBucket || 'aptfleet-media'}`}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => void handleValidateRls()}
+              disabled={isValidatingRls}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <ShieldCheck className={`w-3.5 h-3.5 ${isValidatingRls ? 'animate-spin' : ''}`} />
+              <span>{isValidatingRls ? 'Validating RLS...' : 'Validate RLS Now'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 text-xs">
+          {/* Card 1: SQL Migration Readiness */}
+          <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-heading font-bold text-white flex items-center gap-1.5">
+                <Database className="w-4 h-4 text-sky-400" />
+                <span>SQL Migration Status</span>
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                  (migrationReport ? migrationReport.allMigrated : (status?.readyTables?.length || 0) === 12 && status?.connected)
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                }`}
+              >
+                {migrationReport
+                  ? `${migrationReport.migratedCount}/${migrationReport.totalTables} Ready`
+                  : `${status?.readyTables?.length ?? 0}/${status?.allowedTables?.length ?? 12} Ready`}
+              </span>
+            </div>
+
+            <p className="text-[11px] text-zinc-400 leading-snug">
+              {migrationReport?.summary ||
+                'Click "Check SQL Migrations" to audit every aptfleet_* table in PostgreSQL or inspect missing tables.'}
+            </p>
+
+            <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 font-mono text-[10px]">
+              {(migrationReport?.tables ||
+                allowedTables.map((tableName) => {
+                  const ready = status?.readyTables?.includes(tableName) ?? false;
+                  return {
+                    tableName,
+                    primaryKey: getTablePkColumn(tableName),
+                    exists: ready,
+                    rowCount: Number(status?.tableCounts?.[tableName] ?? 0),
+                    status: status?.hasSecretKey ? (ready ? 'migrated' : 'missing') : 'unconfigured',
+                    detail: ready ? 'Table ready' : 'Pending SQL migration',
+                  };
+                })).map((tbl) => (
+                <div
+                  key={tbl.tableName}
+                  className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2"
+                >
+                  <span className="text-zinc-200 truncate">{tbl.tableName}</span>
+                  <span
+                    className={
+                      tbl.status === 'migrated'
+                        ? 'text-emerald-400 shrink-0'
+                        : tbl.status === 'missing'
+                        ? 'text-rose-400 shrink-0'
+                        : 'text-amber-400 shrink-0'
+                    }
+                  >
+                    {tbl.status === 'migrated'
+                      ? `OK (${tbl.rowCount})`
+                      : tbl.status === 'missing'
+                      ? 'Missing'
+                      : 'Key Unset'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Card 2: Storage Buckets (aptfleet-media & aptfleet-backups) */}
+          <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-heading font-bold text-white flex items-center gap-1.5">
+                <HardDrive className="w-4 h-4 text-cyan-400" />
+                <span>Storage Bucket Verification</span>
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                  (bucketReport ? bucketReport.allReady : Boolean(status?.storageBucketsStatus?.mediaBucketReady))
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                }`}
+              >
+                {bucketReport
+                  ? bucketReport.allReady
+                    ? 'Buckets Verified'
+                    : 'Action Needed'
+                  : status?.storageBucketsStatus?.mediaBucketReady
+                  ? 'Media Ready'
+                  : 'Pending Check'}
+              </span>
+            </div>
+
+            <div className="space-y-2 text-[11px] font-mono">
+              <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-200 font-bold">
+                    {bucketReport?.mediaBucket.name || status?.storageBucket || 'aptfleet-media'}
+                  </span>
+                  <span
+                    className={
+                      (bucketReport
+                        ? bucketReport.mediaBucket.reachable
+                        : status?.storageBucketsStatus?.mediaBucketReady)
+                        ? 'text-emerald-400'
+                        : 'text-amber-400'
+                    }
+                  >
+                    {bucketReport
+                      ? bucketReport.mediaBucket.reachable
+                        ? `Reachable (${bucketReport.mediaBucket.public ? 'Public' : 'Private'})`
+                        : bucketReport.mediaBucket.exists
+                        ? 'List Error'
+                        : 'Missing'
+                      : status?.storageBucketsStatus?.mediaBucketReady
+                      ? 'Ready'
+                      : 'Unverified'}
+                  </span>
+                </div>
+                {bucketReport?.mediaBucket.error && (
+                  <p className="text-[10px] text-amber-300">{bucketReport.mediaBucket.error}</p>
+                )}
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 space-y-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-200 font-bold">
+                    {bucketReport?.backupBucket.name || status?.backupBucket || 'aptfleet-backups'}
+                  </span>
+                  <span
+                    className={
+                      (bucketReport
+                        ? bucketReport.backupBucket.reachable
+                        : status?.storageBucketsStatus?.backupBucketReady)
+                        ? 'text-emerald-400'
+                        : 'text-amber-400'
+                    }
+                  >
+                    {bucketReport
+                      ? bucketReport.backupBucket.reachable
+                        ? `Reachable (${bucketReport.backupBucket.public ? 'Public' : 'Private'})`
+                        : bucketReport.backupBucket.exists
+                        ? 'List Error'
+                        : 'Missing'
+                      : status?.storageBucketsStatus?.backupBucketReady
+                      ? 'Ready'
+                      : 'Unverified'}
+                  </span>
+                </div>
+                {bucketReport?.backupBucket.error && (
+                  <p className="text-[10px] text-amber-300">{bucketReport.backupBucket.error}</p>
+                )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => void handleVerifyBuckets(true)}
+              disabled={isVerifyingBuckets}
+              className="w-full px-3 py-2 rounded-xl bg-cyan-600/20 hover:bg-cyan-600/30 border border-cyan-500/40 text-cyan-200 text-[11px] font-bold cursor-pointer disabled:opacity-50"
+            >
+              Verify &amp; Create Missing Buckets
+            </button>
+          </div>
+
+          {/* Card 3: One-Click RLS Validation */}
+          <div className="p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-heading font-bold text-white flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-emerald-400" />
+                <span>One-Click RLS Validation</span>
+              </span>
+              {rlsReport && (
+                <span
+                  className={`px-2 py-0.5 rounded font-mono text-[10px] font-bold border inline-flex items-center gap-1 ${
+                    rlsReport.overallPass
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                      : 'bg-rose-500/15 text-rose-300 border-rose-500/40'
+                  }`}
+                >
+                  {rlsReport.overallPass ? (
+                    <CheckCircle2 className="w-3 h-3" />
+                  ) : (
+                    <AlertTriangle className="w-3 h-3" />
+                  )}
+                  <span>{rlsReport.overallPass ? 'RLS Verified' : `${rlsReport.exposedCount} Exposed`}</span>
+                </span>
+              )}
+            </div>
+
+            <p className="text-[11px] text-zinc-400 leading-snug">
+              {rlsReport?.summary ||
+                'Probes all 12 aptfleet_* tables using the unauthenticated publishable key vs server secret key to confirm Row Level Security blocks anonymous reads.'}
+            </p>
+
+            {rlsReport ? (
+              <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1 font-mono text-[10px]">
+                {rlsReport.tables.map((row) => (
+                  <div
+                    key={row.tableName}
+                    className="px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-between gap-2"
+                    title={row.detail}
+                  >
+                    <span className="text-zinc-200 truncate">{row.tableName}</span>
+                    <span
+                      className={
+                        row.status === 'rls_protected'
+                          ? 'text-emerald-400 shrink-0'
+                          : row.status === 'rls_empty_verified_anon_zero'
+                          ? 'text-cyan-300 shrink-0'
+                          : row.status === 'exposed_public_read'
+                          ? 'text-rose-400 shrink-0'
+                          : 'text-amber-400 shrink-0'
+                      }
+                    >
+                      {row.status === 'rls_protected'
+                        ? 'Protected'
+                        : row.status === 'rls_empty_verified_anon_zero'
+                        ? '0 Anon Rows'
+                        : row.status === 'exposed_public_read'
+                        ? `Public (${row.anonRowCount})`
+                        : row.status === 'table_missing'
+                        ? 'Missing Table'
+                        : 'Key Unset'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 text-[11px] text-zinc-400">
+                Click &ldquo;Validate RLS Now&rdquo; above to run a non-destructive anonymous key isolation check on all 12 tables.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
       {/* Config Form + Sync Log Viewer */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">

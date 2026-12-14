@@ -104,12 +104,35 @@ export function originProtectionMiddleware(req: Request, res: Response, next: Ne
 
   try {
     const originHost = new URL(originHeader).host.toLowerCase();
-    const requestHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    const requestHost = String(
+      req.headers['x-fh-requested-host'] ||
+        req.headers['x-forwarded-host'] ||
+        req.headers.host ||
+        ''
+    )
       .split(',')[0]
       .trim()
       .toLowerCase();
 
     if (requestHost && originHost === requestHost) {
+      next();
+      return;
+    }
+
+    const configuredAllowedHosts = String(process.env.ALLOWED_ORIGINS || '')
+      .split(',')
+      .map((item) => {
+        const trimmed = item.trim();
+        if (!trimmed) return '';
+        try {
+          return new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`).host.toLowerCase();
+        } catch {
+          return '';
+        }
+      })
+      .filter(Boolean);
+
+    if (configuredAllowedHosts.includes(originHost)) {
       next();
       return;
     }

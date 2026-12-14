@@ -31,7 +31,10 @@ export interface SupabaseSyncLogEntry {
     | 'record_upsert'
     | 'record_delete'
     | 'config_update'
-    | 'jwks_verify';
+    | 'jwks_verify'
+    | 'migration_check'
+    | 'bucket_verify'
+    | 'rls_validate';
   status: 'success' | 'warning' | 'error' | 'info';
   tableName?: string;
   recordsAffected: number;
@@ -48,6 +51,7 @@ export interface SupabaseStatusSnapshot {
   publishableKeyPreview: string;
   hasPublishableKey: boolean;
   hasSecretKey: boolean;
+  secretKeySource: 'SUPABASE_SECRET_KEY' | 'SUPABASE_SERVICE_ROLE_KEY' | 'none';
   storageBucket: string;
   backupBucket: string;
   tablePrefix: string;
@@ -63,7 +67,11 @@ export interface SupabaseStatusSnapshot {
   storageBucketsStatus: {
     mediaBucketReady: boolean;
     backupBucketReady: boolean;
+    mediaBucket: { name: string; exists: boolean };
+    backupBucket: { name: string; exists: boolean };
   };
+  readyTables: string[];
+  missingTables: string[];
   tableCounts: Record<string, number>;
   allowedTables: string[];
   recentLogs: SupabaseSyncLogEntry[];
@@ -194,8 +202,10 @@ export function isAllowedSupabaseTable(table: string): table is AllowedSupabaseT
 }
 
 function getEffectiveSecretKey(): string {
-  // Secret key is strictly read from server environment variables — never stored on disk or client
-  return String(process.env.SUPABASE_SECRET_KEY || '').trim();
+  // Secret / service_role key is strictly read from server environment variables — never stored on disk or client
+  return String(
+    process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || ''
+  ).trim();
 }
 
 function getEffectiveSupabaseUrl(): string {
@@ -628,9 +638,23 @@ export async function getSupabaseStatus(
 ): Promise<SupabaseStatusSnapshot> {
   const pubKey = getEffectivePublishableKey();
   const hasSecretKey = Boolean(getEffectiveSecretKey());
+  const secretKeySource: 'SUPABASE_SECRET_KEY' | 'SUPABASE_SERVICE_ROLE_KEY' | 'none' = process.env
+    .SUPABASE_SECRET_KEY
+    ? 'SUPABASE_SECRET_KEY'
+    : process.env.SUPABASE_SERVICE_ROLE_KEY
+      ? 'SUPABASE_SERVICE_ROLE_KEY'
+      : 'none';
   const check = await checkSupabaseConnection();
   const mergedCounts =
     Object.keys(check.tableCounts).length > 0 ? check.tableCounts : localCountsFallback;
+  const readyTables = check.connected
+    ? ALLOWED_SUPABASE_TABLES.filter((t) => typeof check.tableCounts[t] === 'number')
+    : [];
+  const missingTables = ALLOWED_SUPABASE_TABLES.filter((t) => !readyTables.includes(t));
+  const mediaName = runtimeConfig.storageBucket || 'aptfleet-media';
+  const backupName = runtimeConfig.backupBucket || 'aptfleet-backups';
+  const mediaReady = Boolean(check.storageBucketsStatus?.mediaBucketReady);
+  const backupReady = Boolean(check.storageBucketsStatus?.backupBucketReady);
 
   return {
     configured: Boolean(getEffectiveSupabaseUrl() && hasSecretKey),
@@ -643,8 +667,9 @@ export async function getSupabaseStatus(
       : 'Not set (optional client key)',
     hasPublishableKey: Boolean(pubKey),
     hasSecretKey,
-    storageBucket: runtimeConfig.storageBucket,
-    backupBucket: runtimeConfig.backupBucket,
+    secretKeySource,
+    storageBucket: mediaName,
+    backupBucket: backupName,
     tablePrefix: runtimeConfig.tablePrefix,
     autoSyncEnabled: runtimeConfig.autoSyncEnabled,
     syncIntervalMinutes: runtimeConfig.syncIntervalMinutes,
@@ -655,7 +680,14 @@ export async function getSupabaseStatus(
     lastError: check.error,
     latencyMs: check.latencyMs,
     jwksReachable: check.jwksReachable ?? lastJwksReachable,
-    storageBucketsStatus: check.storageBucketsStatus ?? lastBucketsStatus,
+    storageBucketsStatus: {
+      mediaBucketReady: mediaReady,
+      backupBucketReady: backupReady,
+      mediaBucket: { name: mediaName, exists: mediaReady },
+      backupBucket: { name: backupName, exists: backupReady },
+    },
+    readyTables,
+    missingTables,
     tableCounts: mergedCounts,
     allowedTables: [...ALLOWED_SUPABASE_TABLES],
     recentLogs: getSupabaseSyncLogs(60),
@@ -1253,6 +1285,479 @@ export async function revokeUserSessionsInSupabase(
   } catch {
     // non-fatal
   }
+}
+
+export interface SupabaseTableMigrationCheck {
+  tableName: AllowedSupabaseTable;
+  primaryKey: string;
+  exists: boolean;
+  rowCount: number;
+  status: 'migrated' | 'missing' | 'unconfigured';
+  detail: string;
+}
+
+export interface SupabaseMigrationStatusReport {
+  checkedAt: string;
+  connected: boolean;
+  hasSecretKey: boolean;
+  totalTables: number;
+  migratedCount: number;
+  missingCount: number;
+  allMigrated: boolean;
+  tables: SupabaseTableMigrationCheck[];
+  summary: string;
+}
+
+export interface SupabaseBucketVerificationReport {
+  checkedAt: string;
+  connected: boolean;
+  hasSecretKey: boolean;
+  mediaBucket: {
+    name: string;
+    exists: boolean;
+    public: boolean | null;
+    reachable: boolean;
+    sampleObjectCount: number;
+    createdNow: boolean;
+    error: string | null;
+  };
+  backupBucket: {
+    name: string;
+    exists: boolean;
+    public: boolean | null;
+    reachable: boolean;
+    createdNow: boolean;
+    error: string | null;
+  };
+  allReady: boolean;
+  summary: string;
+}
+
+export interface SupabaseTableRlsCheck {
+  tableName: AllowedSupabaseTable;
+  tableExists: boolean;
+  adminRowCount: number | null;
+  anonRowCount: number | null;
+  anonErrorCode: string | null;
+  status: 'rls_protected' | 'rls_empty_verified_anon_zero' | 'exposed_public_read' | 'table_missing' | 'unconfigured';
+  detail: string;
+}
+
+export interface SupabaseRlsValidationReport {
+  checkedAt: string;
+  hasPublishableKey: boolean;
+  hasSecretKey: boolean;
+  totalTables: number;
+  protectedCount: number;
+  emptyZeroAnonCount: number;
+  exposedCount: number;
+  missingCount: number;
+  overallPass: boolean;
+  tables: SupabaseTableRlsCheck[];
+  summary: string;
+}
+
+export async function getSupabaseMigrationStatus(): Promise<SupabaseMigrationStatusReport> {
+  const started = Date.now();
+  const checkedAt = new Date().toISOString();
+  const hasSecretKey = Boolean(getEffectiveSecretKey());
+  const client = getSupabaseAdminClient();
+
+  if (!client) {
+    const tables: SupabaseTableMigrationCheck[] = ALLOWED_SUPABASE_TABLES.map((tableName) => ({
+      tableName,
+      primaryKey: getTablePrimaryKey(tableName),
+      exists: false,
+      rowCount: 0,
+      status: 'unconfigured',
+      detail: runtimeConfig.enabled
+        ? 'SUPABASE_SECRET_KEY not configured in .env; cannot inspect live PostgreSQL tables.'
+        : 'Supabase integration is toggled OFF.',
+    }));
+    return {
+      checkedAt,
+      connected: false,
+      hasSecretKey,
+      totalTables: tables.length,
+      migratedCount: 0,
+      missingCount: tables.length,
+      allMigrated: false,
+      tables,
+      summary: 'Connect SUPABASE_SECRET_KEY to verify live PostgreSQL table migrations.',
+    };
+  }
+
+  const tables = await Promise.all(
+    ALLOWED_SUPABASE_TABLES.map(async (tableName): Promise<SupabaseTableMigrationCheck> => {
+      try {
+        const { count, error } = await client
+          .from(tableName)
+          .select('*', { count: 'exact', head: true });
+        if (!error) {
+          return {
+            tableName,
+            primaryKey: getTablePrimaryKey(tableName),
+            exists: true,
+            rowCount: Number(count || 0),
+            status: 'migrated',
+            detail: `Table ready (${Number(count || 0)} rows).`,
+          };
+        }
+        return {
+          tableName,
+          primaryKey: getTablePrimaryKey(tableName),
+          exists: false,
+          rowCount: 0,
+          status: 'missing',
+          detail: error.message || 'Table does not exist yet — run SQL schema.',
+        };
+      } catch (err: unknown) {
+        return {
+          tableName,
+          primaryKey: getTablePrimaryKey(tableName),
+          exists: false,
+          rowCount: 0,
+          status: 'missing',
+          detail: err instanceof Error ? err.message : 'Migration probe failed',
+        };
+      }
+    })
+  );
+
+  const migratedCount = tables.filter((t) => t.status === 'migrated').length;
+  const missingCount = tables.filter((t) => t.status !== 'migrated').length;
+  const allMigrated = migratedCount === tables.length;
+  const summary = allMigrated
+    ? `All ${tables.length}/${tables.length} Aptfleet PostgreSQL tables are migrated and ready.`
+    : `${migratedCount}/${tables.length} tables migrated (${missingCount} missing — copy and run the SQL schema in Supabase SQL Editor).`;
+
+  appendSupabaseSyncLog({
+    action: 'migration_check',
+    status: allMigrated ? 'success' : 'warning',
+    recordsAffected: migratedCount,
+    latencyMs: Date.now() - started,
+    message: summary,
+  });
+
+  return {
+    checkedAt,
+    connected: true,
+    hasSecretKey,
+    totalTables: tables.length,
+    migratedCount,
+    missingCount,
+    allMigrated,
+    tables,
+    summary,
+  };
+}
+
+export async function verifyStorageBucketsNow(opts?: {
+  ensureMediaBucket?: boolean;
+}): Promise<SupabaseBucketVerificationReport> {
+  const started = Date.now();
+  const checkedAt = new Date().toISOString();
+  const hasSecretKey = Boolean(getEffectiveSecretKey());
+  const mediaName = runtimeConfig.storageBucket || 'aptfleet-media';
+  const backupName = runtimeConfig.backupBucket || 'aptfleet-backups';
+  const client = getSupabaseAdminClient();
+
+  if (!client) {
+    return {
+      checkedAt,
+      connected: false,
+      hasSecretKey,
+      mediaBucket: {
+        name: mediaName,
+        exists: false,
+        public: null,
+        reachable: false,
+        sampleObjectCount: 0,
+        createdNow: false,
+        error: 'SUPABASE_SECRET_KEY not configured in server Secrets.',
+      },
+      backupBucket: {
+        name: backupName,
+        exists: false,
+        public: null,
+        reachable: false,
+        createdNow: false,
+        error: 'SUPABASE_SECRET_KEY not configured in server Secrets.',
+      },
+      allReady: false,
+      summary: 'Cannot verify Supabase Storage buckets until SUPABASE_SECRET_KEY is configured.',
+    };
+  }
+
+  let buckets: Array<{ id?: string; name?: string; public?: boolean }> = [];
+  let listErr: string | null = null;
+  try {
+    const res = await client.storage.listBuckets();
+    if (res.error) listErr = res.error.message;
+    else if (Array.isArray(res.data)) buckets = res.data;
+  } catch (err: unknown) {
+    listErr = err instanceof Error ? err.message : 'Unable to list buckets';
+  }
+
+  let mediaRow = buckets.find((b) => b.name === mediaName || b.id === mediaName);
+  let backupRow = buckets.find((b) => b.name === backupName || b.id === backupName);
+  let mediaCreatedNow = false;
+  let backupCreatedNow = false;
+
+  if (opts?.ensureMediaBucket) {
+    if (!mediaRow) {
+      const created = await client.storage
+        .createBucket(mediaName, { public: true })
+        .catch(() => ({ error: { message: 'Failed to create bucket' } }));
+      if (!created.error) {
+        mediaCreatedNow = true;
+        mediaRow = { name: mediaName, id: mediaName, public: true };
+      }
+    }
+    if (!backupRow) {
+      const created = await client.storage
+        .createBucket(backupName, { public: false })
+        .catch(() => ({ error: { message: 'Failed to create backup bucket' } }));
+      if (!created.error) {
+        backupCreatedNow = true;
+        backupRow = { name: backupName, id: backupName, public: false };
+      }
+    }
+  }
+
+  let mediaReachable = false;
+  let mediaSampleCount = 0;
+  let mediaError: string | null = listErr;
+  if (mediaRow) {
+    const sample = await client.storage.from(mediaName).list('', { limit: 10 });
+    if (!sample.error) {
+      mediaReachable = true;
+      mediaSampleCount = Array.isArray(sample.data) ? sample.data.length : 0;
+    } else {
+      mediaError = sample.error.message;
+    }
+  } else if (!mediaError) {
+    mediaError = `Bucket "${mediaName}" not found.`;
+  }
+
+  let backupReachable = false;
+  let backupError: string | null = listErr;
+  if (backupRow) {
+    const sample = await client.storage.from(backupName).list('', { limit: 5 });
+    if (!sample.error) {
+      backupReachable = true;
+    } else {
+      backupError = sample.error.message;
+    }
+  } else if (!backupError) {
+    backupError = `Bucket "${backupName}" not found.`;
+  }
+
+  lastBucketsStatus = {
+    mediaBucketReady: Boolean(mediaRow && mediaReachable),
+    backupBucketReady: Boolean(backupRow && backupReachable),
+  };
+
+  const allReady = lastBucketsStatus.mediaBucketReady && lastBucketsStatus.backupBucketReady;
+  const summary = allReady
+    ? `Verified storage buckets: "${mediaName}" (public=${Boolean(mediaRow?.public)}, ${mediaSampleCount} sample items) & "${backupName}" (private) are ready.`
+    : `Storage bucket check: "${mediaName}" is ${lastBucketsStatus.mediaBucketReady ? 'ready' : 'missing/pending'}, "${backupName}" is ${lastBucketsStatus.backupBucketReady ? 'ready' : 'missing/pending'}.`;
+
+  appendSupabaseSyncLog({
+    action: 'bucket_verify',
+    status: allReady ? 'success' : 'warning',
+    recordsAffected: (mediaRow ? 1 : 0) + (backupRow ? 1 : 0),
+    latencyMs: Date.now() - started,
+    message: summary,
+  });
+
+  return {
+    checkedAt,
+    connected: true,
+    hasSecretKey,
+    mediaBucket: {
+      name: mediaName,
+      exists: Boolean(mediaRow),
+      public: typeof mediaRow?.public === 'boolean' ? mediaRow.public : null,
+      reachable: mediaReachable,
+      sampleObjectCount: mediaSampleCount,
+      createdNow: mediaCreatedNow,
+      error: mediaError,
+    },
+    backupBucket: {
+      name: backupName,
+      exists: Boolean(backupRow),
+      public: typeof backupRow?.public === 'boolean' ? backupRow.public : null,
+      reachable: backupReachable,
+      createdNow: backupCreatedNow,
+      error: backupError,
+    },
+    allReady,
+    summary,
+  };
+}
+
+export async function validateSupabaseRls(): Promise<SupabaseRlsValidationReport> {
+  const started = Date.now();
+  const checkedAt = new Date().toISOString();
+  const url = getEffectiveSupabaseUrl();
+  const pubKey = getEffectivePublishableKey();
+  const hasPublishableKey = Boolean(pubKey);
+  const hasSecretKey = Boolean(getEffectiveSecretKey());
+  const admin = getSupabaseAdminClient();
+
+  if (!url || !isValidHttpsSupabaseUrl(url) || !pubKey) {
+    const tables: SupabaseTableRlsCheck[] = ALLOWED_SUPABASE_TABLES.map((tableName) => ({
+      tableName,
+      tableExists: false,
+      adminRowCount: null,
+      anonRowCount: null,
+      anonErrorCode: null,
+      status: 'unconfigured',
+      detail: 'Configure SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY to validate RLS.',
+    }));
+    return {
+      checkedAt,
+      hasPublishableKey,
+      hasSecretKey,
+      totalTables: tables.length,
+      protectedCount: 0,
+      emptyZeroAnonCount: 0,
+      exposedCount: 0,
+      missingCount: 0,
+      overallPass: false,
+      tables,
+      summary: 'RLS validation requires SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY.',
+    };
+  }
+
+  const anonClient = createClient(url, pubKey, {
+    auth: {
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+    },
+  });
+
+  const tables = await Promise.all(
+    ALLOWED_SUPABASE_TABLES.map(async (tableName): Promise<SupabaseTableRlsCheck> => {
+      let adminRowCount: number | null = null;
+
+      if (admin) {
+        const adminRes = await admin.from(tableName).select('*', { count: 'exact', head: true });
+        if (adminRes.error) {
+          return {
+            tableName,
+            tableExists: false,
+            adminRowCount: null,
+            anonRowCount: null,
+            anonErrorCode: adminRes.error.code || null,
+            status: 'table_missing',
+            detail: adminRes.error.message || 'Table not created in PostgreSQL yet.',
+          };
+        }
+        adminRowCount = Number(adminRes.count || 0);
+      }
+
+      const anonRes = await anonClient.from(tableName).select('*', { count: 'exact', head: true });
+      if (anonRes.error) {
+        const code = anonRes.error.code || '';
+        const msg = anonRes.error.message || '';
+        const isMissing =
+          code === '42P01' || /does not exist|could not find the table/i.test(msg);
+        if (isMissing) {
+          return {
+            tableName,
+            tableExists: false,
+            adminRowCount,
+            anonRowCount: null,
+            anonErrorCode: code || '42P01',
+            status: 'table_missing',
+            detail: msg || 'Table missing in Supabase public schema.',
+          };
+        }
+        return {
+          tableName,
+          tableExists: true,
+          adminRowCount,
+          anonRowCount: 0,
+          anonErrorCode: code || '42501',
+          status: 'rls_protected',
+          detail: `Anonymous access rejected (${code || 'RLS'}: ${msg}).`,
+        };
+      }
+
+      const anonCount = Number(anonRes.count || 0);
+      if (anonCount > 0) {
+        return {
+          tableName,
+          tableExists: true,
+          adminRowCount,
+          anonRowCount: anonCount,
+          anonErrorCode: null,
+          status: 'exposed_public_read',
+          detail: `Anonymous publishable client read ${anonCount} row(s) — verify RLS policy intentionally permits public read or restrict it.`,
+        };
+      }
+
+      if (adminRowCount !== null && adminRowCount > 0 && anonCount === 0) {
+        return {
+          tableName,
+          tableExists: true,
+          adminRowCount,
+          anonRowCount: 0,
+          anonErrorCode: null,
+          status: 'rls_protected',
+          detail: `RLS verified: ${adminRowCount} row(s) visible to server secret key, 0 rows exposed to anonymous key.`,
+        };
+      }
+
+      return {
+        tableName,
+        tableExists: true,
+        adminRowCount,
+        anonRowCount: 0,
+        anonErrorCode: null,
+        status: 'rls_empty_verified_anon_zero',
+        detail:
+          adminRowCount === 0
+            ? 'Anonymous read returned 0 rows (table currently empty — ensure `ENABLE ROW LEVEL SECURITY` was executed from SQL schema).'
+            : 'Anonymous read returned 0 rows (connect SUPABASE_SECRET_KEY to compare server row counts).',
+      };
+    })
+  );
+
+  const protectedCount = tables.filter((t) => t.status === 'rls_protected').length;
+  const emptyZeroAnonCount = tables.filter((t) => t.status === 'rls_empty_verified_anon_zero').length;
+  const exposedCount = tables.filter((t) => t.status === 'exposed_public_read').length;
+  const missingCount = tables.filter((t) => t.status === 'table_missing').length;
+  const overallPass = exposedCount === 0 && missingCount === 0;
+
+  const summary = overallPass
+    ? `RLS validation passed across all ${tables.length} tables (${protectedCount} proven blocked against populated rows, ${emptyZeroAnonCount} zero-anon empty tables, 0 public leaks).`
+    : `RLS validation flagged ${exposedCount} publicly readable table(s) and ${missingCount} missing table(s).`;
+
+  appendSupabaseSyncLog({
+    action: 'rls_validate',
+    status: overallPass ? 'success' : 'warning',
+    recordsAffected: tables.length,
+    latencyMs: Date.now() - started,
+    message: summary,
+  });
+
+  return {
+    checkedAt,
+    hasPublishableKey,
+    hasSecretKey,
+    totalTables: tables.length,
+    protectedCount,
+    emptyZeroAnonCount,
+    exposedCount,
+    missingCount,
+    overallPass,
+    tables,
+    summary,
+  };
 }
 
 export function generateSupabaseSchemaSql(): string {
