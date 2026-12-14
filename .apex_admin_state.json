@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-12T03:22:54.373Z",
+  "updatedAt": "2026-12-13T23:22:21.692Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -4549,9 +4549,9 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-12-11T15:44:28.833Z",
-      "runsCount": 7,
-      "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured) and logged 0 InvestmentActivityTable record(s)."
+      "lastRunAt": "2026-12-13T23:22:15.744Z",
+      "runsCount": 8,
+      "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured with 100% principal returned) and logged 0 InvestmentActivityTable record(s)."
     },
     {
       "id": "roi_accrual",
@@ -4559,8 +4559,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T03:22:54.335Z",
-      "runsCount": 203,
+      "lastRunAt": "2026-12-13T23:22:15.765Z",
+      "runsCount": 189,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -4569,8 +4569,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T03:22:54.347Z",
-      "runsCount": 71,
+      "lastRunAt": "2026-12-13T23:22:15.774Z",
+      "runsCount": 72,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4579,8 +4579,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T03:18:24.330Z",
-      "runsCount": 154,
+      "lastRunAt": "2026-12-13T23:22:15.784Z",
+      "runsCount": 155,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4589,8 +4589,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-12T03:17:54.341Z",
-      "runsCount": 68,
+      "lastRunAt": "2026-12-13T23:22:15.793Z",
+      "runsCount": 69,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4599,9 +4599,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T03:18:24.343Z",
-      "runsCount": 177,
-      "lastSummary": "Synced Official APTF ($186.36) & NASDAQ: TSLA ($326.81) telemetry feeds."
+      "lastRunAt": "2026-12-13T23:22:15.804Z",
+      "runsCount": 178,
+      "lastSummary": "Synced Official APTF ($187) & NASDAQ: TSLA ($326.94) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -4609,8 +4609,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T03:22:24.334Z",
-      "runsCount": 83,
+      "lastRunAt": "2026-12-13T23:22:15.821Z",
+      "runsCount": 84,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4619,8 +4619,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T03:22:54.360Z",
-      "runsCount": 13,
+      "lastRunAt": "2026-12-13T23:22:15.831Z",
+      "runsCount": 14,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4629,9 +4629,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-12T03:07:24.411Z",
-      "runsCount": 7,
-      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
+      "lastRunAt": "2026-12-13T23:22:15.831Z",
+      "runsCount": 8,
+      "lastSummary": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -4639,8 +4639,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T03:18:24.379Z",
-      "runsCount": 21,
+      "lastRunAt": "2026-12-13T23:22:15.846Z",
+      "runsCount": 22,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4649,8 +4649,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-12T03:07:24.439Z",
-      "runsCount": 8,
+      "lastRunAt": "2026-12-13T23:22:15.854Z",
+      "runsCount": 9,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -4659,9 +4659,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-12T01:52:26.246Z",
-      "runsCount": 4,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 10 duplicate(s) skipped."
+      "lastRunAt": "2026-12-13T23:22:15.873Z",
+      "runsCount": 5,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 13 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -4669,9 +4669,9 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T03:22:54.360Z",
-      "runsCount": 4,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-13T23:22:15.877Z",
+      "runsCount": 5,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
     }
   ],
   "scratchTiers": [
@@ -4798,7 +4798,7 @@
       "id": "scratch-tier-diamond",
       "name": "Founders Roadster Apex Grand",
       "priceUsd": 8000,
-      "maxPrizeUsd": 50000,
+      "maxPrizeUsd": 80000,
       "possiblePrizes": [
         {
           "amountUsd": 200000,
@@ -4852,7 +4852,8 @@
           "weight": 600,
           "isTryAgain": true
         }
-      ]
+      ],
+      "description": "Luxury $8,000 diamond scratch card with jackpots up to $80,000 USD and VIP slots to win 1 Tesla vehicle."
     }
   ],
   "depositRecords": {
@@ -7341,9 +7342,9 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-12-11T15:44:28.833Z",
-      "runsCount": 7,
-      "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured) and logged 0 InvestmentActivityTable record(s)."
+      "lastRunAt": "2026-12-13T23:22:15.744Z",
+      "runsCount": 8,
+      "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured with 100% principal returned) and logged 0 InvestmentActivityTable record(s)."
     },
     {
       "id": "roi_accrual",
@@ -7351,8 +7352,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T03:22:54.335Z",
-      "runsCount": 203,
+      "lastRunAt": "2026-12-13T23:22:15.765Z",
+      "runsCount": 189,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -7361,8 +7362,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T03:22:54.347Z",
-      "runsCount": 71,
+      "lastRunAt": "2026-12-13T23:22:15.774Z",
+      "runsCount": 72,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -7371,8 +7372,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T03:18:24.330Z",
-      "runsCount": 154,
+      "lastRunAt": "2026-12-13T23:22:15.784Z",
+      "runsCount": 155,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -7381,8 +7382,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-12T03:17:54.341Z",
-      "runsCount": 68,
+      "lastRunAt": "2026-12-13T23:22:15.793Z",
+      "runsCount": 69,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -7391,9 +7392,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T03:18:24.343Z",
-      "runsCount": 177,
-      "lastSummary": "Synced Official APTF ($186.36) & NASDAQ: TSLA ($326.81) telemetry feeds."
+      "lastRunAt": "2026-12-13T23:22:15.804Z",
+      "runsCount": 178,
+      "lastSummary": "Synced Official APTF ($187) & NASDAQ: TSLA ($326.94) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -7401,8 +7402,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-12T03:22:24.334Z",
-      "runsCount": 83,
+      "lastRunAt": "2026-12-13T23:22:15.821Z",
+      "runsCount": 84,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -7411,8 +7412,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T03:22:54.360Z",
-      "runsCount": 13,
+      "lastRunAt": "2026-12-13T23:22:15.831Z",
+      "runsCount": 14,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -7421,9 +7422,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-12T03:07:24.411Z",
-      "runsCount": 7,
-      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
+      "lastRunAt": "2026-12-13T23:22:15.831Z",
+      "runsCount": 8,
+      "lastSummary": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -7431,8 +7432,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-12T03:18:24.379Z",
-      "runsCount": 21,
+      "lastRunAt": "2026-12-13T23:22:15.846Z",
+      "runsCount": 22,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -7441,8 +7442,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-12T03:07:24.439Z",
-      "runsCount": 8,
+      "lastRunAt": "2026-12-13T23:22:15.854Z",
+      "runsCount": 9,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -7451,9 +7452,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-12T01:52:26.246Z",
-      "runsCount": 4,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 10 duplicate(s) skipped."
+      "lastRunAt": "2026-12-13T23:22:15.873Z",
+      "runsCount": 5,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 13 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -7461,12 +7462,68 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-12T03:22:54.360Z",
-      "runsCount": 4,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-13T23:22:15.877Z",
+      "runsCount": 5,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
     }
   ],
   "blog_posts": [
+    {
+      "id": "blog-mxmgxv0m-1k4e",
+      "slug": "nobody-can-agree-on-what-a-robotaxi-should-look-like",
+      "title": "Nobody Can Agree On What A Robotaxi Should Look Like",
+      "subtitle": "Tesla, Zoox, Waymo, and now Rivian all have different ideas of what the driverless future should look like.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Tesla, Zoox, Waymo, and now Rivian all have different ideas of what the driverless future should look like.",
+      "content": "## Executive Brief: Nobody Can Agree On What A Robotaxi Should Look Like\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Robotaxi.\n\nTesla, Zoox, Waymo, and now [Rivian](/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best \"Rivian R2 Vs. Tesla Model Y: Which American Mid-S...\") all have different ideas of what the driverless future should look like.\n\nThe robotaxi space is more action-packed than ever, with automakers, tech firms, and driverless-car companies all battling for a slice of an increasingly autonomous future. But everybody’s still figuring out what exactly that future should look like.\n\n## Technical & Ownership Analysis\n\nIf you’ve been to San Francisco, Los Angeles, or any other city where Waymo operates lately, you’ve probably seen the most popular approach: automakers supply the vehicles, and autonomous-driving companies outfit them with an array of cameras, radars, and lidars. The result is a traditional-looking car with an empty driver’s seat, a spinning steering wheel, and sensors sprouting from every corner.\n\nWaymo plans to start using Hyundai Ioniq 5s equipped with its sensors.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Robotaxi [fleet](/?tab=blog&post=cheap-chinese-electric-cars-are-coming-to-canada-what-happens-now \"Cheap Chinese Electric Cars Are Coming To Canada....\") expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Tim Levin (2026-12-12). [Read original coverage on InsideEVs](https://insideevs.com/news/818619/what-should-a-robotaxi-look-like/).",
+      "coverImageUrl": "/generated-blog/nobody-can-agree-on-what-a-robotaxi-should-look-like-xv0l-e0f2.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/JO6MQn/s3/rivian-s-r2-d2-autonomous-car-for-uber.jpg",
+          "alt": "Nobody Can Agree On What A Robotaxi Should Look Like — technical showcase visual",
+          "caption": "Nobody Can Agree On What A Robotaxi Should Look Like — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/RqMw3g/s3/waymo-at-ces-2026.jpg",
+          "alt": "Nobody Can Agree On What A Robotaxi Should Look Like — fleet & ownership analysis",
+          "caption": "Robotaxi ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Apex Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-12",
+      "updatedAt": "2026-12-13",
+      "readTimeMinutes": 2,
+      "seoTitle": "Nobody Can Agree On What A Robotaxi Should Look | Apex Hub",
+      "metaDescription": "Tesla, Zoox, Waymo, and now Rivian all have different ideas of what the driverless future should look. Full Robotaxi SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Robotaxi, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.shop/?tab=blog&post=nobody-can-agree-on-what-a-robotaxi-should-look-like",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818619/what-should-a-robotaxi-look-like/",
+      "sourceAuthor": "Tim Levin",
+      "sourcePublishedAt": "2026-12-12",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Nobody Can Agree On What A Robotaxi Should Look Like\". Category: Fleet & Staking Yield. Summary: Tesla, Zoox, Waymo, and now Rivian all have different ideas of what the driverless future should look like.. Unique edition xv0l-014c. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Robotaxi",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
     {
       "id": "blog-mxj5tdak-9dtc",
       "slug": "tesla-cybercab-robotaxi-launch-miami",
@@ -11666,11 +11723,25 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-12T03:07:25.048Z",
-    "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
-    "totalSyncedCount": 45
+    "lastSyncAt": "2026-12-13T23:22:16.789Z",
+    "lastSyncStatus": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.).",
+    "totalSyncedCount": 46
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxmgxv11",
+      "timestamp": "2026-12-13T23:22:16.789Z",
+      "status": "partial",
+      "fetchedCount": 25,
+      "importedCount": 1,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "aiError": "Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.",
+      "message": "Fetched 1 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.).",
+      "importedTitles": [
+        "Nobody Can Agree On What A Robotaxi Should Look Like"
+      ]
+    },
     {
       "id": "ablog-mxju3oqg",
       "timestamp": "2026-12-12T03:07:25.048Z",
@@ -11914,7 +11985,8 @@
       "txHash": "0x9fa810c2834b9281a182048f029148d891b01984",
       "completedAt": "2026-11-23T23:33:51.647Z",
       "capitalReturned": true,
-      "certificateId": "CERT-MWTWJPUO-TAXI"
+      "certificateId": "CERT-MWTWJPUO-TAXI",
+      "roiCreditedToWalletUsd": 76.09
     },
     {
       "id": "inv-alex-supercharger",
@@ -11936,7 +12008,8 @@
       "txHash": "0x3cb19028a71928491823908f9182903847a98291",
       "completedAt": "2026-11-25T00:53:52.461Z",
       "capitalReturned": true,
-      "certificateId": "CERT-MWVEUGUL-RGER"
+      "certificateId": "CERT-MWVEUGUL-RGER",
+      "roiCreditedToWalletUsd": 361.69
     },
     {
       "id": "inv-alex-plaid",
@@ -11958,7 +12031,8 @@
       "completedAt": "2026-11-16T12:46:19.584Z",
       "capitalReturned": true,
       "txHash": "0x882b719401829a8109283948b819283908273919",
-      "certificateId": "CERT-PLAID-SETTLE-882194"
+      "certificateId": "CERT-PLAID-SETTLE-882194",
+      "roiCreditedToWalletUsd": 241.64
     }
   ],
   "investmentActivities": [
@@ -12218,7 +12292,7 @@
   "spotHoldings": {},
   "engagementClaims": {
     "usr-apex-001": {
-      "dateKey": "2026-12-12",
+      "dateKey": "2026-12-13",
       "claimedUsdToday": 0,
       "recentKeys": [],
       "completedActionTypes": [],
@@ -12713,15 +12787,15 @@
   "appSmtpProfiles": [
     {
       "id": "app-smtp-primary",
-      "label": "Primary App Transactional Relay",
-      "host": "smtp.mailgun.org",
-      "port": 587,
-      "secure": false,
-      "username": "postmaster@mg.apex-tesla.io",
+      "label": "Primary App Transactional Relay (support@aptfleet.shop)",
+      "host": "mail.privateemail.com",
+      "port": 465,
+      "secure": true,
+      "username": "support@aptfleet.shop",
       "password": "",
-      "fromName": "Apex Tesla Hub Marketing",
-      "fromEmail": "concierge@apex-tesla.io",
-      "replyTo": "support@apex-tesla.io",
+      "fromName": "Aptfleet Support & Security",
+      "fromEmail": "support@aptfleet.shop",
+      "replyTo": "support@aptfleet.shop",
       "enabled": true,
       "lastTestedAt": null,
       "lastTestStatus": null
@@ -12746,7 +12820,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-12",
+      "sentTodayDate": "2026-12-13",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -12772,7 +12846,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-12",
+      "sentTodayDate": "2026-12-13",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -12916,6 +12990,13 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1797204135821-r9cw",
+      "timestamp": "2026-12-13T23:22:15.821Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1797045744334-k2kw",
       "timestamp": "2026-12-12T03:22:24.334Z",
@@ -13610,12 +13691,534 @@
         "customHashtags": ""
       }
     },
-    "lastRunAt": "2026-12-12T01:52:26.455Z",
-    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 10 duplicate(s) skipped.",
-    "totalCyclesRun": 4,
+    "lastRunAt": "2026-12-13T23:22:16.094Z",
+    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 13 duplicate(s) skipped.",
+    "totalCyclesRun": 5,
     "updatedAt": "2026-12-09T07:17:59.244Z"
   },
   "socialAutoShareRecords": [
+    {
+      "id": "shr-mxmgxuhg-0nju",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-dz50",
+      "itemTitle": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOqGW/s3/tesla-cybertruck-breakthrough.jpg",
+      "contentHash": "9458eaa01937b2af3e747934cf5735e5",
+      "dedupKey": "blog::blog-mwqdp57g-dz50::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "New EV Briefing: It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\n\nTesla broke almost every promise it made about the Cybertruck. The result was unambiguous: A failure of historic proportions.\n\nRead the full briefing →\n#Tesla #Cybertruck #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#Cybertruck",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-13T23:22:16.084Z",
+      "updatedAt": "2026-12-13T23:22:16.084Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxuh7-ljvu",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-dz50",
+      "itemTitle": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOqGW/s3/tesla-cybertruck-breakthrough.jpg",
+      "contentHash": "9458eaa01937b2af3e747934cf5735e5",
+      "dedupKey": "blog::blog-mwqdp57g-dz50::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\n\nTesla broke almost every promise it made about the Cybertruck. The result was unambiguous: A failure of historic proportions.\n\nRead the full briefing →\n#Tesla #Cybertruck #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#Cybertruck",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-13T23:22:16.075Z",
+      "updatedAt": "2026-12-13T23:22:16.075Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxugy-2az0",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-dz50",
+      "itemTitle": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOqGW/s3/tesla-cybertruck-breakthrough.jpg",
+      "contentHash": "9458eaa01937b2af3e747934cf5735e5",
+      "dedupKey": "blog::blog-mwqdp57g-dz50::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\n\nTesla broke almost every promise it made about the Cybertruck. The result was unambiguous: A failure of historic proportions.\n\nRead the full briefing →\n#Tesla #Cybertruck #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#Cybertruck",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-13T23:22:16.066Z",
+      "updatedAt": "2026-12-13T23:22:16.066Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxugo-g3g7",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-dz50",
+      "itemTitle": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOqGW/s3/tesla-cybertruck-breakthrough.jpg",
+      "contentHash": "9458eaa01937b2af3e747934cf5735e5",
+      "dedupKey": "blog::blog-mwqdp57g-dz50::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "New EV Briefing: It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\n\nTesla broke almost every promise it made about the Cybertruck. The result was unambiguous: A failure of historic proportions.\n\nRead the full briefing →\n#Tesla #Cybertruck #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#Cybertruck",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dits-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20It%E2%80%99s%20Official%3A%20The%20Cybertruck%20Is%20One%20Of%20The%20Greatest%20Flops%20In%20Automotive%20History%0A%0ATesla%20broke%20almost%20every%20promise%20it%20made%20about%20the%20Cybertruck.%20The%20result%20was%20unambiguous%3A%20A%20failure%20of%20historic%20proportions.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23Cybertruck%20%23InsideEVs%20%23ApexTeslaHub",
+      "createdAt": "2026-12-13T23:22:16.056Z",
+      "updatedAt": "2026-12-13T23:22:16.056Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxugd-ffw6",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-dz50",
+      "itemTitle": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOqGW/s3/tesla-cybertruck-breakthrough.jpg",
+      "contentHash": "9458eaa01937b2af3e747934cf5735e5",
+      "dedupKey": "blog::blog-mwqdp57g-dz50::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "New EV Briefing: It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History — Read the full briefing → #Tesla #Cybertruck #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#Cybertruck",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20It%E2%80%99s%20Official%3A%20The%20Cybertruck%20Is%20One%20Of%20The%20Greatest%20Flops%20In%20Automotive%20History%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23Cybertruck%20%23InsideEVs%20%23ApexTeslaHub&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dits-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-13T23:22:16.045Z",
+      "updatedAt": "2026-12-13T23:22:16.045Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxug4-8tum",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-dz50",
+      "itemTitle": "It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=its-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOqGW/s3/tesla-cybertruck-breakthrough.jpg",
+      "contentHash": "9458eaa01937b2af3e747934cf5735e5",
+      "dedupKey": "blog::blog-mwqdp57g-dz50::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\n\nTesla broke almost every promise it made about the Cybertruck. The result was unambiguous: A failure of historic proportions.\n\nRead the full briefing →\n#Tesla #Cybertruck #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#Cybertruck",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20It%E2%80%99s%20Official%3A%20The%20Cybertruck%20Is%20One%20Of%20The%20Greatest%20Flops%20In%20Automotive%20History%0A%0ATesla%20broke%20almost%20every%20promise%20it%20made%20about%20the%20Cybertruck.%20The%20result%20was%20unambiguous%3A%20A%20failure%20of%20historic%20proportions.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23Cybertruck%20%23InsideEVs%20%23ApexTeslaHub%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dits-official-the-cybertruck-is-one-of-the-greatest-flops-in-automotive-h%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-13T23:22:16.036Z",
+      "updatedAt": "2026-12-13T23:22:16.036Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxufv-60bt",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-mhwd",
+      "itemTitle": "The Best EV Lease And Finance Deals In November 2026",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-best-ev-lease-and-finance-deals-in-november-2026&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOPEO/s3/2027-kia-ev9.jpg",
+      "contentHash": "24e7da67961128aacb15f0ff2e641bd4",
+      "dedupKey": "blog::blog-mwqdp57g-mhwd::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "New EV Briefing: The Best EV Lease And Finance Deals In November 2026\n\nThe electric-vehicle tax credit is gone, but manufacturers are still offering some incredible deals. Here's what you need to know.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-13T23:22:16.027Z",
+      "updatedAt": "2026-12-13T23:22:16.027Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxufk-r472",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-mhwd",
+      "itemTitle": "The Best EV Lease And Finance Deals In November 2026",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-best-ev-lease-and-finance-deals-in-november-2026&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOPEO/s3/2027-kia-ev9.jpg",
+      "contentHash": "24e7da67961128aacb15f0ff2e641bd4",
+      "dedupKey": "blog::blog-mwqdp57g-mhwd::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: The Best EV Lease And Finance Deals In November 2026\n\nThe electric-vehicle tax credit is gone, but manufacturers are still offering some incredible deals. Here's what you need to know.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-13T23:22:16.016Z",
+      "updatedAt": "2026-12-13T23:22:16.016Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxufc-sx7i",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-mhwd",
+      "itemTitle": "The Best EV Lease And Finance Deals In November 2026",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-best-ev-lease-and-finance-deals-in-november-2026&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOPEO/s3/2027-kia-ev9.jpg",
+      "contentHash": "24e7da67961128aacb15f0ff2e641bd4",
+      "dedupKey": "blog::blog-mwqdp57g-mhwd::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: The Best EV Lease And Finance Deals In November 2026\n\nThe electric-vehicle tax credit is gone, but manufacturers are still offering some incredible deals. Here's what you need to know.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-13T23:22:16.008Z",
+      "updatedAt": "2026-12-13T23:22:16.008Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxuf2-1zfy",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-mhwd",
+      "itemTitle": "The Best EV Lease And Finance Deals In November 2026",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-best-ev-lease-and-finance-deals-in-november-2026&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOPEO/s3/2027-kia-ev9.jpg",
+      "contentHash": "24e7da67961128aacb15f0ff2e641bd4",
+      "dedupKey": "blog::blog-mwqdp57g-mhwd::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "New EV Briefing: The Best EV Lease And Finance Deals In November 2026\n\nThe electric-vehicle tax credit is gone, but manufacturers are still offering some incredible deals. Here's what you need to know.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dthe-best-ev-lease-and-finance-deals-in-november-2026%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20The%20Best%20EV%20Lease%20And%20Finance%20Deals%20In%20November%202026%0A%0AThe%20electric-vehicle%20tax%20credit%20is%20gone%2C%20but%20manufacturers%20are%20still%20offering%20some%20incredible%20deals.%20Here's%20what%20you%20need%20to%20know.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs",
+      "createdAt": "2026-12-13T23:22:15.998Z",
+      "updatedAt": "2026-12-13T23:22:15.998Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxuet-v7pf",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-mhwd",
+      "itemTitle": "The Best EV Lease And Finance Deals In November 2026",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-best-ev-lease-and-finance-deals-in-november-2026&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOPEO/s3/2027-kia-ev9.jpg",
+      "contentHash": "24e7da67961128aacb15f0ff2e641bd4",
+      "dedupKey": "blog::blog-mwqdp57g-mhwd::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "New EV Briefing: The Best EV Lease And Finance Deals In November 2026 — Read the full briefing → #Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20The%20Best%20EV%20Lease%20And%20Finance%20Deals%20In%20November%202026%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dthe-best-ev-lease-and-finance-deals-in-november-2026%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-13T23:22:15.989Z",
+      "updatedAt": "2026-12-13T23:22:15.989Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxuej-lysl",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-mhwd",
+      "itemTitle": "The Best EV Lease And Finance Deals In November 2026",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-best-ev-lease-and-finance-deals-in-november-2026&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/AkOPEO/s3/2027-kia-ev9.jpg",
+      "contentHash": "24e7da67961128aacb15f0ff2e641bd4",
+      "dedupKey": "blog::blog-mwqdp57g-mhwd::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: The Best EV Lease And Finance Deals In November 2026\n\nThe electric-vehicle tax credit is gone, but manufacturers are still offering some incredible deals. Here's what you need to know.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20The%20Best%20EV%20Lease%20And%20Finance%20Deals%20In%20November%202026%0A%0AThe%20electric-vehicle%20tax%20credit%20is%20gone%2C%20but%20manufacturers%20are%20still%20offering%20some%20incredible%20deals.%20Here's%20what%20you%20need%20to%20know.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dthe-best-ev-lease-and-finance-deals-in-november-2026%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-13T23:22:15.979Z",
+      "updatedAt": "2026-12-13T23:22:15.979Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxuea-ov0c",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-tpf9",
+      "itemTitle": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/koKA14/s3/rivian-r2-vs.-tesla-model-y.jpg",
+      "contentHash": "c3f4e955ca32d80053cf4a96d2ea1ab7",
+      "dedupKey": "blog::blog-mwqdp57f-tpf9::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@ApexTeslaGarage",
+      "caption": "New EV Briefing: Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\n\nRivian’s future hinges on the R2’s success. Here’s how the new mid-size SUV compares to the Tesla Model Y.\n\nRead the full briefing →\n#Tesla #ModelY #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelY",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@ApexTeslaGarage",
+      "createdAt": "2026-12-13T23:22:15.970Z",
+      "updatedAt": "2026-12-13T23:22:15.970Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxue1-npb7",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-tpf9",
+      "itemTitle": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/koKA14/s3/rivian-r2-vs.-tesla-model-y.jpg",
+      "contentHash": "c3f4e955ca32d80053cf4a96d2ea1ab7",
+      "dedupKey": "blog::blog-mwqdp57f-tpf9::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\n\nRivian’s future hinges on the R2’s success. Here’s how the new mid-size SUV compares to the Tesla Model Y.\n\nRead the full briefing →\n#Tesla #ModelY #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelY",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-13T23:22:15.961Z",
+      "updatedAt": "2026-12-13T23:22:15.961Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxudq-vtg0",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-tpf9",
+      "itemTitle": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/koKA14/s3/rivian-r2-vs.-tesla-model-y.jpg",
+      "contentHash": "c3f4e955ca32d80053cf4a96d2ea1ab7",
+      "dedupKey": "blog::blog-mwqdp57f-tpf9::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\n\nRivian’s future hinges on the R2’s success. Here’s how the new mid-size SUV compares to the Tesla Model Y.\n\nRead the full briefing →\n#Tesla #ModelY #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelY",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-13T23:22:15.950Z",
+      "updatedAt": "2026-12-13T23:22:15.950Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxudi-2dy6",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-tpf9",
+      "itemTitle": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/koKA14/s3/rivian-r2-vs.-tesla-model-y.jpg",
+      "contentHash": "c3f4e955ca32d80053cf4a96d2ea1ab7",
+      "dedupKey": "blog::blog-mwqdp57f-tpf9::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/apexteslahub",
+      "caption": "New EV Briefing: Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\n\nRivian’s future hinges on the R2’s success. Here’s how the new mid-size SUV compares to the Tesla Model Y.\n\nRead the full briefing →\n#Tesla #ModelY #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelY",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Drivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20Rivian%20R2%20Vs.%20Tesla%20Model%20Y%3A%20Which%20American%20Mid-Size%20EV%20SUV%20Is%20Best%3F%0A%0ARivian%E2%80%99s%20future%20hinges%20on%20the%20R2%E2%80%99s%20success.%20Here%E2%80%99s%20how%20the%20new%20mid-size%20SUV%20compares%20to%20the%20Tesla%20Model%20Y.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23ModelY%20%23InsideEVs%20%23ApexTeslaHub",
+      "createdAt": "2026-12-13T23:22:15.942Z",
+      "updatedAt": "2026-12-13T23:22:15.942Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxud9-b54j",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-tpf9",
+      "itemTitle": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/koKA14/s3/rivian-r2-vs.-tesla-model-y.jpg",
+      "contentHash": "c3f4e955ca32d80053cf4a96d2ea1ab7",
+      "dedupKey": "blog::blog-mwqdp57f-tpf9::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@ApexTeslaHub",
+      "caption": "New EV Briefing: Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best? — Read the full briefing → #Tesla #ModelY #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelY",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20Rivian%20R2%20Vs.%20Tesla%20Model%20Y%3A%20Which%20American%20Mid-Size%20EV%20SUV%20Is%20Best%3F%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23ModelY%20%23InsideEVs%20%23ApexTeslaHub&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Drivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-13T23:22:15.933Z",
+      "updatedAt": "2026-12-13T23:22:15.933Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxmgxucy-6o5k",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57f-tpf9",
+      "itemTitle": "Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/koKA14/s3/rivian-r2-vs.-tesla-model-y.jpg",
+      "contentHash": "c3f4e955ca32d80053cf4a96d2ea1ab7",
+      "dedupKey": "blog::blog-mwqdp57f-tpf9::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\n\nRivian’s future hinges on the R2’s success. Here’s how the new mid-size SUV compares to the Tesla Model Y.\n\nRead the full briefing →\n#Tesla #ModelY #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelY",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20Rivian%20R2%20Vs.%20Tesla%20Model%20Y%3A%20Which%20American%20Mid-Size%20EV%20SUV%20Is%20Best%3F%0A%0ARivian%E2%80%99s%20future%20hinges%20on%20the%20R2%E2%80%99s%20success.%20Here%E2%80%99s%20how%20the%20new%20mid-size%20SUV%20compares%20to%20the%20Tesla%20Model%20Y.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23ModelY%20%23InsideEVs%20%23ApexTeslaHub%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Drivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-13T23:22:15.922Z",
+      "updatedAt": "2026-12-13T23:22:15.922Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
     {
       "id": "shr-mxjrf9l7-otja",
       "contentType": "blog",
@@ -15880,6 +16483,132 @@
     }
   ],
   "socialAutoShareLogs": [
+    {
+      "id": "sashlog-mxmgxuhg-indk",
+      "timestamp": "2026-12-13T23:22:16.084Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxuh7-ay6q",
+      "timestamp": "2026-12-13T23:22:16.075Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxugy-d8a1",
+      "timestamp": "2026-12-13T23:22:16.066Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxugo-g6c0",
+      "timestamp": "2026-12-13T23:22:16.056Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxugd-tij7",
+      "timestamp": "2026-12-13T23:22:16.045Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxug4-qd62",
+      "timestamp": "2026-12-13T23:22:16.036Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"It’s Official: The Cybertruck Is One Of The Greatest Flops In Automotive History\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxufv-8fxq",
+      "timestamp": "2026-12-13T23:22:16.027Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Best EV Lease And Finance Deals In November 2026\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxufk-2n37",
+      "timestamp": "2026-12-13T23:22:16.016Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Best EV Lease And Finance Deals In November 2026\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxufc-d7vl",
+      "timestamp": "2026-12-13T23:22:16.008Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Best EV Lease And Finance Deals In November 2026\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxuf2-hiur",
+      "timestamp": "2026-12-13T23:22:15.998Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Best EV Lease And Finance Deals In November 2026\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxuet-75gk",
+      "timestamp": "2026-12-13T23:22:15.989Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Best EV Lease And Finance Deals In November 2026\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxuej-vyfe",
+      "timestamp": "2026-12-13T23:22:15.979Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Best EV Lease And Finance Deals In November 2026\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxuea-q7fy",
+      "timestamp": "2026-12-13T23:22:15.970Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxue1-xzp5",
+      "timestamp": "2026-12-13T23:22:15.961Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxudr-pcud",
+      "timestamp": "2026-12-13T23:22:15.951Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxudi-32y3",
+      "timestamp": "2026-12-13T23:22:15.942Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxud9-n61s",
+      "timestamp": "2026-12-13T23:22:15.933Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxmgxucy-2jy0",
+      "timestamp": "2026-12-13T23:22:15.922Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Rivian R2 Vs. Tesla Model Y: Which American Mid-Size EV SUV Is Best?\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
     {
       "id": "sashlog-mxjrf9l7-zik0",
       "timestamp": "2026-12-12T01:52:26.443Z",
@@ -19612,7 +20341,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-12T03:07:24.439Z",
+    "lastVerifiedAt": "2026-12-13T23:22:15.855Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -19904,7 +20633,7 @@
     "sessionIdleTimeoutMinutes": 120,
     "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-12T03:06:54.023Z",
+    "updatedAt": "2026-12-13T23:22:21.361Z",
     "updatedBy": "system"
   },
   "app_popup_config": {
@@ -21991,10 +22720,10 @@
     "exchange": "NASDAQ",
     "isOfficialAppStock": false,
     "dividendYieldPercent": 0,
-    "price": 326.81,
-    "changeUsd": 1.21,
-    "changePercent": 0.37,
-    "change24h": 0.37,
+    "price": 326.94,
+    "changeUsd": 2.04,
+    "changePercent": 0.63,
+    "change24h": 0.63,
     "high24h": 334.8,
     "low24h": 319.2,
     "dayHigh": 334.8,
@@ -22004,12 +22733,8 @@
     "peRatio": 92.4,
     "week52High": 358.64,
     "week52Low": 138.8,
-    "updatedAt": "2026-12-12T03:18:24.343Z",
+    "updatedAt": "2026-12-13T23:22:15.804Z",
     "history": [
-      {
-        "time": "12:00",
-        "price": 324.9
-      },
       {
         "time": "12:30",
         "price": 326.75
@@ -22061,6 +22786,10 @@
       {
         "time": "03:18",
         "price": 326.81
+      },
+      {
+        "time": "23:22",
+        "price": 326.94
       }
     ]
   },
@@ -22070,10 +22799,10 @@
     "exchange": "APEX / NYSE",
     "isOfficialAppStock": true,
     "dividendYieldPercent": 6.4,
-    "price": 186.36,
-    "changeUsd": 6.56,
-    "changePercent": 3.65,
-    "change24h": 3.65,
+    "price": 187,
+    "changeUsd": 6.4,
+    "changePercent": 3.54,
+    "change24h": 3.54,
     "high24h": 187.2,
     "low24h": 175.9,
     "dayHigh": 187.2,
@@ -22083,12 +22812,8 @@
     "peRatio": 38.4,
     "week52High": 192.4,
     "week52Low": 102.15,
-    "updatedAt": "2026-12-12T03:18:24.343Z",
+    "updatedAt": "2026-12-13T23:22:15.804Z",
     "history": [
-      {
-        "time": "12:00",
-        "price": 180.6
-      },
       {
         "time": "12:30",
         "price": 181.25
@@ -22140,6 +22865,10 @@
       {
         "time": "03:18",
         "price": 186.36
+      },
+      {
+        "time": "23:22",
+        "price": 187
       }
     ]
   },
@@ -23025,5 +23754,96 @@
       "helpfulCount": 8,
       "createdAt": "2026-11-28"
     }
-  ]
+  ],
+  "supabase_config": {
+    "enabled": true,
+    "supabaseUrl": "https://dbwnwxmeozbnqghknvae.supabase.co",
+    "publishableKey": "",
+    "jwksUrl": "https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json",
+    "storageBucket": "aptfleet-media",
+    "backupBucket": "aptfleet-backups",
+    "tablePrefix": "aptfleet_",
+    "autoSyncEnabled": true,
+    "syncIntervalMinutes": 5,
+    "storageBackupEnabled": true,
+    "updatedAt": "2026-12-13T23:21:45.437Z"
+  },
+  "ai_providers_config": {
+    "activeProvider": "gemini",
+    "fallbackProvider": "claude",
+    "globalSystemTone": "Futuristic, precise, courteous Aptfleet engineering & EV concierge tone for aptfleet.shop.",
+    "autoEngagementSync": true,
+    "features": {
+      "conciergeChatbot": true,
+      "diagnosticsScanner": true,
+      "promoBannerGenerator": true,
+      "marketingCopywriter": true,
+      "autoBlogRewriter": true,
+      "engagementGenerator": true,
+      "digitalProductGenerator": true
+    },
+    "providers": {
+      "gemini": {
+        "id": "gemini",
+        "label": "Google Gemini (GenAI SDK)",
+        "enabled": true,
+        "defaultModel": "gemini-4-hydrogen",
+        "availableModels": [
+          "gemini-4-hydrogen",
+          "gemini-3.5-flash-lite",
+          "gemini-4-neon"
+        ],
+        "maxTokens": 2048,
+        "dailyLimit": 2500,
+        "requestsToday": 0,
+        "lastUsedAt": null,
+        "lastError": null
+      },
+      "claude": {
+        "id": "claude",
+        "label": "Anthropic Claude (Messages API)",
+        "enabled": true,
+        "defaultModel": "claude-sonnet-4-20250514",
+        "availableModels": [
+          "claude-sonnet-4-20250514",
+          "claude-3-7-sonnet-20250219",
+          "claude-3-5-haiku-20241022"
+        ],
+        "maxTokens": 2048,
+        "dailyLimit": 1500,
+        "requestsToday": 0,
+        "lastUsedAt": null,
+        "lastError": null
+      },
+      "openai": {
+        "id": "openai",
+        "label": "OpenAI GPT (Chat Completions)",
+        "enabled": false,
+        "defaultModel": "gpt-4o-mini",
+        "availableModels": [
+          "gpt-4o-mini",
+          "gpt-4o",
+          "o3-mini"
+        ],
+        "maxTokens": 2048,
+        "dailyLimit": 1500,
+        "requestsToday": 0,
+        "lastUsedAt": null,
+        "lastError": null
+      }
+    },
+    "updatedAt": "2026-12-13T23:21:45.614Z"
+  },
+  "domain_sync_config": {
+    "primaryDomain": "aptfleet.shop",
+    "wwwSubdomain": "www.aptfleet.shop",
+    "registrar": "Namecheap",
+    "targetOriginHost": "aptfleet.shop",
+    "targetOriginIp": "34.117.59.81",
+    "sslMode": "Full (Strict)",
+    "autoSyncDns": true,
+    "supportEmail": "support@aptfleet.shop",
+    "adminEmail": "admin@aptfleet.shop",
+    "updatedAt": "2026-12-13T23:21:45.614Z"
+  }
 }
