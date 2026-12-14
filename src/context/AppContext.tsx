@@ -6475,8 +6475,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         scopeSet.has('ai_providers_config') ||
         scopeSet.has('domain_sync') ||
         scopeSet.has('domain_sync_config') ||
-        scopeSet.has('firebase_hosting') ||
-        scopeSet.has('firebase_hosting_config') ||
         scopeSet.has('supabase_db') ||
         scopeSet.has('supabase_config')
       ) {

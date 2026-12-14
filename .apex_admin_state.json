@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-14T07:06:23.609Z",
+  "updatedAt": "2026-12-14T16:10:31.556Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -4561,7 +4561,7 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T07:06:07.890Z",
+      "lastRunAt": "2026-12-14T16:09:51.661Z",
       "runsCount": 188,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
@@ -4571,8 +4571,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T07:06:07.945Z",
-      "runsCount": 73,
+      "lastRunAt": "2026-12-14T16:09:51.684Z",
+      "runsCount": 74,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4581,8 +4581,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T07:06:07.978Z",
-      "runsCount": 156,
+      "lastRunAt": "2026-12-14T16:09:51.723Z",
+      "runsCount": 157,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4591,8 +4591,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-14T07:06:08.011Z",
-      "runsCount": 70,
+      "lastRunAt": "2026-12-14T16:09:51.735Z",
+      "runsCount": 71,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4601,9 +4601,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T07:06:08.039Z",
-      "runsCount": 179,
-      "lastSummary": "Synced Official APTF ($186.56) & NASDAQ: TSLA ($326.97) telemetry feeds."
+      "lastRunAt": "2026-12-14T16:09:51.750Z",
+      "runsCount": 180,
+      "lastSummary": "Synced Official APTF ($187.3) & NASDAQ: TSLA ($327.29) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -4611,8 +4611,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T07:06:08.095Z",
-      "runsCount": 85,
+      "lastRunAt": "2026-12-14T16:09:51.814Z",
+      "runsCount": 86,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4621,8 +4621,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T07:06:08.113Z",
-      "runsCount": 15,
+      "lastRunAt": "2026-12-14T16:09:51.829Z",
+      "runsCount": 16,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4631,9 +4631,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-14T07:06:08.113Z",
-      "runsCount": 9,
-      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
+      "lastRunAt": "2026-12-14T16:09:51.829Z",
+      "runsCount": 10,
+      "lastSummary": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -4641,8 +4641,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T07:06:08.116Z",
-      "runsCount": 23,
+      "lastRunAt": "2026-12-14T16:09:51.846Z",
+      "runsCount": 24,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4651,8 +4651,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-14T07:06:08.145Z",
-      "runsCount": 10,
+      "lastRunAt": "2026-12-14T16:09:51.859Z",
+      "runsCount": 11,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -4661,9 +4661,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-14T07:06:08.194Z",
-      "runsCount": 6,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 16 duplicate(s) skipped."
+      "lastRunAt": "2026-12-14T16:09:51.932Z",
+      "runsCount": 7,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 19 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -4671,9 +4671,9 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T07:06:08.206Z",
-      "runsCount": 6,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-14T16:09:51.944Z",
+      "runsCount": 7,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
     }
   ],
   "scratchTiers": [
@@ -7354,7 +7354,7 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T07:06:07.890Z",
+      "lastRunAt": "2026-12-14T16:09:51.661Z",
       "runsCount": 188,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
@@ -7364,8 +7364,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T07:06:07.945Z",
-      "runsCount": 73,
+      "lastRunAt": "2026-12-14T16:09:51.684Z",
+      "runsCount": 74,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -7374,8 +7374,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T07:06:07.978Z",
-      "runsCount": 156,
+      "lastRunAt": "2026-12-14T16:09:51.723Z",
+      "runsCount": 157,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -7384,8 +7384,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-14T07:06:08.011Z",
-      "runsCount": 70,
+      "lastRunAt": "2026-12-14T16:09:51.735Z",
+      "runsCount": 71,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -7394,9 +7394,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T07:06:08.039Z",
-      "runsCount": 179,
-      "lastSummary": "Synced Official APTF ($186.56) & NASDAQ: TSLA ($326.97) telemetry feeds."
+      "lastRunAt": "2026-12-14T16:09:51.750Z",
+      "runsCount": 180,
+      "lastSummary": "Synced Official APTF ($187.3) & NASDAQ: TSLA ($327.29) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -7404,8 +7404,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T07:06:08.095Z",
-      "runsCount": 85,
+      "lastRunAt": "2026-12-14T16:09:51.814Z",
+      "runsCount": 86,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -7414,8 +7414,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T07:06:08.113Z",
-      "runsCount": 15,
+      "lastRunAt": "2026-12-14T16:09:51.829Z",
+      "runsCount": 16,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -7424,9 +7424,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-14T07:06:08.113Z",
-      "runsCount": 9,
-      "lastSummary": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository."
+      "lastRunAt": "2026-12-14T16:09:51.829Z",
+      "runsCount": 10,
+      "lastSummary": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -7434,8 +7434,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T07:06:08.116Z",
-      "runsCount": 23,
+      "lastRunAt": "2026-12-14T16:09:51.846Z",
+      "runsCount": 24,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -7444,8 +7444,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-14T07:06:08.145Z",
-      "runsCount": 10,
+      "lastRunAt": "2026-12-14T16:09:51.859Z",
+      "runsCount": 11,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -7454,9 +7454,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-14T07:06:08.194Z",
-      "runsCount": 6,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 16 duplicate(s) skipped."
+      "lastRunAt": "2026-12-14T16:09:51.932Z",
+      "runsCount": 7,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 19 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -7464,12 +7464,125 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T07:06:08.206Z",
-      "runsCount": 6,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-14T16:09:51.944Z",
+      "runsCount": 7,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
     }
   ],
   "blog_posts": [
+    {
+      "id": "blog-mxngxnuh-l6pe",
+      "slug": "tesla-engineer-reveals-clever-new-way-to-add-winter-range",
+      "title": "Tesla Engineer Reveals Clever New Way To Add Winter Range",
+      "subtitle": "Tesla engineer Wes Morrill explains how manually preconditioning your EV’s battery before setting off can help you drive farther in cold",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Tesla engineer Wes Morrill explains how manually preconditioning your EV’s battery before setting off can help you drive farther in cold weather.",
+      "content": "## Executive Brief: Tesla Engineer Reveals Clever New Way To Add Winter Range\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Battery.\n\n[Tesla](/?tab=blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa \"Tesla Just Bumped The Cheapest Model Y’s Range, B...\") engineer Wes Morrill explains how manually preconditioning your EV’s battery before setting off can help you drive farther in cold weather.\n\nLate last month, [Tesla](/?tab=blog&post=teslas-driverless-cybercab-is-now-available-in-dallas \"Tesla's Driverless Cybercab Is Now Available In D...\") pushed an update that finally let owners manually initiate battery preconditioning, either from the car’s touchscreen or the phone app. Now one of the company’s engineers has revealed that you can also use this new feature to squeeze a little more range out of your Tesla in winter, even if you don't plan to stop at a fast charger.\n\n## Technical & Ownership Analysis\n\n“Fun fact - you can actually use this as a range extender in cold environments because the thermal system is a heat pump,” Cybertruck lead engineer Wes Morrill wrote on X .\n\nMorrill says he’s tried this himself while testing in Alaska, and while the extra range you stand to gain is relatively modest, the way it works is fascinating. It could also help explain why some EVs fare considerably better than others in the cold .\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Battery fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Andrei Nedelea (2026-12-14). [Read original coverage on InsideEVs](https://insideevs.com/news/818767/tesla-manual-preconditioning-extends-range/).",
+      "coverImageUrl": "/generated-blog/tesla-engineer-reveals-clever-new-way-to-add-winter-ra-xnug-246a.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ko4BoP/s3/2025-tesla-model-3-performance-euro-spec.jpg",
+          "alt": "Tesla Engineer Reveals Clever New Way To Add Winter Range — technical showcase visual",
+          "caption": "Tesla Engineer Reveals Clever New Way To Add Winter Range — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/8A0ogo/s3/skoda-enyaq-update-zum-vorheizen-der-batterie.webp",
+          "alt": "Tesla Engineer Reveals Clever New Way To Add Winter Range — fleet & ownership analysis",
+          "caption": "Battery ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-14",
+      "updatedAt": "2026-12-14",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Engineer Reveals Clever New Way To Add | Apex Hub",
+      "metaDescription": "Tesla engineer Wes Morrill explains how manually preconditioning your EV’s battery before setting off. Full Battery SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Battery, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=tesla-engineer-reveals-clever-new-way-to-add-winter-range",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818767/tesla-manual-preconditioning-extends-range/",
+      "sourceAuthor": "Andrei Nedelea",
+      "sourcePublishedAt": "2026-12-14",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Engineer Reveals Clever New Way To Add Winter Range\". Category: Fleet & Staking Yield. Summary: Tesla engineer Wes Morrill explains how manually preconditioning your EV’s battery before setting off can help you drive farther in cold wea. Unique edition xnug-1c5d. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Battery",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-mxngxnup-hv3s",
+      "slug": "tesla-model-3-and-model-y-score-worst-in-germanys-rigorous-tv-inspection",
+      "title": "Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV Inspection",
+      "subtitle": "The two American EVs were at the bottom of the defect rate list, alongside the Chinese MG4.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "The two American EVs were at the bottom of the defect rate list, alongside the Chinese MG4.",
+      "content": "## Executive Brief: Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV Inspection\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Model Y](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\").\n\nThe two American EVs were at the bottom of the defect rate list, alongside the Chinese MG4.\n\nIn the latest TÜV Report 2027 , no fewer than 109 models that are two to three years old were inspected, and two of the most popular electric vehicles on the market ranked at the bottom of the list when it comes to defect rates.\n\n## Technical & Ownership Analysis\n\nThe Tesla [Model Y](/?tab=blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa \"Tesla Just Bumped The Cheapest Model Y’s Range, B...\") was the worst-rated car in the two-to-three-year category, with the highest defect rate, 18.5%. Just above it, with a 16% defect rate, was the Chinese MG4 , which has proven quite popular in Europe since its introduction in 2022. Meanwhile, the Tesla Model 3 had a 12.5% defect rate, ranking third from the bottom.\n\nTesla's Model Y ranked last in Germany's TÜV Report 2027.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Model Y fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Iulian Dnistran (2026-12-14). [Read original coverage on InsideEVs](https://insideevs.com/news/818715/tuv-report-2027-tesla-bottom-list/).",
+      "coverImageUrl": "/generated-blog/tesla-model-3-and-model-y-score-worst-in-germanys-rigo-xnup-bc9d.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/rK7gqx/s3/2026-insideevs-breakthrough-awards-editor-s-choice-tesla-model-y.jpg",
+          "alt": "Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV Inspection — technical showcase visual",
+          "caption": "Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/lE4BJ6/s3/kia-ev9-with-183-000-miles.webp",
+          "alt": "Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV Inspection — fleet & ownership analysis",
+          "caption": "Model Y ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-14",
+      "updatedAt": "2026-12-14",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Model 3 And Model Y Score Worst | Apex Hub",
+      "metaDescription": "The two American EVs were at the bottom of the defect rate list, alongside the Chinese MG4.. Full Model Y SEO brief & technical takeaways on Aptfleet.",
+      "focusKeywords": "Tesla, Model Y, Model 3, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=tesla-model-3-and-model-y-score-worst-in-germanys-rigorous-tv-inspection",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818715/tuv-report-2027-tesla-bottom-list/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-14",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV Inspection\". Category: Fleet & Staking Yield. Summary: The two American EVs were at the bottom of the defect rate list, alongside the Chinese MG4.. Unique edition xnup-2fce. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Model Y",
+        "Model 3",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
     {
       "id": "blog-mxmgxv0m-1k4e",
       "slug": "nobody-can-agree-on-what-a-robotaxi-should-look-like",
@@ -11725,11 +11838,26 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-14T07:06:09.156Z",
-    "lastSyncStatus": "Checked 25 InsideEVs Tesla articles — all fetched items are already in your repository.",
-    "totalSyncedCount": 46
+    "lastSyncAt": "2026-12-14T16:09:53.684Z",
+    "lastSyncStatus": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
+    "totalSyncedCount": 48
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-mxngxnv8",
+      "timestamp": "2026-12-14T16:09:53.684Z",
+      "status": "partial",
+      "fetchedCount": 25,
+      "importedCount": 2,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "aiError": "Anthropic Claude (Messages API) key is not set in Settings > Secrets.",
+      "message": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
+      "importedTitles": [
+        "Tesla Engineer Reveals Clever New Way To Add Winter Range",
+        "Tesla Model 3 And Model Y Score Worst In Germany’s Rigorous TÜV Inspection"
+      ]
+    },
     {
       "id": "ablog-mxmxiemc",
       "timestamp": "2026-12-14T07:06:09.156Z",
@@ -13004,6 +13132,13 @@
   },
   "broadcastActionLogs": [
     {
+      "id": "bact-1797264591815-2so2",
+      "timestamp": "2026-12-14T16:09:51.815Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
       "id": "bact-1797231968095-9v9r",
       "timestamp": "2026-12-14T07:06:08.095Z",
       "actionType": "cron_cycle_executed",
@@ -13711,12 +13846,534 @@
         "customHashtags": ""
       }
     },
-    "lastRunAt": "2026-12-14T07:06:23.589Z",
-    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 16 duplicate(s) skipped.",
-    "totalCyclesRun": 6,
+    "lastRunAt": "2026-12-14T16:09:52.445Z",
+    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 19 duplicate(s) skipped.",
+    "totalCyclesRun": 7,
     "updatedAt": "2026-12-09T07:17:59.244Z"
   },
   "socialAutoShareRecords": [
+    {
+      "id": "shr-mxngxmwg-lpet",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-w3p8",
+      "itemTitle": "What If We're Thinking About EV Charging All Wrong?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=what-if-were-thinking-about-ev-charging-all-wrong&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/rK63jO/s3/dr1b7jkggko.jpg",
+      "contentHash": "ed3dc7773298910184d079e087c687b8",
+      "dedupKey": "blog::blog-mwqdp57h-w3p8::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: What If We're Thinking About EV Charging All Wrong?\n\nOn this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes GLC, and Ford Fathom.\n\nRead the full briefing →\n#Tesla #Roadster #Charging #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#Charging",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-14T16:09:52.432Z",
+      "updatedAt": "2026-12-14T16:09:52.432Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmvy-56tu",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-w3p8",
+      "itemTitle": "What If We're Thinking About EV Charging All Wrong?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=what-if-were-thinking-about-ev-charging-all-wrong&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/rK63jO/s3/dr1b7jkggko.jpg",
+      "contentHash": "ed3dc7773298910184d079e087c687b8",
+      "dedupKey": "blog::blog-mwqdp57h-w3p8::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: What If We're Thinking About EV Charging All Wrong?\n\nOn this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes GLC, and Ford Fathom.\n\nRead the full briefing →\n#Tesla #Roadster #Charging #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#Charging",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-14T16:09:52.414Z",
+      "updatedAt": "2026-12-14T16:09:52.414Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmuj-du03",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-w3p8",
+      "itemTitle": "What If We're Thinking About EV Charging All Wrong?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=what-if-were-thinking-about-ev-charging-all-wrong&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/rK63jO/s3/dr1b7jkggko.jpg",
+      "contentHash": "ed3dc7773298910184d079e087c687b8",
+      "dedupKey": "blog::blog-mwqdp57h-w3p8::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: What If We're Thinking About EV Charging All Wrong?\n\nOn this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes GLC, and Ford Fathom.\n\nRead the full briefing →\n#Tesla #Roadster #Charging #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#Charging",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-14T16:09:52.363Z",
+      "updatedAt": "2026-12-14T16:09:52.363Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmu2-0544",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-w3p8",
+      "itemTitle": "What If We're Thinking About EV Charging All Wrong?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=what-if-were-thinking-about-ev-charging-all-wrong&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/rK63jO/s3/dr1b7jkggko.jpg",
+      "contentHash": "ed3dc7773298910184d079e087c687b8",
+      "dedupKey": "blog::blog-mwqdp57h-w3p8::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "New EV Briefing: What If We're Thinking About EV Charging All Wrong?\n\nOn this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes GLC, and Ford Fathom.\n\nRead the full briefing →\n#Tesla #Roadster #Charging #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#Charging",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dwhat-if-were-thinking-about-ev-charging-all-wrong%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20What%20If%20We're%20Thinking%20About%20EV%20Charging%20All%20Wrong%3F%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%2C%20we%20talk%20curbside%20charging%2C%20the%20Tesla%20Roadster%202.0%2C%20the%20Mercedes%20GLC%2C%20and%20Ford%20Fathom.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23Roadster%20%23Charging%20%23InsideEVs",
+      "createdAt": "2026-12-14T16:09:52.346Z",
+      "updatedAt": "2026-12-14T16:09:52.346Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmtk-vteq",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-w3p8",
+      "itemTitle": "What If We're Thinking About EV Charging All Wrong?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=what-if-were-thinking-about-ev-charging-all-wrong&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/rK63jO/s3/dr1b7jkggko.jpg",
+      "contentHash": "ed3dc7773298910184d079e087c687b8",
+      "dedupKey": "blog::blog-mwqdp57h-w3p8::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: What If We're Thinking About EV Charging All Wrong?\n\nOn this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes GLC, and Ford Fathom.\n\nRead the full briefing →\n#Tesla #Roadster #Charging #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#Charging",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20What%20If%20We're%20Thinking%20About%20EV%20Charging%20All%20Wrong%3F%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%2C%20we%20talk%20curbside%20charging%2C%20the%20Tesla%20Roadster%202.0%2C%20the%20Mercedes%20GLC%2C%20and%20Ford%20Fathom.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23Roadster%20%23Charging%20%23InsideEVs&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dwhat-if-were-thinking-about-ev-charging-all-wrong%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T16:09:52.328Z",
+      "updatedAt": "2026-12-14T16:09:52.328Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmt4-jq0l",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-w3p8",
+      "itemTitle": "What If We're Thinking About EV Charging All Wrong?",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=what-if-were-thinking-about-ev-charging-all-wrong&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/rK63jO/s3/dr1b7jkggko.jpg",
+      "contentHash": "ed3dc7773298910184d079e087c687b8",
+      "dedupKey": "blog::blog-mwqdp57h-w3p8::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: What If We're Thinking About EV Charging All Wrong?\n\nOn this week's Plugged-In Podcast, we talk curbside charging, the Tesla Roadster 2.0, the Mercedes GLC, and Ford Fathom.\n\nRead the full briefing →\n#Tesla #Roadster #Charging #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#Roadster",
+        "#Charging",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20What%20If%20We're%20Thinking%20About%20EV%20Charging%20All%20Wrong%3F%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%2C%20we%20talk%20curbside%20charging%2C%20the%20Tesla%20Roadster%202.0%2C%20the%20Mercedes%20GLC%2C%20and%20Ford%20Fathom.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23Roadster%20%23Charging%20%23InsideEVs%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dwhat-if-were-thinking-about-ev-charging-all-wrong%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T16:09:52.312Z",
+      "updatedAt": "2026-12-14T16:09:52.312Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmrs-2jws",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-ax9z",
+      "itemTitle": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/nA80Gx/s3/cadillac-lyriq---inline.jpg",
+      "contentHash": "4d0cece2f54dbbb74c011068fab6ea84",
+      "dedupKey": "blog::blog-mwqdp57h-ax9z::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: ‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\n\nIts next-generation EVs will offer security camera functionality and autonomous driving features. But its gas SUVs won’t get left behind, either.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-14T16:09:52.264Z",
+      "updatedAt": "2026-12-14T16:09:52.264Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmrf-nrn7",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-ax9z",
+      "itemTitle": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/nA80Gx/s3/cadillac-lyriq---inline.jpg",
+      "contentHash": "4d0cece2f54dbbb74c011068fab6ea84",
+      "dedupKey": "blog::blog-mwqdp57h-ax9z::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: ‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\n\nIts next-generation EVs will offer security camera functionality and autonomous driving features. But its gas SUVs won’t get left behind, either.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-14T16:09:52.251Z",
+      "updatedAt": "2026-12-14T16:09:52.251Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmr2-b7tw",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-ax9z",
+      "itemTitle": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/nA80Gx/s3/cadillac-lyriq---inline.jpg",
+      "contentHash": "4d0cece2f54dbbb74c011068fab6ea84",
+      "dedupKey": "blog::blog-mwqdp57h-ax9z::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: ‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\n\nIts next-generation EVs will offer security camera functionality and autonomous driving features. But its gas SUVs won’t get left behind, either.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-14T16:09:52.238Z",
+      "updatedAt": "2026-12-14T16:09:52.238Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmqj-3kgp",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-ax9z",
+      "itemTitle": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/nA80Gx/s3/cadillac-lyriq---inline.jpg",
+      "contentHash": "4d0cece2f54dbbb74c011068fab6ea84",
+      "dedupKey": "blog::blog-mwqdp57h-ax9z::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "New EV Briefing: ‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\n\nIts next-generation EVs will offer security camera functionality and autonomous driving features. But its gas SUVs won’t get left behind, either.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dpropulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20%E2%80%98Propulsion-Agnostic%E2%80%99%3A%20GM%20Wants%20To%20Bring%20Tesla-Style%20Software%20Features%20To%20Its%20Gas%20SUVs%2C%20Too%0A%0AIts%20next-generation%20EVs%20will%20offer%20security%20camera%20functionality%20and%20autonomous%20driving%20features.%20But%20its%20gas%20SUVs%20won%E2%80%99t%20get%20left%20behind%2C%20either.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs",
+      "createdAt": "2026-12-14T16:09:52.219Z",
+      "updatedAt": "2026-12-14T16:09:52.219Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmp3-rheo",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-ax9z",
+      "itemTitle": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/nA80Gx/s3/cadillac-lyriq---inline.jpg",
+      "contentHash": "4d0cece2f54dbbb74c011068fab6ea84",
+      "dedupKey": "blog::blog-mwqdp57h-ax9z::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: ‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too — Read the full briefing → #Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20%E2%80%98Propulsion-Agnostic%E2%80%99%3A%20GM%20Wants%20To%20Bring%20Tesla-Style%20Software%20Features%20To%20Its%20Gas%20SUVs%2C%20Too%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dpropulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T16:09:52.167Z",
+      "updatedAt": "2026-12-14T16:09:52.167Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmoo-1xqn",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-ax9z",
+      "itemTitle": "‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=propulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/nA80Gx/s3/cadillac-lyriq---inline.jpg",
+      "contentHash": "4d0cece2f54dbbb74c011068fab6ea84",
+      "dedupKey": "blog::blog-mwqdp57h-ax9z::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: ‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\n\nIts next-generation EVs will offer security camera functionality and autonomous driving features. But its gas SUVs won’t get left behind, either.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20%E2%80%98Propulsion-Agnostic%E2%80%99%3A%20GM%20Wants%20To%20Bring%20Tesla-Style%20Software%20Features%20To%20Its%20Gas%20SUVs%2C%20Too%0A%0AIts%20next-generation%20EVs%20will%20offer%20security%20camera%20functionality%20and%20autonomous%20driving%20features.%20But%20its%20gas%20SUVs%20won%E2%80%99t%20get%20left%20behind%2C%20either.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dpropulsion-agnostic-gm-wants-to-bring-tesla-style-software-features-to-i%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T16:09:52.152Z",
+      "updatedAt": "2026-12-14T16:09:52.152Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmo9-6le7",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-uy91",
+      "itemTitle": "One Year Without EV Tax Credits: 4 Key Takeaways",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=one-year-without-ev-tax-credits-4-key-takeaways&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/VzbrpK/s3/ev-tax-credit-story-lead-illustration.jpg",
+      "contentHash": "026b0e50be8c879264ef819ab282d55f",
+      "dedupKey": "blog::blog-mwqdp57g-uy91::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: One Year Without EV Tax Credits: 4 Key Takeaways\n\nOne year after federal EV tax credits ended, America’s electric car market is adapting. Here are the 4 key takeaways on sales, who's winning, and what’s next.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-14T16:09:52.137Z",
+      "updatedAt": "2026-12-14T16:09:52.137Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmnw-shjd",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-uy91",
+      "itemTitle": "One Year Without EV Tax Credits: 4 Key Takeaways",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=one-year-without-ev-tax-credits-4-key-takeaways&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/VzbrpK/s3/ev-tax-credit-story-lead-illustration.jpg",
+      "contentHash": "026b0e50be8c879264ef819ab282d55f",
+      "dedupKey": "blog::blog-mwqdp57g-uy91::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: One Year Without EV Tax Credits: 4 Key Takeaways\n\nOne year after federal EV tax credits ended, America’s electric car market is adapting. Here are the 4 key takeaways on sales, who's winning, and what’s next.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-14T16:09:52.124Z",
+      "updatedAt": "2026-12-14T16:09:52.124Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmmf-4wd8",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-uy91",
+      "itemTitle": "One Year Without EV Tax Credits: 4 Key Takeaways",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=one-year-without-ev-tax-credits-4-key-takeaways&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/VzbrpK/s3/ev-tax-credit-story-lead-illustration.jpg",
+      "contentHash": "026b0e50be8c879264ef819ab282d55f",
+      "dedupKey": "blog::blog-mwqdp57g-uy91::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: One Year Without EV Tax Credits: 4 Key Takeaways\n\nOne year after federal EV tax credits ended, America’s electric car market is adapting. Here are the 4 key takeaways on sales, who's winning, and what’s next.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-14T16:09:52.071Z",
+      "updatedAt": "2026-12-14T16:09:52.071Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmm0-vcm2",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-uy91",
+      "itemTitle": "One Year Without EV Tax Credits: 4 Key Takeaways",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=one-year-without-ev-tax-credits-4-key-takeaways&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/VzbrpK/s3/ev-tax-credit-story-lead-illustration.jpg",
+      "contentHash": "026b0e50be8c879264ef819ab282d55f",
+      "dedupKey": "blog::blog-mwqdp57g-uy91::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "New EV Briefing: One Year Without EV Tax Credits: 4 Key Takeaways\n\nOne year after federal EV tax credits ended, America’s electric car market is adapting. Here are the 4 key takeaways on sales, who's winning, and what’s next.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Done-year-without-ev-tax-credits-4-key-takeaways%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20One%20Year%20Without%20EV%20Tax%20Credits%3A%204%20Key%20Takeaways%0A%0AOne%20year%20after%20federal%20EV%20tax%20credits%20ended%2C%20America%E2%80%99s%20electric%20car%20market%20is%20adapting.%20Here%20are%20the%204%20key%20takeaways%20on%20sales%2C%20who's%20winning%2C%20and%20what%E2%80%99s%20next.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs",
+      "createdAt": "2026-12-14T16:09:52.056Z",
+      "updatedAt": "2026-12-14T16:09:52.056Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxmlm-8ha3",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-uy91",
+      "itemTitle": "One Year Without EV Tax Credits: 4 Key Takeaways",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=one-year-without-ev-tax-credits-4-key-takeaways&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/VzbrpK/s3/ev-tax-credit-story-lead-illustration.jpg",
+      "contentHash": "026b0e50be8c879264ef819ab282d55f",
+      "dedupKey": "blog::blog-mwqdp57g-uy91::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: One Year Without EV Tax Credits: 4 Key Takeaways — Read the full briefing → #Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20One%20Year%20Without%20EV%20Tax%20Credits%3A%204%20Key%20Takeaways%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Done-year-without-ev-tax-credits-4-key-takeaways%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T16:09:52.042Z",
+      "updatedAt": "2026-12-14T16:09:52.042Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-mxngxml8-ekhc",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57g-uy91",
+      "itemTitle": "One Year Without EV Tax Credits: 4 Key Takeaways",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=one-year-without-ev-tax-credits-4-key-takeaways&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/VzbrpK/s3/ev-tax-credit-story-lead-illustration.jpg",
+      "contentHash": "026b0e50be8c879264ef819ab282d55f",
+      "dedupKey": "blog::blog-mwqdp57g-uy91::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: One Year Without EV Tax Credits: 4 Key Takeaways\n\nOne year after federal EV tax credits ended, America’s electric car market is adapting. Here are the 4 key takeaways on sales, who's winning, and what’s next.\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20One%20Year%20Without%20EV%20Tax%20Credits%3A%204%20Key%20Takeaways%0A%0AOne%20year%20after%20federal%20EV%20tax%20credits%20ended%2C%20America%E2%80%99s%20electric%20car%20market%20is%20adapting.%20Here%20are%20the%204%20key%20takeaways%20on%20sales%2C%20who's%20winning%2C%20and%20what%E2%80%99s%20next.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Done-year-without-ev-tax-credits-4-key-takeaways%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-14T16:09:52.028Z",
+      "updatedAt": "2026-12-14T16:09:52.028Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
     {
       "id": "shr-mxmxipqp-4r5o",
       "contentType": "product",
@@ -17025,6 +17682,132 @@
     }
   ],
   "socialAutoShareLogs": [
+    {
+      "id": "sashlog-mxngxmwg-1nhf",
+      "timestamp": "2026-12-14T16:09:52.432Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"What If We're Thinking About EV Charging All Wrong?\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmvy-r3uv",
+      "timestamp": "2026-12-14T16:09:52.414Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"What If We're Thinking About EV Charging All Wrong?\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmuj-r0ai",
+      "timestamp": "2026-12-14T16:09:52.363Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"What If We're Thinking About EV Charging All Wrong?\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmu2-y889",
+      "timestamp": "2026-12-14T16:09:52.346Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"What If We're Thinking About EV Charging All Wrong?\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmtk-trge",
+      "timestamp": "2026-12-14T16:09:52.328Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"What If We're Thinking About EV Charging All Wrong?\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmt4-x51l",
+      "timestamp": "2026-12-14T16:09:52.312Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"What If We're Thinking About EV Charging All Wrong?\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmrs-st7y",
+      "timestamp": "2026-12-14T16:09:52.264Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmrf-et3k",
+      "timestamp": "2026-12-14T16:09:52.251Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmr2-hlbk",
+      "timestamp": "2026-12-14T16:09:52.238Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmqk-wxa0",
+      "timestamp": "2026-12-14T16:09:52.220Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmp3-dqsp",
+      "timestamp": "2026-12-14T16:09:52.167Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmoo-swrb",
+      "timestamp": "2026-12-14T16:09:52.152Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"‘Propulsion-Agnostic’: GM Wants To Bring Tesla-Style Software Features To Its Gas SUVs, Too\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmoa-z705",
+      "timestamp": "2026-12-14T16:09:52.138Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"One Year Without EV Tax Credits: 4 Key Takeaways\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmnw-fkn1",
+      "timestamp": "2026-12-14T16:09:52.124Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"One Year Without EV Tax Credits: 4 Key Takeaways\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmmf-cwhf",
+      "timestamp": "2026-12-14T16:09:52.071Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"One Year Without EV Tax Credits: 4 Key Takeaways\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmm0-10se",
+      "timestamp": "2026-12-14T16:09:52.056Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"One Year Without EV Tax Credits: 4 Key Takeaways\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxmln-4y4l",
+      "timestamp": "2026-12-14T16:09:52.043Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"One Year Without EV Tax Credits: 4 Key Takeaways\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-mxngxml8-95ip",
+      "timestamp": "2026-12-14T16:09:52.028Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"One Year Without EV Tax Credits: 4 Key Takeaways\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
     {
       "id": "sashlog-mxmxipqp-a68l",
       "timestamp": "2026-12-14T07:06:23.569Z",
@@ -21009,7 +21792,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-14T07:06:08.146Z",
+    "lastVerifiedAt": "2026-12-14T16:09:51.860Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -21301,7 +22084,7 @@
     "sessionIdleTimeoutMinutes": 120,
     "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-14T06:30:36.568Z",
+    "updatedAt": "2026-12-14T16:10:31.144Z",
     "updatedBy": "system"
   },
   "app_popup_config": {
@@ -23388,10 +24171,10 @@
     "exchange": "NASDAQ",
     "isOfficialAppStock": false,
     "dividendYieldPercent": 0,
-    "price": 326.97,
-    "changeUsd": 0.22,
-    "changePercent": 0.07,
-    "change24h": 0.07,
+    "price": 327.29,
+    "changeUsd": -0.01,
+    "changePercent": 0,
+    "change24h": 0,
     "high24h": 334.8,
     "low24h": 319.2,
     "dayHigh": 334.8,
@@ -23401,12 +24184,8 @@
     "peRatio": 92.4,
     "week52High": 358.64,
     "week52Low": 138.8,
-    "updatedAt": "2026-12-14T07:06:08.039Z",
+    "updatedAt": "2026-12-14T16:09:51.750Z",
     "history": [
-      {
-        "time": "13:00",
-        "price": 327.3
-      },
       {
         "time": "13:30",
         "price": 326.1
@@ -23458,6 +24237,10 @@
       {
         "time": "07:06",
         "price": 326.97
+      },
+      {
+        "time": "16:09",
+        "price": 327.29
       }
     ]
   },
@@ -23467,11 +24250,11 @@
     "exchange": "APEX / NYSE",
     "isOfficialAppStock": true,
     "dividendYieldPercent": 6.4,
-    "price": 186.56,
-    "changeUsd": 5.31,
-    "changePercent": 2.93,
-    "change24h": 2.93,
-    "high24h": 187.2,
+    "price": 187.3,
+    "changeUsd": 5.4,
+    "changePercent": 2.97,
+    "change24h": 2.97,
+    "high24h": 187.3,
     "low24h": 175.9,
     "dayHigh": 187.2,
     "dayLow": 175.9,
@@ -23480,12 +24263,8 @@
     "peRatio": 38.4,
     "week52High": 192.4,
     "week52Low": 102.15,
-    "updatedAt": "2026-12-14T07:06:08.039Z",
+    "updatedAt": "2026-12-14T16:09:51.750Z",
     "history": [
-      {
-        "time": "13:00",
-        "price": 181.9
-      },
       {
         "time": "13:30",
         "price": 182.4
@@ -23537,6 +24316,10 @@
       {
         "time": "07:06",
         "price": 186.56
+      },
+      {
+        "time": "16:09",
+        "price": 187.3
       }
     ]
   },
@@ -24463,9 +25246,9 @@
         ],
         "maxTokens": 2048,
         "dailyLimit": 2500,
-        "requestsToday": 16,
-        "lastUsedAt": "2026-12-14T07:06:23.441Z",
-        "lastError": "Free-tier Gemini quota reached; using built-in editorial synthesis until quota resets (select a billing-enabled key in Settings > Secrets for higher limits)."
+        "requestsToday": 0,
+        "lastUsedAt": null,
+        "lastError": null
       },
       "claude": {
         "id": "claude",
@@ -24514,5 +25297,6 @@
     "adminEmail": "admin@aptfleet.store",
     "updatedAt": "2026-12-13T23:21:45.614Z"
   },
-  "aptfleetStoreBrandMigratedV1": true
+  "aptfleetStoreBrandMigratedV1": true,
+  "supabaseProjectMigratedV2": true
 }

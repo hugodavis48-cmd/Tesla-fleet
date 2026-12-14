@@ -23,11 +23,13 @@ import {
   Eye,
   EyeOff,
   FolderOpen,
+  Cloud,
   RefreshCw,
   Image as ImageIcon,
   Maximize2,
   Replace,
   Sparkles,
+  Lock,
   ShieldCheck,
   Copy,
   Activity,
@@ -80,6 +82,12 @@ export const AdminSeoFaqManager: React.FC<{
     updateSeoSettings,
     updatePageSeo,
     sitePages,
+    firebaseAdminEmail,
+    firebaseCloudConnected,
+    lastFirestoreSyncAt,
+    isSyncingFirestore,
+    connectAdminCloudSync,
+    syncAllAdminSettingsToFirestore,
     siteVerifications,
     updateSiteVerifications,
     addVerificationEntry,
@@ -277,7 +285,7 @@ export const AdminSeoFaqManager: React.FC<{
 
   useEffect(() => {
     void refreshMediaLibrary();
-  }, [refreshMediaLibrary]);
+  }, [refreshMediaLibrary, firebaseCloudConnected]);
 
   // Sitemap form
   const [newSitemap, setNewSitemap] = useState({
@@ -406,6 +414,7 @@ export const AdminSeoFaqManager: React.FC<{
   const handleSaveGlobalSeo = async (e: React.FormEvent) => {
     e.preventDefault();
     updateSeoSettings(seoForm);
+    await syncAllAdminSettingsToFirestore(true);
   };
 
   const handleSaveSelectedPageSeo = async (e: React.FormEvent) => {
@@ -465,6 +474,63 @@ export const AdminSeoFaqManager: React.FC<{
 
   return (
     <div data-seo-manager-form="true" className="space-y-6 animate-in fade-in duration-200 min-w-0">
+      {/* Supabase Cloud Sync Status Strip */}
+      <div className="p-4 sm:p-5 rounded-2xl bg-zinc-950 border border-zinc-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3">
+          <div
+            className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              firebaseCloudConnected
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                : 'bg-amber-500/15 border-amber-500/40 text-amber-400'
+            }`}
+          >
+            <Cloud className="w-5 h-5" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-heading font-bold text-sm text-white">
+                Supabase &amp; Storage Persistence
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                  firebaseCloudConnected
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                }`}
+              >
+                {firebaseCloudConnected ? `CLOUD CONNECTED (${firebaseAdminEmail})` : 'LOCAL SESSION MODE'}
+              </span>
+            </div>
+            <p className="text-[11px] text-zinc-400 mt-0.5">
+              All SEO per-page meta tags, logo/favicon branding, currency multipliers, toggles, and admin settings sync automatically.
+              {lastFirestoreSyncAt && <span className="text-emerald-400 font-mono ml-2">Last Supabase sync: {lastFirestoreSyncAt}</span>}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {!firebaseCloudConnected && (
+            <button
+              type="button"
+              onClick={() => void connectAdminCloudSync()}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs flex items-center gap-1.5 cursor-pointer transition"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Connect Google Admin</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void syncAllAdminSettingsToFirestore(false)}
+            disabled={isSyncingFirestore}
+            className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50 transition"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isSyncingFirestore ? 'animate-spin' : ''}`} />
+            <span>{isSyncingFirestore ? 'Syncing Supabase...' : 'Sync All Settings to Supabase'}</span>
+          </button>
+        </div>
+      </div>
+
       {/* Subtab Bar — strictly scoped by sectionMode to prevent duplicate pages */}
       {sectionMode === 'webmaster_only' ? (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-3">

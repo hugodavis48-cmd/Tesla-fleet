@@ -12,8 +12,8 @@
 4. [Prerequisites & Local Setup](#4-prerequisites--local-setup)
 5. [Environment Variables Reference](#5-environment-variables-reference)
 6. [Two-Channel SMTP Email Architecture](#6-two-channel-smtp-email-architecture)
-7. [Database Setup, Supabase Storage & Project ZIP Export](#7-database-setup-supabase-storage--project-zip-export)
-8. [Multi-AI Orchestration, Domain Verification & Firebase Hosting Connect](#8-multi-ai-orchestration-domain-verification--firebase-hosting-connect)
+7. [Supabase Database, Storage & Project ZIP Export](#7-supabase-database-storage--project-zip-export)
+8. [Multi-AI Orchestration & Namecheap Domain Sync](#8-multi-ai-orchestration--namecheap-domain-sync)
 9. [First-Time Admin Access & RBAC](#9-first-time-admin-access--rbac)
 10. [Admin Management & Operations Guide](#10-admin-management--operations-guide)
 11. [Real-Time Live Sync Engine](#11-real-time-live-sync-engine)
@@ -41,10 +41,9 @@
 ### Executive Operations Suite (`/admin` — Strictly Isolated View)
 - **Strict Admin / User Isolation**: While signed in as an administrator, customer storefront pages, navigation menus, and user modals stay locked off; admins switch views only after logging out or clicking **Switch to User**.
 - Role-based admin portal with 9 granular privilege scopes, hardened **absolute + idle session & cookie expiration** (`sessionTimeoutMinutes` & `sessionIdleTimeoutMinutes`), and real-time SSE synchronization across open tabs.
-- Dedicated single-purpose management screens (redundant per-tab sync buttons consolidated cleanly):
-  - **Database Setup, Supabase & Project ZIP (`supabase_db`)**: Live Supabase connection monitor, `12`-table schema readiness check, sync log viewer, allowlisted `aptfleet_*` table CRUD explorer, Storage bucket sync & JSON snapshot backups, live Supabase SQL schema inspector, one-click database export (`.json` + `.sql`), auto-sync interval configuration, and **one-click full Project ZIP Bundler (`v2.4.0`)**.
-  - **AI Providers & Domain Verification (`ai_domain_sync`)**: Configure primary & fallback AI providers (**Google Gemini**, **Anthropic Claude**, **OpenAI GPT**, plus deterministic fallback), paired with **Namecheap DNS, Firebase TXT & Dual-Host HTTPS/SSL Verification** (`A 199.36.158.100`, `CNAME`, `MX`, `SPF`, `DMARC`, Firebase TXT, conflicting Namecheap Parking Page/Redirect detection, TLS port 443 cert validity, and automatic file/canonical SEO persistence).
-  - **Firebase Connect, Auto-Sync & Deploy (`firebase_connect`)**: Manage Firebase Hosting project (`optimal-bongo-ncf5x`), Cloud Run backend rewrites (`serviceId: aptfleet-api`, `region: us-central1`, `/api/**` before `**` SPA fallback), `dist` build readiness, automatic sync to `/firebase.json`, `/.firebaserc`, `/index.html`, and `/.apex_admin_state.json`, plus one-click `/dist` build and `firebase deploy --only hosting`.
+- Dedicated single-purpose management screens:
+  - **Supabase Database, Storage & Project ZIP (`supabase_db`)**: Real-time Supabase connection monitor, sync log viewer, allowlisted `aptfleet_*` table CRUD explorer, Storage bucket sync & JSON snapshot backups, live Supabase SQL schema inspector, one-click database export (`.json` + `.sql`), auto-sync interval configuration, and **one-click full Project ZIP Bundler (`v2.4.0`)** containing `README.md`, `supabase/schema.sql`, `.env.example`, source code, and sanitized DB snapshot.
+  - **AI Providers & `aptfleet.store` DNS/SSL (`ai_domain_sync`)**: Configure primary & fallback AI providers (**Google Gemini**, **Anthropic Claude**, **OpenAI GPT**, plus deterministic fallback), models, max tokens, daily request caps, system tone, per-feature toggles, live connection test, and activity logs — paired with **Namecheap DNS & Dual-Host HTTPS/SSL Verification** (`A`, `CNAME`, `MX`, `SPF`, `DMARC`, TLS port 443 cert validity, and HTTPS reachability across both `https://aptfleet.store` and `https://www.aptfleet.store`).
   - **Users, Profiles, KYC & Per-User Email Verification Overrides** (`Verify Now`, `Waive Gate`, `Send 20m OTP`, `Revoke`)
   - **Digital Products & AI Manager**, **Apps & Software Manager**, **Partners CMS**, **Cloudflare Connect**
   - **Manual Deposit Approvals, Transaction Audits & Withdrawal Approvals (with atomic vault refund)**
@@ -87,12 +86,9 @@
 ├── vite.config.ts                # Vite 8 + React + Tailwind v4 configuration
 ├── eslint.config.mjs             # ESLint configuration
 ├── metadata.json                 # Platform manifest & server-side capabilities
-├── firebase.json                 # Auto-synced Firebase Hosting & Cloud Run (/api/**) rewrite config
-├── .firebaserc                   # Auto-synced Firebase project alias (optimal-bongo-ncf5x)
-├── index.html                    # HTML entry point, theme & auto-synced canonical/OpenGraph meta (aptfleet.store)
-├── .apex_admin_state.json        # Atomic file persistence across all admin & public pages
+├── index.html                    # HTML entry point, theme bootstrap, OpenGraph & Schema.org meta (aptfleet.store)
 ├── .env.example                  # Environment variable template (no secrets)
-├── firebase-applet-config.json   # Firebase web app & project metadata config
+├── firebase-applet-config.json   # Optional Google Sign-In OAuth client config
 ├── server.ts                     # Unified Express backend, API routes, cron engine & SSE live sync
 ├── public/                       # Static assets, logos, promos, /digital-products covers, /uploads, /apps-files
 ├── private_digital_files/        # Pay-gated private downloadable files (excluded from Git & static serving)
@@ -104,13 +100,12 @@
     ├── context/                  # AppContext (state + SSE live sync), LanguageContext, ThemeContext
     ├── data/                     # mockData.ts, marketplaceCatalog.ts & digitalProducts.ts
     ├── i18n/translations.ts      # Multilingual translation dictionaries
-    ├── lib/                      # Client helpers (supabase, firebase, sanitizeUrl, invoicePdf, sessionMemory)
-    ├── components/               # Storefront UI & Admin modules (AdminDatabaseSupabaseManager, AdminAiAndDomainManager, AdminFirebaseHostingManager, etc.)
+    ├── lib/                      # Client helpers (supabase, firebase auth popup, sanitizeUrl, invoicePdf, sessionMemory)
+    ├── components/               # Storefront UI & Admin modules (AdminDatabaseSupabaseManager, AdminAiAndDomainManager, etc.)
     └── server/                   # Server-only modules:
         ├── supabase.ts           # @supabase/server + @supabase/supabase-js + jose JWKS + SQL schema + Storage backups
-        ├── firebaseHosting.ts    # Firebase Hosting & Cloud Run rewrite auto-sync, /dist build & deploy runner
         ├── aiOrchestrator.ts     # Multi-AI router (Gemini, Claude, OpenAI) + quotas & activity logs
-        ├── domainSync.ts         # Live dual-host DNS, Firebase TXT, Parking conflict, TLS & HTTPS verifier
+        ├── domainSync.ts         # Live dual-host DNS, TLS & HTTPS verification for aptfleet.store & www.aptfleet.store
         ├── projectZipBundler.ts  # Full project & sanitized DB ZIP archive generator (v2.4.0)
         ├── auth.ts               # scrypt hashing, session tokens, 6-digit OTPs, lockout & RBAC
         ├── broadcastEngine.ts    # Multi-SMTP pool rotation, cooldowns, lead separation & failure tracking
@@ -214,10 +209,8 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | :--- | :--- | :--- | :--- |
 | `SUPABASE_URL` | **Required (Prod)** | `https://bvzgmajasahgrytqaepi.supabase.co` | Supabase project REST/Auth/Storage endpoint URL. |
 | `SUPABASE_PUBLISHABLE_KEY` | **Required (Prod)** | `sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF` | Supabase public/publishable client key (`sb_publishable_...`) safe for client context. |
-| `SUPABASE_SECRET_KEY` | **Required (Prod)** | *(empty)* | **Server-only** Supabase service/secret key (`sb_secret_...` or `SUPABASE_SERVICE_ROLE_KEY` alias). Read strictly from `process.env`; never sent to browsers or saved in runtime state files. |
+| `SUPABASE_SECRET_KEY` | **Required (Prod)** | *(empty)* | **Server-only** Supabase service/secret key (`sb_secret_...`). Read strictly from `process.env`; never sent to browsers or saved in runtime state files. |
 | `SUPABASE_JWKS_URL` | Recommended | `<SUPABASE_URL>/auth/v1/.well-known/jwks.json` | JWKS endpoint verified via `jose` (`createRemoteJWKSet`) for validating Supabase user JWTs. |
-| `VITE_SUPABASE_URL` | Optional | `https://bvzgmajasahgrytqaepi.supabase.co` | Public Supabase URL for Vite browser builds. |
-| `VITE_SUPABASE_ANON_KEY` | Optional | *(publishable fallback)* | Public Supabase anon/publishable key for client auth contexts (never put secret keys in `VITE_*`). |
 
 ### Multi-AI Orchestration & Auth
 
@@ -228,12 +221,10 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `OPENAI_API_KEY` | Optional | *(empty)* | Server-side OpenAI API key for GPT models (`gpt-4o-mini`, `gpt-4o`, `o3-mini`). |
 | `FIREBASE_API_KEY` | Optional | Config fallback | Optional override for Google Sign-In OAuth verification on the server. |
 
-### Firebase Hosting, Cloud Run & Cloudflare Edge
+### Cloudflare Edge
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `ALLOWED_ORIGINS` | Recommended (Prod) | `https://aptfleet.store,https://www.aptfleet.store` | Comma-separated allowed CORS/proxy origins across Cloud Run & Firebase Hosting (`x-fh-requested-host`). |
-| `FIREBASE_TOKEN` | Optional | *(empty)* | Optional Firebase CLI CI token for non-interactive `firebase deploy --only hosting` triggers inside Admin. |
 | `CLOUDFLARE_ACCOUNT_ID` | Optional | *(empty)* | Cloudflare Account ID for Pages/Workers/D1/KV/R2 status & deployment via Admin Cloudflare Connect. |
 | `CLOUDFLARE_API_TOKEN` | Optional | *(empty)* | Write-only scoped Cloudflare API token (`Pages:Edit`, `Workers:Edit`, `D1:Edit`, `R2:Edit`). |
 
@@ -257,7 +248,6 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 # Runtime
 NODE_ENV=production
 PORT=3000
-ALLOWED_ORIGINS=https://aptfleet.store,https://www.aptfleet.store,https://optimal-bongo-ncf5x.web.app
 
 # Security & Ledger Signing (replace with openssl rand -hex 32 outputs)
 ADMIN_ACCESS_PASSCODE=replace-with-strong-passcode
@@ -270,8 +260,6 @@ SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co
 SUPABASE_PUBLISHABLE_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF
 SUPABASE_SECRET_KEY=replace-with-supabase-secret-key
 SUPABASE_JWKS_URL=https://bvzgmajasahgrytqaepi.supabase.co/auth/v1/.well-known/jwks.json
-VITE_SUPABASE_URL=https://bvzgmajasahgrytqaepi.supabase.co
-VITE_SUPABASE_ANON_KEY=sb_publishable_wsTHjV66DGasAvJG9Ysa-A_dffNETUF
 
 # Server-Side Multi-AI Providers
 GEMINI_API_KEY=replace-with-gemini-api-key
@@ -308,14 +296,12 @@ The platform enforces **strict two-channel SMTP isolation** so external marketin
 
 ---
 
-## 7. Database Setup, Supabase Storage & Project ZIP Export
+## 7. Supabase Database, Storage & Project ZIP Export
 
-Located in **Admin → Database & ZIP** (`src/components/AdminDatabaseSupabaseManager.tsx`):
+Aptfleet uses **Supabase** as its primary persistent cloud backend (`@supabase/server`, `@supabase/supabase-js`, and `jose` JWKS verification) paired with an automatic local JSON fallback (`/.apex_admin_state.json`) whenever `SUPABASE_SECRET_KEY` is absent in local development.
 
-Aptfleet uses **Supabase** as its primary persistent cloud backend (`@supabase/server`, `@supabase/supabase-js`, and `jose` JWKS verification) paired with automatic file persistence (`/.apex_admin_state.json`) whenever `SUPABASE_SECRET_KEY` / `SUPABASE_SERVICE_ROLE_KEY` is absent in local development.
-
-### 1. Normalized `aptfleet_*` Tables (12 Tables & Schema Readiness)
-When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) are configured, the backend verifies readiness (`X/12` tables) and persists records across 12 allowlisted PostgreSQL tables:
+### 1. Normalized `aptfleet_*` Tables (12 Tables)
+When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` are configured, the backend synchronizes and persists records across 12 allowlisted PostgreSQL tables:
 - `aptfleet_site_state`
 - `aptfleet_users`
 - `aptfleet_sessions`
@@ -331,13 +317,12 @@ When `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) a
 
 All dynamic table and record operations run through strict server-side allowlists (`isAllowedSupabaseTable`, `isSafeRecordKey`, prototype-pollution guards) and parameterized Supabase client calls—preventing SQL injection and arbitrary table access.
 
-### 2. Interactive SQL Migrations, Storage (`aptfleet-media`) & One-Click RLS Validation
-- **SQL Migration Status Checks (`POST /api/admin/database/validate-migrations`)**: Audits all 12 `aptfleet_*` PostgreSQL tables individually (`migrated`, `missing`, `unconfigured`) and reports live row counts.
-- **Storage Bucket Verification (`POST /api/admin/database/verify-buckets`)**: Verifies `aptfleet-media` (public) and `aptfleet-backups` (private) reachability and optionally provisions missing buckets idempotently when `SUPABASE_SECRET_KEY` is configured.
-- **One-Click RLS Validation (`POST /api/admin/database/validate-rls`)**: Non-destructively probes every `aptfleet_*` table with the unauthenticated publishable key vs. server secret key to confirm Row Level Security blocks anonymous reads cleanly.
+### 2. Supabase Storage & Automated Backups
+- Uploaded media and generated backups sync to **Supabase Storage** buckets (`aptfleet-media` and `aptfleet-backups`) when `storageBackupEnabled` is active.
+- Admins can inspect bucket snapshots, trigger an immediate **Sync Now** cycle, configure **Auto-Sync** on/off & sync intervals (`1–120` minutes), inspect real-time connection latency, and review live sync logs inside **Admin → Supabase & ZIP**.
 
 ### 3. Table CRUD Explorer, JSON / SQL Exports & Full Project ZIP (`v2.4.0`)
-Inside **Admin → Database & ZIP**:
+Inside **Admin → Supabase & ZIP**:
 - **Table CRUD Explorer**: Browse rows in any `aptfleet_*` table, insert/edit JSON payloads (`POST /api/admin/database/records/:table`), or delete records (`DELETE /api/admin/database/records/:table/:id`).
 - **One-Click Database Exports**:
   - **JSON Snapshot Export** (`GET /api/admin/database/export?format=json`) — secrets redacted.
@@ -347,22 +332,22 @@ Inside **Admin → Database & ZIP**:
 
 ---
 
-## 8. Multi-AI Orchestration, Domain Verification & Firebase Hosting Connect
+## 8. Multi-AI Orchestration & Namecheap Domain Sync
+
+Located in **Admin → AI & Domain** (`src/components/AdminAiAndDomainManager.tsx`):
 
 ### 1. Multi-AI Orchestrator (`src/server/aiOrchestrator.ts`)
-Located in **Admin → AI & Domain** (`src/components/AdminAiAndDomainManager.tsx`):
 - **Providers**: **Google Gemini** (`GEMINI_API_KEY`), **Anthropic Claude** (`ANTHROPIC_API_KEY`), and **OpenAI GPT** (`OPENAI_API_KEY`), plus deterministic fallback copy when no live key is configured.
-- **Admin Controls**: Configure active/fallback routing, default models, max tokens, daily limits, global brand tone, per-feature toggles, **Test Provider Connection**, and **AI Activity Log**. Keys stay strictly in server `process.env`.
+- **Admin Controls**:
+  - Enable/disable each provider independently and choose **Primary** + **Fallback** routing.
+  - Set default models (`gemini-4-hydrogen`, `claude-sonnet-4-20250514`, `gpt-4o-mini`, etc.), max tokens, daily request limits, global brand tone, and `autoEngagementSync`.
+  - Toggle individual AI features (`conciergeChatbot`, `diagnosticsScanner`, `promoBannerGenerator`, `marketingCopywriter`, `autoBlogRewriter`, `engagementGenerator`, `digitalProductGenerator`).
+  - Run **Test Provider Connection** (`POST /api/admin/ai-providers/test`) and inspect the live **AI Activity Log** (`GET /api/admin/ai-providers`).
+- All AI API keys are read strictly from server `process.env` and never saved to client storage or exposed in `/api/admin/state`.
 
-### 2. Namecheap DNS Propagation, Firebase TXT & SSL Verification (`aptfleet.store` & `www.aptfleet.store`)
-- **Live Verification (`POST /api/admin/domain/verify`)**: Queries live `A`, `AAAA`, `CNAME`, `MX`, `TXT` (`SPF` / `DMARC` / Firebase verification token), and `NS` records, evaluates **Namecheap A/CNAME propagation** across System DNS, Cloudflare (`1.1.1.1`), and Google Public DNS (`8.8.8.8`), flags default Namecheap Parking Page conflicts (`192.64.119.0` / `162.255.119.*`), and inspects **Firebase Hosting SSL certificate** issuer, TLS protocol, and SAN coverage on both `aptfleet.store` and `<projectId>.web.app`.
-- **Auto-Sync & File Persistence**: Saving Domain Verification configuration automatically updates `seoSettings.canonicalUrl`, `/index.html` SEO/canonical/OpenGraph tags, `/firebase.json`, and `/.apex_admin_state.json`, while broadcasting SSE updates across all open browser tabs.
-
-### 3. Firebase Connect, Health Sync Verifier & Deploy (`src/server/firebaseHosting.ts`)
-Located in **Admin → Firebase Deploy** (`src/components/AdminFirebaseHostingManager.tsx`):
-- **Connect & Auto-Sync Files**: Bind Firebase project `optimal-bongo-ncf5x`, Cloud Run backend `aptfleet-api` (`us-central1`), custom domains (`aptfleet.store`, `www.aptfleet.store`), and `dist` public folder. Every update automatically writes `/firebase.json` (placing `/api/**` and backend rewrites before the `** -> /index.html` SPA fallback) and `/.firebaserc` to disk and syncs to `/.apex_admin_state.json` + Supabase.
-- **Health, `ALLOWED_ORIGINS` & Rewrite Verifier (`POST /api/admin/firebase/verify-sync`)**: Probes `/api/health` across Express, Cloud Run (`https://*.run.app`), `.web.app`, and `aptfleet.store`, audits `ALLOWED_ORIGINS` coverage + `x-fh-requested-host` rewrite proxy support, and verifies/fixes `firebase.json` rewrite ordering.
-- **Update, Build `/dist` & Deploy**: Build the production `/dist` bundle and trigger `npx firebase deploy --only hosting --project optimal-bongo-ncf5x`, inspect live `.web.app` / `aptfleet.store` reachability, or pause auto-sync cleanly.
+### 2. Namecheap DNS & Dual-Host HTTPS/SSL Synchronization (`aptfleet.store` & `www.aptfleet.store`)
+- **Live Dual-Host DNS, TLS & HTTPS Verification** (`POST /api/admin/domain/verify`): Queries live `A`, `AAAA`, `CNAME`, `MX`, `TXT` (`SPF` / `DMARC`), and `NS` records via Node `dns`, inspects live TLS certificates (`issuer`, `subject`, validity window, remaining days, protocol) on port `443` via Node `tls`, and probes `https://aptfleet.store` and `https://www.aptfleet.store` HTTP reachability.
+- **Namecheap DNS Configuration Flow**: Open **Namecheap → Domain List → Manage next to `aptfleet.store` → Advanced DNS** and publish the copy-ready `A (@)`, `CNAME (www)`, `MX`, `TXT (v=spf1 ...)`, and `_dmarc` TXT records, then configure `sslMode` (`Full (Strict)` / `Full` / `Flexible`), `support@aptfleet.store`, and `admin@aptfleet.store`.
 
 ---
 
@@ -440,11 +425,10 @@ All admin endpoints enforce `authenticateToken` + `requireAdmin`. User-scoped en
 | Group | Key Endpoints | Auth Level |
 | :--- | :--- | :--- |
 | **Auth & Security** | `POST /api/auth/{register,login,verify-email,resend-verification,forgot-password,reset-password,logout,admin/claim,admin/override-verification}`, `GET/POST /api/auth/security-policy`, `GET /api/auth/me` | Public / Session / Admin |
-| **Database Setup & Backups** | `GET /api/admin/database/{status,logs,schema,export,storage-backups}`, `POST /api/admin/database/{config,sync,logs/clear,validate-migrations,verify-buckets,validate-rls}`, `GET/POST /api/admin/database/records/:table`, `DELETE /api/admin/database/records/:table/:id` | Admin (`super_admin`) |
+| **Supabase DB & Backups** | `GET /api/admin/database/{status,logs,schema,export,storage-backups}`, `POST /api/admin/database/{config,sync,logs/clear}`, `GET/POST /api/admin/database/records/:table`, `DELETE /api/admin/database/records/:table/:id` | Admin (`super_admin`) |
 | **Project ZIP Bundler** | `GET /api/admin/project/export-zip` | Admin (`super_admin`) |
 | **Multi-AI Orchestrator** | `GET/POST /api/admin/ai-providers`, `POST /api/admin/ai-providers/test` | Admin (`super_admin`) |
-| **Domain Verification Sync** | `GET /api/admin/domain/status`, `POST /api/admin/domain/{config,verify}` | Admin (`super_admin`) |
-| **Firebase Connect & Deploy** | `GET /api/admin/firebase/status`, `POST /api/admin/firebase/{connect,config,sync,verify-sync,deploy,disconnect}` | Admin (`super_admin`) |
+| **Namecheap Domain Sync** | `GET /api/admin/domain/status`, `POST /api/admin/domain/{config,verify}` | Admin (`super_admin`) |
 | **Digital Products Vault** | `GET /api/digital-products`, `GET /api/digital-products/my-vault`, `POST /api/digital-products/purchase`, `GET /api/digital-products/:id/{access,download}`, `POST /api/admin/digital-products/{upload,upload-image,ai-generate}`, `POST/PUT/DELETE /api/admin/digital-products(/:id)` | Public (sanitized) / Paid User / Admin |
 | **Apps & Software** | `GET /api/apps`, `POST /api/apps/upload`, `POST/PUT/DELETE /api/apps(/:id)`, `GET/POST /api/apps/popup-config`, `POST /api/apps/:id/{track-download,claim-reward}`, `GET /api/apps/analytics` | Public / User / Admin |
 | **Partners & Cloudflare** | `GET/POST /api/partners`, `GET /api/cloudflare/status`, `POST /api/cloudflare/{connect,disconnect,config,deploy,wrangler-preview}` | Public / Admin |
@@ -462,16 +446,11 @@ All admin endpoints enforce `authenticateToken` + `requireAdmin`. User-scoped en
 
 ## 13. Production Deployment Guide
 
-### Firebase Hosting + Cloud Run Build & Deploy Workflow
+### Standard Build & Start Workflow
 ```bash
-npm ci
+npm ci --omit=dev   # or npm install
 npm run lint        # confirm 0 TypeScript errors
 npm run build       # creates /dist
-npx firebase deploy --only hosting --project optimal-bongo-ncf5x
-```
-
-Or for standalone Node/Docker container serving:
-```bash
 NODE_ENV=production PORT=3000 npm run start
 ```
 
@@ -525,10 +504,8 @@ Built-in protections enforced across the codebase:
 - [ ] Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server secrets and apply `supabase/schema.sql` with RLS enabled.
 - [ ] Set a strong `ADMIN_ACCESS_PASSCODE` and verify no unused test/demo admin accounts remain.
 - [ ] Confirm `SMTP_ALLOW_SELF_SIGNED` is unset or `false` and verify SPF, DKIM, and DMARC records on `aptfleet.store`.
-- [ ] Sync `firebase.json` & `.firebaserc` (with `/api/**` Cloud Run rewrites before `**` SPA fallback) and verify `/dist` build.
-- [ ] Remove conflicting default Namecheap Parking Page / URL Redirect records on `@` and `www`, then verify Firebase TXT, `A (199.36.158.100)`, `CNAME (www)`, and SSL across both `aptfleet.store` and `www.aptfleet.store`.
 - [ ] Keep `.env`, `.apex_auth_sessions.json`, `.apex_cloudflare_secret.json`, and `/.apex_admin_state.json` excluded from Git commits and public backups.
-- [ ] Enable HTTPS (`Full (Strict)`) at your edge/reverse proxy across both `aptfleet.store` and `www.aptfleet.store`, and disable proxy buffering on `/api/live-sync/stream`.
+- [ ] Enable HTTPS (`Full (Strict)`) at your reverse proxy / Cloudflare Proxy across both `aptfleet.store` and `www.aptfleet.store`, and disable proxy buffering on `/api/live-sync/stream`.
 - [ ] Restrict `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY` scopes and billing quotas.
 
 ---
@@ -537,11 +514,10 @@ Built-in protections enforced across the codebase:
 
 | Symptom | Likely Cause | Resolution |
 | :--- | :--- | :--- |
-| **Supabase displays `local_json_fallback` mode** | `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) is unset or `aptfleet_*` tables have not been created yet. | Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server env, run the SQL schema from **Admin → Database & ZIP**, and click **Sync Now**. |
+| **Supabase displays `local_json_fallback` mode** | `SUPABASE_SECRET_KEY` is unset or `aptfleet_*` tables have not been created yet. | Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server env, run the SQL schema from **Admin → Supabase & ZIP**, and click **Sync Now**. |
 | **Verification OTP or withdrawal emails not arriving** | Users Management SMTP lacks live password, port/TLS mismatch, or sender domain (`aptfleet.store`) lacks SPF/DKIM. | Open **Admin → Email Marketing → SMTP Config** (`support@aptfleet.store`), verify host/port/user/password, run **Test SMTP**, and check **Unified Dispatch Log**. |
 | **AI provider test returns key missing or error** | Provider key (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) unset or quota exceeded. | Configure the desired key in server `.env`, or enable **Fallback Provider** in **Admin → AI & Domain** (`deterministic` always remains available). |
-| **Domain verification warns on Parking Page IP or missing TXT** | Default Namecheap Parking Page / URL Redirect records on `@` or `www` conflict with `199.36.158.100` or Firebase TXT verification. | Open **Namecheap → Domain List → Manage → Advanced DNS**, remove default Parking Page / Redirect records, publish `A (199.36.158.100)`, `CNAME (www)`, `MX`, `TXT`, and re-run **Verify Live DNS & SSL**. |
-| **Firebase Hosting deploy reports missing CLI or login token** | Local runtime lacks a logged-in `firebase` CLI session or `FIREBASE_TOKEN`. | Connect & auto-sync `firebase.json` / `.firebaserc` inside **Admin → Firebase Deploy**, build `/dist`, and configure `FIREBASE_TOKEN` in server env or run `npx firebase deploy --only hosting` locally. |
+| **Namecheap DNS/SSL verification warns** | DNS propagation pending for `aptfleet.store` or `www.aptfleet.store` lacks matching `CNAME`/`A` or TLS cert. | Verify `A (@)`, `CNAME (www)`, `MX`, and `TXT` records inside **Namecheap → Domain List → Manage → Advanced DNS**, then re-run **Verify Live DNS & SSL**. |
 | **Live updates feel delayed across tabs** | Reverse proxy is buffering SSE `/api/live-sync/stream`. | Disable proxy buffering (`proxy_buffering off;`) for `/api/live-sync/stream`. The app still syncs every 12s via `/api/live-sync/version`. |
 | **Port 3000 already in use** | Stale Node/TSX process still listening on port 3000. | Stop the existing process or restart the runtime service before running `npm run dev` / `npm run start`. |
 | **TypeScript or build failure after edits** | Unresolved import or type mismatch. | Run `npm run lint` (`tsc --noEmit`) first to pinpoint exact line numbers, then run `npm run build`. |

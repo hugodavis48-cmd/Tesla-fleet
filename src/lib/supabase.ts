@@ -79,12 +79,12 @@ function buildSupabaseClient(supabaseUrl: string, publishableKey: string): Supab
 }
 
 function getFallbackConfig(): PublicSupabaseConfig {
-  const viteEnv =
-    typeof import.meta !== 'undefined'
-      ? (import.meta as unknown as { env?: Record<string, string | undefined> }).env
-      : undefined;
-  const envUrl = viteEnv?.VITE_SUPABASE_URL;
-  const envKey = viteEnv?.VITE_SUPABASE_PUBLISHABLE_KEY || viteEnv?.VITE_SUPABASE_ANON_KEY;
+  const envUrl =
+    typeof import.meta !== 'undefined' &&
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_SUPABASE_URL;
+  const envKey =
+    typeof import.meta !== 'undefined' &&
+    (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_SUPABASE_PUBLISHABLE_KEY;
 
   const url =
     envUrl && isValidSupabaseHttpsUrl(String(envUrl).trim())

@@ -130,9 +130,6 @@ import {
   loadFullStateFromSupabase,
   syncFullSnapshotToSupabaseNow,
   syncStatePatchToSupabase,
-  getSupabaseMigrationStatus,
-  verifyStorageBucketsNow,
-  validateSupabaseRls,
 } from './src/server/supabase.ts';
 import { initAuthSupabaseStorage } from './src/server/auth.ts';
 import {
@@ -148,20 +145,9 @@ import {
   getDomainStatusSnapshot,
   getDomainSyncConfig,
   hydrateDomainSyncConfig,
-  hydrateDomainVerificationReport,
   updateDomainSyncConfig,
   verifyDomainDnsAndSsl,
 } from './src/server/domainSync.ts';
-import {
-  connectFirebaseHostingProject,
-  getFirebaseHostingConfig,
-  getFirebaseHostingStatusSnapshot,
-  hydrateFirebaseHostingConfig,
-  runFirebaseBuildAndDeploy,
-  updateFirebaseHostingConfig,
-  verifyFirebaseHostingAndBackendSync,
-  writeFirebaseConfigFilesToDisk,
-} from './src/server/firebaseHosting.ts';
 import { buildProjectExportZip, sanitizeSnapshotForExport } from './src/server/projectZipBundler.ts';
 import {
   isGeminiTextQuotaHealthy,
@@ -223,7 +209,7 @@ if (!fs.existsSync(generatedBlogDir)) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = 3000;
 
 app.use(securityHeadersMiddleware);
 app.use(originProtectionMiddleware);
@@ -2978,12 +2964,6 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
     if (raw.domain_sync_config && typeof raw.domain_sync_config === 'object') {
       hydrateDomainSyncConfig(raw.domain_sync_config);
     }
-    if (raw.domain_sync_report && typeof raw.domain_sync_report === 'object') {
-      hydrateDomainVerificationReport(raw.domain_sync_report);
-    }
-    if (raw.firebase_hosting_config && typeof raw.firebase_hosting_config === 'object') {
-      hydrateFirebaseHostingConfig(raw.firebase_hosting_config);
-    }
   } catch {
     // ignore hydration error
   }
@@ -3531,8 +3511,6 @@ function buildFullServerSnapshot(): Record<string, any> {
     supabase_config: getSupabaseRuntimeConfig(),
     ai_providers_config: getAiProvidersConfig(),
     domain_sync_config: getDomainSyncConfig(),
-    domain_sync_report: getDomainStatusSnapshot().lastReport,
-    firebase_hosting_config: getFirebaseHostingConfig(),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -9683,12 +9661,9 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
       scopes.add('ai_providers_config');
       scopes.add('ai_providers');
       scopes.add('site_state');
-    } else if (k === 'domain_sync_config' || k === 'domain_sync_report') {
+    } else if (k === 'domain_sync_config') {
       scopes.add('domain_sync_config');
       scopes.add('domain_sync');
-      scopes.add('site_state');
-    } else if (k === 'firebase_hosting_config') {
-      scopes.add('firebase_hosting');
       scopes.add('site_state');
     } else if (k !== 'updatedAt') {
       scopes.add('site_state');
@@ -9985,8 +9960,6 @@ function buildPublicSanitizedStatePayload(caller: any) {
     supabase_config: _sbc,
     ai_providers_config: _aipc,
     domain_sync_config: _dsc,
-    domain_sync_report: _dsr,
-    firebase_hosting_config: _fhc,
     app_download_logs: _adl,
     app_task_progress: rawAppTaskProgress,
     promo_task_progress: rawPromoTaskProgress,
@@ -10120,7 +10093,6 @@ app.get('/api/admin/state', (req, res) => {
       aiConfigSummary: getAiProvidersPublicSummary(),
       aiProviders: getAiProvidersAdminSnapshot(),
       domainSync: getDomainStatusSnapshot(),
-      firebaseHosting: getFirebaseHostingConfig(),
     });
   }
   return res.json(buildPublicSanitizedStatePayload(caller));
@@ -10187,10 +10159,6 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         supabaseSynced: isSupabaseConnected(),
       });
     }
-    if (section === 'seoSettings' && value && typeof value === 'object') {
-      serverSeoState = { ...serverSeoState, ...(value as Record<string, any>) };
-      syncIndexHtmlMetadataToFile(serverSeoState);
-    }
     writeServerAdminState({ [section]: value });
     return res.json({
       success: true,
@@ -10234,10 +10202,6 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         cleanSections.cron_jobs_config = serverCronJobs;
         persistServerGameAndCronState();
         continue;
-      }
-      if (k === 'seoSettings' && v && typeof v === 'object') {
-        serverSeoState = { ...serverSeoState, ...(v as Record<string, any>) };
-        syncIndexHtmlMetadataToFile(serverSeoState);
       }
       cleanSections[k] = v;
     }
@@ -10307,13 +10271,10 @@ app.post('/api/admin/database/config', authenticateToken, requireAdmin, async (r
     const caller = getAuthenticatedUser(req);
     const updated = updateSupabaseRuntimeConfig(req.body || {}, caller?.email || 'admin@aptfleet.store');
     writeServerAdminState({ supabase_config: updated });
-    if (updated.enabled && updated.autoSyncEnabled) {
-      void syncFullSnapshotToSupabaseNow(buildFullServerSnapshot());
-    }
     const status = await getSupabaseStatus(getLocalTableCountsFallback());
     return res.json({
       success: true,
-      message: 'Supabase configuration saved and persisted across files.',
+      message: 'Supabase configuration saved and applied immediately.',
       config: updated,
       status,
     });
@@ -10358,37 +10319,6 @@ app.get('/api/admin/database/schema', authenticateToken, requireAdmin, (_req, re
     success: true,
     sql: generateSupabaseSchemaSql(),
   });
-});
-
-app.post('/api/admin/database/validate-migrations', authenticateToken, requireAdmin, async (_req, res) => {
-  try {
-    const report = await getSupabaseMigrationStatus();
-    const status = await getSupabaseStatus(getLocalTableCountsFallback());
-    return res.json({ success: true, report, status });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'SQL migration check failed.' });
-  }
-});
-
-app.post('/api/admin/database/verify-buckets', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const ensureMediaBucket = req.body?.ensureMediaBucket === true;
-    const report = await verifyStorageBucketsNow({ ensureMediaBucket });
-    const status = await getSupabaseStatus(getLocalTableCountsFallback());
-    return res.json({ success: true, report, status });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Storage bucket verification failed.' });
-  }
-});
-
-app.post('/api/admin/database/validate-rls', authenticateToken, requireAdmin, async (_req, res) => {
-  try {
-    const report = await validateSupabaseRls();
-    const status = await getSupabaseStatus(getLocalTableCountsFallback());
-    return res.json({ success: true, report, status });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'RLS validation failed.' });
-  }
 });
 
 app.get('/api/admin/database/records/:table', authenticateToken, requireAdmin, async (req, res) => {
@@ -10631,58 +10561,6 @@ app.post('/api/admin/ai-providers/test', authenticateToken, requireAdmin, async 
   }
 });
 
-function syncIndexHtmlMetadataToFile(seo: Record<string, any>): void {
-  try {
-    const htmlPath = path.resolve(process.cwd(), 'index.html');
-    if (!fs.existsSync(htmlPath)) return;
-    let html = fs.readFileSync(htmlPath, 'utf-8');
-    const title = String(seo.siteTitle || 'Aptfleet - Service, Customization, Rentals & Fleet Yield').slice(0, 140);
-    const desc = String(
-      seo.metaDescription ||
-        'Aptfleet electric mobility platform for certified Tesla maintenance, wraps & custom accessories, fleet rentals, decentralized yield pools, TSLA stocks, and AI-assisted fleet operations.'
-    ).slice(0, 320);
-    const canonical = String(seo.canonicalUrl || 'https://aptfleet.store/').trim();
-    const safeCanonical = /^https?:\/\//i.test(canonical) ? canonical : 'https://aptfleet.store/';
-    const safeTitle = escapeHtml(title);
-    const safeDesc = escapeHtml(desc);
-    const safeUrl = escapeHtml(safeCanonical);
-
-    html = html
-      .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
-      .replace(
-        /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
-        `<meta name="description" content="${safeDesc}" />`
-      )
-      .replace(
-        /<link\s+id="canonical-link"\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
-        `<link id="canonical-link" rel="canonical" href="${safeUrl}" />`
-      )
-      .replace(
-        /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
-        `<meta property="og:title" content="${safeTitle}" />`
-      )
-      .replace(
-        /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
-        `<meta property="og:description" content="${safeDesc}" />`
-      )
-      .replace(
-        /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
-        `<meta property="og:url" content="${safeUrl}" />`
-      )
-      .replace(
-        /<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?>/i,
-        `<meta name="twitter:title" content="${safeTitle}" />`
-      )
-      .replace(
-        /<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?>/i,
-        `<meta name="twitter:description" content="${safeDesc}" />`
-      );
-    fs.writeFileSync(htmlPath, html, 'utf-8');
-  } catch {
-    // non-fatal on read-only fs
-  }
-}
-
 // ============================================================================
 // NAMECHEAP DOMAIN (aptfleet.store & www.aptfleet.store) DNS & HTTPS SSL SYNC
 // ============================================================================
@@ -10701,38 +10579,13 @@ app.post('/api/admin/domain/config', authenticateToken, requireAdmin, (req, res)
       ...serverSeoState,
       canonicalUrl: `https://${updated.primaryDomain}/`,
     };
-    const fbCfg = updateFirebaseHostingConfig(
-      {
-        customDomain: updated.primaryDomain,
-        wwwDomain: updated.wwwSubdomain,
-      },
-      caller?.email || 'admin@aptfleet.store'
-    );
-    if (fbCfg.autoSyncOnChange) {
-      writeFirebaseConfigFilesToDisk(fbCfg);
-    }
-    syncIndexHtmlMetadataToFile(serverSeoState);
-
-    const curRaw = readServerAdminState();
-    const curSite =
-      curRaw.site_settings && typeof curRaw.site_settings === 'object'
-        ? (curRaw.site_settings as Record<string, any>)
-        : {};
-    const nextSiteSettings = {
-      ...curSite,
-      contactEmail: updated.supportEmail,
-      supportEmail: updated.supportEmail,
-    };
-
     writeServerAdminState({
       domain_sync_config: updated,
-      firebase_hosting_config: getFirebaseHostingConfig(),
       seoSettings: serverSeoState,
-      site_settings: nextSiteSettings,
     });
     return res.json({
       success: true,
-      message: `Domain, SEO canonical & Firebase Hosting settings synchronized across files for https://${updated.primaryDomain} and https://${updated.wwwSubdomain}.`,
+      message: `Domain & HTTPS settings saved for https://${updated.primaryDomain} and https://${updated.wwwSubdomain}.`,
       ...getDomainStatusSnapshot(),
     });
   } catch (err: any) {
@@ -10743,9 +10596,7 @@ app.post('/api/admin/domain/config', authenticateToken, requireAdmin, (req, res)
 app.post('/api/admin/domain/verify', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const domain = typeof req.body?.domain === 'string' ? req.body.domain : undefined;
-    const fbProjectId = getFirebaseHostingConfig().projectId || 'optimal-bongo-ncf5x';
-    const report = await verifyDomainDnsAndSsl(domain, fbProjectId);
-    writeServerAdminState({ domain_sync_report: report });
+    const report = await verifyDomainDnsAndSsl(domain);
     return res.json({
       success: true,
       report,
@@ -10753,179 +10604,6 @@ app.post('/api/admin/domain/verify', authenticateToken, requireAdmin, async (req
     });
   } catch (err: any) {
     return res.status(500).json({ error: err?.message || 'DNS & SSL verification failed.' });
-  }
-});
-
-// ============================================================================
-// FIREBASE HOSTING CONNECT, AUTO-SYNCHRONIZE, UPDATE & DEPLOY
-// ============================================================================
-app.get('/api/admin/firebase/status', authenticateToken, requireAdmin, async (_req, res) => {
-  try {
-    const snapshot = await getFirebaseHostingStatusSnapshot();
-    return res.json({ success: true, ...snapshot });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to read Firebase Hosting status.' });
-  }
-});
-
-app.post('/api/admin/firebase/connect', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const caller = getAuthenticatedUser(req);
-    const result = await connectFirebaseHostingProject(
-      req.body || {},
-      caller?.email || 'admin@aptfleet.store'
-    );
-    const domainPatch = updateDomainSyncConfig(
-      {
-        primaryDomain: result.snapshot.config.customDomain,
-        wwwSubdomain: result.snapshot.config.wwwDomain,
-      },
-      caller?.email || 'admin@aptfleet.store'
-    );
-    serverSeoState = {
-      ...serverSeoState,
-      canonicalUrl: `https://${domainPatch.primaryDomain}/`,
-    };
-    syncIndexHtmlMetadataToFile(serverSeoState);
-    writeServerAdminState({
-      firebase_hosting_config: result.snapshot.config,
-      domain_sync_config: domainPatch,
-      seoSettings: serverSeoState,
-    });
-    return res.json({
-      success: result.connected,
-      message: result.message,
-      ...result.snapshot,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to connect Firebase project.' });
-  }
-});
-
-app.post('/api/admin/firebase/config', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const caller = getAuthenticatedUser(req);
-    const updated = updateFirebaseHostingConfig(
-      req.body || {},
-      caller?.email || 'admin@aptfleet.store'
-    );
-    if (updated.autoSyncOnChange || req.body?.writeFilesNow === true) {
-      writeFirebaseConfigFilesToDisk(updated);
-    }
-    const domainPatch = updateDomainSyncConfig(
-      {
-        primaryDomain: updated.customDomain,
-        wwwSubdomain: updated.wwwDomain,
-      },
-      caller?.email || 'admin@aptfleet.store'
-    );
-    serverSeoState = {
-      ...serverSeoState,
-      canonicalUrl: `https://${domainPatch.primaryDomain}/`,
-    };
-    syncIndexHtmlMetadataToFile(serverSeoState);
-    writeServerAdminState({
-      firebase_hosting_config: getFirebaseHostingConfig(),
-      domain_sync_config: domainPatch,
-      seoSettings: serverSeoState,
-    });
-    const snapshot = await getFirebaseHostingStatusSnapshot();
-    return res.json({
-      success: true,
-      message: `Firebase Hosting configuration updated & persisted (${updated.autoSyncOnChange ? 'auto-synced firebase.json & .firebaserc' : 'saved'}).`,
-      ...snapshot,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to update Firebase Hosting config.' });
-  }
-});
-
-app.post('/api/admin/firebase/sync', authenticateToken, requireAdmin, async (_req, res) => {
-  try {
-    const cfg = getFirebaseHostingConfig();
-    const writeRes = writeFirebaseConfigFilesToDisk(cfg);
-    syncIndexHtmlMetadataToFile(serverSeoState);
-    writeServerAdminState({
-      firebase_hosting_config: getFirebaseHostingConfig(),
-      domain_sync_config: getDomainSyncConfig(),
-      seoSettings: serverSeoState,
-    });
-    if (getSupabaseRuntimeConfig().enabled && getSupabaseRuntimeConfig().autoSyncEnabled) {
-      await syncFullSnapshotToSupabaseNow(buildFullServerSnapshot());
-    }
-    const snapshot = await getFirebaseHostingStatusSnapshot();
-    return res.json({
-      success: writeRes.written,
-      message: writeRes.written
-        ? 'Auto-synchronized firebase.json, .firebaserc, index.html, domain settings, and database snapshot.'
-        : writeRes.error || 'Sync failed.',
-      ...snapshot,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Firebase auto-sync failed.' });
-  }
-});
-
-app.post('/api/admin/firebase/verify-sync', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const syncRewritesIfRequested = req.body?.syncRewrites === true;
-    const cloudRunServiceUrl =
-      typeof req.body?.cloudRunServiceUrl === 'string' ? req.body.cloudRunServiceUrl : undefined;
-    const result = await verifyFirebaseHostingAndBackendSync({
-      syncRewritesIfRequested,
-      cloudRunServiceUrl,
-    });
-    writeServerAdminState({
-      firebase_hosting_config: result.snapshot.config,
-    });
-    return res.json({
-      success: true,
-      report: result.report,
-      ...result.snapshot,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Firebase sync & health verification failed.' });
-  }
-});
-
-app.post('/api/admin/firebase/deploy', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const caller = getAuthenticatedUser(req);
-    const mode = req.body?.mode === 'sync_and_build' ? 'sync_and_build' : 'full_deploy';
-    syncIndexHtmlMetadataToFile(serverSeoState);
-    const result = await runFirebaseBuildAndDeploy({
-      mode,
-      updatedBy: caller?.email || 'admin@aptfleet.store',
-    });
-    writeServerAdminState({
-      firebase_hosting_config: result.snapshot.config,
-    });
-    return res.json(result);
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Firebase build/deploy failed.' });
-  }
-});
-
-app.post('/api/admin/firebase/disconnect', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const caller = getAuthenticatedUser(req);
-    const updated = updateFirebaseHostingConfig(
-      {
-        connected: false,
-        lastDeployStatus: 'idle',
-        lastDeployMessage: 'Firebase Hosting auto-sync paused by administrator.',
-      },
-      caller?.email || 'admin@aptfleet.store'
-    );
-    writeServerAdminState({ firebase_hosting_config: updated });
-    const snapshot = await getFirebaseHostingStatusSnapshot();
-    return res.json({
-      success: true,
-      message: 'Firebase Hosting connection paused.',
-      ...snapshot,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ error: err?.message || 'Failed to disconnect Firebase Hosting.' });
   }
 });
 
@@ -10955,7 +10633,6 @@ app.post('/api/seo/sync', authenticateToken, requireAdmin, (req, res) => {
   if (seoSettings) {
     serverSeoState = { ...serverSeoState, ...seoSettings };
     patch.seoSettings = serverSeoState;
-    syncIndexHtmlMetadataToFile(serverSeoState);
   }
   if (Array.isArray(sitemapEntries)) {
     serverSitemapEntries = sitemapEntries;

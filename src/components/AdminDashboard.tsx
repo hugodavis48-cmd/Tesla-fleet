@@ -142,7 +142,6 @@ import { AdminDigitalProductsManager } from './AdminDigitalProductsManager';
 import { AdminArtAndEbooksManager } from './AdminArtAndEbooksManager';
 import { AdminDatabaseSupabaseManager } from './AdminDatabaseSupabaseManager';
 import { AdminAiAndDomainManager } from './AdminAiAndDomainManager';
-import { AdminFirebaseHostingManager } from './AdminFirebaseHostingManager';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -282,7 +281,6 @@ type AdminTab =
   | 'partners_cms'
   | 'supabase_db'
   | 'ai_domain_sync'
-  | 'firebase_connect'
   | 'cloudflare_connect'
   | 'readme_docs';
 
@@ -529,6 +527,11 @@ export const AdminDashboard: React.FC = () => {
     deleteAdminAccount,
     hasAdminPrivilege,
     logout,
+    firebaseCloudConnected,
+    lastFirestoreSyncAt,
+    isSyncingFirestore,
+    syncAllAdminSettingsToFirestore,
+    connectAdminCloudSync,
     authSecurityConfig,
     adminFetchSecurityOverview,
     adminUpdateAuthSecurityConfig,
@@ -633,7 +636,7 @@ export const AdminDashboard: React.FC = () => {
   const [reviewingDepositId, setReviewingDepositId] = useState<string | null>(null);
   const [selectedDepositRequest, setSelectedDepositRequest] = useState<DepositRequest | null>(null);
 
-  // Supabase & Firebase Hosting Live Diagnostics State (read-only header/README status)
+  // Supabase Hosting Persistence & Backup Diagnostics State
   const [supabaseStatus, setSupabaseStatus] = useState<{
     configured: boolean;
     connected: boolean;
@@ -644,15 +647,9 @@ export const AdminDashboard: React.FC = () => {
     latencyMs?: number | null;
     tableCounts: Record<string, number>;
   } | null>(null);
-  const [firebaseHostingStatus, setFirebaseHostingStatus] = useState<{
-    config?: {
-      connected?: boolean;
-      autoSyncOnChange?: boolean;
-      projectId?: string;
-      customDomain?: string;
-      lastDeployStatus?: string;
-    };
-  } | null>(null);
+  const [isLoadingSupabaseStatus, setIsLoadingSupabaseStatus] = useState(false);
+  const [isSyncingSupabase, setIsSyncingSupabase] = useState(false);
+  const [isExportingSupabase, setIsExportingSupabase] = useState(false);
 
   const renderDepositStatusBadge = (status: DepositRequest['status']) => {
     if (status === 'approved') {
@@ -1573,29 +1570,20 @@ export const AdminDashboard: React.FC = () => {
     {
       id: 'supabase_db',
       requiredPrivilege: 'super_admin',
-      label: 'Database Setup, Supabase & Project ZIP',
-      shortLabel: 'Database & ZIP',
-      description: 'Supabase database setup, 12-table readiness check, auto-sync, SQL schema CRUD & full project ZIP bundler',
+      label: 'Supabase Database, Storage & Project ZIP',
+      shortLabel: 'Supabase & ZIP',
+      description: 'Live Supabase monitor, sync logs, table CRUD editor, SQL schema, JSON export & full project ZIP bundler',
       icon: Database,
-      badge: supabaseStatus?.connected ? 'Live DB' : 'Setup DB',
+      badge: supabaseStatus?.connected ? 'Live DB' : 'Supabase',
     },
     {
       id: 'ai_domain_sync',
       requiredPrivilege: 'super_admin',
-      label: 'AI Providers & Domain Verification',
+      label: 'AI Providers & aptfleet.store DNS/SSL',
       shortLabel: 'AI & Domain',
-      description: 'Manage Gemini, Claude & OpenAI routing plus Namecheap DNS, Firebase TXT & HTTPS/SSL verification for aptfleet.store',
+      description: 'Manage Gemini, Claude & OpenAI routing plus Namecheap DNS & HTTPS/SSL sync for aptfleet.store & www.aptfleet.store',
       icon: Globe,
       badge: 'aptfleet.store',
-    },
-    {
-      id: 'firebase_connect',
-      requiredPrivilege: 'super_admin',
-      label: 'Firebase Connect, Auto-Sync & Deploy',
-      shortLabel: 'Firebase Deploy',
-      description: 'Connect Firebase Hosting & Cloud Run rewrites, auto-sync firebase.json/.firebaserc, build /dist & deploy',
-      icon: Flame,
-      badge: firebaseHostingStatus?.config?.connected ? 'Connected' : 'Setup',
     },
     {
       id: 'cloudflare_connect',
@@ -1639,27 +1627,20 @@ export const AdminDashboard: React.FC = () => {
   const fetchSupabaseStatus = async () => {
     const tok = sessionToken || getMemorySessionToken();
     if (!tok && currentUser?.role !== 'admin') return;
+    setIsLoadingSupabaseStatus(true);
     try {
-      const [dbRes, fbRes] = await Promise.all([
-        fetch('/api/admin/database/status', {
-          credentials: 'include',
-          headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
-        }),
-        fetch('/api/admin/firebase/status', {
-          credentials: 'include',
-          headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
-        }),
-      ]);
-      if (dbRes.ok) {
-        const data = await dbRes.json();
+      const res = await fetch('/api/admin/database/status', {
+        credentials: 'include',
+        headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
+      });
+      if (res.ok) {
+        const data = await res.json();
         setSupabaseStatus(data);
-      }
-      if (fbRes.ok) {
-        const fbData = await fbRes.json();
-        setFirebaseHostingStatus(fbData);
       }
     } catch {
       // ignore fetch error
+    } finally {
+      setIsLoadingSupabaseStatus(false);
     }
   };
 
@@ -1667,7 +1648,68 @@ export const AdminDashboard: React.FC = () => {
     if (currentUser?.role === 'admin') {
       void fetchSupabaseStatus();
     }
-  }, [activeAdminTab, currentUser?.role, sessionToken]);
+  }, [activeAdminTab, siteCmsSubTab, currentUser?.role, sessionToken]);
+
+  const handleSyncSupabaseDatabase = async () => {
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok && currentUser?.role !== 'admin') return;
+    setIsSyncingSupabase(true);
+    try {
+      const res = await fetch('/api/admin/database/sync', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+        },
+      });
+      const data = await res.json();
+      if (data.status) setSupabaseStatus(data.status);
+      if (res.ok && data.success) {
+        showToast(data.message || 'All records synchronized to Supabase!', 'success');
+      } else {
+        showToast(
+          data.message || data.error || 'Local snapshot synced cleanly. Configure SUPABASE_SECRET_KEY in .env for remote sync.',
+          'info'
+        );
+      }
+    } catch {
+      showToast('Failed to reach Supabase sync endpoint.', 'error');
+    } finally {
+      setIsSyncingSupabase(false);
+    }
+  };
+
+  const handleExportSupabaseDatabase = async () => {
+    const tok = sessionToken || getMemorySessionToken();
+    if (!tok && currentUser?.role !== 'admin') return;
+    setIsExportingSupabase(true);
+    try {
+      const res = await fetch('/api/admin/database/export', {
+        credentials: 'include',
+        headers: tok ? { Authorization: `Bearer ${tok}` } : undefined,
+      });
+      if (!res.ok) {
+        showToast('Failed to export database records.', 'error');
+        return;
+      }
+      const payload = await res.json();
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aptfleet-supabase-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('Full Supabase database backup JSON downloaded.', 'success');
+    } catch {
+      showToast('Database export failed.', 'error');
+    } finally {
+      setIsExportingSupabase(false);
+    }
+  };
 
   const handleAskAdminCopilot = async (queryText?: string) => {
     const promptToSend = queryText || adminPrompt;
@@ -1817,6 +1859,26 @@ export const AdminDashboard: React.FC = () => {
           <span className="px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 text-cyan-400">
             {importedEmails.length} Email Leads
           </span>
+          <button
+            type="button"
+            disabled={isSyncingFirestore}
+            onClick={() => {
+              if (supabaseStatus?.connected || firebaseCloudConnected) {
+                syncAllAdminSettingsToFirestore();
+              } else {
+                connectAdminCloudSync();
+              }
+            }}
+            className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              supabaseStatus?.connected || firebaseCloudConnected
+                ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-500/40 text-emerald-300'
+                : 'bg-amber-950/60 hover:bg-amber-900/60 border-amber-500/40 text-amber-300'
+            }`}
+            title={supabaseStatus?.connected || firebaseCloudConnected ? 'Sync all admin settings & SEO to Supabase' : 'Connect & sync settings to Supabase'}
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isSyncingFirestore ? 'animate-spin' : ''}`} />
+            <span>{isSyncingFirestore ? 'Syncing...' : supabaseStatus?.connected || firebaseCloudConnected ? 'Supabase Live' : 'Sync Supabase'}</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveAdminTab('readme_docs')}
@@ -2072,6 +2134,20 @@ export const AdminDashboard: React.FC = () => {
                 <h3 className="font-heading font-black text-lg sm:text-xl text-white">
                   User Directory &amp; KYC Compliance ({filteredUsers.length}/{allUsers.length})
                 </h3>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border ${
+                    supabaseStatus?.connected || firebaseCloudConnected
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                  }`}
+                >
+                  <Database className="w-3 h-3" />
+                  <span>
+                    {supabaseStatus?.connected || firebaseCloudConnected
+                      ? `Supabase Live${lastFirestoreSyncAt ? ` • ${lastFirestoreSyncAt}` : ''}`
+                      : 'Supabase Sync Ready'}
+                  </span>
+                </span>
               </div>
               <p className="text-xs text-zinc-400 mt-0.5">
                 Create, edit, search, adjust balances, inspect telemetry, verify KYC, or remove user accounts with live Supabase persistence.
@@ -4155,6 +4231,16 @@ export const AdminDashboard: React.FC = () => {
                       <Package className="w-4 h-4 text-amber-400" />
                       <span>Product Inventory Management ({productsList.length} Items)</span>
                     </h4>
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border ${
+                        firebaseCloudConnected
+                          ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                      }`}
+                    >
+                      <Database className="w-3 h-3" />
+                      <span>{firebaseCloudConnected ? 'Supabase Live' : 'Local + Sync Ready'}</span>
+                    </span>
                   </div>
                   <p className="text-xs text-zinc-400 mt-0.5">
                     Create, edit, price, toggle stock availability, or delete EV accessories &amp; gear in Supabase &amp; live storefront.
@@ -5124,6 +5210,115 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   </div>
                 </div>
+              </div>
+
+              {/* Supabase Server Database & Backup Quick Summary */}
+              <div className="pt-6 border-t border-zinc-800 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+                      <Database className="w-4 h-4 text-emerald-400" />
+                      <span>Supabase Database, Storage &amp; Export</span>
+                    </h4>
+                    <p className="text-[11px] text-zinc-400 mt-0.5">
+                      Backed by <code className="text-emerald-400">@supabase/server</code>, Supabase Storage buckets, and JWKS authentication. Open the <strong>Supabase &amp; ZIP</strong> tab for live sync logs, table CRUD, SQL schema &amp; full project ZIP export.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void fetchSupabaseStatus()}
+                      disabled={isLoadingSupabaseStatus}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isLoadingSupabaseStatus ? 'animate-spin' : ''}`} />
+                      <span>Refresh Status</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSyncSupabaseDatabase()}
+                      disabled={isSyncingSupabase}
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Database className="w-3.5 h-3.5" />
+                      <span>{isSyncingSupabase ? 'Syncing...' : 'Sync to Supabase'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleExportSupabaseDatabase()}
+                      disabled={isExportingSupabase}
+                      className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-200 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5 text-amber-400" />
+                      <span>{isExportingSupabase ? 'Exporting...' : 'Export Backup JSON'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveAdminTab('supabase_db')}
+                      className="px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <span>Open Full DB Panel</span>
+                    </button>
+                  </div>
+                </div>
+
+                {supabaseStatus && (
+                  <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`fleet-status-badge px-2.5 py-1 rounded-lg border font-mono font-semibold inline-flex items-center gap-1.5 ${
+                            supabaseStatus.connected
+                              ? isLight
+                                ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
+                              : isLight
+                              ? 'bg-amber-100 text-amber-900 border-amber-300'
+                              : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
+                          }`}
+                        >
+                          {supabaseStatus.connected ? (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          ) : (
+                            <AlertCircle className="w-3.5 h-3.5" />
+                          )}
+                          <span>
+                            {supabaseStatus.connected
+                              ? `Supabase Connected (${supabaseStatus.latencyMs ?? 0}ms)`
+                              : 'Local JSON Fallback Active (set SUPABASE_SECRET_KEY in .env)'}
+                          </span>
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-zinc-400 truncate max-w-full">
+                        Endpoint: {supabaseStatus.supabaseUrl || 'https://bvzgmajasahgrytqaepi.supabase.co'}
+                      </span>
+                    </div>
+
+                    {supabaseStatus.lastError && (
+                      <p className="text-[11px] text-rose-400 font-mono">
+                        Connection Note: {supabaseStatus.lastError}
+                      </p>
+                    )}
+
+                    {Object.keys(supabaseStatus.tableCounts || {}).length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 pt-1">
+                        {Object.entries(supabaseStatus.tableCounts).map(([tblName, count]) => (
+                          <div
+                            key={tblName}
+                            className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800"
+                          >
+                            <span className="text-[10px] font-mono text-zinc-400 block truncate">
+                              {tblName}
+                            </span>
+                            <span className="text-sm font-mono font-bold text-white tabular-nums">
+                              {Number(count || 0).toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -9984,6 +10179,16 @@ export const AdminDashboard: React.FC = () => {
                   <h4 className="font-heading font-bold text-base text-white">
                     Active &amp; Draft Promotional Banners ({marketingBanners.length})
                   </h4>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border ${
+                      firebaseCloudConnected
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                        : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                    }`}
+                  >
+                    <Database className="w-3 h-3" />
+                    <span>{firebaseCloudConnected ? 'Supabase Live' : 'Local + Sync Ready'}</span>
+                  </span>
                 </div>
                 <p className="text-xs text-zinc-400 mt-0.5">
                   Every published banner is persisted in Supabase and rendered in interactive 3D / HD perspective with referral tracking.
@@ -12673,11 +12878,6 @@ export const AdminDashboard: React.FC = () => {
         <AdminAiAndDomainManager />
       )}
 
-      {/* TAB: FIREBASE CONNECT, AUTO-SYNC & DEPLOY */}
-      {activeAdminTab === 'firebase_connect' && hasAdminPrivilege('super_admin') && (
-        <AdminFirebaseHostingManager onOpenReadme={() => setActiveAdminTab('readme_docs')} />
-      )}
-
       {/* TAB: CLOUDFLARE CONNECT, CLOUD, D1/KV/R2 & DEPLOY */}
       {activeAdminTab === 'cloudflare_connect' && hasAdminPrivilege('super_admin') && (
         <AdminCloudflareManager onOpenReadme={() => setActiveAdminTab('readme_docs')} />
@@ -12694,8 +12894,7 @@ export const AdminDashboard: React.FC = () => {
           }}
           smtpChannelsStatus={smtpChannelsStatus}
           mongoDbStatus={supabaseStatus}
-          firebaseHostingConnected={Boolean(firebaseHostingStatus?.config?.connected)}
-          firebaseHostingProjectId={firebaseHostingStatus?.config?.projectId || 'optimal-bongo-ncf5x'}
+          firebaseCloudConnected={firebaseCloudConnected}
           onShowToast={(msg, type) => showToast(msg, type || 'success')}
         />
       )}

@@ -66,7 +66,6 @@ interface DomainConfig {
   registrar: 'Namecheap';
   targetOriginHost: string;
   targetOriginIp: string;
-  firebaseTxtToken?: string;
   sslMode: 'Full (Strict)' | 'Full' | 'Flexible';
   autoSyncDns: boolean;
   supportEmail: string;
@@ -74,44 +73,11 @@ interface DomainConfig {
 }
 
 interface HttpsHostProbe {
-  url?: string;
-  httpsUrl?: string;
+  url: string;
   reachable: boolean;
-  httpsReachable?: boolean;
   statusCode: number | null;
-  httpsStatusCode?: number | null;
-  finalUrl?: string | null;
+  finalUrl: string | null;
   error: string | null;
-}
-
-interface DnsPropagationResolverCheck {
-  resolverName: string;
-  resolverIp: string;
-  aRecords: string[];
-  wwwCnameRecords: string[];
-  wwwARecords: string[];
-  aMatched: boolean;
-  wwwMatched: boolean;
-  conflictDetected: boolean;
-  error: string | null;
-}
-
-interface FirebaseSslStatus {
-  projectId: string;
-  defaultHostingHost: string;
-  defaultHostingHttpsOk: boolean;
-  defaultHostingStatusCode: number | null;
-  defaultSslValid: boolean;
-  defaultSslIssuer: string | null;
-  defaultSslDaysRemaining: number | null;
-  customDomainStatus: 'active' | 'mismatched_cert' | 'pending_dns' | 'error';
-  customDomainIssuer: string | null;
-  customDomainSanMatched: boolean;
-  customDomainValidTo: string | null;
-  customDomainDaysRemaining: number | null;
-  customDomainProtocol: string | null;
-  wwwSanMatched: boolean;
-  statusNote: string;
 }
 
 interface DnsReport {
@@ -130,12 +96,6 @@ interface DnsReport {
   nsRecords: string[];
   spfConfigured: boolean;
   dmarcConfigured: boolean;
-  firebaseTxtVerified?: boolean;
-  targetIpMatched?: boolean;
-  wwwRecordMatched?: boolean;
-  propagationProgressPct?: number;
-  propagationChecks?: DnsPropagationResolverCheck[];
-  conflictingRecords?: string[];
   sslValid: boolean;
   sslIssuer: string | null;
   sslSubject: string | null;
@@ -152,11 +112,9 @@ interface DnsReport {
   wwwSslError?: string | null;
   rootHttps?: HttpsHostProbe;
   wwwHttps?: HttpsHostProbe;
-  firebaseSsl?: FirebaseSslStatus;
   httpsSynchronized?: boolean;
   verificationMode?: 'dns_tls_https';
   verificationSummary?: string;
-  verificationNote?: string;
 }
 
 const FEATURE_LABELS: Record<AiFeatureKey, string> = {
@@ -192,8 +150,7 @@ export const AdminAiAndDomainManager: React.FC = () => {
     wwwSubdomain: 'www.aptfleet.store',
     registrar: 'Namecheap',
     targetOriginHost: 'aptfleet.store',
-    targetOriginIp: '199.36.158.100',
-    firebaseTxtToken: '',
+    targetOriginIp: '34.117.59.81',
     sslMode: 'Full (Strict)',
     autoSyncDns: true,
     supportEmail: 'support@aptfleet.store',
@@ -240,23 +197,6 @@ export const AdminAiAndDomainManager: React.FC = () => {
 
   useEffect(() => {
     void loadAll();
-    const onLiveSync = (ev: Event) => {
-      const detail = (ev as CustomEvent<{ scopes?: string[] }>)?.detail;
-      const scopes = Array.isArray(detail?.scopes) ? detail.scopes : [];
-      if (
-        scopes.includes('all') ||
-        scopes.includes('domain_sync') ||
-        scopes.includes('domain_sync_config') ||
-        scopes.includes('firebase_hosting') ||
-        scopes.includes('firebase_hosting_config') ||
-        scopes.includes('ai_providers') ||
-        scopes.includes('ai_providers_config')
-      ) {
-        void loadAll();
-      }
-    };
-    window.addEventListener('apex:live-sync', onLiveSync);
-    return () => window.removeEventListener('apex:live-sync', onLiveSync);
   }, [loadAll]);
 
   const handleSaveAi = async (e: React.FormEvent) => {
@@ -456,16 +396,7 @@ export const AdminAiAndDomainManager: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="text-zinc-400 block mb-1 flex items-center justify-between gap-2">
-                  <span>Origin IPv4 (Firebase Hosting A Record)</span>
-                  <button
-                    type="button"
-                    onClick={() => setDomainConfig({ ...domainConfig, targetOriginIp: '199.36.158.100' })}
-                    className="text-[10px] font-mono text-sky-400 hover:underline cursor-pointer"
-                  >
-                    Use 199.36.158.100
-                  </button>
-                </label>
+                <label className="text-zinc-400 block mb-1">Origin IPv4 Address (A Record)</label>
                 <input
                   type="text"
                   value={domainConfig.targetOriginIp}
@@ -489,18 +420,6 @@ export const AdminAiAndDomainManager: React.FC = () => {
                   <option value="Full">Full</option>
                   <option value="Flexible">Flexible</option>
                 </select>
-              </div>
-              <div className="sm:col-span-2">
-                <label className="text-zinc-400 block mb-1">
-                  Firebase Hosting Verification TXT Value (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={domainConfig.firebaseTxtToken || ''}
-                  onChange={(e) => setDomainConfig({ ...domainConfig, firebaseTxtToken: e.target.value })}
-                  placeholder="e.g. firebase=optimal-bongo-ncf5x or google-site-verification=..."
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-white font-mono"
-                />
               </div>
               <div>
                 <label className="text-zinc-400 block mb-1 flex items-center gap-1">
@@ -526,17 +445,13 @@ export const AdminAiAndDomainManager: React.FC = () => {
               </div>
             </div>
 
-            <p className="text-[11px] text-zinc-400">
-              Saving automatically updates <code>index.html</code> canonical links, <code>firebase.json</code> domain bindings, <code>site_settings</code> emails, and persists to disk + Supabase.
-            </p>
-
             <button
               type="submit"
               disabled={isSavingDomain}
               className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{isSavingDomain ? 'Syncing Files...' : 'Save & Auto-Sync Domain Across Files'}</span>
+              <span>{isSavingDomain ? 'Saving...' : 'Save Domain Configuration'}</span>
             </button>
           </form>
 
@@ -585,154 +500,15 @@ export const AdminAiAndDomainManager: React.FC = () => {
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
-                    <span className="text-zinc-500 block">Email &amp; Firebase Ownership TXT</span>
+                    <span className="text-zinc-500 block">Email Auth (SPF / DMARC)</span>
                     <span className="text-zinc-100">
                       SPF: {dnsReport.spfConfigured ? 'OK' : 'Missing'} · DMARC:{' '}
-                      {dnsReport.dmarcConfigured ? 'OK' : 'Missing'} · Hosting TXT:{' '}
-                      {dnsReport.firebaseTxtVerified ? 'Verified' : 'Pending'}
+                      {dnsReport.dmarcConfigured ? 'OK' : 'Missing'}
                     </span>
                   </div>
                 </div>
-
-                {/* Namecheap A / CNAME Multi-Resolver Propagation Matrix */}
-                {Array.isArray(dnsReport.propagationChecks) && dnsReport.propagationChecks.length > 0 && (
-                  <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase font-bold text-sky-400">
-                        Namecheap A &amp; CNAME Propagation ({dnsReport.propagationProgressPct ?? 0}%)
-                      </span>
-                      <span className="text-[10px] text-zinc-400">
-                        Target A: {domainConfig.targetOriginIp} · www CNAME: {dnsReport.domain}.
-                      </span>
-                    </div>
-                    <div className="w-full h-1.5 rounded-full bg-zinc-800 overflow-hidden">
-                      <div
-                        className={`h-full transition-all ${
-                          (dnsReport.propagationProgressPct ?? 0) >= 100
-                            ? 'bg-emerald-500'
-                            : (dnsReport.propagationProgressPct ?? 0) > 0
-                            ? 'bg-amber-400'
-                            : 'bg-zinc-600'
-                        }`}
-                        style={{ width: `${Math.max(4, dnsReport.propagationProgressPct ?? 0)}%` }}
-                      />
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                      {dnsReport.propagationChecks.map((chk) => (
-                        <div
-                          key={chk.resolverName}
-                          className="p-2 rounded-lg bg-zinc-950 border border-zinc-800/90 space-y-0.5"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="text-zinc-200 font-bold">{chk.resolverName}</span>
-                            <span
-                              className={
-                                chk.conflictDetected
-                                  ? 'text-rose-400'
-                                  : chk.aMatched && chk.wwwMatched
-                                  ? 'text-emerald-400'
-                                  : 'text-amber-400'
-                              }
-                            >
-                              {chk.conflictDetected
-                                ? 'Conflict'
-                                : chk.aMatched && chk.wwwMatched
-                                ? 'Propagated'
-                                : 'Pending'}
-                            </span>
-                          </div>
-                          <div className="text-[10px] text-zinc-400 truncate">
-                            @ A: {chk.aRecords.length > 0 ? chk.aRecords.join(', ') : 'None'}
-                          </div>
-                          <div className="text-[10px] text-zinc-400 truncate">
-                            www:{' '}
-                            {chk.wwwCnameRecords.length > 0
-                              ? chk.wwwCnameRecords[0]
-                              : chk.wwwARecords.length > 0
-                              ? chk.wwwARecords[0]
-                              : 'None'}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Firebase SSL Certificate Status Card */}
-                {dnsReport.firebaseSsl && (
-                  <div className="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[10px] uppercase font-bold text-amber-300">
-                        Firebase Hosting SSL Certificate Status ({dnsReport.firebaseSsl.projectId})
-                      </span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                          dnsReport.firebaseSsl.customDomainStatus === 'active'
-                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
-                            : dnsReport.firebaseSsl.customDomainStatus === 'mismatched_cert'
-                            ? 'bg-rose-500/15 text-rose-300 border-rose-500/40'
-                            : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
-                        }`}
-                      >
-                        {dnsReport.firebaseSsl.customDomainStatus === 'active'
-                          ? 'Custom Domain SSL Active'
-                          : dnsReport.firebaseSsl.customDomainStatus === 'mismatched_cert'
-                          ? 'SAN Mismatch / Old Origin Cert'
-                          : 'SSL Provisioning Pending DNS'}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10px]">
-                      <div className="p-2 rounded-lg bg-zinc-950 border border-zinc-800">
-                        <span className="text-zinc-500 block">
-                          Default Hosting ({dnsReport.firebaseSsl.defaultHostingHost})
-                        </span>
-                        <span
-                          className={
-                            dnsReport.firebaseSsl.defaultSslValid ? 'text-emerald-300' : 'text-amber-300'
-                          }
-                        >
-                          {dnsReport.firebaseSsl.defaultSslValid
-                            ? `TLS Active (${dnsReport.firebaseSsl.defaultSslIssuer || 'GTS'} · ${dnsReport.firebaseSsl.defaultSslDaysRemaining ?? '?'}d)`
-                            : 'Pending Check'}
-                        </span>
-                      </div>
-                      <div className="p-2 rounded-lg bg-zinc-950 border border-zinc-800">
-                        <span className="text-zinc-500 block">
-                          Custom SAN Coverage ({dnsReport.domain} &amp; www)
-                        </span>
-                        <span
-                          className={
-                            dnsReport.firebaseSsl.customDomainSanMatched
-                              ? 'text-emerald-300'
-                              : 'text-amber-300'
-                          }
-                        >
-                          Root SAN: {dnsReport.firebaseSsl.customDomainSanMatched ? 'Matched' : 'Pending'} · www SAN:{' '}
-                          {dnsReport.firebaseSsl.wwwSanMatched ? 'Matched' : 'Pending'}
-                          {dnsReport.firebaseSsl.customDomainProtocol
-                            ? ` · ${dnsReport.firebaseSsl.customDomainProtocol}`
-                            : ''}
-                        </span>
-                      </div>
-                    </div>
-                    <p className="text-[10px] text-zinc-400 leading-snug">
-                      {dnsReport.firebaseSsl.statusNote}
-                    </p>
-                  </div>
-                )}
-
-                {Array.isArray(dnsReport.conflictingRecords) && dnsReport.conflictingRecords.length > 0 && (
-                  <div className="p-2.5 rounded-xl bg-amber-950/30 border border-amber-500/40 text-amber-200 space-y-1">
-                    <span className="font-bold block">DNS Conflicts Detected:</span>
-                    {dnsReport.conflictingRecords.map((msg, idx) => (
-                      <p key={idx} className="leading-snug">• {msg}</p>
-                    ))}
-                  </div>
-                )}
-                {(dnsReport.verificationSummary || dnsReport.verificationNote) && (
-                  <p className="text-zinc-400 leading-relaxed">
-                    {dnsReport.verificationSummary || dnsReport.verificationNote}
-                  </p>
+                {dnsReport.verificationSummary && (
+                  <p className="text-zinc-400 leading-relaxed">{dnsReport.verificationSummary}</p>
                 )}
               </div>
             ) : (
