@@ -222,7 +222,7 @@ export const AdminNewsletterManager: React.FC<AdminNewsletterManagerProps> = ({
             required
             value={newEmail}
             onChange={(e) => setNewEmail(e.target.value)}
-            placeholder="subscriber@aptfleet.shop"
+            placeholder="subscriber@aptfleet.store"
             className="w-full bg-black border border-zinc-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500"
           />
         </div>

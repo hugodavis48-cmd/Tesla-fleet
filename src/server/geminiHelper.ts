@@ -3,7 +3,7 @@ import { GoogleGenAI, type GenerateContentParameters } from '@google/genai';
 const quotaCooldownUntil = new Map<string, number>();
 const loggedCooldownUntil = new Map<string, number>();
 
-export const DEFAULT_TEXT_MODEL_CHAIN = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'] as const;
+export const DEFAULT_TEXT_MODEL_CHAIN = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'] as const;
 
 export function isQuotaOrRateLimitError(err: unknown): boolean {
   const raw = err instanceof Error ? err.message : String(err || '');

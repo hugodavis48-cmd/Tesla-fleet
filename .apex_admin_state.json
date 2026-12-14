@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-13T23:22:21.692Z",
+  "updatedAt": "2026-12-14T06:08:45.843Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -20633,7 +20633,7 @@
     "sessionIdleTimeoutMinutes": 120,
     "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-13T23:22:21.361Z",
+    "updatedAt": "2026-12-14T06:08:45.422Z",
     "updatedBy": "system"
   },
   "app_popup_config": {

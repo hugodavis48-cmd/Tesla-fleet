@@ -1248,6 +1248,19 @@ interface AppContextType {
     updates: Partial<EbookItem>
   ) => Promise<{ success: boolean; item?: EbookItem; error?: string }>;
   adminDeleteEbookItem: (id: string) => Promise<{ success: boolean; error?: string }>;
+  aiConfigSummary: {
+    activeProvider: string;
+    fallbackProvider: string;
+    autoEngagementSync: boolean;
+    features: Record<string, boolean>;
+  } | null;
+  domainInfo: {
+    primaryDomain: string;
+    wwwSubdomain: string;
+    supportEmail: string;
+    adminEmail: string;
+    sslMode: string;
+  } | null;
 }
 
 
@@ -1256,7 +1269,7 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const DEFAULT_USER: User = {
   id: 'usr-apex-001',
   name: 'Alex Vance',
-  email: 'alex.vance@aptfleet.shop',
+  email: 'alex.vance@aptfleet.store',
   role: 'customer',
   avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
   bio: 'Tesla owner & enthusiast since 2021. Track enthusiast with Model S Plaid and bespoke Satin Stealth wrap.',
@@ -1371,7 +1384,7 @@ const INITIAL_USERS: User[] = [
   {
     id: 'usr-apex-admin-01',
     name: 'Admin Operations',
-    email: 'admin@aptfleet.shop',
+    email: 'admin@aptfleet.store',
     role: 'admin',
     avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
     bio: 'Executive Fleet Operations & Telematics Director for Aptfleet.',
@@ -1663,11 +1676,11 @@ const DEFAULT_SMTP: SmtpConfig = {
   host: 'smtp.mailgun.org',
   port: 587,
   secure: false,
-  username: 'support@aptfleet.shop',
+  username: 'support@aptfleet.store',
   password: '••••••••••••••••',
   fromName: 'Aptfleet Concierge & Support',
-  fromEmail: 'support@aptfleet.shop',
-  replyTo: 'admin@aptfleet.shop',
+  fromEmail: 'support@aptfleet.store',
+  replyTo: 'admin@aptfleet.store',
 };
 
 const INITIAL_CAMPAIGNS: EmailCampaign[] = [
@@ -3182,7 +3195,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: p.id || `prize-${Date.now()}`,
       userId: p.userId || 'usr-apex-001',
       userName: p.userName || p.userId || 'Apex Member',
-      userEmail: p.userEmail || 'member@aptfleet.shop',
+      userEmail: p.userEmail || 'member@aptfleet.store',
       prizeType: p.prizeType || 'vehicle',
       title: p.title || 'Tesla Promotional Vehicle',
       modelOrSku: p.modelOrSku || p.title || 'Tesla EV',
@@ -3492,6 +3505,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isRewritingArticle, setIsRewritingArticle] = useState(false);
   const [isGeneratingBlogImage, setIsGeneratingBlogImage] = useState(false);
   const [geminiConfigured, setGeminiConfigured] = useState(false);
+  const [aiConfigSummary, setAiConfigSummary] = useState<AppContextType['aiConfigSummary']>(null);
+  const [domainInfo, setDomainInfo] = useState<AppContextType['domainInfo']>({
+    primaryDomain: 'aptfleet.store',
+    wwwSubdomain: 'www.aptfleet.store',
+    supportEmail: 'support@aptfleet.store',
+    adminEmail: 'admin@aptfleet.store',
+    sslMode: 'Full (Strict)',
+  });
 
   const [engagementRewardConfig, setEngagementRewardConfig] = useState<EngagementRewardConfig>(() => {
     const saved = localStorage.getItem('apex_engagement_reward_config_v1');
@@ -4689,7 +4710,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ? 'index, nofollow'
         : seoSettings.robotsDirective || 'index, follow';
 
-      const base = (seoSettings.canonicalUrl || 'https://aptfleet.shop').replace(/\/+$/, '');
+      const base = (seoSettings.canonicalUrl || 'https://aptfleet.store').replace(/\/+$/, '');
       const resolvedCanonicalHref = activeArticle
         ? `${base}/?tab=blog&post=${encodeURIComponent(activeArticle.slug)}`
         : activeRouteTab === 'home'
@@ -5323,6 +5344,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           if (typeof data?.geminiConfigured === 'boolean') {
             setGeminiConfigured(data.geminiConfigured);
           }
+          if (data?.aiConfigSummary && typeof data.aiConfigSummary === 'object') {
+            setAiConfigSummary(data.aiConfigSummary);
+          }
+          if (data?.domainInfo && typeof data.domainInfo === 'object') {
+            setDomainInfo(data.domainInfo);
+          }
           const st = data?.state || {};
           if (st.seoSettings) {
             setSeoSettings((prev) => ({
@@ -5716,7 +5743,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const syncPayload = userInvestments.map((inv) => ({
       ...inv,
       userId: inv.userId || currentUser?.id || 'usr-apex-001',
-      userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
+      userEmail: currentUser?.email || 'alex.vance@aptfleet.store',
       userName: currentUser?.name || 'Alex Vance',
     }));
 
@@ -6260,12 +6287,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         scopeSet.has('blog') ||
         scopeSet.has('engagement') ||
         scopeSet.has('security_policy') ||
-        scopeSet.has('withdrawals')
+        scopeSet.has('withdrawals') ||
+        scopeSet.has('ai_providers') ||
+        scopeSet.has('domain_sync') ||
+        scopeSet.has('supabase_db')
       ) {
         fetch('/api/admin/state', { credentials: 'include', cache: 'no-store', headers })
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (isDisposed || !data?.state) return;
+            if (typeof data.geminiConfigured === 'boolean') {
+              setGeminiConfigured(data.geminiConfigured);
+            }
+            if (data.aiConfigSummary && typeof data.aiConfigSummary === 'object') {
+              setAiConfigSummary(data.aiConfigSummary);
+            }
+            if (data.domainInfo && typeof data.domainInfo === 'object') {
+              setDomainInfo(data.domainInfo);
+            }
             if (typeof data.version === 'number') {
               liveSyncVersionRef.current = Math.max(liveSyncVersionRef.current, data.version);
             }
@@ -8407,7 +8446,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         invoiceNumber,
         receiptCategory: 'service_booking',
         customerName: currentUser?.name || 'Tesla Owner',
-        customerEmail: currentUser?.email || 'member@aptfleet.shop',
+        customerEmail: currentUser?.email || 'member@aptfleet.store',
         customerLocation: currentUser?.location || bookingData.location,
         vehicleName: bookingData.vehicleName,
         serviceMode: bookingData.serviceMode,
@@ -9183,7 +9222,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           investments: userInvestments.map((inv) => ({
             ...inv,
             userId: inv.userId || currentUser?.id || 'usr-apex-001',
-            userEmail: currentUser?.email || 'member@aptfleet.shop',
+            userEmail: currentUser?.email || 'member@aptfleet.store',
             userName: currentUser?.name || 'Apex Member',
           })),
         }),
@@ -11967,7 +12006,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: reqId,
       userId: currentUser?.id || 'usr-apex-001',
       userName: currentUser?.name || 'Alex Vance',
-      userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
+      userEmail: currentUser?.email || 'alex.vance@aptfleet.store',
       amountUsd,
       currency,
       destinationAddress,
@@ -13029,7 +13068,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         invoiceNumber,
         receiptCategory: 'shop_order',
         customerName: currentUser?.name || 'Tesla Owner',
-        customerEmail: currentUser?.email || 'member@aptfleet.shop',
+        customerEmail: currentUser?.email || 'member@aptfleet.store',
         customerLocation: currentUser?.location || 'Nationwide Insured Courier Dispatch',
         paymentMethod: 'Apex Dashboard Vault (USD)',
         couponCode: appliedCouponCode,
@@ -13059,7 +13098,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const referralCode = currentUser?.referralCode || 'APEX-ALEX-99';
   const referralLink = typeof window !== 'undefined'
     ? `${window.location.origin}/?ref=${referralCode}`
-    : `https://aptfleet.shop/?ref=${referralCode}`;
+    : `https://aptfleet.store/?ref=${referralCode}`;
 
   // Tesla Car Sales Catalog CRUD Handlers
   const createTeslaCarListing = async (carData: Omit<TeslaCarListing, 'id'>) => {
@@ -13210,7 +13249,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify({
           userId: uid,
           userName: currentUser?.name || 'Alex Vance',
-          userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
+          userEmail: currentUser?.email || 'alex.vance@aptfleet.store',
           vehicleId: vehicle.id,
           shippingAddress: address,
           shippingFeeUsd: shippingFee,
@@ -13259,7 +13298,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: orderId,
       userId: uid,
       userName: currentUser?.name || 'Alex Vance',
-      userEmail: currentUser?.email || 'alex.vance@aptfleet.shop',
+      userEmail: currentUser?.email || 'alex.vance@aptfleet.store',
       vehicleId: vehicle.id,
       vehicleName: `Tesla ${vehicle.model} ${vehicle.trim}`,
       model: vehicle.model,
@@ -17552,6 +17591,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isRewritingArticle,
         isGeneratingBlogImage,
         geminiConfigured,
+        aiConfigSummary,
+        domainInfo,
         updateAutoBlogConfig,
         fetchInsideEvsArticles,
         importAndRewriteInsideEvsArticle,

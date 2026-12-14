@@ -26,7 +26,16 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
   initialPrompt,
   onClearInitialPrompt,
 }) => {
-  const { vehicles, userRole } = useApp();
+  const { vehicles, userRole, aiConfigSummary } = useApp();
+  const isChatbotEnabled = aiConfigSummary?.features?.conciergeChatbot !== false;
+  const activeProviderLabel =
+    aiConfigSummary?.activeProvider === 'claude'
+      ? 'Claude AI'
+      : aiConfigSummary?.activeProvider === 'openai'
+      ? 'OpenAI GPT'
+      : aiConfigSummary?.activeProvider === 'deterministic'
+      ? 'Aptfleet AI'
+      : 'Gemini AI';
 
   const [isOpen, setIsOpen] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -97,7 +106,7 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
       });
 
       const data = await res.json();
-      const reply = data.text || "I've reviewed your request with our Apex engineering team. How else can we optimize your Tesla?";
+      const reply = data.text || "I've reviewed your request with our Aptfleet engineering team. How else can we optimize your Tesla?";
 
       const aiMsg: ChatMessage = {
         id: `msg-${Date.now() + 1}`,
@@ -133,13 +142,15 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
   };
 
   const quickPrompts = [
-    { label: 'Refer & Earn $25–$200', text: 'How does the Apex tier-based referral system work and how do I earn $25 to $200 credits per friend first deposit?' },
+    { label: 'Refer & Earn $25–$200', text: 'How does the Aptfleet tier-based referral system work and how do I earn $25 to $200 credits per friend first deposit?' },
     { label: 'Diagnose Error Code', text: 'I am seeing Tesla warning code BMS_u018 and reduced acceleration. What is the cause?' },
     { label: 'Recommend Wrap', text: 'What wrap finishes look best on a Model S Plaid? Can you compare Satin Stealth Black vs Liquid Chrome?' },
     { label: 'Rental Rates', text: 'What is the daily rate and 0-60 performance for the Cybertruck Cyberbeast rental?' },
     { label: 'Crypto Payments', text: 'How do crypto deposits in XRP, USDT, and BTC work with zero platform fee?' },
     { label: 'Battery Health', text: 'What are the top recommendations to preserve long-term Tesla High-Voltage battery capacity?' },
   ];
+
+  if (!isChatbotEnabled) return null;
 
   return (
     <>
@@ -155,10 +166,10 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
           </div>
           <div className="text-left hidden sm:block">
             <span className="font-heading font-black text-xs uppercase tracking-wider block">
-              Gemini AI Specialist
+              {activeProviderLabel} Specialist
             </span>
             <span className="text-[10px] text-red-200 block -mt-0.5">
-              Live Tesla Support & Diagnostics
+              Live Aptfleet Support & Diagnostics
             </span>
           </div>
         </button>
@@ -181,9 +192,9 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
               </div>
               <div>
                 <div className="flex items-center gap-1.5">
-                  <h3 className="font-heading font-bold text-sm text-white">Apex Gemini Concierge</h3>
+                  <h3 className="font-heading font-bold text-sm text-white">Aptfleet AI Concierge</h3>
                   <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-red-600/20 text-red-400 border border-red-500/30 font-mono">
-                    gemini-3.8-flash
+                    {activeProviderLabel}
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400">Tesla Maintenance, Wraps & Fleet Intelligence</p>
@@ -268,7 +279,7 @@ export const GeminiChatbot: React.FC<GeminiChatbotProps> = ({
                 </div>
                 <div className="p-3 rounded-2xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-400 flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-                  <span>Gemini AI is analyzing telemetry & diagnostics...</span>
+                  <span>{activeProviderLabel} is analyzing telemetry & diagnostics...</span>
                 </div>
               </div>
             )}

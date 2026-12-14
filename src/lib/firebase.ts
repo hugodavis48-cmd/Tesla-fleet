@@ -91,7 +91,7 @@ const BOOTSTRAPPED_ADMIN_EMAILS = new Set([
   'emmanuelbrown021@gmail.com',
   'hugodavis48@gmail.com',
   'menge7519@gmail.com',
-  'admin@aptfleet.shop',
+  'admin@aptfleet.store',
 ]);
 
 function getAuthHeaders(): Record<string, string> {
@@ -155,7 +155,7 @@ export async function saveSeoGlobalToFirestore(
           seoSettings: {
             ...seo,
             siteTitle: (seo.siteTitle || seo.metaTitle || 'Aptfleet').slice(0, 200),
-            canonicalUrl: (seo.canonicalUrl || 'https://aptfleet.shop/').slice(0, 300),
+            canonicalUrl: (seo.canonicalUrl || 'https://aptfleet.store/').slice(0, 300),
           },
         },
       }),

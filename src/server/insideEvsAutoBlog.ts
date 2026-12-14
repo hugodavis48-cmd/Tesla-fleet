@@ -1,15 +1,15 @@
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {
-  generateContentWithQuotaGuard,
   getFriendlyGeminiQuotaMessage,
   isGeminiTextQuotaHealthy,
   isModelOnCooldown,
   isQuotaOrRateLimitError,
   markModelCooldown,
 } from './geminiHelper.ts';
+import { runOrchestratedAiPrompt } from './aiOrchestrator.ts';
 
 export type ServerBlogCategory =
   | 'EV Engineering & Diagnostics'
@@ -1151,8 +1151,10 @@ export async function generateBlogArticleImage(params: {
     };
   }
 
-  const svgRes = await generateContentWithQuotaGuard(ai, {
-    contents: `Design a crisp, magazine-grade 16:9 vector hero illustration (<svg viewBox="0 0 1200 675">) for an EV news briefing.
+  const svgRes = await runOrchestratedAiPrompt({
+    geminiClient: ai,
+    feature: 'autoBlogRewriter',
+    promptText: `Design a crisp, magazine-grade 16:9 vector hero illustration (<svg viewBox="0 0 1200 675">) for an EV news briefing.
 Article Title: ${title}
 Category: ${category}
 Context: ${excerpt.slice(0, 220)}
@@ -1165,10 +1167,8 @@ Requirements:
 - Use Tesla Crimson (#e82127), electric cyan (#38bdf8), and emerald (#10b981) luminous accents via <defs><linearGradient> and soft glow filters.
 - Include clean minimal technical HUD badges (e.g., category label, aerodynamic vector arcs, kW/mile telemetry lines), keeping text crisp and well within margins.
 - Strictly zero <script> tags, zero external href images, zero event handlers.`,
-    config: {
-      systemInstruction:
-        'You are an automotive technical illustrator generating clean, high-contrast 16:9 SVG editorial hero illustrations for Aptfleet.',
-    },
+    systemInstruction:
+      'You are an automotive technical illustrator generating clean, high-contrast 16:9 SVG editorial hero illustrations for Aptfleet.',
   });
 
   const sanitized = svgRes.ok && svgRes.text ? sanitizeGeneratedSvg(svgRes.text) : null;
@@ -1184,7 +1184,7 @@ Requirements:
       imageUrl: uniqueUrl,
       imagePrompt: visualPrompt,
       aiPowered: false,
-      error: svgRes.errorMessage,
+      error: svgRes.error,
     };
   }
 
@@ -1260,11 +1260,10 @@ export async function rewriteArticleWithGeminiAndSeo(params: {
   let aiPowered = false;
   let aiError: string | undefined;
 
-  if (!ai) {
-    aiError = 'Gemini API key (GEMINI_API_KEY) is not configured in Settings > Secrets.';
-  } else {
-    const rewriteRes = await generateContentWithQuotaGuard(ai, {
-      contents: `Rewrite the following Tesla EV news report into an original, authoritative, deeply engaging SEO-optimized editorial briefing for Aptfleet.
+  const rewriteRes = await runOrchestratedAiPrompt({
+    geminiClient: ai,
+    feature: 'autoBlogRewriter',
+    promptText: `Rewrite the following Tesla EV news report into an original, authoritative, deeply engaging SEO-optimized editorial briefing for Aptfleet.
 
 Source Publication: ${sourceUrl ? 'InsideEVs' : 'Aptfleet Editorial'}
 Original Headline: ${source.title}
@@ -1286,84 +1285,57 @@ Editorial & SEO Requirements:
 5. content MUST be 400-650 words in clean Markdown using 3-4 "## " section headings, analytical "- " bullet takeaways explaining what this means for Tesla owners, fleet operators, and investors, plus bold lead-ins inside bullets.
 6. If Source URL is provided, cite the original reporting naturally and include an explicit Markdown hyperlink at the bottom of the article in this exact format: [Read original coverage on InsideEVs](${sourceUrl}).
 7. Category MUST be strictly one of: "EV Engineering & Diagnostics", "Wraps & Protection", "Fleet & Staking Yield", "TSLA Markets & Crypto", "Vehicle Deliveries".
-8. Provide 2 descriptive editorial image captions for accompanying Tesla visuals.`,
-      config: {
-        systemInstruction:
-          'You are the Chief EV Editor and Technical SEO Architect at Aptfleet. Output strictly valid JSON matching the provided schema.',
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            title: { type: Type.STRING },
-            subtitle: { type: Type.STRING },
-            slug: { type: Type.STRING },
-            category: { type: Type.STRING },
-            excerpt: { type: Type.STRING },
-            content: { type: Type.STRING },
-            seoTitle: { type: Type.STRING },
-            metaDescription: { type: Type.STRING },
-            focusKeywords: { type: Type.STRING },
-            schemaType: { type: Type.STRING },
-            tags: { type: Type.ARRAY, items: { type: Type.STRING } },
-            imageCaptions: { type: Type.ARRAY, items: { type: Type.STRING } },
-          },
-          required: [
-            'title',
-            'subtitle',
-            'slug',
-            'category',
-            'excerpt',
-            'content',
-            'seoTitle',
-            'metaDescription',
-            'focusKeywords',
-            'schemaType',
-            'tags',
-            'imageCaptions',
-          ],
-        },
-      },
-    });
+8. Provide 2 descriptive editorial image captions for accompanying Tesla visuals.
 
-    if (rewriteRes.ok && rewriteRes.text) {
-      try {
-        const rawParsed = JSON.parse(rewriteRes.text);
-        const validCategories: ServerBlogCategory[] = [
-          'EV Engineering & Diagnostics',
-          'Wraps & Protection',
-          'Fleet & Staking Yield',
-          'TSLA Markets & Crypto',
-          'Vehicle Deliveries',
-        ];
-        const chosenCategory = validCategories.includes(rawParsed.category)
-          ? (rawParsed.category as ServerBlogCategory)
-          : inferBlogCategory(`${source.title} ${source.excerpt || ''}`, options.category || 'Vehicle Deliveries');
+Return ONLY valid JSON with exact keys: title, subtitle, slug, category, excerpt, content, seoTitle, metaDescription, focusKeywords, schemaType ("NewsArticle"|"TechArticle"|"BlogPosting"), tags (array), imageCaptions (array).`,
+    systemInstruction:
+      'You are the Chief EV Editor and Technical SEO Architect at Aptfleet. Output strictly valid JSON matching the requested fields.',
+    jsonResponse: true,
+  });
 
-        const validSchema = ['NewsArticle', 'TechArticle', 'BlogPosting'].includes(rawParsed.schemaType)
-          ? (rawParsed.schemaType as 'NewsArticle' | 'TechArticle' | 'BlogPosting')
-          : 'NewsArticle';
+  if (rewriteRes.ok && rewriteRes.text) {
+    try {
+      const cleanedJson = rewriteRes.text
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const rawParsed = JSON.parse(cleanedJson);
+      const validCategories: ServerBlogCategory[] = [
+        'EV Engineering & Diagnostics',
+        'Wraps & Protection',
+        'Fleet & Staking Yield',
+        'TSLA Markets & Crypto',
+        'Vehicle Deliveries',
+      ];
+      const chosenCategory = validCategories.includes(rawParsed.category)
+        ? (rawParsed.category as ServerBlogCategory)
+        : inferBlogCategory(`${source.title} ${source.excerpt || ''}`, options.category || 'Vehicle Deliveries');
 
-        parsed = {
-          title: String(rawParsed.title || source.title).trim(),
-          subtitle: String(rawParsed.subtitle || source.excerpt || '').trim(),
-          slug: slugifyText(String(rawParsed.slug || rawParsed.title || source.title)),
-          category: chosenCategory,
-          excerpt: String(rawParsed.excerpt || source.excerpt || '').trim().slice(0, 220),
-          content: String(rawParsed.content || '').trim(),
-          seoTitle: String(rawParsed.seoTitle || `${rawParsed.title || source.title} | Aptfleet`).slice(0, 68),
-          metaDescription: String(rawParsed.metaDescription || rawParsed.excerpt || source.excerpt || '').slice(0, 162),
-          focusKeywords: String(rawParsed.focusKeywords || 'Tesla EV, InsideEVs update, Aptfleet'),
-          schemaType: validSchema,
-          tags: Array.isArray(rawParsed.tags) ? rawParsed.tags.slice(0, 6).map(String) : ['Tesla', 'EV News'],
-          imageCaptions: Array.isArray(rawParsed.imageCaptions) ? rawParsed.imageCaptions.map(String) : [],
-        };
-        aiPowered = true;
-      } catch (parseErr) {
-        aiError = parseErr instanceof Error ? parseErr.message : 'Invalid JSON returned by Gemini rewrite.';
-      }
-    } else if (rewriteRes.errorMessage) {
-      aiError = rewriteRes.errorMessage;
+      const validSchema = ['NewsArticle', 'TechArticle', 'BlogPosting'].includes(rawParsed.schemaType)
+        ? (rawParsed.schemaType as 'NewsArticle' | 'TechArticle' | 'BlogPosting')
+        : 'NewsArticle';
+
+      parsed = {
+        title: String(rawParsed.title || source.title).trim(),
+        subtitle: String(rawParsed.subtitle || source.excerpt || '').trim(),
+        slug: slugifyText(String(rawParsed.slug || rawParsed.title || source.title)),
+        category: chosenCategory,
+        excerpt: String(rawParsed.excerpt || source.excerpt || '').trim().slice(0, 220),
+        content: String(rawParsed.content || '').trim(),
+        seoTitle: String(rawParsed.seoTitle || `${rawParsed.title || source.title} | Aptfleet`).slice(0, 68),
+        metaDescription: String(rawParsed.metaDescription || rawParsed.excerpt || source.excerpt || '').slice(0, 162),
+        focusKeywords: String(rawParsed.focusKeywords || 'Tesla EV, InsideEVs update, Aptfleet'),
+        schemaType: validSchema,
+        tags: Array.isArray(rawParsed.tags) ? rawParsed.tags.slice(0, 6).map(String) : ['Tesla', 'EV News'],
+        imageCaptions: Array.isArray(rawParsed.imageCaptions) ? rawParsed.imageCaptions.map(String) : [],
+      };
+      aiPowered = true;
+    } catch (parseErr) {
+      aiError = parseErr instanceof Error ? parseErr.message : 'Invalid JSON returned by AI rewrite.';
     }
+  } else if (rewriteRes.error) {
+    aiError = rewriteRes.error;
   }
 
   // Deterministic editorial synthesis only when Gemini API key is pending or upstream fails
@@ -1626,7 +1598,7 @@ Editorial & SEO Requirements:
     content: finalContent,
     coverImageUrl: finalCoverImageUrl,
     contentImages,
-    authorName: aiPowered ? 'Apex Gemini AI Editorial Desk' : 'Apex Editorial Wire Desk',
+    authorName: aiPowered ? 'Aptfleet AI Editorial Desk' : 'Aptfleet Editorial Wire Desk',
     authorRole: sourceUrl ? 'EV Intelligence · InsideEVs Wire' : 'EV Engineering & SEO Desk',
     publishedAt: source.publishedAt || today,
     updatedAt: today,
@@ -1634,7 +1606,7 @@ Editorial & SEO Requirements:
     seoTitle: parsed.seoTitle,
     metaDescription: parsed.metaDescription,
     focusKeywords: parsed.focusKeywords,
-    canonicalUrl: `https://aptfleet.shop/?tab=blog&post=${finalSlug}`,
+    canonicalUrl: `https://aptfleet.store/?tab=blog&post=${finalSlug}`,
     schemaType: parsed.schemaType,
     sourceName: sourceUrl ? 'InsideEVs' : undefined,
     sourceUrl: sourceUrl || undefined,

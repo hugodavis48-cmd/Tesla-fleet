@@ -147,7 +147,7 @@ export const AdminWonPrizesManager: React.FC = () => {
     createWonPrizeItem({
       userId: targetUser?.id || 'usr-alex-001',
       userName: targetUser?.name || 'Alex Vance',
-      userEmail: targetUser?.email || 'alex.vance@aptfleet.shop',
+      userEmail: targetUser?.email || 'alex.vance@aptfleet.store',
       prizeType: grantForm.prizeType,
       title: grantForm.title,
       modelOrSku: grantForm.prizeType === 'vehicle' ? 'TSLA-PRIZE-2026' : 'APEX-HW-2026',

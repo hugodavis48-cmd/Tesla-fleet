@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import dns from 'dns/promises';
 import net from 'net';
 import type { GoogleGenAI } from '@google/genai';
-import { generateContentWithQuotaGuard } from './geminiHelper.ts';
+import { runOrchestratedAiPrompt } from './aiOrchestrator.ts';
 import { stripControlChars } from './security.ts';
 
 export type AutoShareContentType = 'blog' | 'product' | 'service';
@@ -376,7 +376,7 @@ export function buildAbsoluteTrackedUrl(
   baseUrl: string,
   options: { includeUtm: boolean; platform: string; contentType: AutoShareContentType; utmSourcePrefix: string }
 ): string {
-  const cleanBase = String(baseUrl || 'https://aptfleet.shop')
+  const cleanBase = String(baseUrl || 'https://aptfleet.store')
     .trim()
     .replace(/\/+$/, '');
   const full = /^https?:\/\//i.test(rawUrl)
@@ -521,7 +521,7 @@ const DEFAULT_CONFIG: SocialAutoShareConfig = {
   defaultHashtags: ['Aptfleet', 'Tesla', 'EV', 'CleanTech'],
   brandVoicePrompt:
     'Confident, authentic Tesla engineering & luxury EV fleet tone. Concise hook, specific value point, natural call to action. Never spammy or repetitive.',
-  canonicalBaseUrl: 'https://aptfleet.shop',
+  canonicalBaseUrl: 'https://aptfleet.store',
   handleRules: {},
   lastRunAt: null,
   lastRunSummary: null,
@@ -865,12 +865,12 @@ export class SocialAutoShareEngine {
       .filter(Boolean)
       .join('\n');
 
-    const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.7,
-      },
+    const aiRes = await runOrchestratedAiPrompt({
+      geminiClient: ai,
+      feature: 'engagementGenerator',
+      promptText: prompt,
+      systemInstruction: `Write crisp, compliant social copy in strict JSON for ${rule.platform}.`,
+      jsonResponse: true,
     });
 
     if (aiRes.ok && aiRes.text) {
@@ -898,7 +898,7 @@ export class SocialAutoShareEngine {
             caption: safeCaption,
             hashtags: aiTags,
             aiGenerated: true,
-            modelUsed: aiRes.modelUsed || 'gemini-4-hydrogen',
+            modelUsed: aiRes.modelUsed || aiRes.providerUsed,
           };
         }
       } catch {
@@ -936,12 +936,12 @@ export class SocialAutoShareEngine {
       )
       .join('\n');
 
-    const res = await generateContentWithQuotaGuard(ai, {
-      contents: `Select the ${maxItems} highest-impact, well-balanced items (mixing blog posts, products, and services when available) to publish next to Aptfleet's social media handles.\nReturn ONLY JSON: {"selectedIds":["id1","id2"]}\n\nCANDIDATES:\n${listText}`,
-      config: {
-        responseMimeType: 'application/json',
-        temperature: 0.3,
-      },
+    const res = await runOrchestratedAiPrompt({
+      geminiClient: ai,
+      feature: 'engagementGenerator',
+      promptText: `Select the ${maxItems} highest-impact, well-balanced items (mixing blog posts, products, and services when available) to publish next to Aptfleet's social media handles.\nReturn ONLY JSON: {"selectedIds":["id1","id2"]}\n\nCANDIDATES:\n${listText}`,
+      systemInstruction: 'Return strictly valid JSON with selectedIds.',
+      jsonResponse: true,
     });
 
     if (res.ok && res.text) {

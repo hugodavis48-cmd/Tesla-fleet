@@ -1,6 +1,6 @@
-# Aptfleet (`aptfleet.shop`) — Platform Documentation & Operations Guide
+# Aptfleet (`aptfleet.store`) — Platform Documentation & Operations Guide
 
-> **Version `2.4.0`** · Full-stack electric vehicle fleet hub for certified high-voltage service bays, 3M vinyl wraps & custom accessories, fleet rentals, EV direct sales, fleet yield staking & automated ROI settlements, TSLA/APTF stock tracking, spin & scratch promotions, two-channel isolated SMTP communications (`support@aptfleet.shop` & `admin@aptfleet.shop`), Multi-AI orchestration (Gemini, Claude, OpenAI), Namecheap domain & SSL synchronization (`aptfleet.shop`), and **Supabase** cloud persistence + storage backups.
+> **Version `2.4.0`** · Full-stack electric vehicle fleet hub for certified high-voltage service bays, 3M vinyl wraps & custom accessories, fleet rentals, EV direct sales, fleet yield staking & automated ROI settlements, TSLA/APTF stock tracking, spin & scratch promotions, two-channel isolated SMTP communications (`support@aptfleet.store` & `admin@aptfleet.store`), Multi-AI orchestration (Gemini, Claude, OpenAI), Namecheap DNS verification & dual-host HTTPS/SSL synchronization (`https://aptfleet.store` & `https://www.aptfleet.store`), and **Supabase** cloud persistence + storage backups.
 
 ---
 
@@ -26,7 +26,7 @@
 
 ## 1. Overview & Core Capabilities
 
-### Customer & Member Portal (`https://aptfleet.shop`)
+### Customer & Member Portal (`https://aptfleet.store`)
 - **Vehicle Sales & Orders**: Browse electric vehicle inventory, filter by model, inspect specifications, view pulse-animated vehicle status badges across fleet views, calculate nationwide shipping, apply promo coupons, and track order status with PDF invoices (`jspdf`).
 - **Service Bays & Custom Studio**: Book high-voltage diagnostics, maintenance, mobile ranger visits, ceramic PPF, and 3M vinyl wrap configurations.
 - **Rental Fleet, Accessories Shop & Pay-Gated Digital Products Vault**: Reserve fleet vehicles, purchase EV hardware, or unlock **30 high-demand niche digital products** across 6 categories (**EV Manuals & PDFs**, **Diagnostics & CAN Tools**, **Software & Utilities**, **Wraps & PPF Vectors**, **Fleet & Yield Calculators**, and **TSLA & Crypto Tax Kits**). Storefront cards include custom cover artwork + blueprint spec slides, fullscreen **Image Lightbox**, **Related Products**, **3–5 Star Ratings & Reviews**, and **Social Share** tracking. All download URLs, private uploaded files (`/private_digital_files/`), and license keys remain strictly hidden until verified payment, then unlock permanently inside the signed-in **User Dashboard → Digital Vault Downloads**.
@@ -43,13 +43,13 @@
 - Role-based admin portal with 9 granular privilege scopes, hardened **absolute + idle session & cookie expiration** (`sessionTimeoutMinutes` & `sessionIdleTimeoutMinutes`), and real-time SSE synchronization across open tabs.
 - Dedicated single-purpose management screens:
   - **Supabase Database, Storage & Project ZIP (`supabase_db`)**: Real-time Supabase connection monitor, sync log viewer, allowlisted `aptfleet_*` table CRUD explorer, Storage bucket sync & JSON snapshot backups, live Supabase SQL schema inspector, one-click database export (`.json` + `.sql`), auto-sync interval configuration, and **one-click full Project ZIP Bundler (`v2.4.0`)** containing `README.md`, `supabase/schema.sql`, `.env.example`, source code, and sanitized DB snapshot.
-  - **AI Providers & `aptfleet.shop` DNS/SSL (`ai_domain_sync`)**: Configure primary & fallback AI providers (**Google Gemini**, **Anthropic Claude**, **OpenAI GPT**, plus deterministic fallback), models, max tokens, daily request caps, system tone, per-feature toggles, live connection test, and activity logs — paired with **Namecheap DNS & SSL Synchronization** (`A`, `CNAME`, `MX`, `SPF`, `DMARC`, TLS cert validity, and optional Namecheap API sync).
+  - **AI Providers & `aptfleet.store` DNS/SSL (`ai_domain_sync`)**: Configure primary & fallback AI providers (**Google Gemini**, **Anthropic Claude**, **OpenAI GPT**, plus deterministic fallback), models, max tokens, daily request caps, system tone, per-feature toggles, live connection test, and activity logs — paired with **Namecheap DNS & Dual-Host HTTPS/SSL Verification** (`A`, `CNAME`, `MX`, `SPF`, `DMARC`, TLS port 443 cert validity, and HTTPS reachability across both `https://aptfleet.store` and `https://www.aptfleet.store`).
   - **Users, Profiles, KYC & Per-User Email Verification Overrides** (`Verify Now`, `Waive Gate`, `Send 20m OTP`, `Revoke`)
   - **Digital Products & AI Manager**, **Apps & Software Manager**, **Partners CMS**, **Cloudflare Connect**
   - **Manual Deposit Approvals, Transaction Audits & Withdrawal Approvals (with atomic vault refund)**
   - **Investments, Pools & Automated ROI Cron Engine + Stock Hub Manager**
   - **Car Sales, Won Prizes, Shipping, Refund Policy, Orders & Coupons**
-  - **Two-Channel Multi-SMTP Email Marketing (`support@aptfleet.shop` & `admin@aptfleet.shop`) & Push Notifications Hub**
+  - **Two-Channel Multi-SMTP Email Marketing (`support@aptfleet.store` & `admin@aptfleet.store`) & Push Notifications Hub**
   - **Site Editor CMS, SEO & FAQs CMS, Webmaster Verification, Blog CMS, AI Social Auto-Share, Spins & Scratch CMS, AI Promotional Banners, Ad Slots, Certificates, Visitor Analytics, Platform Feature Toggles & Interactive Docs (`AdminReadmePage`)**
 
 ---
@@ -63,8 +63,8 @@
 | **Realtime Sync** | Server-Sent Events (`/api/live-sync/stream`), browser `BroadcastChannel`, visibility/focus refresh, and `/api/live-sync/version` fallback polling |
 | **Database & Storage** | **Supabase** via `@supabase/server`, `@supabase/supabase-js`, and `jose` JWKS verification (`12` normalized `aptfleet_*` tables + Storage media/backup buckets), with automatic local JSON fallback when offline |
 | **Auth & OAuth** | Salted `scryptSync` sessions + `HttpOnly` cookies + optional Firebase Google Sign-In popup (`firebase-applet-config.json`) + Supabase JWT/JWKS verification |
-| **Domain & Bundling** | Node `dns` + `tls` live DNS/SSL verifier, Namecheap XML API sync (`aptfleet.shop`), and `jszip` full-project ZIP bundler |
-| **Email Engine** | Nodemailer v10 with strict two-channel isolation (`users_otp` via `support@aptfleet.shop` vs `marketing_continuous` multi-relay pool) |
+| **Domain & Bundling** | Node `dns` + `tls` + `https` dual-host DNS/SSL verifier (`aptfleet.store` & `www.aptfleet.store` via Namecheap DNS) and `jszip` full-project ZIP bundler |
+| **Email Engine** | Nodemailer v10 with strict two-channel isolation (`users_otp` via `support@aptfleet.store` vs `marketing_continuous` multi-relay pool) |
 | **AI Services** | Server-side Multi-AI orchestrator (`@google/genai` Gemini, Anthropic Claude Messages API, OpenAI Chat Completions) behind rate-limited `/api/*` proxy routes |
 
 ### Server Entry & Port Model
@@ -86,7 +86,7 @@
 ├── vite.config.ts                # Vite 8 + React + Tailwind v4 configuration
 ├── eslint.config.mjs             # ESLint configuration
 ├── metadata.json                 # Platform manifest & server-side capabilities
-├── index.html                    # HTML entry point, theme bootstrap, OpenGraph & Schema.org meta (aptfleet.shop)
+├── index.html                    # HTML entry point, theme bootstrap, OpenGraph & Schema.org meta (aptfleet.store)
 ├── .env.example                  # Environment variable template (no secrets)
 ├── firebase-applet-config.json   # Optional Google Sign-In OAuth client config
 ├── server.ts                     # Unified Express backend, API routes, cron engine & SSE live sync
@@ -105,7 +105,7 @@
     └── server/                   # Server-only modules:
         ├── supabase.ts           # @supabase/server + @supabase/supabase-js + jose JWKS + SQL schema + Storage backups
         ├── aiOrchestrator.ts     # Multi-AI router (Gemini, Claude, OpenAI) + quotas & activity logs
-        ├── domainSync.ts         # Live DNS/SSL verification + Namecheap API sync for aptfleet.shop
+        ├── domainSync.ts         # Live dual-host DNS, TLS & HTTPS verification for aptfleet.store & www.aptfleet.store
         ├── projectZipBundler.ts  # Full project & sanitized DB ZIP archive generator (v2.4.0)
         ├── auth.ts               # scrypt hashing, session tokens, 6-digit OTPs, lockout & RBAC
         ├── broadcastEngine.ts    # Multi-SMTP pool rotation, cooldowns, lead separation & failure tracking
@@ -125,9 +125,9 @@
 - **Node.js `>= 22.0.0`** (verify with `node -v`)
 - **npm `>= 10`** (included with Node.js 22)
 - A **Supabase project** (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `SUPABASE_JWKS_URL`) for durable PostgreSQL database & Storage persistence
-- An active **SMTP relay** (for live OTP, transactional, and newsletter delivery from `support@aptfleet.shop` / `admin@aptfleet.shop`; without credentials the engine safely queues emails in simulation mode)
+- An active **SMTP relay** (for live OTP, transactional, and newsletter delivery from `support@aptfleet.store` / `admin@aptfleet.store`; without credentials the engine safely queues emails in simulation mode)
 - Optional: **Gemini**, **Anthropic Claude**, or **OpenAI** API keys for AI concierge, banner generation, and editorial features
-- Optional: **Namecheap API credentials** (`NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, `NAMECHEAP_CLIENT_IP`) for automated DNS record synchronization on `aptfleet.shop`
+- Access to **Namecheap → Domain List → Manage next to `aptfleet.store` → Advanced DNS** for configuring `A`, `CNAME`, `MX`, `TXT` SPF, and `_dmarc` records
 
 ### Step-by-Step Setup
 
@@ -193,7 +193,7 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `ADMIN_ACCESS_PASSCODE` | Recommended (Prod) | *(empty)* | Dedicated passcode for authenticating or claiming root Super-Admin access via `/admin`. |
 | `APEX_LEDGER_SECRET` | **Required (Prod)** | Dev fallback | HMAC secret used by `server.ts` for signing ledger integrity records. Use a 32+ byte random hex string. |
 | `LEDGER_HMAC_SECRET` | **Required (Prod)** | Dev fallback | HMAC secret used by `src/server/transactionValidator.ts` to verify deposit records and prevent tampering. |
-| `ADMIN_ALERT_EMAIL` | Optional | `admin@aptfleet.shop` | Destination email for automated broadcast delivery failure & SMTP incident alerts. |
+| `ADMIN_ALERT_EMAIL` | Optional | `admin@aptfleet.store` | Destination email for automated broadcast delivery failure & SMTP incident alerts. |
 
 ### Server & Runtime
 
@@ -221,13 +221,10 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `OPENAI_API_KEY` | Optional | *(empty)* | Server-side OpenAI API key for GPT models (`gpt-4o-mini`, `gpt-4o`, `o3-mini`). |
 | `FIREBASE_API_KEY` | Optional | Config fallback | Optional override for Google Sign-In OAuth verification on the server. |
 
-### Domain Sync (Namecheap) & Cloudflare Edge
+### Cloudflare Edge
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `NAMECHEAP_API_USER` | Optional | *(empty)* | Namecheap API username for syncing host records on `aptfleet.shop`. |
-| `NAMECHEAP_API_KEY` | Optional | *(empty)* | **Server-only** Namecheap XML API key (keep private in `.env` and allowlist server IP in Namecheap). |
-| `NAMECHEAP_CLIENT_IP` | Optional | *(empty)* | Whitelisted outbound IPv4 address registered with your Namecheap API settings. |
 | `CLOUDFLARE_ACCOUNT_ID` | Optional | *(empty)* | Cloudflare Account ID for Pages/Workers/D1/KV/R2 status & deployment via Admin Cloudflare Connect. |
 | `CLOUDFLARE_API_TOKEN` | Optional | *(empty)* | Write-only scoped Cloudflare API token (`Pages:Edit`, `Workers:Edit`, `D1:Edit`, `R2:Edit`). |
 
@@ -237,12 +234,12 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 
 | Variable | Required | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `SMTP_HOST` | Optional | *(empty)* | SMTP server hostname (e.g., `smtp.sendgrid.net`, `smtp.mailgun.org`, `mail.aptfleet.shop`). |
+| `SMTP_HOST` | Optional | *(empty)* | SMTP server hostname (e.g., `smtp.sendgrid.net`, `smtp.mailgun.org`, `mail.aptfleet.store`). |
 | `SMTP_PORT` | Optional | `587` | SMTP port (`465` for implicit TLS/SSL, `587` for STARTTLS). |
 | `SMTP_SECURE` | Optional | `false` (`true` on 465) | Set to `true` for SSL/TLS (`465`), `false` for STARTTLS (`587`). |
 | `SMTP_USER` | Optional | *(empty)* | SMTP authentication username or API key identifier. |
 | `SMTP_PASS` | Optional | *(empty)* | SMTP password or provider app password. Never enter masked values (`•••`). |
-| `SMTP_FROM` | Optional | `support@aptfleet.shop` | Default sender address (format: `support@aptfleet.shop` or `"Aptfleet" <support@aptfleet.shop>`). |
+| `SMTP_FROM` | Optional | `support@aptfleet.store` | Default sender address (format: `support@aptfleet.store` or `"Aptfleet" <support@aptfleet.store>`). |
 | `SMTP_ALLOW_SELF_SIGNED` | Optional | `false` | **Keep `false` in production.** TLS certificate validation (`rejectUnauthorized: true`) is enforced by default. |
 
 ### Sample `.env` Template
@@ -254,7 +251,7 @@ PORT=3000
 
 # Security & Ledger Signing (replace with openssl rand -hex 32 outputs)
 ADMIN_ACCESS_PASSCODE=replace-with-strong-passcode
-ADMIN_ALERT_EMAIL=admin@aptfleet.shop
+ADMIN_ALERT_EMAIL=admin@aptfleet.store
 APEX_LEDGER_SECRET=replace-with-64-char-hex-secret
 LEDGER_HMAC_SECRET=replace-with-different-64-char-hex-secret
 
@@ -269,18 +266,13 @@ GEMINI_API_KEY=replace-with-gemini-api-key
 ANTHROPIC_API_KEY=replace-with-anthropic-api-key
 OPENAI_API_KEY=replace-with-openai-api-key
 
-# Optional Namecheap DNS Synchronization (aptfleet.shop)
-NAMECHEAP_API_USER=replace-with-namecheap-username
-NAMECHEAP_API_KEY=replace-with-namecheap-api-key
-NAMECHEAP_CLIENT_IP=replace-with-whitelisted-server-ip
-
 # Default Fallback SMTP (TLS verified by default)
 SMTP_HOST=smtp.yourprovider.com
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=your-smtp-username
 SMTP_PASS=your-smtp-password
-SMTP_FROM="Aptfleet Support" <support@aptfleet.shop>
+SMTP_FROM="Aptfleet Support" <support@aptfleet.store>
 SMTP_ALLOW_SELF_SIGNED=false
 ```
 
@@ -292,11 +284,11 @@ The platform enforces **strict two-channel SMTP isolation** so external marketin
 
 | Channel | Internal ID | Default Identity | Emails Routed Through This Channel |
 | :--- | :--- | :--- | :--- |
-| **Users Management SMTP** | `users_otp` | `support@aptfleet.shop` / `admin@aptfleet.shop` | • 6-digit Email Verification OTPs (signup, login, resend)<br>• Password Reset 6-digit OTP codes<br>• Registration welcome emails<br>• Newsletters & member campaigns (`all_users`, `plaid_members`, `newsletter_subscribers`, `all_registered_and_subscribers`)<br>• Deposit confirmation alerts<br>• Withdrawal request, approval & rejection/refund alerts<br>• Automated ROI investment maturity settlements<br>• Won-vehicle shipment & tracking updates<br>• Live asset target alerts & admin failure incident alerts |
+| **Users Management SMTP** | `users_otp` | `support@aptfleet.store` / `admin@aptfleet.store` | • 6-digit Email Verification OTPs (signup, login, resend)<br>• Password Reset 6-digit OTP codes<br>• Registration welcome emails<br>• Newsletters & member campaigns (`all_users`, `plaid_members`, `newsletter_subscribers`, `all_registered_and_subscribers`)<br>• Deposit confirmation alerts<br>• Withdrawal request, approval & rejection/refund alerts<br>• Automated ROI investment maturity settlements<br>• Won-vehicle shipment & tracking updates<br>• Live asset target alerts & admin failure incident alerts |
 | **Bulk Marketing Broadcast SMTP Pool** | `marketing_continuous` | Configured per pool relay | • External & imported lead marketing campaigns (`non_broadcasted_imported`, `all_imported`, `external_leads`, `custom_list` / explicit `poolType: "bulk"`)<br>• Automatic per-relay send limits per cycle<br>• Daily quota caps, round-robin rotation & failover on 421/429/45x rate limits<br>• Full-pool cooldown windows & auto-resume |
 
-### Best Practices for Email Deliverability on `aptfleet.shop`
-1. Configure **SPF**, **DKIM**, and **DMARC** DNS records on `aptfleet.shop` for transactional mail (`support@aptfleet.shop`) and on a dedicated marketing subdomain for Bulk Pool relays.
+### Best Practices for Email Deliverability on `aptfleet.store`
+1. Configure **SPF**, **DKIM**, and **DMARC** DNS records on `aptfleet.store` (in Namecheap **Advanced DNS**) for transactional mail (`support@aptfleet.store`) and on a dedicated marketing subdomain for Bulk Pool relays.
 2. Always run **Test SMTP Connection** from **Admin -> Email Marketing -> SMTP Config** after saving credentials.
 3. Saved SMTP passwords are **write-only** on the server and returned masked (`hasPassword: true`); editing a host or label without typing a new password preserves the existing stored secret.
 4. Keep **Require Live SMTP Credentials** enabled in production so campaigns pause rather than silently queuing if a relay password is missing.
@@ -353,10 +345,9 @@ Located in **Admin → AI & Domain** (`src/components/AdminAiAndDomainManager.ts
   - Run **Test Provider Connection** (`POST /api/admin/ai-providers/test`) and inspect the live **AI Activity Log** (`GET /api/admin/ai-providers`).
 - All AI API keys are read strictly from server `process.env` and never saved to client storage or exposed in `/api/admin/state`.
 
-### 2. Namecheap DNS & SSL Synchronization (`aptfleet.shop`)
-- **Live DNS & TLS Verification** (`POST /api/admin/domain/verify`): Queries live `A`, `AAAA`, `CNAME`, `MX`, `TXT` (`SPF` / `DMARC`), and `NS` records via Node `dns` and inspects the live TLS certificate (`issuer`, `subject`, validity window, remaining days, protocol) via Node `tls`.
-- **Optional Namecheap XML API Sync**: When `NAMECHEAP_API_USER`, `NAMECHEAP_API_KEY`, and `NAMECHEAP_CLIENT_IP` are configured on the server, admins can validate host records directly with Namecheap's `domains.dns.getHosts` endpoint.
-- **Recommended DNS Records UI**: Copy-ready table for `A (@)`, `CNAME (www)`, `MX`, `TXT (v=spf1 ...)`, and `_dmarc` TXT records, plus configurable `sslMode` (`Full (Strict)` / `Full` / `Flexible`), `support@aptfleet.shop`, and `admin@aptfleet.shop`.
+### 2. Namecheap DNS & Dual-Host HTTPS/SSL Synchronization (`aptfleet.store` & `www.aptfleet.store`)
+- **Live Dual-Host DNS, TLS & HTTPS Verification** (`POST /api/admin/domain/verify`): Queries live `A`, `AAAA`, `CNAME`, `MX`, `TXT` (`SPF` / `DMARC`), and `NS` records via Node `dns`, inspects live TLS certificates (`issuer`, `subject`, validity window, remaining days, protocol) on port `443` via Node `tls`, and probes `https://aptfleet.store` and `https://www.aptfleet.store` HTTP reachability.
+- **Namecheap DNS Configuration Flow**: Open **Namecheap → Domain List → Manage next to `aptfleet.store` → Advanced DNS** and publish the copy-ready `A (@)`, `CNAME (www)`, `MX`, `TXT (v=spf1 ...)`, and `_dmarc` TXT records, then configure `sslMode` (`Full (Strict)` / `Full` / `Flexible`), `support@aptfleet.store`, and `admin@aptfleet.store`.
 
 ---
 
@@ -392,7 +383,7 @@ Located in **Admin → AI & Domain** (`src/components/AdminAiAndDomainManager.ts
    - **Active by default**: `USDT (TRC-20)`, `BTC (Bitcoin SegWit)`, `XRP (XRP Ledger + Destination Tag)`, `DOGE (Dogecoin Mainnet)`, and `TRX (TRON Mainnet)` cold vaults.
    - **Disabled by default (Admin-Toggleable)**: `Bank Wire`, `CashApp`, and `Zelle` start toggled **OFF** (`enabled: false`) and can be enabled anytime inside **Site Editor -> Gateways**.
 2. Open **Deposits Management** to review pending manual deposit requests submitted with blockchain TXIDs or payment references and receipt notes.
-3. Verify settled funds externally before approving. Approving writes an **HMAC-signed deposit record** (`transactionValidator.ts`), reconciles the user's verified USD balance, emits an SSE live update, and sends a confirmation email via **Users Management SMTP** (`support@aptfleet.shop`).
+3. Verify settled funds externally before approving. Approving writes an **HMAC-signed deposit record** (`transactionValidator.ts`), reconciles the user's verified USD balance, emits an SSE live update, and sends a confirmation email via **Users Management SMTP** (`support@aptfleet.store`).
 
 ### Withdrawals Workflow
 1. Members submit withdrawal requests via `POST /api/withdrawals/requests` (gated by verified benefits + minimum deposit check).
@@ -483,16 +474,17 @@ NODE_ENV=production PORT=3000 npm run start
 
 ### Post-Deployment Smoke Checks
 ```bash
-# 1. Verify storefront serves HTTP 200
-curl -s -o /dev/null -w "%{http_code}\n" https://aptfleet.shop/
+# 1. Verify both root and www HTTPS endpoints serve HTTP 200
+curl -s -o /dev/null -w "%{http_code}\n" https://aptfleet.store/
+curl -s -o /dev/null -w "%{http_code}\n" https://www.aptfleet.store/
 
 # 2. Verify live-sync version & health endpoints return JSON
-curl -s https://aptfleet.shop/api/health
-curl -s https://aptfleet.shop/api/live-sync/version
+curl -s https://aptfleet.store/api/health
+curl -s https://aptfleet.store/api/live-sync/version
 
 # 3. Confirm protected admin/database/treasury routes reject unauthenticated requests (expect 401)
-curl -s -o /dev/null -w "%{http_code}\n" https://aptfleet.shop/api/admin/database/status
-curl -s -o /dev/null -w "%{http_code}\n" -X POST https://aptfleet.shop/api/withdrawals/requests
+curl -s -o /dev/null -w "%{http_code}\n" https://aptfleet.store/api/admin/database/status
+curl -s -o /dev/null -w "%{http_code}\n" -X POST https://aptfleet.store/api/withdrawals/requests
 ```
 
 ---
@@ -503,7 +495,7 @@ Built-in protections enforced across the codebase:
 - **Password Security**: Per-user salted `crypto.scryptSync` (64-byte key length) with timing-safe comparison and automated login lockouts.
 - **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` `SameSite=Lax` cookies synchronized with absolute and sliding idle server expiration, plus Supabase JWKS JWT verification via `jose`.
 - **XSS, SQLi & Prototype-Pollution Defense**: Explicit HTML escaping (`escapeHtml` / `escapeXml`) across email templates, SVGs, and invoice previews; safe URL sanitization (`sanitizeDisplayUrl`); strict table/key allowlists (`isAllowedSupabaseTable`, `isSafeRecordKey`); prototype-pollution key filtering (`__proto__`, `constructor`, `prototype`); and parameterized Supabase queries.
-- **Secret Isolation & Zip Redaction**: `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `NAMECHEAP_API_KEY`, `SMTP_PASS`, and `CLOUDFLARE_API_TOKEN` are strictly read server-side from `process.env` or write-only server vaults—never returned to browsers, never written into public state files, and automatically stripped/redacted from JSON exports and Project ZIP archives.
+- **Secret Isolation & Zip Redaction**: `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SMTP_PASS`, and `CLOUDFLARE_API_TOKEN` are strictly read server-side from `process.env` or write-only server vaults—never returned to browsers, never written into public state files, and automatically stripped/redacted from JSON exports and Project ZIP archives.
 - **SSRF & Path Traversal Prevention**: Outbound webhook URLs reject private/loopback/link-local IPs and non-HTTPS schemes with DNS resolution checks; uploaded media and pay-gated `/private_digital_files/` enforce `path.basename`, canonical path containment, magic-byte validation, and `X-Content-Type-Options: nosniff`.
 - **HMAC Ledger Integrity & Rate Limiting**: Deposits and vault credits are cross-checked against HMAC-signed records (`transactionValidator.ts`) with atomic single-refund protection on declined withdrawals, protected by `globalApiLimiter`, `publicWriteLimiter`, `aiEndpointLimiter`, and `uploadEndpointLimiter`.
 
@@ -511,10 +503,10 @@ Built-in protections enforced across the codebase:
 - [ ] Replace default fallback values by setting unique `APEX_LEDGER_SECRET` and `LEDGER_HMAC_SECRET` in production env.
 - [ ] Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server secrets and apply `supabase/schema.sql` with RLS enabled.
 - [ ] Set a strong `ADMIN_ACCESS_PASSCODE` and verify no unused test/demo admin accounts remain.
-- [ ] Confirm `SMTP_ALLOW_SELF_SIGNED` is unset or `false` and verify SPF, DKIM, and DMARC records on `aptfleet.shop`.
+- [ ] Confirm `SMTP_ALLOW_SELF_SIGNED` is unset or `false` and verify SPF, DKIM, and DMARC records on `aptfleet.store`.
 - [ ] Keep `.env`, `.apex_auth_sessions.json`, `.apex_cloudflare_secret.json`, and `/.apex_admin_state.json` excluded from Git commits and public backups.
-- [ ] Enable HTTPS (`Full (Strict)`) at your reverse proxy / Cloudflare Proxy and disable proxy buffering on `/api/live-sync/stream`.
-- [ ] Restrict `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, and `NAMECHEAP_API_KEY` scopes, IP allowlists, and billing quotas.
+- [ ] Enable HTTPS (`Full (Strict)`) at your reverse proxy / Cloudflare Proxy across both `aptfleet.store` and `www.aptfleet.store`, and disable proxy buffering on `/api/live-sync/stream`.
+- [ ] Restrict `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, and `OPENAI_API_KEY` scopes and billing quotas.
 
 ---
 
@@ -523,9 +515,9 @@ Built-in protections enforced across the codebase:
 | Symptom | Likely Cause | Resolution |
 | :--- | :--- | :--- |
 | **Supabase displays `local_json_fallback` mode** | `SUPABASE_SECRET_KEY` is unset or `aptfleet_*` tables have not been created yet. | Set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, and `SUPABASE_JWKS_URL` in server env, run the SQL schema from **Admin → Supabase & ZIP**, and click **Sync Now**. |
-| **Verification OTP or withdrawal emails not arriving** | Users Management SMTP lacks live password, port/TLS mismatch, or sender domain (`aptfleet.shop`) lacks SPF/DKIM. | Open **Admin → Email Marketing → SMTP Config** (`support@aptfleet.shop`), verify host/port/user/password, run **Test SMTP**, and check **Unified Dispatch Log**. |
+| **Verification OTP or withdrawal emails not arriving** | Users Management SMTP lacks live password, port/TLS mismatch, or sender domain (`aptfleet.store`) lacks SPF/DKIM. | Open **Admin → Email Marketing → SMTP Config** (`support@aptfleet.store`), verify host/port/user/password, run **Test SMTP**, and check **Unified Dispatch Log**. |
 | **AI provider test returns key missing or error** | Provider key (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) unset or quota exceeded. | Configure the desired key in server `.env`, or enable **Fallback Provider** in **Admin → AI & Domain** (`deterministic` always remains available). |
-| **Namecheap DNS/SSL verification warns** | DNS propagation pending for `aptfleet.shop` or `NAMECHEAP_CLIENT_IP` not whitelisted in Namecheap API settings. | Verify `A`/`CNAME`/`TXT` records match your target host IP, allowlist your server IP in Namecheap, and re-run **Verify Live DNS & SSL**. |
+| **Namecheap DNS/SSL verification warns** | DNS propagation pending for `aptfleet.store` or `www.aptfleet.store` lacks matching `CNAME`/`A` or TLS cert. | Verify `A (@)`, `CNAME (www)`, `MX`, and `TXT` records inside **Namecheap → Domain List → Manage → Advanced DNS**, then re-run **Verify Live DNS & SSL**. |
 | **Live updates feel delayed across tabs** | Reverse proxy is buffering SSE `/api/live-sync/stream`. | Disable proxy buffering (`proxy_buffering off;`) for `/api/live-sync/stream`. The app still syncs every 12s via `/api/live-sync/version`. |
 | **Port 3000 already in use** | Stale Node/TSX process still listening on port 3000. | Stop the existing process or restart the runtime service before running `npm run dev` / `npm run start`. |
 | **TypeScript or build failure after edits** | Unresolved import or type mismatch. | Run `npm run lint` (`tsc --noEmit`) first to pinpoint exact line numbers, then run `npm run build`. |

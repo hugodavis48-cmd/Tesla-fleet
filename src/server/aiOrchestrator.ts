@@ -52,7 +52,7 @@ const DEFAULT_AI_CONFIG: AiProvidersRuntimeConfig = {
   activeProvider: 'gemini',
   fallbackProvider: 'claude',
   globalSystemTone:
-    'Futuristic, precise, courteous Aptfleet engineering & EV concierge tone for aptfleet.shop.',
+    'Futuristic, precise, courteous Aptfleet engineering & EV concierge tone for aptfleet.store.',
   autoEngagementSync: true,
   features: {
     conciergeChatbot: true,
@@ -130,11 +130,38 @@ export function getAiEnvStatus(): Record<AiProviderId, boolean> {
   };
 }
 
+let lastCounterResetUtcDate = new Date().toISOString().slice(0, 10);
+
+function ensureDailyCountersCurrent(): void {
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  if (todayUtc !== lastCounterResetUtcDate) {
+    lastCounterResetUtcDate = todayUtc;
+    for (const pid of ['gemini', 'claude', 'openai'] as AiProviderId[]) {
+      aiConfig.providers[pid].requestsToday = 0;
+    }
+  }
+}
+
 export function getAiProvidersConfig(): AiProvidersRuntimeConfig {
+  ensureDailyCountersCurrent();
   return structuredClone(aiConfig);
 }
 
+export function getAiProvidersPublicSummary() {
+  ensureDailyCountersCurrent();
+  const active = aiConfig.providers[aiConfig.activeProvider];
+  return {
+    activeProvider: aiConfig.activeProvider,
+    activeModel: active?.defaultModel || 'gemini-4-hydrogen',
+    fallbackProvider: aiConfig.fallbackProvider,
+    autoEngagementSync: aiConfig.autoEngagementSync,
+    features: { ...aiConfig.features },
+    updatedAt: aiConfig.updatedAt,
+  };
+}
+
 export function getAiProvidersAdminSnapshot() {
+  ensureDailyCountersCurrent();
   return {
     config: getAiProvidersConfig(),
     envConfigured: getAiEnvStatus(),
@@ -332,6 +359,7 @@ export async function runOrchestratedAiPrompt(params: {
   modelUsed: string;
   error?: string;
 }> {
+  ensureDailyCountersCurrent();
   if (
     params.feature !== 'connection_test' &&
     params.feature !== 'admin_copilot' &&

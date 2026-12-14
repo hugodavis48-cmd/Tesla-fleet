@@ -157,7 +157,7 @@ export function getResolvedSmtpSettings(
     base.fromEmail ||
     (envFrom.includes('<') ? envFrom.match(/<([^>]+)>/)?.[1] : envFrom) ||
     user ||
-    (channel === 'users_otp' ? 'support@aptfleet.shop' : 'admin@aptfleet.shop')
+    (channel === 'users_otp' ? 'support@aptfleet.store' : 'admin@aptfleet.store')
   ).trim();
 
   const fromHeader =
@@ -372,7 +372,7 @@ export async function sendSmtpNotification(options: {
   return {
     success: true,
     status: 'queued',
-    messageId: `<que-${Date.now()}@aptfleet.shop>`,
+    messageId: `<que-${Date.now()}@aptfleet.store>`,
     host: logEntry.host || 'local-mailer-queue',
     channel: resolvedChannel,
     smtpLabel: smtp.label,
@@ -413,7 +413,7 @@ export async function sendStrictSmtpEmail(options: {
     p.fromName || (isUsersChannel ? 'Aptfleet Support' : 'Aptfleet Broadcast')
   ).trim();
   const fromEmail = String(
-    p.fromEmail || user || (isUsersChannel ? 'support@aptfleet.shop' : 'admin@aptfleet.shop')
+    p.fromEmail || user || (isUsersChannel ? 'support@aptfleet.store' : 'admin@aptfleet.store')
   ).trim();
   const replyTo = String(p.replyTo || fromEmail).trim();
   const smtpLabel = String(
@@ -425,7 +425,7 @@ export async function sendStrictSmtpEmail(options: {
 
   if (!hasLiveCreds) {
     if (options.allowSimulatedQueue) {
-      const msgId = `<sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@aptfleet.shop>`;
+      const msgId = `<sim-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@aptfleet.store>`;
       recordLog({
         id: baseId,
         channel: resolvedChannel,

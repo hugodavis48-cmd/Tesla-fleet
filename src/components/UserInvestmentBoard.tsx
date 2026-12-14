@@ -96,7 +96,7 @@ export const UserInvestmentBoard: React.FC<UserInvestmentBoardProps> = ({
       ? `🚗⚡ I am actively earning ${inv.apy}% APY with my $${inv.amountInvestedUsd.toLocaleString()} stake in the ${inv.poolTitle} on Aptfleet! Check out decentralized fleet yields:`
       : `🏆 Just completed my ${inv.durationDays}-day investment plan in the ${inv.poolTitle} on Aptfleet! Earned $${inv.earnedDividendsUsd.toFixed(2)} ROI on $${inv.amountInvestedUsd.toLocaleString()} capital.`;
 
-    const url = typeof window !== 'undefined' ? window.location.origin : 'https://aptfleet.shop';
+    const url = typeof window !== 'undefined' ? window.location.origin : 'https://aptfleet.store';
     return `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}%20${encodeURIComponent(url)}`;
   };
 

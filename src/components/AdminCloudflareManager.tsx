@@ -26,7 +26,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
   } = useApp();
 
   const [accountId, setAccountId] = useState('');
-  const [projectName, setProjectName] = useState('apex-tesla-hub');
+  const [projectName, setProjectName] = useState('aptfleet-store');
   const [deployTarget, setDeployTarget] = useState<'pages' | 'workers'>('pages');
   const [customDomain, setCustomDomain] = useState('');
   const [d1Enabled, setD1Enabled] = useState(true);
@@ -34,7 +34,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
   const [kvEnabled, setKvEnabled] = useState(true);
   const [kvNamespaceId, setKvNamespaceId] = useState('');
   const [r2Enabled, setR2Enabled] = useState(false);
-  const [r2BucketName, setR2BucketName] = useState('apex-tesla-media');
+  const [r2BucketName, setR2BucketName] = useState('aptfleet-media');
   const [apiToken, setApiToken] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -46,7 +46,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
     const cfg = cloudflareStatus?.config;
     if (!cfg) return;
     setAccountId(cfg.accountId || '');
-    setProjectName(cfg.projectName || 'apex-tesla-hub');
+    setProjectName(cfg.projectName || 'aptfleet-store');
     setDeployTarget(cfg.deployTarget === 'workers' ? 'workers' : 'pages');
     setCustomDomain(cfg.customDomain || '');
     setD1Enabled(Boolean(cfg.d1Enabled));
@@ -54,7 +54,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
     setKvEnabled(Boolean(cfg.kvEnabled));
     setKvNamespaceId(cfg.kvNamespaceId || '');
     setR2Enabled(Boolean(cfg.r2Enabled));
-    setR2BucketName(cfg.r2BucketName || 'apex-tesla-media');
+    setR2BucketName(cfg.r2BucketName || 'aptfleet-media');
   }, [cloudflareStatus]);
 
   const handleConnect = async (e: React.FormEvent) => {
@@ -180,7 +180,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
                 type="text"
                 value={projectName}
                 onChange={(e) => setProjectName(e.target.value)}
-                placeholder="apex-tesla-hub"
+                placeholder="aptfleet-store"
                 className="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white font-mono"
               />
             </div>
@@ -201,7 +201,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
                 type="text"
                 value={customDomain}
                 onChange={(e) => setCustomDomain(e.target.value)}
-                placeholder="app.yourdomain.com"
+                placeholder="aptfleet.store"
                 className="w-full px-3.5 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white font-mono"
               />
             </div>
@@ -269,7 +269,7 @@ export const AdminCloudflareManager: React.FC<{ onOpenReadme?: () => void }> = (
                   value={r2BucketName}
                   onChange={(e) => setR2BucketName(e.target.value)}
                   disabled={!r2Enabled}
-                  placeholder="apex-tesla-media"
+                  placeholder="aptfleet-media"
                   className="w-full px-2.5 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-[11px] text-white font-mono disabled:opacity-40"
                 />
               </div>

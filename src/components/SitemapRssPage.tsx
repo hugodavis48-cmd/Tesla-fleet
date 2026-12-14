@@ -59,7 +59,7 @@ export const SitemapRssPage: React.FC<SitemapRssPageProps> = ({ initialMode, onN
 
   const xmlPreview = useMemo(() => {
     const origin =
-      typeof window !== 'undefined' ? window.location.origin : seoSettings.canonicalUrl || 'https://aptfleet.shop';
+      typeof window !== 'undefined' ? window.location.origin : seoSettings.canonicalUrl || 'https://aptfleet.store';
     if (mode === 'sitemap') {
       const urls = activeSitemap
         .map(

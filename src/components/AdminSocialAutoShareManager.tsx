@@ -1816,7 +1816,7 @@ export const AdminSocialAutoShareManager: React.FC<AdminSocialAutoShareManagerPr
                     onChange={(e) =>
                       setRulesDraft({ ...rulesDraft, canonicalBaseUrl: e.target.value })
                     }
-                    placeholder="https://aptfleet.shop"
+                    placeholder="https://aptfleet.store"
                     className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-xs text-white"
                   />
                 </div>

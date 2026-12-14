@@ -498,7 +498,7 @@ export const AdminAppsManager: React.FC = () => {
                   type="url"
                   value={form.externalUrl}
                   onChange={(e) => setForm((f) => ({ ...f, externalUrl: e.target.value }))}
-                  placeholder="https://apps.aptfleet.shop/download"
+                  placeholder="https://apps.aptfleet.store/download"
                   className="w-full px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-white font-mono"
                 />
               </div>

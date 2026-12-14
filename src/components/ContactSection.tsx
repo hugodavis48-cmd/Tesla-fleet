@@ -3,7 +3,7 @@ import { useApp } from '../context/AppContext';
 import { Mail, Phone, MapPin, Send, CheckCircle2, Clock, ShieldCheck, Zap } from 'lucide-react';
 
 export const ContactSection: React.FC = () => {
-  const { showToast } = useApp();
+  const { showToast, domainInfo } = useApp();
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -73,7 +73,7 @@ export const ContactSection: React.FC = () => {
                 <Mail className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-bold text-white">Engineering &amp; Support Desk</h4>
-                  <p className="text-zinc-400 font-mono text-xs">support@aptfleet.shop</p>
+                  <p className="text-zinc-400 font-mono text-xs">{domainInfo?.supportEmail || 'support@aptfleet.store'}</p>
                 </div>
               </div>
             </div>

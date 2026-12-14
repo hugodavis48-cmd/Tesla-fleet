@@ -140,8 +140,8 @@ const EMPTY_APP_SMTP_FORM: Partial<AppSmtpProfile> = {
   username: '',
   password: '',
   fromName: 'Aptfleet Concierge',
-  fromEmail: 'support@aptfleet.shop',
-  replyTo: 'support@aptfleet.shop',
+  fromEmail: 'support@aptfleet.store',
+  replyTo: 'support@aptfleet.store',
   enabled: true,
 };
 
@@ -210,7 +210,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
   const [appSmtpForm, setAppSmtpForm] = useState<Partial<AppSmtpProfile>>(EMPTY_APP_SMTP_FORM);
   const [isCreatingAppSmtp, setIsCreatingAppSmtp] = useState(false);
   const [isSavingAppSmtp, setIsSavingAppSmtp] = useState(false);
-  const [testRecipient, setTestRecipient] = useState(currentUser?.email || 'admin@aptfleet.shop');
+  const [testRecipient, setTestRecipient] = useState(currentUser?.email || 'admin@aptfleet.store');
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [lastTestResult, setLastTestResult] = useState<TestEmailResult | null>(null);
 
@@ -2777,7 +2777,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                       required
                       value={bulkForm.fromEmail || ''}
                       onChange={(e) => setBulkForm({ ...bulkForm, fromEmail: e.target.value })}
-                      placeholder="support@aptfleet.shop"
+                      placeholder="support@aptfleet.store"
                       className="w-full bg-black border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                     />
                   </div>
@@ -3783,7 +3783,7 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                   onChange={(e) =>
                     setPolicyDraft({ ...policyDraft, adminAlertEmail: e.target.value })
                   }
-                  placeholder={failureStats.adminAlertEmail || 'admin@aptfleet.shop'}
+                  placeholder={failureStats.adminAlertEmail || 'admin@aptfleet.store'}
                   className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white"
                 />
               </div>

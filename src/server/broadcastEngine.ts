@@ -49,30 +49,30 @@ export interface BroadcastEngineHostCallbacks {
 const DEFAULT_APP_SMTP_PROFILES: AppSmtpProfile[] = [
   {
     id: 'app-smtp-primary',
-    label: 'Primary App Transactional Relay (support@aptfleet.shop)',
+    label: 'Primary App Transactional Relay (support@aptfleet.store)',
     host: process.env.SMTP_HOST || 'mail.privateemail.com',
     port: Number(process.env.SMTP_PORT) || 465,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
-    username: process.env.SMTP_USER || 'support@aptfleet.shop',
+    username: process.env.SMTP_USER || 'support@aptfleet.store',
     password: '',
     fromName: 'Aptfleet Support & Security',
-    fromEmail: 'support@aptfleet.shop',
-    replyTo: 'support@aptfleet.shop',
+    fromEmail: 'support@aptfleet.store',
+    replyTo: 'support@aptfleet.store',
     enabled: true,
     lastTestedAt: null,
     lastTestStatus: null,
   },
   {
     id: 'app-smtp-admin',
-    label: 'Admin Operations Relay (admin@aptfleet.shop)',
+    label: 'Admin Operations Relay (admin@aptfleet.store)',
     host: process.env.SMTP_HOST || 'mail.privateemail.com',
     port: Number(process.env.SMTP_PORT) || 465,
     secure: process.env.SMTP_SECURE ? process.env.SMTP_SECURE === 'true' : true,
-    username: 'admin@aptfleet.shop',
+    username: 'admin@aptfleet.store',
     password: '',
     fromName: 'Aptfleet Admin Operations',
-    fromEmail: 'admin@aptfleet.shop',
-    replyTo: 'admin@aptfleet.shop',
+    fromEmail: 'admin@aptfleet.store',
+    replyTo: 'admin@aptfleet.store',
     enabled: false,
     lastTestedAt: null,
     lastTestStatus: null,
@@ -86,11 +86,11 @@ const DEFAULT_BULK_SMTP_PROFILES: BulkSmtpProfile[] = [
     host: 'smtp.mailgun.org',
     port: 587,
     secure: false,
-    username: 'broadcast1@mg.aptfleet.shop',
+    username: 'broadcast1@mg.aptfleet.store',
     password: '',
     fromName: 'Aptfleet Campaigns',
-    fromEmail: 'support@aptfleet.shop',
-    replyTo: 'support@aptfleet.shop',
+    fromEmail: 'support@aptfleet.store',
+    replyTo: 'support@aptfleet.store',
     enabled: true,
     priority: 1,
     sendLimitPerCycle: 5,
@@ -115,8 +115,8 @@ const DEFAULT_BULK_SMTP_PROFILES: BulkSmtpProfile[] = [
     username: 'ses-smtp-user',
     password: '',
     fromName: 'Aptfleet Updates',
-    fromEmail: 'admin@aptfleet.shop',
-    replyTo: 'support@aptfleet.shop',
+    fromEmail: 'admin@aptfleet.store',
+    replyTo: 'support@aptfleet.store',
     enabled: true,
     priority: 2,
     sendLimitPerCycle: 5,
@@ -145,7 +145,7 @@ const DEFAULT_BROADCAST_SETTINGS: BroadcastSettingsConfig = {
   requireLiveSmtpCredentials: false,
   skipAlreadyBroadcastedImported: true,
   maxRetriesPerEmail: 1,
-  adminAlertEmail: 'admin@aptfleet.shop',
+  adminAlertEmail: process.env.ADMIN_ALERT_EMAIL || 'admin@aptfleet.store',
   notifyAdminOnFailure: true,
   adminAlertMinFailures: 1,
   cronAutoBroadcastNewLeads: false,
@@ -154,7 +154,7 @@ const DEFAULT_BROADCAST_SETTINGS: BroadcastSettingsConfig = {
   cronCampaignTitle: 'Automated Non-Broadcasted Lead Welcome',
   cronCampaignSubject: 'Aptfleet — Exclusive Fleet & Service Priority Dispatch',
   cronCampaignBody:
-    'Welcome to Aptfleet.\n\nYour email is registered for priority EV servicing, 3M Satin Stealth wraps, Cybertruck fleet rentals, and TSLA yield insights.\n\nVisit aptfleet.shop anytime to claim member incentives.',
+    'Welcome to Aptfleet.\n\nYour email is registered for priority EV servicing, 3M Satin Stealth wraps, Cybertruck fleet rentals, and TSLA yield insights.\n\nVisit https://aptfleet.store anytime to claim member incentives.',
   aiAutoOptimizeEnabled: true,
 };
 
@@ -475,7 +475,7 @@ export class BroadcastEngine {
       this.appSmtpProfiles.find((p) => p.id === this.activeAppSmtpId) || this.appSmtpProfiles[0];
     const fromApp = normalizeEmail(activeApp?.fromEmail || '');
     if (isValidEmail(fromApp)) return fromApp;
-    return 'admin@aptfleet.shop';
+    return 'admin@aptfleet.store';
   }
 
   hydrateFromRaw(raw: Record<string, unknown>) {
@@ -500,17 +500,23 @@ export class BroadcastEngine {
             lastTestStatus: p.lastTestStatus || null,
           };
         }
+        const migrateAddr = (val: unknown, fallback: string) => {
+          const s = String(val || fallback).trim();
+          if (s === 'support@aptfleet.shop') return 'support@aptfleet.store';
+          if (s === 'admin@aptfleet.shop') return 'admin@aptfleet.store';
+          return s;
+        };
         return {
           id: String(p.id || `app-smtp-${idx + 1}`),
-          label: String(p.label || `App SMTP #${idx + 1}`),
+          label: String(p.label || `App SMTP #${idx + 1}`).replace(/aptfleet\.shop/gi, 'aptfleet.store'),
           host: String(p.host || ''),
           port: Number(p.port) || 465,
           secure: Boolean(p.secure),
-          username: rawUser,
+          username: migrateAddr(rawUser, ''),
           password: rawPass,
           fromName: String(p.fromName || 'Aptfleet Support & Security'),
-          fromEmail: String(p.fromEmail || 'support@aptfleet.shop'),
-          replyTo: String(p.replyTo || p.fromEmail || ''),
+          fromEmail: migrateAddr(p.fromEmail, 'support@aptfleet.store'),
+          replyTo: migrateAddr(p.replyTo || p.fromEmail, 'support@aptfleet.store'),
           enabled: p.enabled !== false,
           lastTestedAt: p.lastTestedAt || null,
           lastTestStatus: p.lastTestStatus || null,
@@ -543,11 +549,11 @@ export class BroadcastEngine {
         host: String(p.host || ''),
         port: Number(p.port) || 587,
         secure: Boolean(p.secure),
-        username: String(p.username || ''),
+        username: String(p.username || '').replace(/aptfleet\.shop/gi, 'aptfleet.store'),
         password: String(p.password || ''),
         fromName: String(p.fromName || 'Aptfleet Campaigns'),
-        fromEmail: String(p.fromEmail || 'support@aptfleet.shop'),
-        replyTo: String(p.replyTo || p.fromEmail || ''),
+        fromEmail: String(p.fromEmail || 'support@aptfleet.store').replace(/aptfleet\.shop/gi, 'aptfleet.store'),
+        replyTo: String(p.replyTo || p.fromEmail || '').replace(/aptfleet\.shop/gi, 'aptfleet.store'),
         enabled: p.enabled !== false,
         priority: Number(p.priority) || idx + 1,
         sendLimitPerCycle: Math.max(1, Number(p.sendLimitPerCycle) || 25),
@@ -1633,7 +1639,7 @@ export class BroadcastEngine {
           120
         ),
         fromEmail: stripControlChars(
-          sp.fromEmail ?? existing?.fromEmail ?? 'support@aptfleet.shop',
+          sp.fromEmail ?? existing?.fromEmail ?? 'support@aptfleet.store',
           180
         ).trim(),
         replyTo: stripControlChars(
@@ -1671,7 +1677,7 @@ export class BroadcastEngine {
             120
           ),
           fromEmail: stripControlChars(
-            sp.fromEmail ?? prev?.fromEmail ?? 'support@aptfleet.shop',
+            sp.fromEmail ?? prev?.fromEmail ?? 'support@aptfleet.store',
             180
           ).trim(),
           replyTo: stripControlChars(sp.replyTo ?? prev?.replyTo ?? '', 180).trim(),
@@ -1730,7 +1736,7 @@ export class BroadcastEngine {
       password: resolvedPass,
       fromName: stripControlChars(profile.fromName ?? prev?.fromName ?? 'Aptfleet Campaigns', 120),
       fromEmail: stripControlChars(
-        profile.fromEmail ?? prev?.fromEmail ?? 'support@aptfleet.shop',
+        profile.fromEmail ?? prev?.fromEmail ?? 'support@aptfleet.store',
         180
       ).trim(),
       replyTo: stripControlChars(

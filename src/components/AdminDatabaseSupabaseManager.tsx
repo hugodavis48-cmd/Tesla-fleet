@@ -60,6 +60,11 @@ interface SupabaseStatusResponse {
   allowedTables: string[];
   recentLogs: SupabaseSyncLogEntry[];
   storageBackups?: Array<{ name: string; size?: number; createdAt?: string; publicUrl?: string }>;
+  jwksReachable?: boolean;
+  storageBucketsStatus?: {
+    mediaBucket: { name: string; exists: boolean; public?: boolean };
+    backupBucket: { name: string; exists: boolean; public?: boolean };
+  };
 }
 
 export const AdminDatabaseSupabaseManager: React.FC = () => {
@@ -69,6 +74,7 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
 
   const [status, setStatus] = useState<SupabaseStatusResponse | null>(null);
   const [logs, setLogs] = useState<SupabaseSyncLogEntry[]>([]);
+  const [logFilter, setLogFilter] = useState<'all' | 'success' | 'warning' | 'error'>('all');
   const [liveMonitor, setLiveMonitor] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
@@ -406,9 +412,16 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
     }
   };
 
+  const getTablePkColumn = (tableName: string): string => {
+    if (tableName === 'aptfleet_site_state') return 'state_key';
+    if (tableName === 'aptfleet_users') return 'email';
+    if (tableName === 'aptfleet_sessions') return 'token';
+    return 'id';
+  };
+
   const handleDeleteTableRecord = async (row: Record<string, any>) => {
-    const idColumn = selectedTable === 'aptfleet_site_state' ? 'state_key' : 'id';
-    const idVal = row[idColumn] ?? row.id ?? row.state_key ?? row.key;
+    const idColumn = getTablePkColumn(selectedTable);
+    const idVal = row[idColumn] ?? row.id ?? row.state_key ?? row.email ?? row.token ?? row.key;
     if (!idVal) {
       showToast('Cannot delete record without an identifier.', 'error');
       return;
@@ -511,6 +524,34 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
                 {status?.hasSecretKey ? 'Configured in Server Secrets' : 'Missing in .env'}
               </span>
             </span>
+
+            <span
+              className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 ${
+                status?.jwksReachable
+                  ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                  : 'bg-zinc-950 text-zinc-400 border-zinc-800'
+              }`}
+            >
+              <CheckCircle2 className="w-3 h-3" />
+              <span>JWKS Auth: {status?.jwksReachable ? 'Verified' : 'Checking'}</span>
+            </span>
+
+            {status?.storageBucketsStatus && (
+              <span
+                className={`px-2.5 py-1 rounded-lg border font-mono text-[11px] inline-flex items-center gap-1.5 ${
+                  status.storageBucketsStatus.mediaBucket?.exists &&
+                  status.storageBucketsStatus.backupBucket?.exists
+                    ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+                    : 'bg-amber-500/10 text-amber-300 border-amber-500/30'
+                }`}
+              >
+                <HardDrive className="w-3 h-3" />
+                <span>
+                  Buckets: {status.storageBucketsStatus.mediaBucket?.exists ? 'media OK' : 'media pending'} ·{' '}
+                  {status.storageBucketsStatus.backupBucket?.exists ? 'backups OK' : 'backups pending'}
+                </span>
+              </span>
+            )}
 
             <button
               type="button"
@@ -772,53 +813,71 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
             isLight ? 'bg-white border-zinc-200' : 'bg-zinc-900/75 border-zinc-800'
           }`}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-heading font-bold text-sm flex items-center gap-2">
               <Activity className="w-4 h-4 text-cyan-400" />
               <span>Live Supabase Sync Log</span>
             </h4>
-            <button
-              type="button"
-              onClick={() => void handleClearLogs()}
-              className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 hover:text-white cursor-pointer"
-            >
-              Clear Logs
-            </button>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['all', 'success', 'warning', 'error'] as const).map((lvl) => (
+                <button
+                  key={lvl}
+                  type="button"
+                  onClick={() => setLogFilter(lvl)}
+                  className={`px-2 py-1 rounded-lg border text-[10px] font-mono uppercase cursor-pointer ${
+                    logFilter === lvl
+                      ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-200 font-bold'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  {lvl}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => void handleClearLogs()}
+                className="px-2.5 py-1 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-semibold text-zinc-400 hover:text-white cursor-pointer"
+              >
+                Clear Logs
+              </button>
+            </div>
           </div>
 
           <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
-            {logs.length === 0 ? (
+            {logs.filter((entry) => logFilter === 'all' || entry.status === logFilter).length === 0 ? (
               <p className="text-xs text-zinc-500 py-8 text-center">
-                No sync events logged yet. Click &ldquo;Sync Now&rdquo; to push a full snapshot.
+                No matching sync events logged yet. Click &ldquo;Sync Now&rdquo; to push a full snapshot.
               </p>
             ) : (
-              logs.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 text-[11px] space-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`font-mono font-bold uppercase ${
-                        entry.status === 'success'
-                          ? 'text-emerald-400'
-                          : entry.status === 'error'
-                          ? 'text-rose-400'
-                          : entry.status === 'warning'
-                          ? 'text-amber-400'
-                          : 'text-cyan-400'
-                      }`}
-                    >
-                      [{entry.action}]
-                    </span>
-                    <span className="font-mono text-zinc-500">
-                      {entry.latencyMs}ms · {entry.recordsAffected} rows ·{' '}
-                      {entry.timestamp.replace('T', ' ').slice(0, 19)}
-                    </span>
+              logs
+                .filter((entry) => logFilter === 'all' || entry.status === logFilter)
+                .map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800/90 text-[11px] space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-mono font-bold uppercase ${
+                          entry.status === 'success'
+                            ? 'text-emerald-400'
+                            : entry.status === 'error'
+                            ? 'text-rose-400'
+                            : entry.status === 'warning'
+                            ? 'text-amber-400'
+                            : 'text-cyan-400'
+                        }`}
+                      >
+                        [{entry.action}]
+                      </span>
+                      <span className="font-mono text-zinc-500">
+                        {entry.latencyMs}ms · {entry.recordsAffected} rows ·{' '}
+                        {entry.timestamp.replace('T', ' ').slice(0, 19)}
+                      </span>
+                    </div>
+                    <p className="text-zinc-300 leading-snug">{entry.message}</p>
                   </div>
-                  <p className="text-zinc-300 leading-snug">{entry.message}</p>
-                </div>
-              ))
+                ))
             )}
           </div>
 
@@ -902,6 +961,10 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
                 setRecordJsonDraft(
                   selectedTable === 'aptfleet_site_state'
                     ? '{\n  "state_key": "custom_config",\n  "payload_json": { "enabled": true }\n}'
+                    : selectedTable === 'aptfleet_users'
+                    ? '{\n  "email": "member@aptfleet.store",\n  "name": "Aptfleet Member",\n  "role": "customer",\n  "updated_at": "' + new Date().toISOString() + '"\n}'
+                    : selectedTable === 'aptfleet_sessions'
+                    ? '{\n  "token": "session_token_id",\n  "user_id": "usr-apex-001",\n  "updated_at": "' + new Date().toISOString() + '"\n}'
                     : '{\n  "id": "rec_custom_1",\n  "updated_at": "' + new Date().toISOString() + '"\n}'
                 );
                 setIsRecordModalOpen(true);
@@ -938,7 +1001,9 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
                 </tr>
               ) : (
                 tableRows.slice(0, 40).map((row, idx) => {
-                  const rowKey = String(row.state_key || row.id || row.token_hash || `row-${idx}`);
+                  const rowKey = String(
+                    row.state_key || row.email || row.token || row.id || row.token_hash || `row-${idx}`
+                  );
                   const preview = JSON.stringify(row).slice(0, 160);
                   return (
                     <tr key={rowKey} className="hover:bg-zinc-900/40">

@@ -539,14 +539,14 @@ function seedInitialUsers() {
     const alexUser: StoredUser = {
       id: 'usr-apex-001',
       name: 'Alex Vance',
-      email: 'alex.vance@aptfleet.shop',
+      email: 'alex.vance@aptfleet.store',
       passwordHash: alexCreds.hash,
       passwordSalt: alexCreds.salt,
       role: 'customer',
       avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80',
       bio: 'Tesla owner and enthusiast since 2021. Loving track days with my Model S Plaid and custom Satin Stealth wrap.',
       location: 'Fremont, CA',
-      preferredServiceCenter: 'Apex Fremont Technology Center',
+      preferredServiceCenter: 'Aptfleet Fremont Technology Center',
       phone: '+1 (555) 837-5290',
       walletAddress: '0x9E218C4FaB06A4dD23c945b9E52aF3eA48972',
       twoFactorEnabled: true,
@@ -595,16 +595,16 @@ function seedInitialUsers() {
     const adminUser: StoredUser = {
       id: 'usr-apex-admin-01',
       name: 'Admin Operations',
-      email: 'admin@aptfleet.shop',
+      email: 'admin@aptfleet.store',
       passwordHash: adminCreds.hash,
       passwordSalt: adminCreds.salt,
       role: 'admin',
       adminRoleLabel: 'Root Super-Admin',
       adminPrivileges: [...ALL_ADMIN_PRIVILEGES],
       avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80',
-      bio: 'Executive Fleet Operations & Telematics Director for Aptfleet (aptfleet.shop).',
+      bio: 'Executive Fleet Operations & Telematics Director for Aptfleet (aptfleet.store).',
       location: 'Austin Gigafactory Hub',
-      preferredServiceCenter: 'Apex Austin Gigafactory Hub',
+      preferredServiceCenter: 'Aptfleet Austin Gigafactory Hub',
       phone: '+1 (800) 837-5290',
       walletAddress: '0xADMIN71C94Bf25aB24041b6F9E1314B15b1285cDFeB7c',
       twoFactorEnabled: true,
@@ -859,7 +859,7 @@ export function authenticateToken(req: Request, res: Response, next: NextFunctio
   if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
     session.status = 'revoked';
     clearSessionCookie(req, res);
-    return res.status(403).json({ error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.shop).` });
+    return res.status(403).json({ error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.store).` });
   }
 
   // Update session last active time
@@ -1381,7 +1381,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
     }
     if (user && (user.accountStatus === 'banned' || user.accountStatus === 'suspended')) {
       return res.status(403).json({
-        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.shop).`,
+        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.store).`,
       });
     }
 
@@ -1510,6 +1510,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
 // 1C. PUBLIC SANDBOX DEMO CUSTOMER SESSION (Customer role ONLY, rate-limited, no hardcoded admin creds)
 authRouter.post('/demo-customer', authBurstLimiter, (req: Request, res: Response) => {
   const demoUser =
+    usersDatabase.get('alex.vance@aptfleet.store') ||
     usersDatabase.get('alex.vance@aptfleet.shop') ||
     usersDatabase.get('alex.vance@apex-tesla.io');
   if (!demoUser || demoUser.role !== 'customer') {
@@ -1735,7 +1736,7 @@ authRouter.get('/admin/status', (_req: Request, res: Response) => {
     envPasscodeConfigured: envConfigured,
     adminPasscodeClaimed: envConfigured || adminPasscodeClaimed,
     needsInitialSetup: !envConfigured && !adminPasscodeClaimed,
-    adminEmail: 'admin@aptfleet.shop',
+    adminEmail: 'admin@aptfleet.store',
   });
 });
 
@@ -1748,11 +1749,13 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
   }
 
   const { email, password } = req.body || {};
-  const targetEmail = (typeof email === 'string' && email.trim() ? email.trim() : 'admin@aptfleet.shop').toLowerCase();
+  const targetEmail = (typeof email === 'string' && email.trim() ? email.trim() : 'admin@aptfleet.store').toLowerCase();
   const rootAdmin =
-    usersDatabase.get('admin@aptfleet.shop') || usersDatabase.get('admin.ops@apex-tesla.io');
-  if (!rootAdmin || (targetEmail !== rootAdmin.email.toLowerCase() && targetEmail !== 'admin@aptfleet.shop')) {
-    return res.status(400).json({ error: 'Initial administrator claim applies to admin@aptfleet.shop.' });
+    usersDatabase.get('admin@aptfleet.store') ||
+    usersDatabase.get('admin@aptfleet.shop') ||
+    usersDatabase.get('admin.ops@apex-tesla.io');
+  if (!rootAdmin || (targetEmail !== rootAdmin.email.toLowerCase() && targetEmail !== 'admin@aptfleet.store' && targetEmail !== 'admin@aptfleet.shop')) {
+    return res.status(400).json({ error: 'Initial administrator claim applies to admin@aptfleet.store.' });
   }
 
   const pwError = validatePasswordStrength(password, 10);
@@ -1836,7 +1839,11 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
       });
     }
 
-    const user = usersDatabase.get(normalizedEmail);
+    const user =
+      usersDatabase.get(normalizedEmail) ||
+      (normalizedEmail === 'admin@aptfleet.store'
+        ? usersDatabase.get('admin@aptfleet.shop') || usersDatabase.get('admin.ops@apex-tesla.io')
+        : undefined);
 
     if (!user) {
       crypto.scryptSync(password, 'dummy_salt_for_timing', 64);
@@ -1866,7 +1873,8 @@ authRouter.post('/admin/login', authBurstLimiter, async (req: Request, res: Resp
     let isMatch = false;
     if (
       configuredPasscode &&
-      (user.email.toLowerCase() === 'admin@aptfleet.shop' ||
+      (user.email.toLowerCase() === 'admin@aptfleet.store' ||
+        user.email.toLowerCase() === 'admin@aptfleet.shop' ||
         user.email.toLowerCase() === 'admin.ops@apex-tesla.io')
     ) {
       // Configured ADMIN_ACCESS_PASSCODE overrides any seeded default passcode
@@ -2261,7 +2269,7 @@ authRouter.post('/password-reset/confirm', authBurstLimiter, async (req: Request
 
     if (user.accountStatus === 'banned' || user.accountStatus === 'suspended') {
       return res.status(403).json({
-        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.shop).`,
+        error: `Account is currently ${user.accountStatus}. Contact Aptfleet Support (support@aptfleet.store).`,
       });
     }
 

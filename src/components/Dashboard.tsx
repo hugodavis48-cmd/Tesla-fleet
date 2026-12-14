@@ -320,7 +320,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const displayUser = currentUser || {
     id: 'usr-apex-001',
     name: 'Guest Explorer (Preview)',
-    email: 'guest.preview@aptfleet.shop',
+    email: 'guest.preview@aptfleet.store',
     role: 'customer' as const,
     avatar: PRESET_AVATARS[0].url,
     bio: 'Previewing Aptfleet digital garage, fleet investments, service bays, TSLA stocks, and wallet analytics.',

@@ -16,11 +16,31 @@ export interface DomainSyncConfig {
   updatedBy?: string;
 }
 
+export interface HostHttpsSslStatus {
+  host: string;
+  httpsUrl: string;
+  httpsReachable: boolean;
+  httpsStatusCode: number | null;
+  httpsRedirectTarget: string | null;
+  httpsError: string | null;
+  sslValid: boolean;
+  sslIssuer: string | null;
+  sslSubject: string | null;
+  sslValidFrom: string | null;
+  sslValidTo: string | null;
+  sslDaysRemaining: number | null;
+  sslProtocol: string | null;
+  sslError: string | null;
+}
+
 export interface DnsVerificationReport {
   domain: string;
+  wwwDomain: string;
   checkedAt: string;
   dnsResolved: boolean;
+  wwwDnsResolved: boolean;
   aRecords: string[];
+  wwwARecords: string[];
   aaaaRecords: string[];
   cnameRecords: string[];
   mxRecords: Array<{ exchange: string; priority: number }>;
@@ -36,25 +56,28 @@ export interface DnsVerificationReport {
   sslDaysRemaining: number | null;
   sslProtocol: string | null;
   sslError: string | null;
-  namecheapApiConfigured: boolean;
-  namecheapApiSynced: boolean;
-  namecheapApiNote: string;
+  rootHttps: HostHttpsSslStatus;
+  wwwHttps: HostHttpsSslStatus;
+  httpsSynchronized: boolean;
+  verificationMethod: 'namecheap_dns_panel';
+  verificationNote: string;
 }
 
 const DOMAIN_HOSTNAME_RE =
   /^(?=.{3,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const IPV4_RE = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+const IPV4_RE =
+  /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
 
 let domainConfig: DomainSyncConfig = {
-  primaryDomain: 'aptfleet.shop',
-  wwwSubdomain: 'www.aptfleet.shop',
+  primaryDomain: 'aptfleet.store',
+  wwwSubdomain: 'www.aptfleet.store',
   registrar: 'Namecheap',
-  targetOriginHost: 'aptfleet.shop',
+  targetOriginHost: 'aptfleet.store',
   targetOriginIp: '34.117.59.81',
   sslMode: 'Full (Strict)',
   autoSyncDns: true,
-  supportEmail: 'support@aptfleet.shop',
-  adminEmail: 'admin@aptfleet.shop',
+  supportEmail: 'support@aptfleet.store',
+  adminEmail: 'admin@aptfleet.store',
   updatedAt: new Date().toISOString(),
 };
 
@@ -83,13 +106,16 @@ export function hydrateDomainSyncConfig(raw: unknown): void {
   if (!raw || typeof raw !== 'object') return;
   const r = raw as Partial<DomainSyncConfig>;
   if (typeof r.primaryDomain === 'string' && isValidPublicHostname(r.primaryDomain)) {
-    domainConfig.primaryDomain = r.primaryDomain.trim().toLowerCase();
+    const d = r.primaryDomain.trim().toLowerCase();
+    domainConfig.primaryDomain = d === 'aptfleet.shop' ? 'aptfleet.store' : d;
   }
   if (typeof r.wwwSubdomain === 'string' && isValidPublicHostname(r.wwwSubdomain)) {
-    domainConfig.wwwSubdomain = r.wwwSubdomain.trim().toLowerCase();
+    const w = r.wwwSubdomain.trim().toLowerCase();
+    domainConfig.wwwSubdomain = w === 'www.aptfleet.shop' ? 'www.aptfleet.store' : w;
   }
   if (typeof r.targetOriginHost === 'string' && isValidPublicHostname(r.targetOriginHost)) {
-    domainConfig.targetOriginHost = r.targetOriginHost.trim().toLowerCase();
+    const h = r.targetOriginHost.trim().toLowerCase();
+    domainConfig.targetOriginHost = h === 'aptfleet.shop' ? 'aptfleet.store' : h;
   }
   if (typeof r.targetOriginIp === 'string' && IPV4_RE.test(r.targetOriginIp.trim())) {
     domainConfig.targetOriginIp = r.targetOriginIp.trim();
@@ -101,10 +127,12 @@ export function hydrateDomainSyncConfig(raw: unknown): void {
     domainConfig.autoSyncDns = r.autoSyncDns;
   }
   if (typeof r.supportEmail === 'string' && r.supportEmail.includes('@')) {
-    domainConfig.supportEmail = stripControlChars(r.supportEmail, 160).toLowerCase();
+    const s = stripControlChars(r.supportEmail, 160).toLowerCase();
+    domainConfig.supportEmail = s === 'support@aptfleet.shop' ? 'support@aptfleet.store' : s;
   }
   if (typeof r.adminEmail === 'string' && r.adminEmail.includes('@')) {
-    domainConfig.adminEmail = stripControlChars(r.adminEmail, 160).toLowerCase();
+    const a = stripControlChars(r.adminEmail, 160).toLowerCase();
+    domainConfig.adminEmail = a === 'admin@aptfleet.shop' ? 'admin@aptfleet.store' : a;
   }
   if (typeof r.updatedAt === 'string') domainConfig.updatedAt = r.updatedAt;
   if (typeof r.updatedBy === 'string') domainConfig.updatedBy = r.updatedBy;
@@ -124,19 +152,31 @@ export function getNamecheapRecommendedRecords() {
   const d = domainConfig.primaryDomain;
   const ip = domainConfig.targetOriginIp;
   return [
-    { type: 'A Record', host: '@', value: ip, ttl: 'Automatic', purpose: 'Root domain apex routing' },
-    { type: 'CNAME Record', host: 'www', value: `${d}.`, ttl: 'Automatic', purpose: 'WWW subdomain routing' },
+    {
+      type: 'A Record',
+      host: '@',
+      value: ip,
+      ttl: 'Automatic',
+      purpose: `Root apex routing for https://${d}`,
+    },
+    {
+      type: 'CNAME Record',
+      host: 'www',
+      value: `${d}.`,
+      ttl: 'Automatic',
+      purpose: `WWW routing & SSL synchronization for https://www.${d}`,
+    },
     {
       type: 'TXT Record',
       host: '@',
       value: `v=spf1 include:${d} ~all`,
       ttl: 'Automatic',
-      purpose: 'SPF authorization for support@aptfleet.shop & admin@aptfleet.shop',
+      purpose: `SPF authorization for ${domainConfig.supportEmail} & ${domainConfig.adminEmail}`,
     },
     {
       type: 'TXT Record',
       host: '_dmarc',
-      value: `v=DMARC1; p=quarantine; rua=mailto:admin@${d}`,
+      value: `v=DMARC1; p=quarantine; rua=mailto:${domainConfig.adminEmail}`,
       ttl: 'Automatic',
       purpose: 'DMARC spoofing protection & delivery reporting',
     },
@@ -145,9 +185,22 @@ export function getNamecheapRecommendedRecords() {
       host: '@',
       value: `mail.${d} (Priority 10)`,
       ttl: 'Automatic',
-      purpose: 'Inbound mail routing for support@ & admin@',
+      purpose: `Inbound mail routing for ${domainConfig.supportEmail} & ${domainConfig.adminEmail}`,
     },
   ];
+}
+
+export function getNamecheapDashboardGuide() {
+  const d = domainConfig.primaryDomain;
+  return {
+    steps: [
+      `Sign in to your Namecheap Dashboard and click Domain List in the left sidebar.`,
+      `Click Manage next to ${d}, then open the Advanced DNS tab.`,
+      `Add or update the A Record (@ -> ${domainConfig.targetOriginIp}) and CNAME Record (www -> ${d}.).`,
+      `Add the TXT SPF, _dmarc TXT, and MX records below so ${domainConfig.supportEmail} and ${domainConfig.adminEmail} pass sender verification.`,
+      `Click Verify Live DNS & HTTPS Sync here to validate TLS certificates and HTTPS synchronization for both https://${d} and https://www.${d}.`,
+    ],
+  };
 }
 
 async function probeTlsCertificate(hostname: string): Promise<{
@@ -213,7 +266,11 @@ async function probeTlsCertificate(hostname: string): Promise<{
             sslValidTo: cert.valid_to || null,
             sslDaysRemaining: daysRemaining,
             sslProtocol: protocol,
-            sslError: authorized ? null : socket.authorizationError ? String(socket.authorizationError) : null,
+            sslError: authorized
+              ? null
+              : socket.authorizationError
+                ? String(socket.authorizationError)
+                : null,
           });
         } catch (err: unknown) {
           socket.destroy();
@@ -260,76 +317,121 @@ async function probeTlsCertificate(hostname: string): Promise<{
   });
 }
 
+async function probeHttpsUrl(hostname: string): Promise<HostHttpsSslStatus> {
+  if (!isValidPublicHostname(hostname)) {
+    return {
+      host: hostname,
+      httpsUrl: '',
+      httpsReachable: false,
+      httpsStatusCode: null,
+      httpsRedirectTarget: null,
+      httpsError: 'Invalid public hostname.',
+      sslValid: false,
+      sslIssuer: null,
+      sslSubject: null,
+      sslValidFrom: null,
+      sslValidTo: null,
+      sslDaysRemaining: null,
+      sslProtocol: null,
+      sslError: 'Invalid public hostname.',
+    };
+  }
+
+  const httpsUrl = `https://${hostname}/`;
+  const [tlsInfo, httpRes] = await Promise.all([
+    probeTlsCertificate(hostname),
+    (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      try {
+        const res = await fetch(httpsUrl, {
+          method: 'HEAD',
+          redirect: 'manual',
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        return {
+          ok: res.status >= 200 && res.status < 400,
+          statusCode: res.status,
+          redirectTarget: res.headers.get('location'),
+          error: null,
+        };
+      } catch (err: unknown) {
+        clearTimeout(timer);
+        return {
+          ok: false,
+          statusCode: null,
+          redirectTarget: null,
+          error: err instanceof Error ? err.message : 'HTTPS request failed',
+        };
+      }
+    })(),
+  ]);
+
+  return {
+    host: hostname,
+    httpsUrl,
+    httpsReachable: httpRes.ok,
+    httpsStatusCode: httpRes.statusCode,
+    httpsRedirectTarget: httpRes.redirectTarget,
+    httpsError: httpRes.error,
+    ...tlsInfo,
+  };
+}
+
 export async function verifyDomainDnsAndSsl(
   overrideDomain?: string
 ): Promise<DnsVerificationReport> {
-  const targetDomain =
+  const rawInput =
     overrideDomain && isValidPublicHostname(overrideDomain)
       ? overrideDomain.trim().toLowerCase()
       : domainConfig.primaryDomain;
+  const targetDomain = rawInput.replace(/^www\./, '');
+  const wwwDomain = `www.${targetDomain}`;
 
   const resolver = dns.promises;
-  const [aRes, aaaaRes, cnameRes, mxRes, txtRes, nsRes, tlsRes] = await Promise.all([
-    resolver.resolve4(targetDomain).catch(() => [] as string[]),
-    resolver.resolve6(targetDomain).catch(() => [] as string[]),
-    resolver.resolveCname(`www.${targetDomain.replace(/^www\./, '')}`).catch(() => [] as string[]),
-    resolver.resolveMx(targetDomain).catch(() => []),
-    resolver.resolveTxt(targetDomain).catch(() => [] as string[][]),
-    resolver.resolveNs(targetDomain).catch(() => [] as string[]),
-    probeTlsCertificate(targetDomain),
-  ]);
+  const [aRes, wwwARes, aaaaRes, cnameRes, mxRes, txtRes, nsRes, rootHttps, wwwHttps] =
+    await Promise.all([
+      resolver.resolve4(targetDomain).catch(() => [] as string[]),
+      resolver.resolve4(wwwDomain).catch(() => [] as string[]),
+      resolver.resolve6(targetDomain).catch(() => [] as string[]),
+      resolver.resolveCname(wwwDomain).catch(() => [] as string[]),
+      resolver.resolveMx(targetDomain).catch(() => []),
+      resolver.resolveTxt(targetDomain).catch(() => [] as string[][]),
+      resolver.resolveNs(targetDomain).catch(() => [] as string[]),
+      probeHttpsUrl(targetDomain),
+      probeHttpsUrl(wwwDomain),
+    ]);
 
   const flatTxt = txtRes.map((chunks) => chunks.join('')).filter(Boolean);
   const dmarcTxt = await resolver
-    .resolveTxt(`_dmarc.${targetDomain.replace(/^www\./, '')}`)
+    .resolveTxt(`_dmarc.${targetDomain}`)
     .catch(() => [] as string[][]);
   const flatDmarc = dmarcTxt.map((c) => c.join('')).join(' ');
 
   const spfConfigured = flatTxt.some((t) => t.toLowerCase().includes('v=spf1'));
   const dmarcConfigured = flatDmarc.toLowerCase().includes('v=dmarc1');
 
-  const ncUser = String(process.env.NAMECHEAP_API_USER || '').trim();
-  const ncKey = String(process.env.NAMECHEAP_API_KEY || '').trim();
-  const ncIp = String(process.env.NAMECHEAP_CLIENT_IP || '').trim();
-  const namecheapApiConfigured = Boolean(ncUser && ncKey && ncIp);
+  const dnsResolved = aRes.length > 0 || aaaaRes.length > 0 || nsRes.length > 0;
+  const wwwDnsResolved = cnameRes.length > 0 || wwwARes.length > 0;
+  const httpsSynchronized = Boolean(
+    rootHttps.sslValid &&
+      wwwHttps.sslValid &&
+      (rootHttps.httpsReachable || wwwHttps.httpsReachable)
+  );
 
-  let namecheapApiSynced = false;
-  let namecheapApiNote = namecheapApiConfigured
-    ? 'Namecheap API credentials detected.'
-    : 'DNS & SSL verified live via public resolver. Add NAMECHEAP_API_USER, NAMECHEAP_API_KEY, and NAMECHEAP_CLIENT_IP in Settings > Secrets for automated Namecheap API record push.';
-
-  if (namecheapApiConfigured) {
-    try {
-      const parts = targetDomain.split('.');
-      const tld = parts.pop() || 'shop';
-      const sld = parts.join('.');
-      const apiUrl = new URL('https://api.namecheap.com/xml.response');
-      apiUrl.searchParams.set('ApiUser', ncUser);
-      apiUrl.searchParams.set('ApiKey', ncKey);
-      apiUrl.searchParams.set('UserName', ncUser);
-      apiUrl.searchParams.set('ClientIp', ncIp);
-      apiUrl.searchParams.set('Command', 'namecheap.domains.dns.getHosts');
-      apiUrl.searchParams.set('SLD', sld);
-      apiUrl.searchParams.set('TLD', tld);
-      const ncRes = await fetch(apiUrl.toString());
-      const xml = await ncRes.text();
-      if (ncRes.ok && xml.includes('Status="OK"')) {
-        namecheapApiSynced = true;
-        namecheapApiNote = `Live Namecheap API handshake OK for ${targetDomain}.`;
-      } else {
-        namecheapApiNote = `Namecheap API returned non-OK status (verify ClientIp allowlist in Namecheap Profile).`;
-      }
-    } catch (err: unknown) {
-      namecheapApiNote =
-        err instanceof Error ? `Namecheap API check failed: ${err.message}` : 'Namecheap API error.';
-    }
-  }
+  const verificationNote = httpsSynchronized
+    ? `DNS & HTTPS SSL synchronized for https://${targetDomain} and https://${wwwDomain}.`
+    : `Verified live public DNS & TLS status via Namecheap Advanced DNS records (no Namecheap API required). Update A/CNAME/TXT/MX records under Namecheap -> Domain List -> Manage (${targetDomain}) -> Advanced DNS if any check is pending.`;
 
   lastVerificationReport = {
     domain: targetDomain,
+    wwwDomain,
     checkedAt: new Date().toISOString(),
-    dnsResolved: aRes.length > 0 || aaaaRes.length > 0 || cnameRes.length > 0 || nsRes.length > 0,
+    dnsResolved,
+    wwwDnsResolved,
     aRecords: aRes,
+    wwwARecords: wwwARes,
     aaaaRecords: aaaaRes,
     cnameRecords: cnameRes,
     mxRecords: mxRes.map((m) => ({ exchange: m.exchange, priority: m.priority })),
@@ -337,10 +439,19 @@ export async function verifyDomainDnsAndSsl(
     nsRecords: nsRes,
     spfConfigured,
     dmarcConfigured,
-    ...tlsRes,
-    namecheapApiConfigured,
-    namecheapApiSynced,
-    namecheapApiNote,
+    sslValid: rootHttps.sslValid,
+    sslIssuer: rootHttps.sslIssuer,
+    sslSubject: rootHttps.sslSubject,
+    sslValidFrom: rootHttps.sslValidFrom,
+    sslValidTo: rootHttps.sslValidTo,
+    sslDaysRemaining: rootHttps.sslDaysRemaining,
+    sslProtocol: rootHttps.sslProtocol,
+    sslError: rootHttps.sslError,
+    rootHttps,
+    wwwHttps,
+    httpsSynchronized,
+    verificationMethod: 'namecheap_dns_panel',
+    verificationNote,
   };
 
   return lastVerificationReport;
@@ -350,9 +461,7 @@ export function getDomainStatusSnapshot() {
   return {
     config: getDomainSyncConfig(),
     recommendedRecords: getNamecheapRecommendedRecords(),
+    namecheapGuide: getNamecheapDashboardGuide(),
     lastReport: lastVerificationReport,
-    namecheapApiConfigured: Boolean(
-      process.env.NAMECHEAP_API_USER && process.env.NAMECHEAP_API_KEY
-    ),
   };
 }

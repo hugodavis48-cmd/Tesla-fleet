@@ -717,7 +717,7 @@ export const AdminSeoFaqManager: React.FC<{
                     <div className="flex items-center gap-2 text-[11px] text-zinc-600 truncate">
                       <img src={seoForm.faviconUrl || '/favicon.jpg'} alt="" className="w-4 h-4 rounded-sm object-cover" />
                       <span className="truncate font-mono">
-                        {(seoForm.canonicalUrl || 'https://aptfleet.shop/').replace(/\/+$/, '')}/{selectedPageKey === 'home' ? '' : `?tab=${selectedPageKey}`}
+                        {(seoForm.canonicalUrl || 'https://aptfleet.store/').replace(/\/+$/, '')}/{selectedPageKey === 'home' ? '' : `?tab=${selectedPageKey}`}
                       </span>
                     </div>
                     <div className="text-sm font-bold text-[#1a0dab] leading-snug line-clamp-2">

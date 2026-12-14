@@ -24,7 +24,7 @@ const EXCLUDED_FILES = new Set([
 ]);
 
 const SENSITIVE_KEY_RE =
-  /(password|secret|token|apiKey|smtpPass|privateKey|credential|hash|salt|otp)/i;
+  /(password|passwordHash|passwordSalt|secret|token|apiKey|smtpPass|privateKey|credential|hash|salt|otp|pin|signature)/i;
 
 export function sanitizeSnapshotForExport(input: unknown, depth = 0): unknown {
   if (depth > 12 || input === null || input === undefined) return input;
@@ -113,7 +113,7 @@ export async function buildProjectExportZip(params: {
     JSON.stringify(
       {
         exportedAt: new Date().toISOString(),
-        project: 'Aptfleet (aptfleet.shop)',
+        project: 'Aptfleet (aptfleet.store)',
         version: params.projectVersion,
         snapshot: sanitizedDb,
       },

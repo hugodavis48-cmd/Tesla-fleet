@@ -53,7 +53,7 @@ function buildFallbackInvoiceDetails(
     invoiceNumber: booking?.invoiceNumber || `${prefix}-${cleanNumericSuffix}`,
     receiptCategory,
     customerName: user?.name || 'Tesla Member',
-    customerEmail: user?.email || 'member@aptfleet.shop',
+    customerEmail: user?.email || 'member@aptfleet.store',
     customerLocation: user?.location || booking?.location || 'Fremont, CA, USA',
     vehicleName: booking?.vehicleName,
     serviceMode: booking?.serviceMode,
@@ -108,7 +108,7 @@ function drawQrVerificationBox(
   const origin =
     typeof window !== 'undefined' && window.location?.origin
       ? window.location.origin
-      : 'https://aptfleet.shop';
+      : 'https://aptfleet.store';
   const verifyPayload = `${origin}/?tab=dashboard&verify=${encodeURIComponent(invoiceNumber)}&tx=${encodeURIComponent(
     txHash
   )}&amount=${Number(totalUsd || 0).toFixed(2)}&status=${paid ? 'PAID' : 'PENDING'}`;
@@ -246,7 +246,7 @@ function renderPdfInvoiceDocument(
   doc.setFontSize(8.5);
   doc.setTextColor(203, 213, 225);
   doc.text('Certified EV Performance, Autonomous Fleet & Storefront Division', margin, 24.5);
-  doc.text('3500 Deer Creek Rd, Palo Alto / Fremont Hub, CA · support@aptfleet.shop', margin, 29.5);
+  doc.text('3500 Deer Creek Rd, Palo Alto / Fremont Hub, CA · support@aptfleet.store', margin, 29.5);
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
@@ -534,7 +534,7 @@ export function downloadServiceInvoicePdf(
     invoiceNumber,
     receiptCategory: 'service_booking',
     customerName: user?.name || 'Tesla Owner',
-    customerEmail: user?.email || 'member@aptfleet.shop',
+    customerEmail: user?.email || 'member@aptfleet.store',
     customerLocation: user?.location || booking.location,
     vehicleName: booking.vehicleName,
     serviceMode: booking.serviceMode,

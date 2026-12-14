@@ -70,7 +70,7 @@ export interface ServerWalletLedger {
 }
 
 const VALIDATOR_SECRET =
-  process.env.LEDGER_HMAC_SECRET || 'apex-tesla-server-hmac-2026-validation-key';
+  process.env.LEDGER_HMAC_SECRET || crypto.randomBytes(32).toString('hex');
 
 export function signValidationPayload(payload: Record<string, unknown>): string {
   const canonical = JSON.stringify(payload, Object.keys(payload).sort());

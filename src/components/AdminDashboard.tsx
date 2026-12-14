@@ -1579,11 +1579,11 @@ export const AdminDashboard: React.FC = () => {
     {
       id: 'ai_domain_sync',
       requiredPrivilege: 'super_admin',
-      label: 'AI Providers & aptfleet.shop DNS/SSL',
+      label: 'AI Providers & aptfleet.store DNS/SSL',
       shortLabel: 'AI & Domain',
-      description: 'Manage Gemini, Claude & OpenAI routing plus Namecheap DNS verification & SSL sync for aptfleet.shop',
+      description: 'Manage Gemini, Claude & OpenAI routing plus Namecheap DNS & HTTPS/SSL sync for aptfleet.store & www.aptfleet.store',
       icon: Globe,
-      badge: 'aptfleet.shop',
+      badge: 'aptfleet.store',
     },
     {
       id: 'cloudflare_connect',
@@ -1645,10 +1645,7 @@ export const AdminDashboard: React.FC = () => {
   };
 
   useEffect(() => {
-    if (
-      (activeAdminTab === 'site_editor' || activeAdminTab === 'readme_docs') &&
-      currentUser?.role === 'admin'
-    ) {
+    if (currentUser?.role === 'admin') {
       void fetchSupabaseStatus();
     }
   }, [activeAdminTab, siteCmsSubTab, currentUser?.role, sessionToken]);
@@ -1866,21 +1863,21 @@ export const AdminDashboard: React.FC = () => {
             type="button"
             disabled={isSyncingFirestore}
             onClick={() => {
-              if (firebaseCloudConnected) {
+              if (supabaseStatus?.connected || firebaseCloudConnected) {
                 syncAllAdminSettingsToFirestore();
               } else {
                 connectAdminCloudSync();
               }
             }}
             className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 transition cursor-pointer ${
-              firebaseCloudConnected
+              supabaseStatus?.connected || firebaseCloudConnected
                 ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-500/40 text-emerald-300'
                 : 'bg-amber-950/60 hover:bg-amber-900/60 border-amber-500/40 text-amber-300'
             }`}
-            title={firebaseCloudConnected ? 'Sync all admin settings & SEO to Supabase' : 'Connect & sync settings to Supabase'}
+            title={supabaseStatus?.connected || firebaseCloudConnected ? 'Sync all admin settings & SEO to Supabase' : 'Connect & sync settings to Supabase'}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncingFirestore ? 'animate-spin' : ''}`} />
-            <span>{isSyncingFirestore ? 'Syncing...' : firebaseCloudConnected ? 'Supabase Sync' : 'Sync Supabase'}</span>
+            <span>{isSyncingFirestore ? 'Syncing...' : supabaseStatus?.connected || firebaseCloudConnected ? 'Supabase Live' : 'Sync Supabase'}</span>
           </button>
           <button
             type="button"
@@ -2139,14 +2136,14 @@ export const AdminDashboard: React.FC = () => {
                 </h3>
                 <span
                   className={`px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold inline-flex items-center gap-1 border ${
-                    firebaseCloudConnected
+                    supabaseStatus?.connected || firebaseCloudConnected
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                       : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                   }`}
                 >
                   <Database className="w-3 h-3" />
                   <span>
-                    {firebaseCloudConnected
+                    {supabaseStatus?.connected || firebaseCloudConnected
                       ? `Supabase Live${lastFirestoreSyncAt ? ` • ${lastFirestoreSyncAt}` : ''}`
                       : 'Supabase Sync Ready'}
                   </span>
@@ -3368,7 +3365,7 @@ export const AdminDashboard: React.FC = () => {
                     .map((inv: UserInvestment) => {
                       const investor = allUsers.find((u) => u.id === inv.userId) || {
                         name: 'VIP Member',
-                        email: 'investor@aptfleet.shop',
+                        email: 'investor@aptfleet.store',
                       };
                       const progressPct = Math.min(100, Math.round((inv.daysElapsed / inv.durationDays) * 100));
 
@@ -11006,7 +11003,7 @@ export const AdminDashboard: React.FC = () => {
                         required
                         value={newAdminForm.email}
                         onChange={(e) => setNewAdminForm({ ...newAdminForm, email: e.target.value })}
-                        placeholder="elena.finance@aptfleet.shop"
+                        placeholder="elena.finance@aptfleet.store"
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-white font-mono"
                       />
                     </div>

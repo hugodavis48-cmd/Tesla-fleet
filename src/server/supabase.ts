@@ -59,12 +59,19 @@ export interface SupabaseStatusSnapshot {
   lastSyncAt: string | null;
   lastError: string | null;
   latencyMs: number | null;
+  jwksReachable: boolean;
+  storageBucketsStatus: {
+    mediaBucketReady: boolean;
+    backupBucketReady: boolean;
+  };
   tableCounts: Record<string, number>;
   allowedTables: string[];
   recentLogs: SupabaseSyncLogEntry[];
 }
 
 export const DEFAULT_SUPABASE_URL = 'https://dbwnwxmeozbnqghknvae.supabase.co';
+export const DEFAULT_SUPABASE_PUBLISHABLE_KEY =
+  'sb_publishable_Xrii2Bjl5XkbOUEIoBGN8A_hcAyIvAr';
 export const DEFAULT_SUPABASE_JWKS_URL =
   'https://dbwnwxmeozbnqghknvae.supabase.co/auth/v1/.well-known/jwks.json';
 
@@ -86,11 +93,39 @@ export const ALLOWED_SUPABASE_TABLES = [
 export type AllowedSupabaseTable = (typeof ALLOWED_SUPABASE_TABLES)[number];
 const ALLOWED_TABLES_SET = new Set<string>(ALLOWED_SUPABASE_TABLES);
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const SENSITIVE_SYNC_KEY_RE =
+  /^(password|pass|smtpPassword|passwordHash|passwordSalt|secret|secretKey|apiKey|apiToken|turnstileSecretKey|privateKey|webhookSecret|botToken|accessToken|refreshToken|pin|signature)$/i;
+
+function scrubSecretsForRemoteSync(input: unknown): unknown {
+  if (input === null || input === undefined) return input;
+  if (Array.isArray(input)) {
+    return input.map((item) => scrubSecretsForRemoteSync(item));
+  }
+  if (typeof input === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+      if (UNSAFE_KEYS.has(k)) continue;
+      if (SENSITIVE_SYNC_KEY_RE.test(k)) continue;
+      out[k] = scrubSecretsForRemoteSync(v);
+    }
+    return out;
+  }
+  return input;
+}
+
+export function getTablePrimaryKey(tableName: string): string {
+  if (tableName === 'aptfleet_site_state') return 'state_key';
+  if (tableName === 'aptfleet_users') return 'email';
+  if (tableName === 'aptfleet_sessions') return 'token';
+  return 'id';
+}
 
 let runtimeConfig: SupabaseRuntimeConfig = {
   enabled: true,
   supabaseUrl: String(process.env.SUPABASE_URL || DEFAULT_SUPABASE_URL).trim(),
-  publishableKey: String(process.env.SUPABASE_PUBLISHABLE_KEY || '').trim(),
+  publishableKey: String(
+    process.env.SUPABASE_PUBLISHABLE_KEY || DEFAULT_SUPABASE_PUBLISHABLE_KEY
+  ).trim(),
   jwksUrl: String(process.env.SUPABASE_JWKS_URL || DEFAULT_SUPABASE_JWKS_URL).trim(),
   storageBucket: 'aptfleet-media',
   backupBucket: 'aptfleet-backups',
@@ -168,7 +203,11 @@ function getEffectiveSupabaseUrl(): string {
 }
 
 function getEffectivePublishableKey(): string {
-  return String(process.env.SUPABASE_PUBLISHABLE_KEY || runtimeConfig.publishableKey || '').trim();
+  return String(
+    process.env.SUPABASE_PUBLISHABLE_KEY ||
+      runtimeConfig.publishableKey ||
+      DEFAULT_SUPABASE_PUBLISHABLE_KEY
+  ).trim();
 }
 
 function getEffectiveJwksUrl(): string {
@@ -383,7 +422,7 @@ export async function verifySupabaseServerRequest(req: ExpressRequest) {
     return { ok: false as const, error: 'Supabase URL/keys are not configured.' };
   }
   const protocol = req.protocol || 'https';
-  const host = req.get('host') || 'aptfleet.shop';
+  const host = req.get('host') || 'aptfleet.store';
   const fullUrl = `${protocol}://${host}${req.originalUrl}`;
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
@@ -404,23 +443,50 @@ export async function verifySupabaseServerRequest(req: ExpressRequest) {
   return { ok: true as const, context: result.data };
 }
 
+let lastJwksReachable = false;
+let lastBucketsStatus = { mediaBucketReady: false, backupBucketReady: false };
+
+async function checkJwksEndpointReachable(): Promise<boolean> {
+  const jwksUrl = getEffectiveJwksUrl();
+  if (!jwksUrl || !isValidHttpsSupabaseUrl(jwksUrl)) return false;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch(jwksUrl, { method: 'GET', signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return false;
+    const json = (await res.json().catch(() => null)) as any;
+    return Boolean(json && Array.isArray(json.keys));
+  } catch {
+    return false;
+  }
+}
+
 export async function checkSupabaseConnection(): Promise<{
   connected: boolean;
   latencyMs: number;
+  jwksReachable: boolean;
+  storageBucketsStatus: { mediaBucketReady: boolean; backupBucketReady: boolean };
   tableCounts: Record<string, number>;
   error: string | null;
 }> {
   const started = Date.now();
+  const jwksReachable = await checkJwksEndpointReachable();
+  lastJwksReachable = jwksReachable;
+
   const client = getSupabaseAdminClient();
   if (!client) {
     supabaseVerifiedConnected = false;
     lastLatencyMs = Date.now() - started;
+    lastBucketsStatus = { mediaBucketReady: false, backupBucketReady: false };
     lastError = !runtimeConfig.enabled
       ? 'Supabase sync toggled OFF by administrator.'
       : 'SUPABASE_SECRET_KEY is not set in server environment Secrets — running in local JSON fallback mode.';
     return {
       connected: false,
       latencyMs: lastLatencyMs,
+      jwksReachable,
+      storageBucketsStatus: lastBucketsStatus,
       tableCounts: {},
       error: lastError,
     };
@@ -434,6 +500,20 @@ export async function checkSupabaseConnection(): Promise<{
 
     const latencyMs = Date.now() - started;
     lastLatencyMs = latencyMs;
+
+    // Inspect Storage buckets (aptfleet-media & aptfleet-backups)
+    try {
+      const { data: buckets } = await client.storage.listBuckets();
+      if (Array.isArray(buckets)) {
+        const names = new Set(buckets.map((b) => String(b.name || b.id || '').trim()));
+        lastBucketsStatus = {
+          mediaBucketReady: names.has(runtimeConfig.storageBucket || 'aptfleet-media'),
+          backupBucketReady: names.has(runtimeConfig.backupBucket || 'aptfleet-backups'),
+        };
+      }
+    } catch {
+      // non-fatal bucket check
+    }
 
     if (error) {
       // Connection reached Supabase REST API even if schema tables are not provisioned yet
@@ -453,7 +533,14 @@ export async function checkSupabaseConnection(): Promise<{
           latencyMs,
           message: lastError,
         });
-        return { connected: true, latencyMs, tableCounts, error: lastError };
+        return {
+          connected: true,
+          latencyMs,
+          jwksReachable,
+          storageBucketsStatus: lastBucketsStatus,
+          tableCounts,
+          error: lastError,
+        };
       }
 
       supabaseVerifiedConnected = false;
@@ -465,7 +552,14 @@ export async function checkSupabaseConnection(): Promise<{
         latencyMs,
         message: `Supabase health check error: ${error.message}`,
       });
-      return { connected: false, latencyMs, tableCounts, error: error.message };
+      return {
+        connected: false,
+        latencyMs,
+        jwksReachable,
+        storageBucketsStatus: lastBucketsStatus,
+        tableCounts,
+        error: error.message,
+      };
     }
 
     tableCounts.aptfleet_site_state = Number(count || 0);
@@ -492,7 +586,14 @@ export async function checkSupabaseConnection(): Promise<{
       latencyMs,
       message: `Verified Supabase connection (${latencyMs}ms) across ${Object.keys(tableCounts).length} table(s).`,
     });
-    return { connected: true, latencyMs, tableCounts, error: null };
+    return {
+      connected: true,
+      latencyMs,
+      jwksReachable,
+      storageBucketsStatus: lastBucketsStatus,
+      tableCounts,
+      error: null,
+    };
   } catch (err: unknown) {
     const latencyMs = Date.now() - started;
     lastLatencyMs = latencyMs;
@@ -505,7 +606,14 @@ export async function checkSupabaseConnection(): Promise<{
       latencyMs,
       message: lastError,
     });
-    return { connected: false, latencyMs, tableCounts: {}, error: lastError };
+    return {
+      connected: false,
+      latencyMs,
+      jwksReachable,
+      storageBucketsStatus: lastBucketsStatus,
+      tableCounts: {},
+      error: lastError,
+    };
   }
 }
 
@@ -540,9 +648,11 @@ export async function getSupabaseStatus(
     lastSyncAt,
     lastError: check.error,
     latencyMs: check.latencyMs,
+    jwksReachable: check.jwksReachable ?? lastJwksReachable,
+    storageBucketsStatus: check.storageBucketsStatus ?? lastBucketsStatus,
     tableCounts: mergedCounts,
     allowedTables: [...ALLOWED_SUPABASE_TABLES],
-    recentLogs: getSupabaseSyncLogs(40),
+    recentLogs: getSupabaseSyncLogs(60),
   };
 }
 
@@ -613,7 +723,7 @@ export async function syncFullSnapshotToSupabaseNow(
       if (!isSafeRecordKey(k) || v === undefined) continue;
       rows.push({
         state_key: k,
-        payload_json: sanitizePlainObject(v),
+        payload_json: scrubSecretsForRemoteSync(sanitizePlainObject(v)),
         updated_at: nowIso,
       });
     }
@@ -683,7 +793,7 @@ export function syncStatePatchToSupabase(patch: Record<string, unknown>): void {
     if (!isSafeRecordKey(k) || v === undefined) continue;
     rows.push({
       state_key: k,
-      payload_json: sanitizePlainObject(v),
+      payload_json: scrubSecretsForRemoteSync(sanitizePlainObject(v)),
       updated_at: nowIso,
     });
   }
@@ -783,8 +893,13 @@ export async function upsertSupabaseTableRecord(
     return { synced: false, error: 'Supabase client unavailable (check SUPABASE_SECRET_KEY).' };
   }
   const started = Date.now();
-  const cleanRecord = sanitizePlainObject(record);
-  const { data, error } = await client.from(tableName).upsert(cleanRecord).select().maybeSingle();
+  const cleanRecord = scrubSecretsForRemoteSync(sanitizePlainObject(record)) as Record<string, unknown>;
+  const conflictCol = getTablePrimaryKey(tableName);
+  const { data, error } = await client
+    .from(tableName)
+    .upsert(cleanRecord, { onConflict: conflictCol })
+    .select()
+    .maybeSingle();
   if (error) {
     appendSupabaseSyncLog({
       action: 'record_upsert',
@@ -859,7 +974,8 @@ export async function backupSnapshotToSupabaseStorage(
   try {
     // Ensure bucket exists (idempotent)
     await client.storage.createBucket(bucket, { public: false }).catch(() => {});
-    const body = Buffer.from(JSON.stringify(snapshot, null, 2), 'utf-8');
+    const cleanSnapshot = scrubSecretsForRemoteSync(sanitizePlainObject(snapshot));
+    const body = Buffer.from(JSON.stringify(cleanSnapshot, null, 2), 'utf-8');
     const { error } = await client.storage.from(bucket).upload(filePath, body, {
       contentType: 'application/json',
       upsert: true,
@@ -1104,7 +1220,7 @@ export async function revokeUserSessionsInSupabase(
 }
 
 export function generateSupabaseSchemaSql(): string {
-  return `-- Aptfleet (aptfleet.shop) — Supabase PostgreSQL Schema & Storage Blueprint
+  return `-- Aptfleet (aptfleet.store) — Supabase PostgreSQL Schema & Storage Blueprint
 -- Run this script once in your Supabase Dashboard -> SQL Editor.
 -- All tables enforce Row Level Security (RLS); server routes access tables via SUPABASE_SECRET_KEY.
 

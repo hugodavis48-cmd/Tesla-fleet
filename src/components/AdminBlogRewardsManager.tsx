@@ -1293,7 +1293,7 @@ export const AdminBlogRewardsManager: React.FC<AdminBlogRewardsManagerProps> = (
                     {/* Google SERP Snippet Preview */}
                     <div className="rounded-xl bg-white p-3.5 text-slate-800 space-y-1">
                       <span className="text-[10px] font-mono text-emerald-700 block truncate">
-                        https://apex-tesla-hub.io/?tab=blog&post={draft.slug || 'article-slug'}
+                        https://aptfleet.store/?tab=blog&post={draft.slug || 'article-slug'}
                       </span>
                       <p className="text-sm font-semibold text-blue-700 leading-snug line-clamp-2">
                         {draft.seoTitle || draft.title || 'Your SEO Headline Preview'}

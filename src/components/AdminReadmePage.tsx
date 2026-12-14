@@ -112,7 +112,7 @@ const ENV_VARS: EnvVarDoc[] = [
     name: 'ADMIN_ALERT_EMAIL',
     group: 'Security & Access',
     requirement: 'Optional',
-    defaultVal: 'admin@aptfleet.shop',
+    defaultVal: 'admin@aptfleet.store',
     description: 'Destination inbox for automated broadcast failure and SMTP incident alerts.',
   },
   {
@@ -186,27 +186,6 @@ const ENV_VARS: EnvVarDoc[] = [
     description: 'Server-side OpenAI API key for GPT-4o / GPT-4o-mini / o3-mini AI orchestration.',
   },
   {
-    name: 'NAMECHEAP_API_USER',
-    group: 'Namecheap & Cloudflare',
-    requirement: 'Optional',
-    defaultVal: '(empty)',
-    description: 'Namecheap API username used to sync DNS host records for aptfleet.shop.',
-  },
-  {
-    name: 'NAMECHEAP_API_KEY',
-    group: 'Namecheap & Cloudflare',
-    requirement: 'Optional',
-    defaultVal: '(empty)',
-    description: 'Server-only Namecheap XML API key (keep private in .env and allowlist server IP).',
-  },
-  {
-    name: 'NAMECHEAP_CLIENT_IP',
-    group: 'Namecheap & Cloudflare',
-    requirement: 'Optional',
-    defaultVal: '(empty)',
-    description: 'Whitelisted server outbound IPv4 address registered in your Namecheap API panel.',
-  },
-  {
     name: 'CLOUDFLARE_ACCOUNT_ID',
     group: 'Namecheap & Cloudflare',
     requirement: 'Optional',
@@ -259,8 +238,8 @@ const ENV_VARS: EnvVarDoc[] = [
     name: 'SMTP_FROM',
     group: 'Fallback SMTP',
     requirement: 'Optional',
-    defaultVal: 'support@aptfleet.shop',
-    description: 'Default sender identity, e.g. "Aptfleet Support" <support@aptfleet.shop>.',
+    defaultVal: 'support@aptfleet.store',
+    description: 'Default sender identity, e.g. "Aptfleet Support" <support@aptfleet.store>.',
   },
   {
     name: 'SMTP_ALLOW_SELF_SIGNED',
@@ -277,7 +256,7 @@ PORT=3000
 
 # Security & Ledger Signing (generate with: openssl rand -hex 32)
 ADMIN_ACCESS_PASSCODE=replace-with-strong-passcode
-ADMIN_ALERT_EMAIL=admin@aptfleet.shop
+ADMIN_ALERT_EMAIL=admin@aptfleet.store
 APEX_LEDGER_SECRET=replace-with-64-char-hex-secret
 LEDGER_HMAC_SECRET=replace-with-different-64-char-hex-secret
 
@@ -292,18 +271,13 @@ GEMINI_API_KEY=replace-with-gemini-api-key
 ANTHROPIC_API_KEY=replace-with-anthropic-api-key
 OPENAI_API_KEY=replace-with-openai-api-key
 
-# Optional Namecheap DNS Synchronization (aptfleet.shop)
-NAMECHEAP_API_USER=replace-with-namecheap-username
-NAMECHEAP_API_KEY=replace-with-namecheap-api-key
-NAMECHEAP_CLIENT_IP=replace-with-whitelisted-server-ip
-
 # Default Fallback SMTP (TLS verified by default)
 SMTP_HOST=smtp.yourprovider.com
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=your-smtp-username
 SMTP_PASS=your-smtp-password
-SMTP_FROM="Aptfleet Support" <support@aptfleet.shop>
+SMTP_FROM="Aptfleet Support" <support@aptfleet.store>
 SMTP_ALLOW_SELF_SIGNED=false`;
 
 const NGINX_SSE_SNIPPET = `location /api/live-sync/stream {
@@ -315,16 +289,17 @@ const NGINX_SSE_SNIPPET = `location /api/live-sync/stream {
     proxy_read_timeout 3600s;
 }`;
 
-const SMOKE_CHECK_SNIPPET = `# 1. Verify storefront returns HTTP 200
-curl -s -o /dev/null -w "%{http_code}\\n" https://aptfleet.shop/
+const SMOKE_CHECK_SNIPPET = `# 1. Verify root & www HTTPS endpoints return HTTP 200
+curl -s -o /dev/null -w "%{http_code}\\n" https://aptfleet.store/
+curl -s -o /dev/null -w "%{http_code}\\n" https://www.aptfleet.store/
 
 # 2. Verify health & live-sync endpoints return JSON
-curl -s https://aptfleet.shop/api/health
-curl -s https://aptfleet.shop/api/live-sync/version
+curl -s https://aptfleet.store/api/health
+curl -s https://aptfleet.store/api/live-sync/version
 
 # 3. Confirm protected routes reject unauthenticated access (expect 401)
-curl -s -o /dev/null -w "%{http_code}\\n" https://aptfleet.shop/api/admin/database/status
-curl -s -o /dev/null -w "%{http_code}\\n" -X POST https://aptfleet.shop/api/withdrawals/requests`;
+curl -s -o /dev/null -w "%{http_code}\\n" https://aptfleet.store/api/admin/database/status
+curl -s -o /dev/null -w "%{http_code}\\n" -X POST https://aptfleet.store/api/withdrawals/requests`;
 
 const SECURITY_CHECKLIST_ITEMS = [
   { id: 'hmac_secrets', label: 'Set unique 64-char hex APEX_LEDGER_SECRET & LEDGER_HMAC_SECRET in production env' },
@@ -332,12 +307,12 @@ const SECURITY_CHECKLIST_ITEMS = [
   { id: 'supabase_schema', label: 'Apply generated supabase/schema.sql (12 aptfleet_* tables + RLS policies) in Supabase SQL Editor' },
   { id: 'admin_passcode', label: 'Configure strong ADMIN_ACCESS_PASSCODE and remove unused test admin accounts' },
   { id: 'smtp_tls', label: 'Keep SMTP_ALLOW_SELF_SIGNED unset or false to enforce TLS certificate verification' },
-  { id: 'smtp_dns', label: 'Verify SPF, DKIM, and DMARC records on aptfleet.shop for support@aptfleet.shop & admin@aptfleet.shop' },
+  { id: 'smtp_dns', label: 'Verify SPF, DKIM, and DMARC records on aptfleet.store for support@aptfleet.store & admin@aptfleet.store' },
   { id: 'smtp_test', label: 'Run live Test SMTP Connection on Users Management SMTP for OTP & withdrawal delivery' },
-  { id: 'https_hsts', label: 'Enable HTTPS/TLS Full (Strict) termination and disable proxy buffering on /api/live-sync/stream' },
+  { id: 'https_hsts', label: 'Enable HTTPS/TLS Full (Strict) termination on aptfleet.store & www.aptfleet.store and disable SSE proxy buffering' },
   { id: 'ai_quotas', label: 'Restrict GEMINI_API_KEY, ANTHROPIC_API_KEY & OPENAI_API_KEY billing quotas and verify daily limits' },
   { id: 'git_ignore', label: 'Verify .env and .apex_admin_state.json are excluded from Git commits and public backups' },
-  { id: 'key_rotation', label: 'Schedule periodic rotation for admin passcodes, SMTP passwords, Namecheap keys, and API keys' },
+  { id: 'key_rotation', label: 'Schedule periodic rotation for admin passcodes, SMTP passwords, Cloudflare tokens, and AI keys' },
 ];
 
 const PRIVILEGE_SCOPES = [
@@ -354,7 +329,7 @@ const PRIVILEGE_SCOPES = [
 
 const CANONICAL_PAGE_MAP = [
   { area: 'Supabase Live Monitor, Sync Logs, Table CRUD & Project ZIP', tab: 'supabase_db', label: 'Supabase & ZIP' },
-  { area: 'Gemini / Claude / OpenAI Routing & aptfleet.shop DNS/SSL', tab: 'ai_domain_sync', label: 'AI & Domain' },
+  { area: 'Gemini / Claude / OpenAI Routing & aptfleet.store DNS/SSL', tab: 'ai_domain_sync', label: 'AI & Domain' },
   { area: 'Branding, Logos, Meta Tags & FAQs', tab: 'seo_faq_cms', label: 'SEO & FAQs CMS' },
   { area: 'Google Analytics (G-/GT-/UA-) & Search Verification', tab: 'webmaster_verify', label: 'Webmaster Tools' },
   { area: 'Pay-Gated Digital Products, Private Uploads & AI Studio', tab: 'digital_products', label: 'Digital Products' },
@@ -368,7 +343,7 @@ const CANONICAL_PAGE_MAP = [
   { area: 'Welcome Spin Auto Pop-Up Copy & Timing', tab: 'promo_popup_cms', label: 'Auto Promo Pop-Up' },
   { area: 'Per-User Verification Overrides & 20m OTP Policy', tab: 'users_mgmt', label: 'Users Mgmt' },
   { area: 'Master On/Off & Image Lightbox Switches', tab: 'feature_switches', label: 'Feature Toggles' },
-  { area: 'Users Mgmt SMTP (support@aptfleet.shop) & Bulk Broadcast Pool', tab: 'email_marketing', subTab: 'smtp', label: 'SMTP Config' },
+  { area: 'Users Mgmt SMTP (support@aptfleet.store) & Bulk Broadcast Pool', tab: 'email_marketing', subTab: 'smtp', label: 'SMTP Config' },
   { area: 'Manual Deposit Approvals & Ledger Audits', tab: 'deposits_mgmt', label: 'Deposits Mgmt' },
   { area: 'Withdrawal Approvals & Atomic Refunds', tab: 'withdrawals_mgmt', label: 'Withdrawals Mgmt' },
   { area: 'Pages, Menus, Products & DB Exports', tab: 'site_editor', label: 'Site Editor CMS' },
@@ -475,8 +450,8 @@ const TROUBLESHOOTING_ITEMS = [
   },
   {
     symptom: 'Verification OTP, newsletter, or withdrawal emails not arriving',
-    cause: 'Users Management SMTP lacks live password, port/TLS setting mismatch, or aptfleet.shop lacks SPF/DKIM.',
-    resolution: 'Open Email Marketing -> SMTP Config (support@aptfleet.shop), verify host/port/user/password, click Test SMTP, and inspect the Unified Dispatch Log.',
+    cause: 'Users Management SMTP lacks live password, port/TLS setting mismatch, or aptfleet.store lacks SPF/DKIM.',
+    resolution: 'Open Email Marketing -> SMTP Config (support@aptfleet.store), verify host/port/user/password, click Test SMTP, and inspect the Unified Dispatch Log.',
   },
   {
     symptom: 'AI provider test fails or falls back to deterministic copy',
@@ -485,8 +460,8 @@ const TROUBLESHOOTING_ITEMS = [
   },
   {
     symptom: 'Namecheap DNS verification reports missing records or SSL mismatch',
-    cause: 'DNS propagation is still in progress for aptfleet.shop, or NAMECHEAP_CLIENT_IP is not whitelisted.',
-    resolution: 'Publish the recommended A, CNAME, MX, SPF, and DMARC records in Namecheap, whitelist your server IP, and click Verify Live DNS & SSL.',
+    cause: 'DNS propagation is still in progress for aptfleet.store or www.aptfleet.store.',
+    resolution: 'Open Namecheap -> Domain List -> Manage next to aptfleet.store -> Advanced DNS, verify A/CNAME/MX/TXT records match, and click Verify Live DNS & SSL.',
   },
   {
     symptom: 'SMTP SELF_SIGNED_CERT_IN_CHAIN error',
@@ -608,7 +583,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   };
 
   const handleDownloadReadme = async () => {
-    const content = (await fetchRawReadme(false)) || `# Aptfleet (aptfleet.shop) — README\n\nOpen /README.md in the project root folder for the full Markdown source.\n`;
+    const content = (await fetchRawReadme(false)) || `# Aptfleet (aptfleet.store) — README\n\nOpen /README.md in the project root folder for the full Markdown source.\n`;
     const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -687,7 +662,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
     (!q || filteredEnvVars.length > 0 || 'env environment variables dotenv template .env.example supabase gemini anthropic openai namecheap'.includes(q));
   const showSmtp = matchesSection(
     'smtp',
-    'smtp email two-channel isolation support@aptfleet.shop admin@aptfleet.shop users management otp verification password reset welcome newsletter deposit withdrawal roi maturity shipment alert bulk marketing broadcast pool rotation cooldown tls spf dkim dmarc'
+    'smtp email two-channel isolation support@aptfleet.store admin@aptfleet.store users management otp verification password reset welcome newsletter deposit withdrawal roi maturity shipment alert bulk marketing broadcast pool rotation cooldown tls spf dkim dmarc'
   );
   const showDatabase = matchesSection(
     'database',
@@ -695,7 +670,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
   );
   const showAiDomain = matchesSection(
     'ai_domain',
-    'ai providers gemini claude anthropic openai gpt namecheap dns verification ssl tls aptfleet.shop a record cname mx spf dmarc'
+    'ai providers gemini claude anthropic openai gpt namecheap dns verification ssl tls https aptfleet.store www.aptfleet.store a record cname mx spf dmarc'
   );
   const showRbac = matchesSection(
     'rbac',
@@ -712,7 +687,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
       'api rest endpoints live sync sse server-sent events broadcastchannel polling version stream export-zip ai-providers domain'.includes(q));
   const showDeploy = matchesSection(
     'deploy',
-    'deploy deployment production docker cloud run vps nginx reverse proxy buffering sse https tls full strict smoke test curl port 3000 aptfleet.shop'
+    'deploy deployment production docker cloud run vps nginx reverse proxy buffering sse https tls full strict smoke test curl port 3000 aptfleet.store www.aptfleet.store'
   );
   const showSecurity = matchesSection(
     'security',
@@ -779,11 +754,11 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                   Aptfleet Operations Guide &amp; README
                 </h3>
                 <span className="px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700 font-mono text-[10px] text-cyan-300">
-                  v2.4.0 · aptfleet.shop
+                  v2.4.0 · aptfleet.store
                 </span>
               </div>
               <p className="text-xs text-zinc-400 max-w-2xl leading-relaxed">
-                Complete setup, environment variables, Supabase DB &amp; Storage, Project ZIP bundling, Multi-AI orchestration, Namecheap DNS/SSL sync, two-channel SMTP (<code className="text-zinc-300">support@aptfleet.shop</code>), and security hardening synced with <code className="text-zinc-300">/README.md</code>.
+                Complete setup, environment variables, Supabase DB &amp; Storage, Project ZIP bundling, Multi-AI orchestration, Namecheap DNS/SSL sync, two-channel SMTP (<code className="text-zinc-300">support@aptfleet.store</code>), and security hardening synced with <code className="text-zinc-300">/README.md</code>.
               </p>
             </div>
           </div>
@@ -846,7 +821,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
               <span className="font-mono text-[11px] text-white truncate block">
                 {smtpChannelsStatus?.usersOtpSmtp?.host && smtpChannelsStatus.usersOtpSmtp.host !== 'unconfigured'
                   ? `${smtpChannelsStatus.usersOtpSmtp.host}:${smtpChannelsStatus.usersOtpSmtp.port}`
-                  : 'support@aptfleet.shop (Setup)'}
+                  : 'support@aptfleet.store (Setup)'}
               </span>
             </div>
             <span
@@ -891,9 +866,9 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
             className="p-3 rounded-2xl bg-zinc-900/70 hover:bg-zinc-900 border border-zinc-800 hover:border-purple-500/40 text-left flex items-center justify-between gap-2 transition cursor-pointer"
           >
             <div className="min-w-0">
-              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Domain &amp; OAuth Sync</span>
+              <span className="text-[10px] font-mono uppercase text-zinc-400 block">Domain &amp; HTTPS Sync</span>
               <span className="font-mono text-[11px] text-white truncate block">
-                {firebaseCloudConnected ? 'aptfleet.shop · Auth Linked' : 'aptfleet.shop · Namecheap'}
+                {firebaseCloudConnected ? 'aptfleet.store · Auth Linked' : 'aptfleet.store · Namecheap'}
               </span>
             </div>
             <span
@@ -1109,7 +1084,7 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                   </h4>
                 </div>
                 <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                  <strong>Aptfleet</strong> (<code className="text-cyan-300">https://aptfleet.shop</code>, v2.4.0) runs as a unified full-stack TypeScript application powered by{' '}
+                  <strong>Aptfleet</strong> (<code className="text-cyan-300">https://aptfleet.store</code>, v2.4.0) runs as a unified full-stack TypeScript application powered by{' '}
                   <code className="text-cyan-300">server.ts</code> on port <code className="text-cyan-300">3000</code>. In development it mounts Vite 8 middleware alongside Express 4 APIs; in production it serves the compiled{' '}
                   <code className="text-zinc-200">/dist</code> bundle, REST endpoints, SSE live-sync streams, and uploaded media.
                 </p>
@@ -1120,8 +1095,8 @@ export const AdminReadmePage: React.FC<AdminReadmePageProps> = ({
                     { k: 'Backend', v: 'Node.js >=22, Express 4 (server.ts), TSX (dev) / Node native TS (prod)' },
                     { k: 'Supabase DB & Storage', v: '@supabase/server + @supabase/supabase-js + jose JWKS (12 aptfleet_* tables + buckets)' },
                     { k: 'Multi-AI Engine', v: 'Gemini (@google/genai), Anthropic Claude & OpenAI GPT with per-feature switches' },
-                    { k: 'Email Engine', v: 'Nodemailer v10 — isolated Users Mgmt SMTP (support@aptfleet.shop) vs Bulk Pool' },
-                    { k: 'Domain & ZIP Bundler', v: 'Live Namecheap DNS/SSL verifier (aptfleet.shop) & full project ZIP bundler' },
+                    { k: 'Email Engine', v: 'Nodemailer v10 — isolated Users Mgmt SMTP (support@aptfleet.store) vs Bulk Pool' },
+                    { k: 'Domain & ZIP Bundler', v: 'Dual-host Namecheap DNS/SSL verifier (aptfleet.store & www) & full project ZIP bundler' },
                   ].map((item) => (
                     <div key={item.k} className="p-3 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1">
                       <span className="text-[10px] font-mono uppercase text-cyan-400 font-bold block">{item.k}</span>
@@ -1227,7 +1202,7 @@ npm run dev`}
                 <div className="p-3 rounded-2xl bg-amber-950/20 border border-amber-500/30 text-[11px] text-amber-200 flex items-start gap-2">
                   <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                   <span>
-                    All secrets (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `NAMECHEAP_API_KEY`, `SMTP_PASS`) remain strictly server-side in <code className="font-mono">.env</code> or your secret manager. Never prefix secrets with <code className="font-mono">VITE_</code>.
+                    All secrets (`SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SMTP_PASS`, `CLOUDFLARE_API_TOKEN`) remain strictly server-side in <code className="font-mono">.env</code> or your secret manager. Never prefix secrets with <code className="font-mono">VITE_</code>.
                   </span>
                 </div>
 
@@ -1299,7 +1274,7 @@ npm run dev`}
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-heading font-bold text-sm text-white">Users Management SMTP</span>
                       <span className="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/40 text-cyan-300 font-mono text-[9px] font-bold">
-                        support@aptfleet.shop
+                        support@aptfleet.store
                       </span>
                     </div>
                     <ul className="space-y-1.5 text-zinc-300 list-disc pl-4 leading-relaxed">
@@ -1308,7 +1283,7 @@ npm run dev`}
                       <li>Member &amp; subscriber newsletters (<code className="text-cyan-300">all_users</code>, <code className="text-cyan-300">plaid_members</code>, <code className="text-cyan-300">newsletter_subscribers</code>)</li>
                       <li>Deposit confirmation receipts &amp; withdrawal review alerts</li>
                       <li>Automated ROI investment maturity settlements &amp; shipment tracking updates</li>
-                      <li>Admin delivery failure alerts routed to <code className="text-cyan-300">admin@aptfleet.shop</code></li>
+                      <li>Admin delivery failure alerts routed to <code className="text-cyan-300">admin@aptfleet.store</code></li>
                     </ul>
                   </div>
 
@@ -1389,7 +1364,7 @@ npm run dev`}
                   <div className="flex items-center gap-2.5">
                     <Bot className="w-5 h-5 text-purple-400 shrink-0" />
                     <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                      6. Multi-AI Orchestrator &amp; Namecheap Domain Sync (aptfleet.shop)
+                      6. Multi-AI Orchestrator &amp; Namecheap Domain Sync (aptfleet.store)
                     </h4>
                   </div>
                   {onNavigateTab && (
@@ -1416,10 +1391,10 @@ npm run dev`}
 
                   <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-2">
                     <span className="font-heading font-bold text-sm text-cyan-300 block">
-                      Namecheap DNS Verification &amp; SSL Synchronization
+                      Namecheap DNS &amp; Dual-Host HTTPS/SSL Sync
                     </span>
                     <p className="text-zinc-300 leading-relaxed">
-                      Verify live <code className="text-zinc-200">A</code>, <code className="text-zinc-200">AAAA</code>, <code className="text-zinc-200">CNAME</code>, <code className="text-zinc-200">MX</code>, <code className="text-zinc-200">SPF</code>, <code className="text-zinc-200">DMARC</code>, and TLS certificate expiration for <code className="text-zinc-200">aptfleet.shop</code>. Optionally connect <code className="text-zinc-200">NAMECHEAP_API_USER</code> / <code className="text-zinc-200">NAMECHEAP_API_KEY</code> / <code className="text-zinc-200">NAMECHEAP_CLIENT_IP</code> for registrar host synchronization.
+                      Configure <code className="text-zinc-200">A</code>, <code className="text-zinc-200">CNAME</code>, <code className="text-zinc-200">MX</code>, <code className="text-zinc-200">SPF</code>, and <code className="text-zinc-200">DMARC</code> records inside <strong>Namecheap → Domain List → Manage → Advanced DNS</strong>, then verify live DNS records, TLS port 443 certificates, and HTTPS reachability across both <code className="text-zinc-200">https://aptfleet.store</code> and <code className="text-zinc-200">https://www.aptfleet.store</code>.
                     </p>
                   </div>
                 </div>
@@ -1573,7 +1548,7 @@ npm run dev`}
                 <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
                   <Rocket className="w-5 h-5 text-red-400 shrink-0" />
                   <h4 className="font-heading font-bold text-base sm:text-lg text-white">
-                    10. Production Deployment Guide (aptfleet.shop)
+                    10. Production Deployment Guide (aptfleet.store)
                   </h4>
                 </div>
                 <CodeBlock

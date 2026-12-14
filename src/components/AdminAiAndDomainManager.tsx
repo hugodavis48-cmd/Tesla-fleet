@@ -72,13 +72,25 @@ interface DomainConfig {
   adminEmail: string;
 }
 
+interface HttpsHostProbe {
+  url: string;
+  reachable: boolean;
+  statusCode: number | null;
+  finalUrl: string | null;
+  error: string | null;
+}
+
 interface DnsReport {
   domain: string;
+  wwwDomain?: string;
   checkedAt: string;
   dnsResolved: boolean;
+  wwwDnsResolved?: boolean;
   aRecords: string[];
   aaaaRecords: string[];
   cnameRecords: string[];
+  wwwCnameRecords?: string[];
+  wwwARecords?: string[];
   mxRecords: Array<{ exchange: string; priority: number }>;
   txtRecords: string[];
   nsRecords: string[];
@@ -91,9 +103,18 @@ interface DnsReport {
   sslDaysRemaining: number | null;
   sslProtocol: string | null;
   sslError: string | null;
-  namecheapApiConfigured: boolean;
-  namecheapApiSynced: boolean;
-  namecheapApiNote: string;
+  wwwSslValid?: boolean;
+  wwwSslIssuer?: string | null;
+  wwwSslSubject?: string | null;
+  wwwSslValidTo?: string | null;
+  wwwSslDaysRemaining?: number | null;
+  wwwSslProtocol?: string | null;
+  wwwSslError?: string | null;
+  rootHttps?: HttpsHostProbe;
+  wwwHttps?: HttpsHostProbe;
+  httpsSynchronized?: boolean;
+  verificationMode?: 'dns_tls_https';
+  verificationSummary?: string;
 }
 
 const FEATURE_LABELS: Record<AiFeatureKey, string> = {
@@ -125,21 +146,21 @@ export const AdminAiAndDomainManager: React.FC = () => {
 
   // Domain & Namecheap state
   const [domainConfig, setDomainConfig] = useState<DomainConfig>({
-    primaryDomain: 'aptfleet.shop',
-    wwwSubdomain: 'www.aptfleet.shop',
+    primaryDomain: 'aptfleet.store',
+    wwwSubdomain: 'www.aptfleet.store',
     registrar: 'Namecheap',
-    targetOriginHost: 'aptfleet.shop',
+    targetOriginHost: 'aptfleet.store',
     targetOriginIp: '34.117.59.81',
     sslMode: 'Full (Strict)',
     autoSyncDns: true,
-    supportEmail: 'support@aptfleet.shop',
-    adminEmail: 'admin@aptfleet.shop',
+    supportEmail: 'support@aptfleet.store',
+    adminEmail: 'admin@aptfleet.store',
   });
   const [recommendedRecords, setRecommendedRecords] = useState<
     Array<{ type: string; host: string; value: string; ttl: string; purpose: string }>
   >([]);
+  const [namecheapSteps, setNamecheapSteps] = useState<string[]>([]);
   const [dnsReport, setDnsReport] = useState<DnsReport | null>(null);
-  const [namecheapApiConfigured, setNamecheapApiConfigured] = useState(false);
   const [isSavingDomain, setIsSavingDomain] = useState(false);
   const [isVerifyingDns, setIsVerifyingDns] = useState(false);
 
@@ -164,8 +185,10 @@ export const AdminAiAndDomainManager: React.FC = () => {
         const d = await domRes.json();
         if (d.config) setDomainConfig(d.config);
         if (Array.isArray(d.recommendedRecords)) setRecommendedRecords(d.recommendedRecords);
+        if (Array.isArray(d.namecheapDashboardGuide?.steps)) {
+          setNamecheapSteps(d.namecheapDashboardGuide.steps);
+        }
         if (d.lastReport) setDnsReport(d.lastReport);
-        setNamecheapApiConfigured(Boolean(d.namecheapApiConfigured));
       }
     } catch {
       // ignore initial error
@@ -292,7 +315,7 @@ export const AdminAiAndDomainManager: React.FC = () => {
 
   return (
     <div className="space-y-8">
-      {/* SECTION 1: NAMECHEAP DOMAIN (aptfleet.shop) & SSL SYNCHRONIZATION */}
+      {/* SECTION 1: NAMECHEAP DOMAIN (aptfleet.store & www.aptfleet.store) & HTTPS/SSL SYNCHRONIZATION */}
       <div
         className={`p-5 rounded-3xl border space-y-5 ${
           isLight ? 'bg-white border-zinc-200' : 'bg-zinc-900/80 border-zinc-800'
@@ -305,44 +328,38 @@ export const AdminAiAndDomainManager: React.FC = () => {
             </div>
             <div>
               <h3 className="text-lg font-heading font-bold flex flex-wrap items-center gap-2">
-                <span>Namecheap Domain &amp; SSL Sync ({domainConfig.primaryDomain})</span>
+                <span>
+                  Namecheap DNS &amp; Dual-Host SSL Sync ({domainConfig.primaryDomain} / {domainConfig.wwwSubdomain})
+                </span>
                 {dnsReport && (
                   <span
                     className={`fleet-status-badge px-2.5 py-0.5 rounded-lg border text-[10px] font-mono font-bold inline-flex items-center gap-1.5 ${
-                      dnsReport.sslValid && dnsReport.dnsResolved
+                      dnsReport.httpsSynchronized
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40'
                         : 'bg-amber-500/15 text-amber-300 border-amber-500/40'
                     }`}
                   >
                     <span
                       className={`fleet-status-dot w-2 h-2 rounded-full ${
-                        dnsReport.sslValid ? 'bg-emerald-400' : 'bg-amber-400'
+                        dnsReport.httpsSynchronized ? 'bg-emerald-400' : 'bg-amber-400'
                       }`}
                     />
                     <span>
-                      {dnsReport.sslValid ? 'SSL Verified' : 'DNS/SSL Pending'}
+                      {dnsReport.httpsSynchronized ? 'HTTPS & SSL Synced' : 'DNS/SSL Pending'}
                     </span>
                   </span>
                 )}
               </h3>
               <p className="text-xs text-zinc-400">
-                Verify live Namecheap DNS records (<code>A</code>, <code>CNAME</code>, <code>MX</code>, <code>SPF</code>, <code>DMARC</code>) and port 443 TLS certificate synchronization for <code>aptfleet.shop</code>.
+                Verify live Namecheap DNS records (<code>A</code>, <code>CNAME</code>, <code>MX</code>, <code>SPF</code>, <code>DMARC</code>), port 443 TLS certificates, and HTTPS URL reachability for <code>https://{domainConfig.primaryDomain}/</code> and <code>https://{domainConfig.wwwSubdomain}/</code>.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-mono inline-flex items-center gap-1.5 ${
-                namecheapApiConfigured
-                  ? 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
-                  : 'bg-zinc-950 border-zinc-800 text-zinc-400'
-              }`}
-            >
+            <span className="px-2.5 py-1.5 rounded-xl border text-[11px] font-mono inline-flex items-center gap-1.5 bg-zinc-950 border-zinc-800 text-sky-300">
               <Lock className="w-3 h-3" />
-              <span>
-                NAMECHEAP_API: {namecheapApiConfigured ? 'Configured in .env' : 'Live Public Resolver'}
-              </span>
+              <span>Namecheap Domain List &rarr; Advanced DNS</span>
             </span>
 
             <button
@@ -352,7 +369,7 @@ export const AdminAiAndDomainManager: React.FC = () => {
               className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isVerifyingDns ? 'animate-spin' : ''}`} />
-              <span>{isVerifyingDns ? 'Checking DNS & SSL...' : 'Verify Live DNS & SSL'}</span>
+              <span>{isVerifyingDns ? 'Checking DNS, HTTPS & SSL...' : 'Verify Live DNS, HTTPS & SSL'}</span>
             </button>
           </div>
         </div>
@@ -438,12 +455,12 @@ export const AdminAiAndDomainManager: React.FC = () => {
             </button>
           </form>
 
-          {/* Live DNS & SSL Results */}
+          {/* Live Dual-Host DNS, HTTPS & SSL Results */}
           <div className="xl:col-span-6 p-4 rounded-2xl bg-zinc-950 border border-zinc-800 space-y-3 text-xs">
             <div className="flex items-center justify-between">
               <span className="font-heading font-bold text-white flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                <span>Live DNS &amp; Certificate Telemetry</span>
+                <span>Live Dual-Host DNS, HTTPS &amp; SSL Telemetry</span>
               </span>
               {dnsReport && (
                 <span className="font-mono text-[10px] text-zinc-500">
@@ -454,25 +471,32 @@ export const AdminAiAndDomainManager: React.FC = () => {
 
             {dnsReport ? (
               <div className="space-y-2 font-mono text-[11px]">
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
-                    <span className="text-zinc-500 block">A Records</span>
-                    <span className="text-zinc-100">
-                      {dnsReport.aRecords.length > 0 ? dnsReport.aRecords.join(', ') : 'None resolved'}
+                    <span className="text-zinc-500 block">https://{dnsReport.domain}</span>
+                    <span className={dnsReport.rootHttps?.reachable ? 'text-emerald-400' : 'text-amber-400'}>
+                      {dnsReport.rootHttps?.reachable
+                        ? `HTTP ${dnsReport.rootHttps.statusCode ?? 200} · SSL ${dnsReport.sslDaysRemaining ?? '?'}d left`
+                        : dnsReport.rootHttps?.error || dnsReport.sslError || 'Pending HTTPS/TLS'}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
-                    <span className="text-zinc-500 block">Nameservers</span>
+                    <span className="text-zinc-500 block">https://{dnsReport.wwwDomain || domainConfig.wwwSubdomain}</span>
+                    <span className={dnsReport.wwwHttps?.reachable ? 'text-emerald-400' : 'text-amber-400'}>
+                      {dnsReport.wwwHttps?.reachable
+                        ? `HTTP ${dnsReport.wwwHttps.statusCode ?? 200} · SSL ${dnsReport.wwwSslDaysRemaining ?? '?'}d left`
+                        : dnsReport.wwwHttps?.error || dnsReport.wwwSslError || 'Pending HTTPS/TLS'}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
+                    <span className="text-zinc-500 block">Root A / WWW CNAME</span>
                     <span className="text-zinc-100 truncate block">
-                      {dnsReport.nsRecords.length > 0 ? dnsReport.nsRecords.join(', ') : 'None resolved'}
-                    </span>
-                  </div>
-                  <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
-                    <span className="text-zinc-500 block">TLS / SSL Status</span>
-                    <span className={dnsReport.sslValid ? 'text-emerald-400' : 'text-amber-400'}>
-                      {dnsReport.sslValid
-                        ? `${dnsReport.sslIssuer || 'Valid'} (${dnsReport.sslDaysRemaining ?? '?'}d left)`
-                        : dnsReport.sslError || 'Pending TLS'}
+                      {dnsReport.aRecords.length > 0 ? dnsReport.aRecords.join(', ') : 'No A'} ·{' '}
+                      {dnsReport.wwwCnameRecords && dnsReport.wwwCnameRecords.length > 0
+                        ? dnsReport.wwwCnameRecords[0]
+                        : dnsReport.wwwARecords && dnsReport.wwwARecords.length > 0
+                        ? dnsReport.wwwARecords[0]
+                        : 'No www'}
                     </span>
                   </div>
                   <div className="p-2.5 rounded-xl bg-zinc-900 border border-zinc-800">
@@ -483,13 +507,28 @@ export const AdminAiAndDomainManager: React.FC = () => {
                     </span>
                   </div>
                 </div>
-                <p className="text-zinc-400 leading-relaxed">{dnsReport.namecheapApiNote}</p>
+                {dnsReport.verificationSummary && (
+                  <p className="text-zinc-400 leading-relaxed">{dnsReport.verificationSummary}</p>
+                )}
               </div>
             ) : (
               <p className="text-zinc-500 py-4">
-                Click &ldquo;Verify Live DNS &amp; SSL&rdquo; to inspect Namecheap DNS resolution and port 443 TLS status for{' '}
-                <code>{domainConfig.primaryDomain}</code>.
+                Click &ldquo;Verify Live DNS, HTTPS &amp; SSL&rdquo; to inspect Namecheap DNS resolution, HTTPS reachability, and port 443 TLS status for{' '}
+                <code>{domainConfig.primaryDomain}</code> and <code>{domainConfig.wwwSubdomain}</code>.
               </p>
+            )}
+
+            {namecheapSteps.length > 0 && (
+              <div className="p-3 rounded-xl bg-zinc-900/70 border border-zinc-800 space-y-1">
+                <p className="text-[10px] font-mono uppercase text-sky-400 font-bold">
+                  Namecheap DNS Setup Path (No API Required)
+                </p>
+                <ol className="list-decimal pl-4 space-y-0.5 text-[11px] text-zinc-300">
+                  {namecheapSteps.map((step, i) => (
+                    <li key={i}>{step}</li>
+                  ))}
+                </ol>
+              </div>
             )}
           </div>
         </div>

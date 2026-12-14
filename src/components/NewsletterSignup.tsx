@@ -219,7 +219,7 @@ export const NewsletterSignup: React.FC<NewsletterSignupProps> = ({
                       setEmail(e.target.value);
                       if (errorMsg) setErrorMsg(null);
                     }}
-                    placeholder="driver@aptfleet.shop"
+                    placeholder="driver@aptfleet.store"
                     className="w-full bg-black border border-zinc-800 focus:border-red-500 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-zinc-600 focus:outline-none transition"
                   />
                 </div>

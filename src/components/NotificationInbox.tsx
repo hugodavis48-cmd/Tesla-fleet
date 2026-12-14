@@ -39,7 +39,7 @@ export const NotificationInbox: React.FC<NotificationInboxProps> = ({
   const [activeFilter, setActiveFilter] = useState<'all' | 'unread' | 'payouts' | 'announcements'>('all');
 
   const userId = currentUser?.id || 'usr-apex-001';
-  const userEmail = currentUser?.email || 'alex.vance@aptfleet.shop';
+  const userEmail = currentUser?.email || 'alex.vance@aptfleet.store';
 
   // Filter notifications meant for this user (broadcast or targeted to user id/email)
   const userNotifications = adminNotifications.filter((n) => {

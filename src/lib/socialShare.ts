@@ -122,7 +122,7 @@ export const buildArticleShareUrl = (
   const origin =
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
-      : canonicalBase || 'https://apex-tesla-hub.io';
+      : canonicalBase || 'https://aptfleet.store';
   const params = new URLSearchParams();
   params.set('tab', 'blog');
   params.set('post', slug);
@@ -142,7 +142,7 @@ export const buildItemShareUrl = (opts: {
   const origin =
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
-      : opts.canonicalBase || 'https://apex-tesla-hub.io';
+      : opts.canonicalBase || 'https://aptfleet.store';
   const params = new URLSearchParams();
   if (opts.tab) params.set('tab', opts.tab);
   if (opts.itemId) params.set('item', opts.itemId);

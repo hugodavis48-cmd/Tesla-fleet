@@ -74,7 +74,7 @@ export const SocialConnect: React.FC = () => {
     {
       id: 'instagram',
       name: 'Instagram Visuals',
-      handle: '@aptfleet.shop',
+      handle: '@aptfleet.store',
       category: 'Daily Delivery Reels & 4K Photos',
       membersCount: '92,400+ Followers',
       url: 'https://www.instagram.com',
@@ -168,7 +168,7 @@ export const SocialConnect: React.FC = () => {
     })
     .filter((ch): ch is SocialChannel => ch !== null);
 
-  const shareUrl = window.location.origin || 'https://aptfleet.shop';
+  const shareUrl = window.location.origin || 'https://aptfleet.store';
   const shareText = `Check out ${siteSettings.siteName}: Vehicle maintenance, custom 3M wraps, crypto deposits, and $${siteSettings.maxScratchPrizeUsd.toLocaleString()} jackpots!`;
 
   const handleCopyLink = () => {

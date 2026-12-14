@@ -9,13 +9,12 @@ import {
   INITIAL_DIGITAL_PRODUCTS,
 } from '../data/digitalProducts.ts';
 import {
-  generateContentWithQuotaGuard,
   getFriendlyGeminiQuotaMessage,
-  isGeminiTextQuotaHealthy,
   isModelOnCooldown,
   isQuotaOrRateLimitError,
   markModelCooldown,
 } from './geminiHelper.ts';
+import { runOrchestratedAiPrompt } from './aiOrchestrator.ts';
 import { escapeHtml, stripControlChars } from './security.ts';
 
 export const DIGITAL_COVERS_PUBLIC_DIR = path.resolve(
@@ -1803,8 +1802,7 @@ export async function aiGenerateDigitalProduct(params: {
   let aiPowered = false;
   let warning: string | undefined;
 
-  if (ai && isGeminiTextQuotaHealthy()) {
-    const prompt = `You are a Principal EV Automotive & Digital Commerce Product Architect for Aptfleet.
+  const prompt = `You are a Principal EV Automotive & Digital Commerce Product Architect for Aptfleet.
 Create ONE high-demand, high-search downloadable digital product tailored to this prompt:
 Topic: "${cleanTopic}"
 Category: "${resolvedCategory}"
@@ -1828,30 +1826,28 @@ Return STRICT valid JSON only (no markdown fences) with these exact keys:
   "licenseInstructions": "clear single-sentence activation & dashboard vault instruction"
 }`;
 
-    const aiRes = await generateContentWithQuotaGuard(ai, {
-      contents: prompt,
-      config: { temperature: 0.7 },
-    });
+  const aiRes = await runOrchestratedAiPrompt({
+    geminiClient: ai,
+    feature: 'digitalProductGenerator',
+    promptText: prompt,
+    systemInstruction: 'Return strictly valid JSON matching the requested digital product blueprint.',
+    jsonResponse: true,
+  });
 
-    if (aiRes.ok && aiRes.text) {
-      try {
-        const cleanedJson = aiRes.text
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        parsed = JSON.parse(cleanedJson) as Partial<DigitalProduct>;
-        aiPowered = true;
-      } catch {
-        warning = 'Gemini returned unstructured text; used structured product synthesizer.';
-      }
-    } else if (aiRes.errorMessage) {
-      warning = aiRes.errorMessage;
+  if (aiRes.ok && aiRes.text) {
+    try {
+      const cleanedJson = aiRes.text
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      parsed = JSON.parse(cleanedJson) as Partial<DigitalProduct>;
+      aiPowered = true;
+    } catch {
+      warning = 'AI provider returned unstructured text; used structured product synthesizer.';
     }
-  } else if (!ai) {
-    warning = 'GEMINI_API_KEY not configured — synthesized using deterministic EV Product Blueprint.';
-  } else {
-    warning = getFriendlyGeminiQuotaMessage();
+  } else if (aiRes.error) {
+    warning = aiRes.error;
   }
 
   const nowIso = new Date().toISOString();
@@ -1968,8 +1964,7 @@ export async function aiPromoteDigitalProduct(params: {
 }> {
   const { ai, product, campaignGoal = 'Maximize instant digital downloads & vault unlocks' } = params;
 
-  if (ai && isGeminiTextQuotaHealthy()) {
-    const prompt = `Write a sharp multi-channel promotional launch pack for this EV digital product on Aptfleet:
+  const prompt = `Write a sharp multi-channel promotional launch pack for this EV digital product on Aptfleet:
 Title: ${product.title}
 Subtitle: ${product.subtitle}
 Category: ${product.category} (${product.format}, ${product.fileSizeLabel})
@@ -1985,30 +1980,32 @@ Return STRICT JSON only:
   "socialPostTelegram": "formatted Telegram/Discord community drop alert",
   "promoHook": "short 10-word promotional tagline"
 }`;
-    const res = await generateContentWithQuotaGuard(ai, {
-      contents: prompt,
-      config: { temperature: 0.7 },
-    });
-    if (res.ok && res.text) {
-      try {
-        const cleaned = res.text
-          .replace(/^```json\s*/i, '')
-          .replace(/^```\s*/i, '')
-          .replace(/\s*```$/i, '')
-          .trim();
-        const data = JSON.parse(cleaned);
-        return {
-          emailSubject: stripControlChars(data.emailSubject || `New Drop: ${product.title}`, 120),
-          emailHeadline: stripControlChars(data.emailHeadline || product.title, 140),
-          emailBody: stripControlChars(data.emailBody || product.description, 1500),
-          socialPostX: stripControlChars(data.socialPostX || `${product.title} — Unlock now on Aptfleet.`, 280),
-          socialPostTelegram: stripControlChars(data.socialPostTelegram || `${product.title} ($${product.priceUsd})`, 600),
-          promoHook: stripControlChars(data.promoHook || 'Instant encrypted vault access upon checkout.', 120),
-          aiPowered: true,
-        };
-      } catch {
-        // fall through to deterministic pack
-      }
+  const res = await runOrchestratedAiPrompt({
+    geminiClient: ai,
+    feature: 'marketingCopywriter',
+    promptText: prompt,
+    systemInstruction: 'Write concise, high-converting EV digital product launch copy in strict JSON.',
+    jsonResponse: true,
+  });
+  if (res.ok && res.text) {
+    try {
+      const cleaned = res.text
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/i, '')
+        .trim();
+      const data = JSON.parse(cleaned);
+      return {
+        emailSubject: stripControlChars(data.emailSubject || `New Drop: ${product.title}`, 120),
+        emailHeadline: stripControlChars(data.emailHeadline || product.title, 140),
+        emailBody: stripControlChars(data.emailBody || product.description, 1500),
+        socialPostX: stripControlChars(data.socialPostX || `${product.title} — Unlock now on Aptfleet.`, 280),
+        socialPostTelegram: stripControlChars(data.socialPostTelegram || `${product.title} ($${product.priceUsd})`, 600),
+        promoHook: stripControlChars(data.promoHook || 'Instant encrypted vault access upon checkout.', 120),
+        aiPowered: true,
+      };
+    } catch {
+      // fall through to deterministic pack
     }
   }
 
