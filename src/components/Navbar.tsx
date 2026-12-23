@@ -43,6 +43,7 @@ import {
   Newspaper,
   Handshake,
   FileDown,
+  Gamepad2,
   Store,
   ShieldCheck,
   Info,
@@ -54,6 +55,7 @@ import {
   Flame,
   Calculator,
   ShieldAlert,
+  Cookie,
 } from 'lucide-react';
 import type { MarketplaceCategoryKey } from '../data/marketplaceCatalog';
 import type { MenuParentGroup, NavigationMenuItem } from '../types';
@@ -159,7 +161,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const FLEET_GROUP_TABS = new Set(['vehicles', 'services', 'wraps', 'rentals']);
   const MARKETS_GROUP_TABS = new Set(['stocks', 'investment']);
   const REWARDS_GROUP_TABS = new Set(['quests', 'promotions', 'coupons', 'referrals', 'banners']);
-  const CONTACT_GROUP_TABS = new Set(['contact', 'about', 'partners', 'certificates', 'social', 'disclaimer', 'warranty-policy']);
+  const CONTACT_GROUP_TABS = new Set(['contact', 'about', 'partners', 'certificates', 'social', 'disclaimer', 'cookie-policy', 'warranty-policy']);
   const STANDALONE_HEADER_TABS = new Set(['home', 'blog', 'faq', 'admin', 'dashboard', 'tracking', 'sitemap', 'rss']);
 
   const resolveMenuParentGroup = (m: NavigationMenuItem): MenuParentGroup => {
@@ -225,6 +227,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     certificates: ShieldCheck,
     social: Share2,
     disclaimer: ShieldAlert,
+    'cookie-policy': Cookie,
   };
 
   const defaultSubtitlesByKey: Record<string, string> = {
@@ -251,6 +254,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     'certificates::': 'EV dealer permits, business filings & HV safety credentials',
     'social::': 'X, YouTube, Instagram, Telegram & VIP updates',
     'disclaimer::': '18+ eligibility, growth service benefits & risk disclosures',
+    'cookie-policy::': 'Cookie inventory, exploit defenses & privacy controls',
   };
 
   // Global cross-group deduplication so zero pages ever appear in multiple user menus
@@ -321,6 +325,19 @@ export const Navbar: React.FC<NavbarProps> = ({
   const fleetDropdownItems = buildDropdownItemsForGroup('fleet');
   const marketsDropdownItems = buildDropdownItemsForGroup('markets');
   const rewardsDropdownItems = buildDropdownItemsForGroup('rewards');
+  if (
+    isTabEnabled('games', featureToggles) &&
+    !rewardsDropdownItems.some((item) => item.id === 'games')
+  ) {
+    rewardsDropdownItems.unshift({
+      key: 'rewards-games-builtin',
+      id: 'games',
+      label: 'Games Arcade',
+      subtitle: 'Play Puzzle, Ludo & Millionaire Quiz to earn coins',
+      Icon: Gamepad2,
+      badge: 'Coins',
+    });
+  }
   const contactDropdownItems = buildDropdownItemsForGroup('contact');
   if (
     isTabEnabled('disclaimer', featureToggles) &&
@@ -333,6 +350,18 @@ export const Navbar: React.FC<NavbarProps> = ({
       subtitle: '18+ eligibility, growth service benefits & risk disclosures',
       Icon: ShieldAlert,
       badge: '18+',
+    });
+  }
+  if (
+    isTabEnabled('cookie-policy', featureToggles) &&
+    !contactDropdownItems.some((item) => item.id === 'cookie-policy')
+  ) {
+    contactDropdownItems.push({
+      key: 'contact-cookie-policy-builtin',
+      id: 'cookie-policy',
+      label: 'Cookie Policy & Security',
+      subtitle: 'Cookie inventory, exploit defenses & privacy controls',
+      Icon: Cookie,
     });
   }
 

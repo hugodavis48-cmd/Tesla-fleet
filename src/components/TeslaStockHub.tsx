@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { AdSlotBanner } from './AdSlotBanner';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 import { FeaturedStockPlan, StockCandleTimeframe } from '../types';
@@ -852,6 +853,7 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
           </div>
         </div>
       )}
+      <AdSlotBanner placement="stocks" currentTab="stocks" className="!px-0 mt-6" />
     </div>
   );
 };

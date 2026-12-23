@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { AdSlotBanner } from './AdSlotBanner';
 import { Coupon } from '../types';
 import {
   Tag,
@@ -357,6 +358,7 @@ export const CouponsHub: React.FC<CouponsHubProps> = ({
           </form>
         </div>
       </div>
+      <AdSlotBanner placement="coupons" currentTab="coupons" className="!px-0 mt-6" />
     </div>
   );
 };

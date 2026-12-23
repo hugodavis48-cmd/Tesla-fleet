@@ -321,3 +321,77 @@ export const playWheelTickSound = (): void => {
     // Non-fatal
   }
 };
+
+export const playRewardSound = (): void => {
+  playSuccessSound('jackpot');
+};
+
+// Custom High-Score Fanfare: bright ascending synth-brass arpeggio with celebratory shimmer chord
+export const playHighScoreFanfare = (): void => {
+  if (typeof window === 'undefined' || !isAudioFeedbackEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const steps: ToneStep[] = [
+      { frequency: 523.25, delaySec: 0, durationSec: 0.11, peakGain: 0.055, type: 'triangle' },
+      { frequency: 659.25, delaySec: 0.08, durationSec: 0.11, peakGain: 0.055, type: 'triangle' },
+      { frequency: 783.99, delaySec: 0.16, durationSec: 0.12, peakGain: 0.06, type: 'triangle' },
+      { frequency: 1046.5, delaySec: 0.25, durationSec: 0.34, peakGain: 0.065, type: 'sawtooth', sweepToFrequency: 1060 },
+      { frequency: 1318.51, delaySec: 0.28, durationSec: 0.38, peakGain: 0.045, type: 'sine' },
+      { frequency: 1567.98, delaySec: 0.32, durationSec: 0.42, peakGain: 0.04, type: 'sine' },
+    ];
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(() => playToneSteps(ctx, steps, 1)).catch(() => {});
+    } else {
+      playToneSteps(ctx, steps, 1);
+    }
+  } catch {
+    // non-fatal
+  }
+};
+
+// Custom Payout Coin Cascade: crisp metallic double-chime coin drop
+export const playPayoutCoinSound = (): void => {
+  if (typeof window === 'undefined' || !isAudioFeedbackEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const steps: ToneStep[] = [
+      { frequency: 987.77, delaySec: 0, durationSec: 0.09, peakGain: 0.05, type: 'sine' },
+      { frequency: 1318.51, delaySec: 0.065, durationSec: 0.14, peakGain: 0.055, type: 'triangle' },
+      { frequency: 1760.0, delaySec: 0.14, durationSec: 0.2, peakGain: 0.042, type: 'sine' },
+      { frequency: 2093.0, delaySec: 0.21, durationSec: 0.24, peakGain: 0.035, type: 'sine' },
+    ];
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(() => playToneSteps(ctx, steps, 1)).catch(() => {});
+    } else {
+      playToneSteps(ctx, steps, 1);
+    }
+  } catch {
+    // non-fatal
+  }
+};
+
+// Custom Daily Check-In Bonus Chime: uplifting reward chest unlock chord
+export const playDailyBonusSound = (): void => {
+  if (typeof window === 'undefined' || !isAudioFeedbackEnabled()) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const steps: ToneStep[] = [
+      { frequency: 440.0, delaySec: 0, durationSec: 0.12, peakGain: 0.045, type: 'sine' },
+      { frequency: 554.37, delaySec: 0.06, durationSec: 0.13, peakGain: 0.05, type: 'triangle' },
+      { frequency: 659.25, delaySec: 0.12, durationSec: 0.15, peakGain: 0.052, type: 'triangle' },
+      { frequency: 880.0, delaySec: 0.19, durationSec: 0.28, peakGain: 0.055, type: 'sine' },
+      { frequency: 1108.73, delaySec: 0.24, durationSec: 0.3, peakGain: 0.035, type: 'sine' },
+    ];
+    if (ctx.state === 'suspended') {
+      void ctx.resume().then(() => playToneSteps(ctx, steps, 1)).catch(() => {});
+    } else {
+      playToneSteps(ctx, steps, 1);
+    }
+  } catch {
+    // non-fatal
+  }
+};
+

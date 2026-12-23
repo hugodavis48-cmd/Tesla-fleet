@@ -142,6 +142,9 @@ import { AdminDigitalProductsManager } from './AdminDigitalProductsManager';
 import { AdminArtAndEbooksManager } from './AdminArtAndEbooksManager';
 import { AdminDatabaseSupabaseManager } from './AdminDatabaseSupabaseManager';
 import { AdminAiAndDomainManager } from './AdminAiAndDomainManager';
+import { AdminGamesManager } from './AdminGamesManager';
+import { DeploymentChecklistModal } from './DeploymentChecklistModal';
+import { Gamepad2 } from 'lucide-react';
 
 const PREBUILT_TEMPLATES: EmailTemplate[] = [
   {
@@ -267,6 +270,7 @@ type AdminTab =
   | 'seo_faq_cms'
   | 'webmaster_verify'
   | 'ads_manager'
+  | 'games_manager'
   | 'promo_popup_cms'
   | 'blog_rewards_cms'
   | 'social_auto_share'
@@ -1406,6 +1410,15 @@ export const AdminDashboard: React.FC = () => {
       badge: adManagerConfig?.googleAdsEnabled ? 'Google Ads ON' : `${(adManagerConfig?.adUnits || []).filter((u) => u.isEnabled).length} Slots`,
     },
     {
+      id: 'games_manager',
+      requiredPrivilege: 'manage_marketing',
+      label: 'Games Arcade & AI Game Studio',
+      shortLabel: 'Games Studio',
+      description: 'Manage Puzzle, Ludo & Millionaire Quiz, import games via API, generate new games with Gemini & audit coin rewards',
+      icon: Gamepad2,
+      badge: featureToggles?.enableGamesPage === true ? 'Page ON' : 'Page OFF',
+    },
+    {
       id: 'promo_popup_cms',
       requiredPrivilege: 'manage_marketing',
       label: 'Welcome Promo Pop-Up (10 Free Spins)',
@@ -1644,9 +1657,15 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const [isDeployChecklistOpen, setIsDeployChecklistOpen] = useState(false);
+
   useEffect(() => {
     if (currentUser?.role === 'admin') {
       void fetchSupabaseStatus();
+      const pollId = setInterval(() => {
+        void fetchSupabaseStatus();
+      }, 30_000);
+      return () => clearInterval(pollId);
     }
   }, [activeAdminTab, siteCmsSubTab, currentUser?.role, sessionToken]);
 
@@ -1861,6 +1880,28 @@ export const AdminDashboard: React.FC = () => {
           </span>
           <button
             type="button"
+            onClick={() => setIsDeployChecklistOpen(true)}
+            className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 transition cursor-pointer ${
+              supabaseStatus?.connected
+                ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-500/40 text-emerald-300'
+                : 'bg-amber-950/60 hover:bg-amber-900/60 border-amber-500/40 text-amber-300'
+            }`}
+            title="Live Supabase DB connection status — click to open Vercel & Supabase Deployment Checklist"
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${
+                supabaseStatus?.connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
+              }`}
+            />
+            <Database className="w-3.5 h-3.5" />
+            <span>
+              {supabaseStatus?.connected
+                ? `DB Live${supabaseStatus?.latencyMs != null ? ` (${supabaseStatus.latencyMs}ms)` : ''}`
+                : 'DB Fallback'}
+            </span>
+          </button>
+          <button
+            type="button"
             disabled={isSyncingFirestore}
             onClick={() => {
               if (supabaseStatus?.connected || firebaseCloudConnected) {
@@ -1869,15 +1910,20 @@ export const AdminDashboard: React.FC = () => {
                 connectAdminCloudSync();
               }
             }}
-            className={`px-3 py-1.5 rounded-xl border font-bold flex items-center gap-1.5 transition cursor-pointer ${
-              supabaseStatus?.connected || firebaseCloudConnected
-                ? 'bg-emerald-950/60 hover:bg-emerald-900/60 border-emerald-500/40 text-emerald-300'
-                : 'bg-amber-950/60 hover:bg-amber-900/60 border-amber-500/40 text-amber-300'
-            }`}
-            title={supabaseStatus?.connected || firebaseCloudConnected ? 'Sync all admin settings & SEO to Supabase' : 'Connect & sync settings to Supabase'}
+            className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-bold flex items-center gap-1.5 transition cursor-pointer"
+            title="Sync all admin settings & SEO to Supabase"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isSyncingFirestore ? 'animate-spin' : ''}`} />
-            <span>{isSyncingFirestore ? 'Syncing...' : supabaseStatus?.connected || firebaseCloudConnected ? 'Supabase Live' : 'Sync Supabase'}</span>
+            <span>{isSyncingFirestore ? 'Syncing...' : 'Sync DB'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsDeployChecklistOpen(true)}
+            className="px-3 py-1.5 rounded-xl bg-blue-950/60 hover:bg-blue-900/60 border border-blue-500/40 text-blue-300 font-bold flex items-center gap-1.5 transition cursor-pointer"
+            title="Open automated Vercel & Supabase deployment checklist & copyable env vars"
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span>Deploy Checklist</span>
           </button>
           <button
             type="button"
@@ -8574,6 +8620,8 @@ export const AdminDashboard: React.FC = () => {
                       enableAboutPage: true,
                       enableCertificatesPage: true,
                       enableDisclaimerPage: true,
+                      enableCookiePolicyPage: true,
+                      enableGamesPage: true,
                       enableFaqPage: true,
                       enableContactPage: true,
                       enableSitemapRssPages: true,
@@ -8695,6 +8743,16 @@ export const AdminDashboard: React.FC = () => {
                   key: 'enableDisclaimerPage' as const,
                   label: '18+ Risk Disclaimer & Disclosures (/disclaimer)',
                   desc: 'Financial management benefits, risks, lock-up rules & 18+ eligibility disclosures.',
+                },
+                {
+                  key: 'enableCookiePolicyPage' as const,
+                  label: 'Cookie Policy & Security (/cookie-policy)',
+                  desc: 'Cookie inventory, exploit defenses (HttpOnly, CHIPS, CSRF Origin Guard) & user preference center.',
+                },
+                {
+                  key: 'enableGamesPage' as const,
+                  label: 'Games Arcade & Coin Rewards (/games)',
+                  desc: 'Defaults to OFF. Enable to show Volt Slide Puzzle, Apex Ludo Arena, EV Millionaire Quiz & AI-generated games.',
                 },
                 {
                   key: 'enableFaqPage' as const,
@@ -12808,6 +12866,11 @@ export const AdminDashboard: React.FC = () => {
         <AdminAdsManager />
       )}
 
+      {/* TAB: GAMES ARCADE & AI STUDIO */}
+      {activeAdminTab === 'games_manager' && hasAdminPrivilege('manage_marketing') && (
+        <AdminGamesManager />
+      )}
+
       {/* TAB: AUTO PROMOTIONAL POP-UP */}
       {activeAdminTab === 'promo_popup_cms' && hasAdminPrivilege('manage_marketing') && (
         <AdminPromoPopupManager onNavigateTab={(tab) => setActiveAdminTab(tab as any)} />
@@ -13423,6 +13486,14 @@ export const AdminDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      <DeploymentChecklistModal
+        isOpen={isDeployChecklistOpen}
+        onClose={() => setIsDeployChecklistOpen(false)}
+        status={supabaseStatus}
+        onRefreshStatus={() => void fetchSupabaseStatus()}
+        isRefreshing={isLoadingSupabaseStatus}
+      />
     </div>
   );
 };

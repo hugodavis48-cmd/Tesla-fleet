@@ -90,6 +90,20 @@ import {
   DEFAULT_FEATURE_TOGGLES,
 } from './src/data/mockData.ts';
 import {
+  DEFAULT_GAMES_CATALOG,
+  DEFAULT_GAMES_CONFIG,
+} from './src/data/gamesCatalog.ts';
+import {
+  computeAuthoritativeCoinReward,
+  generateGameWithGemini,
+  normalizeIncomingGameItem,
+  signGameSession,
+  validateAndFetchExternalGameApi,
+  verifyGameSessionSignature,
+  type SignedGameSessionPayload,
+} from './src/server/gamesEngine.ts';
+import type { GameCatalogItem, GamePlayAuditLog, GamesConfig } from './src/types/index.ts';
+import {
   DEFAULT_SERVER_AUTO_BLOG_CONFIG,
   type ServerAutoBlogConfig,
   type ServerAutoBlogRunLog,
@@ -9807,6 +9821,12 @@ function inferScopesFromPatch(patch: Record<string, unknown>): string[] {
       scopes.add('domain_sync_config');
       scopes.add('domain_sync');
       scopes.add('site_state');
+    } else if (k === 'games_catalog' || k === 'games_config') {
+      scopes.add('games');
+      scopes.add('site_state');
+    } else if (k === 'ad_manager_config') {
+      scopes.add('ads');
+      scopes.add('site_state');
     } else if (k !== 'updatedAt') {
       scopes.add('site_state');
     }
@@ -10440,6 +10460,15 @@ app.get('/api/admin/database/status', authenticateToken, requireAdmin, async (_r
       success: true,
       projectVersion: getProjectPackageVersion(),
       ...status,
+      envReadiness: {
+        hasSupabaseUrl: Boolean(process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim() || status.supabaseUrl),
+        hasSupabaseSecretKey: Boolean(status.hasSecretKey),
+        hasSupabasePublishableKey: Boolean(status.hasPublishableKey),
+        hasCronSecret: Boolean(process.env.CRON_SECRET?.trim()),
+        hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+        hasLedgerSecret: Boolean(process.env.APEX_LEDGER_SECRET?.trim() || process.env.LEDGER_HMAC_SECRET?.trim()),
+        hasAdminPasscode: Boolean(process.env.ADMIN_ACCESS_PASSCODE?.trim()),
+      },
       storageBackups,
     });
   } catch (err: any) {
@@ -15508,6 +15537,1000 @@ function runInvestmentPlansMigrationV3() {
   }
 }
 runInvestmentPlansMigrationV3();
+
+// ============================================================================
+// Secure Games Arcade, Anti-Exploit Coin Rewards, API Importer & Gemini AI
+// ============================================================================
+const activeGameSessions = new Map<string, SignedGameSessionPayload>();
+const usedGameSessionNonces = new Set<string>();
+const inFlightGameLocks = new Set<string>();
+
+function readGamesStateFromServer() {
+  const st = readServerAdminState() as Record<string, any>;
+  const rawCatalog = Array.isArray(st.games_catalog) && st.games_catalog.length > 0
+    ? (st.games_catalog as GameCatalogItem[])
+    : DEFAULT_GAMES_CATALOG;
+  const rawCfg = st.games_config && typeof st.games_config === 'object'
+    ? ({ ...DEFAULT_GAMES_CONFIG, ...st.games_config } as GamesConfig)
+    : DEFAULT_GAMES_CONFIG;
+  const userCoins = (st.games_user_coins && typeof st.games_user_coins === 'object'
+    ? st.games_user_coins
+    : {}) as Record<string, number>;
+  const dailyLedger = (st.games_daily_ledger && typeof st.games_daily_ledger === 'object'
+    ? st.games_daily_ledger
+    : {}) as Record<string, {
+      dateKey: string;
+      coinsEarned: number;
+      playsByGame: Record<string, number>;
+      lastPlayedAtByGame: Record<string, number>;
+    }>;
+  const auditLogs = (Array.isArray(st.games_audit_logs)
+    ? st.games_audit_logs
+    : []) as GamePlayAuditLog[];
+  return { catalog: rawCatalog, config: rawCfg, userCoins, dailyLedger, auditLogs };
+}
+
+function getOrResetUserGameLedger(
+  dailyLedger: Record<string, {
+    dateKey: string;
+    coinsEarned: number;
+    playsByGame: Record<string, number>;
+    lastPlayedAtByGame: Record<string, number>;
+  }>,
+  userId: string
+) {
+  const today = getUtcDateKey();
+  const cur = dailyLedger[userId];
+  if (!cur || cur.dateKey !== today) {
+    dailyLedger[userId] = {
+      dateKey: today,
+      coinsEarned: 0,
+      playsByGame: {},
+      lastPlayedAtByGame: {},
+    };
+  }
+  return dailyLedger[userId];
+}
+
+// Cleanup expired game sessions periodically
+setInterval(() => {
+  const now = Date.now();
+  for (const [sid, s] of activeGameSessions.entries()) {
+    if (now > s.expiresAtMs + 60_000) {
+      activeGameSessions.delete(sid);
+    }
+  }
+  if (usedGameSessionNonces.size > 10_000) {
+    usedGameSessionNonces.clear();
+  }
+}, 5 * 60_000).unref?.();
+
+function maskPlayerDisplayName(rawName?: string, rawEmail?: string): string {
+  const cleanName = String(rawName || '').trim().replace(/\s+/g, ' ');
+  if (cleanName && !cleanName.includes('@')) {
+    const parts = cleanName.split(' ');
+    if (parts.length >= 2) {
+      const first = parts[0].slice(0, 14);
+      const lastInitial = parts[parts.length - 1].charAt(0).toUpperCase();
+      return `${first} ${lastInitial}.`;
+    }
+    return cleanName.length > 4 ? `${cleanName.slice(0, 3)}***${cleanName.slice(-1)}` : cleanName;
+  }
+  const email = String(rawEmail || cleanName || '').trim();
+  const local = email.split('@')[0] || 'Player';
+  return local.length > 2 ? `${local.slice(0, 2)}***` : `${local.charAt(0)}***`;
+}
+
+function computeUserGameStats(
+  auditLogs: GamePlayAuditLog[],
+  userId: string,
+  coinToUsdRate: number
+) {
+  const userLogs = auditLogs.filter((l) => l && l.userId === userId);
+  const gamesPlayed = userLogs.length;
+  let wins = 0;
+  let completed = 0;
+  let walkaways = 0;
+  let losses = 0;
+  let totalRewardsCoins = 0;
+  let totalRewardsUsd = 0;
+  let scoreSum = 0;
+  let bestScore = 0;
+  const gameCounts = new Map<string, { title: string; count: number }>();
+
+  for (const log of userLogs) {
+    if (log.outcome === 'won') wins += 1;
+    else if (log.outcome === 'completed') completed += 1;
+    else if (log.outcome === 'walkaway') walkaways += 1;
+    else losses += 1;
+
+    const coins = Number(log.coinsAwarded || 0);
+    totalRewardsCoins += coins;
+    totalRewardsUsd += Number(log.usdEquivalent ?? coins * coinToUsdRate);
+
+    const sc = Math.max(0, Math.min(100, Number(log.score || 0)));
+    scoreSum += sc;
+    if (sc > bestScore) bestScore = sc;
+
+    const prev = gameCounts.get(log.gameId);
+    if (prev) prev.count += 1;
+    else gameCounts.set(log.gameId, { title: log.gameTitle || 'Game', count: 1 });
+  }
+
+  let favoriteGameTitle: string | null = null;
+  let favoriteCount = 0;
+  for (const entry of gameCounts.values()) {
+    if (entry.count > favoriteCount) {
+      favoriteCount = entry.count;
+      favoriteGameTitle = entry.title;
+    }
+  }
+
+  const winRate = gamesPlayed > 0 ? Number(((wins / gamesPlayed) * 100).toFixed(1)) : 0;
+  const averageScore = gamesPlayed > 0 ? Math.round(scoreSum / gamesPlayed) : 0;
+
+  return {
+    gamesPlayed,
+    wins,
+    completed,
+    walkaways,
+    losses,
+    winRate,
+    totalRewardsCoins,
+    totalRewardsUsd: Number(totalRewardsUsd.toFixed(4)),
+    averageScore,
+    bestScore: Math.round(bestScore),
+    favoriteGameTitle,
+    recentPlays: userLogs.slice(0, 12).map((l) => ({
+      id: l.id,
+      gameId: l.gameId,
+      gameTitle: l.gameTitle,
+      score: Math.round(Number(l.score || 0)),
+      outcome: l.outcome,
+      coinsAwarded: Number(l.coinsAwarded || 0),
+      usdEquivalent: Number((l.usdEquivalent ?? Number(l.coinsAwarded || 0) * coinToUsdRate).toFixed(4)),
+      completedAt: l.completedAt,
+      verifiedHmac: Boolean(l.verifiedHmac),
+    })),
+  };
+}
+
+// Public games catalog + optional user coin summary & personal stats
+app.get('/api/games', (req, res) => {
+  const { catalog, config, userCoins, dailyLedger, auditLogs } = readGamesStateFromServer();
+  const activeGames = [...catalog]
+    .filter((g) => g && g.isActive)
+    .sort((a, b) => (a.order || 99) - (b.order || 99));
+
+  let userSummary: {
+    coinsBalance: number;
+    dailyCoinsEarned: number;
+    dailyCoinCap: number;
+    playsByGame: Record<string, number>;
+    stats: ReturnType<typeof computeUserGameStats>;
+  } | null = null;
+
+  try {
+    const maybeUser = getAuthenticatedUser(req);
+    if (maybeUser?.id) {
+      const ledger = getOrResetUserGameLedger({ ...dailyLedger }, maybeUser.id);
+      const rate = Number(config.coinToUsdRate || 0.01);
+      userSummary = {
+        coinsBalance: Number(userCoins[maybeUser.id] || 0),
+        dailyCoinsEarned: Number(ledger.coinsEarned || 0),
+        dailyCoinCap: Number(config.dailyCoinCapPerUser || 500),
+        playsByGame: ledger.playsByGame || {},
+        stats: computeUserGameStats(auditLogs, maybeUser.id, rate),
+      };
+    }
+  } catch {
+    // Public endpoint stays available even without auth
+  }
+
+  return res.json({
+    success: true,
+    config,
+    games: activeGames,
+    userSummary,
+  });
+});
+
+// Public live high-score leaderboard & recent verified payouts (privacy-masked names, zero PII)
+app.get('/api/games/leaderboard', (req, res) => {
+  const { config, auditLogs } = readGamesStateFromServer();
+  const rate = Number(config.coinToUsdRate || 0.01);
+  const limitRaw = Number(req.query.limit || 10);
+  const limit = Math.max(5, Math.min(25, Number.isFinite(limitRaw) ? Math.round(limitRaw) : 10));
+  const filterGameId = String(req.query.gameId || '').trim();
+
+  let callerId: string | null = null;
+  try {
+    const maybeUser = getAuthenticatedUser(req);
+    if (maybeUser?.id) callerId = String(maybeUser.id);
+  } catch {
+    // guest access ok
+  }
+
+  const scopedLogs = filterGameId && filterGameId !== 'all'
+    ? auditLogs.filter((l) => l && l.gameId === filterGameId)
+    : auditLogs.filter((l) => Boolean(l));
+
+  type Agg = {
+    userId: string;
+    displayName: string;
+    gamesPlayed: number;
+    wins: number;
+    bestScore: number;
+    totalCoinsEarned: number;
+    totalUsdEarned: number;
+    lastPlayedAt: string;
+  };
+  const aggMap = new Map<string, Agg>();
+  let totalCoinsPaid = 0;
+  let totalUsdPaid = 0;
+
+  for (const log of scopedLogs) {
+    const coins = Number(log.coinsAwarded || 0);
+    const usd = Number(log.usdEquivalent ?? coins * rate);
+    totalCoinsPaid += coins;
+    totalUsdPaid += usd;
+
+    const existing = aggMap.get(log.userId);
+    const sc = Math.max(0, Math.min(100, Math.round(Number(log.score || 0))));
+    const isWin = log.outcome === 'won';
+    if (!existing) {
+      aggMap.set(log.userId, {
+        userId: log.userId,
+        displayName: maskPlayerDisplayName(log.userName, log.userEmail),
+        gamesPlayed: 1,
+        wins: isWin ? 1 : 0,
+        bestScore: sc,
+        totalCoinsEarned: coins,
+        totalUsdEarned: usd,
+        lastPlayedAt: log.completedAt,
+      });
+    } else {
+      existing.gamesPlayed += 1;
+      if (isWin) existing.wins += 1;
+      if (sc > existing.bestScore) existing.bestScore = sc;
+      existing.totalCoinsEarned += coins;
+      existing.totalUsdEarned += usd;
+      if (log.completedAt > existing.lastPlayedAt) existing.lastPlayedAt = log.completedAt;
+    }
+  }
+
+  const leaderboard = Array.from(aggMap.values())
+    .sort((a, b) => {
+      if (b.totalCoinsEarned !== a.totalCoinsEarned) return b.totalCoinsEarned - a.totalCoinsEarned;
+      if (b.bestScore !== a.bestScore) return b.bestScore - a.bestScore;
+      return b.wins - a.wins;
+    })
+    .slice(0, limit)
+    .map((entry, idx) => ({
+      rank: idx + 1,
+      playerKey: crypto.createHash('sha256').update(String(entry.userId)).digest('hex').slice(0, 12),
+      displayName: entry.displayName,
+      isCurrentUser: Boolean(callerId && entry.userId === callerId),
+      gamesPlayed: entry.gamesPlayed,
+      wins: entry.wins,
+      winRate: entry.gamesPlayed > 0 ? Number(((entry.wins / entry.gamesPlayed) * 100).toFixed(1)) : 0,
+      bestScore: entry.bestScore,
+      totalCoinsEarned: entry.totalCoinsEarned,
+      totalUsdEarned: Number(entry.totalUsdEarned.toFixed(4)),
+      lastPlayedAt: entry.lastPlayedAt,
+    }));
+
+  const recentPayouts = scopedLogs
+    .filter((l) => Number(l.coinsAwarded || 0) > 0)
+    .slice(0, 12)
+    .map((l) => ({
+      id: l.id,
+      displayName: maskPlayerDisplayName(l.userName, l.userEmail),
+      isCurrentUser: Boolean(callerId && l.userId === callerId),
+      gameId: l.gameId,
+      gameTitle: l.gameTitle,
+      gameType: l.gameType,
+      score: Math.round(Number(l.score || 0)),
+      outcome: l.outcome,
+      coinsAwarded: Number(l.coinsAwarded || 0),
+      usdEquivalent: Number((l.usdEquivalent ?? Number(l.coinsAwarded || 0) * rate).toFixed(4)),
+      completedAt: l.completedAt,
+      verifiedHmac: Boolean(l.verifiedHmac),
+    }));
+
+  return res.json({
+    success: true,
+    leaderboard,
+    recentPayouts,
+    totals: {
+      totalGamesPlayed: scopedLogs.length,
+      totalCoinsPaid,
+      totalUsdPaid: Number(totalUsdPaid.toFixed(4)),
+      activePlayers: aggMap.size,
+    },
+    updatedAt: new Date().toISOString(),
+  });
+});
+
+// Authenticated user coin balance summary & statistics
+app.get('/api/games/my-summary', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const { config, userCoins, dailyLedger, auditLogs } = readGamesStateFromServer();
+  const ledger = getOrResetUserGameLedger({ ...dailyLedger }, caller.id);
+  const rate = Number(config.coinToUsdRate || 0.01);
+  const stats = computeUserGameStats(auditLogs, caller.id, rate);
+  return res.json({
+    success: true,
+    coinsBalance: Number(userCoins[caller.id] || 0),
+    dailyCoinsEarned: Number(ledger.coinsEarned || 0),
+    dailyCoinCap: Number(config.dailyCoinCapPerUser || 500),
+    coinToUsdRate: rate,
+    playsByGame: ledger.playsByGame || {},
+    recentPlays: stats.recentPlays,
+    stats,
+  });
+});
+
+// ============================================================================
+// Games Daily Quest Check-In Bonus (Once Every 24 Hours: Free Spins or Credits)
+// ============================================================================
+const GAMES_CHECKIN_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+const GAMES_CHECKIN_STREAK_RESET_MS = 48 * 60 * 60 * 1000;
+
+interface GamesDailyCheckInRecord {
+  streakDays: number;
+  longestStreak: number;
+  totalClaims: number;
+  lastClaimedAt: string | null;
+  lastReward: {
+    choice: 'free_spins' | 'bonus_credits';
+    freeSpinsAwarded: number;
+    bonusCreditsUsd: number;
+    bonusCoinsAwarded: number;
+    streakDay: number;
+    claimedAt: string;
+  } | null;
+}
+
+function computeGamesCheckInRewardTier(nextStreakDay: number) {
+  const clampedDay = Math.max(1, Math.min(7, nextStreakDay));
+  const freeSpins = clampedDay >= 7 ? 3 : clampedDay >= 3 ? 2 : 1;
+  const bonusCreditsUsd =
+    clampedDay >= 7 ? 2.5 : clampedDay >= 5 ? 1.5 : clampedDay >= 3 ? 1.0 : 0.5;
+  const spinBonusCoins = 15 + clampedDay * 5;
+  const creditBonusCoins = 20 + clampedDay * 5;
+  return {
+    nextStreakDay,
+    freeSpinsOption: {
+      freeSpins,
+      bonusCoins: spinBonusCoins,
+    },
+    bonusCreditsOption: {
+      bonusCreditsUsd: Number(bonusCreditsUsd.toFixed(2)),
+      bonusCoins: creditBonusCoins,
+    },
+  };
+}
+
+function buildGamesCheckInStatus(record: GamesDailyCheckInRecord | undefined, nowMs = Date.now()) {
+  const lastClaimedMs = record?.lastClaimedAt ? new Date(record.lastClaimedAt).getTime() : 0;
+  const validLastMs = Number.isFinite(lastClaimedMs) && lastClaimedMs > 0 ? lastClaimedMs : 0;
+  const elapsedMs = validLastMs > 0 ? nowMs - validLastMs : Number.POSITIVE_INFINITY;
+  const canClaim = validLastMs === 0 || elapsedMs >= GAMES_CHECKIN_COOLDOWN_MS;
+  const msRemaining = canClaim ? 0 : Math.max(0, GAMES_CHECKIN_COOLDOWN_MS - elapsedMs);
+  const nextClaimAt = canClaim ? null : new Date(validLastMs + GAMES_CHECKIN_COOLDOWN_MS).toISOString();
+
+  const currentStreak = Number(record?.streakDays || 0);
+  const streakExpired = validLastMs > 0 && elapsedMs > GAMES_CHECKIN_STREAK_RESET_MS;
+  const effectiveStreak = streakExpired ? 0 : currentStreak;
+  const nextStreakDay = canClaim ? effectiveStreak + 1 : Math.max(1, effectiveStreak);
+
+  return {
+    success: true,
+    canClaim,
+    streakDays: effectiveStreak,
+    longestStreak: Number(record?.longestStreak || 0),
+    totalClaims: Number(record?.totalClaims || 0),
+    lastClaimedAt: record?.lastClaimedAt || null,
+    nextClaimAt,
+    msRemaining,
+    lastReward: record?.lastReward || null,
+    upcoming: computeGamesCheckInRewardTier(nextStreakDay),
+  };
+}
+
+app.get('/api/games/daily-checkin', authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const st = readServerAdminState() as Record<string, any>;
+  const map = (st.games_daily_checkins && typeof st.games_daily_checkins === 'object'
+    ? st.games_daily_checkins
+    : {}) as Record<string, GamesDailyCheckInRecord>;
+  return res.json(buildGamesCheckInStatus(map[caller.id]));
+});
+
+app.post('/api/games/daily-checkin', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const lockKey = `games_daily_checkin:${caller.id}`;
+  if (inFlightGameLocks.has(lockKey)) {
+    return res.status(409).json({ error: 'Daily check-in claim is already processing.' });
+  }
+  inFlightGameLocks.add(lockKey);
+
+  try {
+    const choiceRaw = String(req.body?.choice || 'free_spins').trim();
+    const choice: 'free_spins' | 'bonus_credits' =
+      choiceRaw === 'bonus_credits' ? 'bonus_credits' : 'free_spins';
+
+    const st = readServerAdminState() as Record<string, any>;
+    const map = {
+      ...(st.games_daily_checkins && typeof st.games_daily_checkins === 'object'
+        ? st.games_daily_checkins
+        : {}),
+    } as Record<string, GamesDailyCheckInRecord>;
+
+    const nowMs = Date.now();
+    const currentStatus = buildGamesCheckInStatus(map[caller.id], nowMs);
+    if (!currentStatus.canClaim) {
+      return res.status(429).json({
+        ...currentStatus,
+        success: false,
+        error: 'Daily quest check-in already claimed. Please wait for your 24-hour cooldown to finish.',
+      });
+    }
+
+    const nextStreakDay = currentStatus.streakDays + 1;
+    const rewardTier = computeGamesCheckInRewardTier(nextStreakDay);
+    const freeSpinsAwarded = choice === 'free_spins' ? rewardTier.freeSpinsOption.freeSpins : 0;
+    const bonusCreditsUsd = choice === 'bonus_credits' ? rewardTier.bonusCreditsOption.bonusCreditsUsd : 0;
+    const bonusCoinsAwarded =
+      choice === 'free_spins'
+        ? rewardTier.freeSpinsOption.bonusCoins
+        : rewardTier.bonusCreditsOption.bonusCoins;
+
+    const claimedAt = new Date(nowMs).toISOString();
+    const nextRecord: GamesDailyCheckInRecord = {
+      streakDays: nextStreakDay,
+      longestStreak: Math.max(currentStatus.longestStreak, nextStreakDay),
+      totalClaims: currentStatus.totalClaims + 1,
+      lastClaimedAt: claimedAt,
+      lastReward: {
+        choice,
+        freeSpinsAwarded,
+        bonusCreditsUsd,
+        bonusCoinsAwarded,
+        streakDay: nextStreakDay,
+        claimedAt,
+      },
+    };
+    map[caller.id] = nextRecord;
+
+    // 1. Credit Arcade Coins
+    const userCoins = {
+      ...(st.games_user_coins && typeof st.games_user_coins === 'object' ? st.games_user_coins : {}),
+    } as Record<string, number>;
+    userCoins[caller.id] = Number(userCoins[caller.id] || 0) + bonusCoinsAwarded;
+
+    // 2. Credit real Free Spins or Promotional Bonus Credits
+    let activeOfferSpinsRemaining = Number(
+      serverSpinSystemConfig.userTrackers?.[caller.id]?.activeOfferSpinsRemaining || 0
+    );
+    if (freeSpinsAwarded > 0) {
+      const trackers = serverSpinSystemConfig.userTrackers || {};
+      const curTracker = trackers[caller.id] || {
+        paidSpinsCount: 0,
+        totalWinsCount: 0,
+        freeSpinOfferWinsUsed: 0,
+        freeSpinOffersRedeemed: 0,
+        activeOfferSpinsRemaining: 0,
+      };
+      activeOfferSpinsRemaining = Number(curTracker.activeOfferSpinsRemaining || 0) + freeSpinsAwarded;
+      serverSpinSystemConfig.userTrackers = {
+        ...trackers,
+        [caller.id]: {
+          ...curTracker,
+          freeSpinOffersRedeemed: (curTracker.freeSpinOffersRedeemed || 0) + 1,
+          activeOfferSpinsRemaining,
+          lastReason: `games_daily_checkin_day_${nextStreakDay}`,
+        },
+      };
+    }
+
+    if (bonusCreditsUsd > 0) {
+      creditVerifiedFreeWinBalance(caller.id, bonusCreditsUsd, serverWallets);
+    }
+
+    writeServerAdminState({
+      games_daily_checkins: map,
+      games_user_coins: userCoins,
+    });
+    persistServerGameAndCronState();
+    broadcastLiveSyncEvent(['games', 'site_state', 'streak']);
+
+    const updatedStatus = buildGamesCheckInStatus(nextRecord, nowMs);
+    const message =
+      choice === 'free_spins'
+        ? `Day ${nextStreakDay} Check-In Bonus! +${freeSpinsAwarded} Free Spin${freeSpinsAwarded > 1 ? 's' : ''} & +${bonusCoinsAwarded} Arcade Coins credited!`
+        : `Day ${nextStreakDay} Check-In Bonus! +$${bonusCreditsUsd.toFixed(2)} Bonus Credit & +${bonusCoinsAwarded} Arcade Coins credited!`;
+
+    return res.json({
+      ...updatedStatus,
+      awarded: {
+        choice,
+        freeSpinsAwarded,
+        bonusCreditsUsd,
+        bonusCoinsAwarded,
+        streakDay: nextStreakDay,
+      },
+      userCoinsBalance: userCoins[caller.id],
+      activeOfferSpinsRemaining,
+      message,
+    });
+  } finally {
+    inFlightGameLocks.delete(lockKey);
+  }
+});
+
+// Start a signed game session (anti-exploit nonce + server start timestamp)
+app.post('/api/games/session/start', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const gameId = String(req.body?.gameId || '').trim();
+  if (!gameId) {
+    return res.status(400).json({ error: 'gameId is required.' });
+  }
+  const { catalog, config, dailyLedger } = readGamesStateFromServer();
+  if (!config.enabled) {
+    return res.status(403).json({ error: 'Games Arcade is currently paused by the administrator.' });
+  }
+  if (config.requireEmailVerificationForCoins && caller.emailVerified === false) {
+    return res.status(403).json({ error: 'Please verify your email address before starting rewarded game sessions.' });
+  }
+  const game = catalog.find((g) => g.id === gameId && g.isActive);
+  if (!game) {
+    return res.status(404).json({ error: 'Game not found or currently inactive.' });
+  }
+
+  const ledger = getOrResetUserGameLedger(dailyLedger, caller.id);
+  const playsToday = Number(ledger.playsByGame[game.id] || 0);
+  if (playsToday >= game.maxDailyPlaysPerUser) {
+    return res.status(429).json({
+      error: `Daily play limit reached for ${game.title} (${game.maxDailyPlaysPerUser}/day). Come back tomorrow!`,
+    });
+  }
+  const lastPlayedAt = Number(ledger.lastPlayedAtByGame[game.id] || 0);
+  const requiredCooldownSec = Math.max(config.minSessionCooldownSec || 5, game.cooldownSeconds || 10);
+  if (lastPlayedAt > 0 && Date.now() - lastPlayedAt < requiredCooldownSec * 1000) {
+    const waitSec = Math.ceil((requiredCooldownSec * 1000 - (Date.now() - lastPlayedAt)) / 1000);
+    return res.status(429).json({
+      error: `Please wait ${waitSec}s before starting another rewarded session.`,
+    });
+  }
+
+  const startedAtMs = Date.now();
+  const expiresAtMs = startedAtMs + 45 * 60_000;
+  const sessionId = `gs_${crypto.randomBytes(10).toString('hex')}`;
+  const nonce = crypto.randomBytes(16).toString('hex');
+  const payload: SignedGameSessionPayload = {
+    sessionId,
+    nonce,
+    userId: caller.id,
+    gameId: game.id,
+    gameType: game.type,
+    startedAtMs,
+    expiresAtMs,
+    minPlaySeconds: game.minPlaySeconds,
+    maxRewardCoins: game.rewardCoinsMax,
+  };
+  const signature = signGameSession(payload);
+  activeGameSessions.set(sessionId, payload);
+
+  const remainingDailyCoins = Math.max(0, Number(config.dailyCoinCapPerUser || 500) - Number(ledger.coinsEarned || 0));
+  const remainingDailyPlays = Math.max(0, game.maxDailyPlaysPerUser - playsToday);
+
+  return res.json({
+    success: true,
+    sessionId,
+    nonce,
+    startedAt: new Date(startedAtMs).toISOString(),
+    expiresAt: new Date(expiresAtMs).toISOString(),
+    minPlaySeconds: game.minPlaySeconds,
+    maxRewardCoins: game.rewardCoinsMax,
+    signature,
+    remainingDailyCoins,
+    remainingDailyPlays,
+  });
+});
+
+// Complete a signed game session and atomically credit server-calculated coins
+app.post('/api/games/session/complete', publicWriteLimiter, authenticateToken, (req, res) => {
+  const caller = (req as any).user;
+  const lockKey = `game_complete:${caller.id}`;
+  if (inFlightGameLocks.has(lockKey)) {
+    return res.status(409).json({ error: 'A game reward claim is already being processed.' });
+  }
+  inFlightGameLocks.add(lockKey);
+
+  try {
+    const { sessionId, nonce, signature, score, outcome } = req.body || {};
+    const sid = String(sessionId || '').trim();
+    const session = activeGameSessions.get(sid);
+    if (!session) {
+      return res.status(400).json({ error: 'Game session expired or not found.' });
+    }
+    if (session.userId !== caller.id) {
+      return res.status(403).json({ error: 'Session does not belong to the authenticated user.' });
+    }
+    if (String(nonce || '') !== session.nonce) {
+      return res.status(400).json({ error: 'Invalid session nonce.' });
+    }
+    if (usedGameSessionNonces.has(session.nonce)) {
+      return res.status(409).json({ error: 'This game session reward has already been claimed.' });
+    }
+    if (!verifyGameSessionSignature(session, String(signature || ''))) {
+      return res.status(403).json({ error: 'Invalid session signature — reward rejected.' });
+    }
+    if (Date.now() > session.expiresAtMs) {
+      activeGameSessions.delete(sid);
+      return res.status(400).json({ error: 'Game session has expired.' });
+    }
+
+    const elapsedSeconds = Math.floor((Date.now() - session.startedAtMs) / 1000);
+    if (elapsedSeconds < Math.max(3, session.minPlaySeconds - 2)) {
+      return res.status(400).json({
+        error: `Session completed too quickly (${elapsedSeconds}s). Play at least ${session.minPlaySeconds}s to qualify for coins.`,
+      });
+    }
+
+    const allowedOutcomes = new Set(['won', 'completed', 'walkaway', 'lost']);
+    const safeOutcome = (allowedOutcomes.has(String(outcome)) ? String(outcome) : 'completed') as
+      | 'won'
+      | 'completed'
+      | 'walkaway'
+      | 'lost';
+    const safeScore = Math.max(0, Math.min(100, Number(score ?? 50)));
+
+    const state = readGamesStateFromServer();
+    const gameIdx = state.catalog.findIndex((g) => g.id === session.gameId);
+    if (gameIdx === -1) {
+      return res.status(404).json({ error: 'Game no longer exists.' });
+    }
+    const game = state.catalog[gameIdx];
+    const ledger = getOrResetUserGameLedger(state.dailyLedger, caller.id);
+
+    const rawReward = computeAuthoritativeCoinReward({
+      game,
+      outcome: safeOutcome,
+      score: safeScore,
+      elapsedSeconds,
+    });
+    const dailyCap = Math.max(0, Number(state.config.dailyCoinCapPerUser || 500));
+    const remainingCap = Math.max(0, dailyCap - Number(ledger.coinsEarned || 0));
+    const coinsAwarded = Math.max(0, Math.min(rawReward, remainingCap));
+    const coinToUsdRate = Number(state.config.coinToUsdRate || 0.01);
+    const usdEquivalent = Number((coinsAwarded * coinToUsdRate).toFixed(4));
+
+    // Mark session & nonce consumed before writing state
+    usedGameSessionNonces.add(session.nonce);
+    activeGameSessions.delete(sid);
+
+    // Update user coin balance & daily ledger atomically
+    state.userCoins[caller.id] = Number(state.userCoins[caller.id] || 0) + coinsAwarded;
+    ledger.coinsEarned = Number(ledger.coinsEarned || 0) + coinsAwarded;
+    ledger.playsByGame[game.id] = Number(ledger.playsByGame[game.id] || 0) + 1;
+    ledger.lastPlayedAtByGame[game.id] = Date.now();
+
+    // Update aggregate game metrics
+    const nextCatalog = [...state.catalog];
+    nextCatalog[gameIdx] = {
+      ...game,
+      totalPlays: Number(game.totalPlays || 0) + 1,
+      totalCoinsAwarded: Number(game.totalCoinsAwarded || 0) + coinsAwarded,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const auditEntry: GamePlayAuditLog = {
+      id: `glog_${crypto.randomBytes(6).toString('hex')}`,
+      sessionId: session.sessionId,
+      userId: caller.id,
+      userEmail: String(caller.email || ''),
+      userName: String(caller.name || caller.email || 'Member'),
+      gameId: game.id,
+      gameTitle: game.title,
+      gameType: game.type,
+      startedAt: new Date(session.startedAtMs).toISOString(),
+      completedAt: new Date().toISOString(),
+      elapsedSeconds,
+      score: Math.round(safeScore),
+      outcome: safeOutcome,
+      coinsAwarded,
+      usdEquivalent,
+      verifiedHmac: true,
+    };
+
+    const nextLogs = [auditEntry, ...state.auditLogs].slice(0, 400);
+    writeServerAdminState({
+      games_catalog: nextCatalog,
+      games_user_coins: state.userCoins,
+      games_daily_ledger: state.dailyLedger,
+      games_audit_logs: nextLogs,
+    });
+    broadcastLiveSyncEvent(['games', 'site_state']);
+
+    return res.json({
+      success: true,
+      coinsAwarded,
+      usdEquivalent,
+      userCoinsBalance: state.userCoins[caller.id],
+      dailyCoinsEarned: ledger.coinsEarned,
+      dailyCoinCap: dailyCap,
+      outcome: safeOutcome,
+      auditId: auditEntry.id,
+      message:
+        coinsAwarded > 0
+          ? `Verified! +${coinsAwarded} Aptfleet Coins credited to your account.`
+          : remainingCap === 0
+          ? `Daily coin cap (${dailyCap}) reached. Great match — coins reset at 00:00 UTC!`
+          : 'Match recorded! Keep playing to earn higher coin bonuses.',
+    });
+  } finally {
+    inFlightGameLocks.delete(lockKey);
+  }
+});
+
+// Admin: full catalog + config + audit logs + Gemini availability
+app.get('/api/admin/games', authenticateToken, requireAdmin, (_req, res) => {
+  const { catalog, config, auditLogs, userCoins } = readGamesStateFromServer();
+  const totalCoinsInCirculation = Object.values(userCoins).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  const totalPlays = catalog.reduce((sum, g) => sum + (Number(g.totalPlays) || 0), 0);
+  return res.json({
+    success: true,
+    games: [...catalog].sort((a, b) => (a.order || 99) - (b.order || 99)),
+    config,
+    auditLogs: auditLogs.slice(0, 150),
+    stats: {
+      totalGames: catalog.length,
+      activeGames: catalog.filter((g) => g.isActive).length,
+      totalPlays,
+      totalCoinsInCirculation,
+      hasGeminiKey: Boolean(process.env.GEMINI_API_KEY?.trim()),
+    },
+  });
+});
+
+// Admin: create new game
+app.post('/api/admin/games', authenticateToken, requireAdmin, (req, res) => {
+  const { catalog } = readGamesStateFromServer();
+  const normalized = normalizeIncomingGameItem(req.body, {
+    sourceLabel: req.body?.sourceLabel || 'Admin Studio',
+    isAiGenerated: Boolean(req.body?.isAiGenerated),
+    order: catalog.length + 1,
+  });
+  if (!normalized.ok || !normalized.game) {
+    return res.status(400).json({ error: normalized.error || 'Invalid game payload.' });
+  }
+  const nextCatalog = [...catalog.filter((g) => g.id !== normalized.game!.id), normalized.game];
+  writeServerAdminState({ games_catalog: nextCatalog });
+  broadcastLiveSyncEvent(['games', 'site_state']);
+  return res.json({ success: true, game: normalized.game, games: nextCatalog });
+});
+
+// Admin: update existing game
+app.put('/api/admin/games/:id', authenticateToken, requireAdmin, (req, res) => {
+  const targetId = String(req.params.id || '').trim();
+  const { catalog } = readGamesStateFromServer();
+  const idx = catalog.findIndex((g) => g.id === targetId);
+  if (idx === -1) {
+    return res.status(404).json({ error: 'Game not found.' });
+  }
+  const existing = catalog[idx];
+  const merged = {
+    ...existing,
+    ...req.body,
+    id: existing.id,
+    totalPlays: existing.totalPlays,
+    totalCoinsAwarded: existing.totalCoinsAwarded,
+    createdAt: existing.createdAt,
+  };
+  const normalized = normalizeIncomingGameItem(merged, {
+    sourceLabel: merged.sourceLabel,
+    isAiGenerated: merged.isAiGenerated,
+    order: merged.order,
+  });
+  if (!normalized.ok || !normalized.game) {
+    return res.status(400).json({ error: normalized.error || 'Invalid game update.' });
+  }
+  const nextCatalog = [...catalog];
+  nextCatalog[idx] = normalized.game;
+  writeServerAdminState({ games_catalog: nextCatalog });
+  broadcastLiveSyncEvent(['games', 'site_state']);
+  return res.json({ success: true, game: normalized.game, games: nextCatalog });
+});
+
+// Admin: delete game
+app.delete('/api/admin/games/:id', authenticateToken, requireAdmin, (req, res) => {
+  const targetId = String(req.params.id || '').trim();
+  const { catalog } = readGamesStateFromServer();
+  const nextCatalog = catalog.filter((g) => g.id !== targetId);
+  if (nextCatalog.length === catalog.length) {
+    return res.status(404).json({ error: 'Game not found.' });
+  }
+  writeServerAdminState({ games_catalog: nextCatalog });
+  broadcastLiveSyncEvent(['games', 'site_state']);
+  return res.json({ success: true, games: nextCatalog });
+});
+
+// Admin: update games config (caps, cooldowns, ads, global toggle)
+app.post('/api/admin/games/config', authenticateToken, requireAdmin, (req, res) => {
+  const { config } = readGamesStateFromServer();
+  const b = req.body || {};
+  const nextConfig: GamesConfig = {
+    enabled: typeof b.enabled === 'boolean' ? b.enabled : config.enabled,
+    dailyCoinCapPerUser: Math.max(10, Math.min(10000, Math.round(Number(b.dailyCoinCapPerUser ?? config.dailyCoinCapPerUser)))),
+    coinToUsdRate: Math.max(0.0001, Math.min(1, Number(b.coinToUsdRate ?? config.coinToUsdRate))),
+    requireEmailVerificationForCoins:
+      typeof b.requireEmailVerificationForCoins === 'boolean'
+        ? b.requireEmailVerificationForCoins
+        : config.requireEmailVerificationForCoins,
+    allowGuestPreview: typeof b.allowGuestPreview === 'boolean' ? b.allowGuestPreview : config.allowGuestPreview,
+    showAdsOnGamesPage: typeof b.showAdsOnGamesPage === 'boolean' ? b.showAdsOnGamesPage : config.showAdsOnGamesPage,
+    minSessionCooldownSec: Math.max(5, Math.min(300, Math.round(Number(b.minSessionCooldownSec ?? config.minSessionCooldownSec)))),
+    updatedAt: new Date().toISOString(),
+  };
+  writeServerAdminState({ games_config: nextConfig });
+  broadcastLiveSyncEvent(['games', 'site_state']);
+  return res.json({ success: true, config: nextConfig });
+});
+
+// Admin: bulk toggle all games display on/off
+app.post('/api/admin/games/toggle-all', authenticateToken, requireAdmin, (req, res) => {
+  const isActive = Boolean(req.body?.isActive);
+  const { catalog } = readGamesStateFromServer();
+  const now = new Date().toISOString();
+  const nextCatalog = catalog.map((g) => ({
+    ...g,
+    isActive,
+    updatedAt: now,
+  }));
+  writeServerAdminState({ games_catalog: nextCatalog });
+  broadcastLiveSyncEvent(['games', 'site_state']);
+  return res.json({ success: true, isActive, games: nextCatalog });
+});
+
+// Admin: import games from verified external HTTPS JSON API or pasted JSON payload
+app.post('/api/admin/games/import-api', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { apiUrl, rawJson } = req.body || {};
+    let sourceLabel = 'API Import';
+    let payload: unknown;
+
+    if (typeof apiUrl === 'string' && apiUrl.trim()) {
+      const fetched = await validateAndFetchExternalGameApi(apiUrl.trim());
+      if (!fetched.ok) {
+        return res.status(400).json({ error: fetched.error || 'Failed to fetch external game API.' });
+      }
+      payload = fetched.data;
+      try {
+        sourceLabel = `API: ${new URL(apiUrl.trim()).hostname}`;
+      } catch {
+        sourceLabel = 'API Import';
+      }
+    } else if (rawJson !== undefined) {
+      if (typeof rawJson === 'string') {
+        if (rawJson.length > 512_000) {
+          return res.status(400).json({ error: 'JSON payload exceeds 500 KB limit.' });
+        }
+        payload = JSON.parse(rawJson);
+      } else {
+        payload = rawJson;
+      }
+      sourceLabel = 'JSON Import';
+    } else {
+      return res.status(400).json({ error: 'Provide either an HTTPS apiUrl or rawJson payload.' });
+    }
+
+    const candidates = Array.isArray(payload)
+      ? payload
+      : Array.isArray((payload as any)?.games)
+      ? (payload as any).games
+      : [payload];
+
+    if (candidates.length === 0) {
+      return res.status(400).json({ error: 'No game entries found in the imported payload.' });
+    }
+
+    const { catalog } = readGamesStateFromServer();
+    const existingSlugs = new Set(catalog.map((g) => g.slug));
+    const added: GameCatalogItem[] = [];
+    const skipped: string[] = [];
+
+    for (const item of candidates.slice(0, 25)) {
+      const norm = normalizeIncomingGameItem(item, {
+        sourceLabel,
+        order: catalog.length + added.length + 1,
+      });
+      if (!norm.ok || !norm.game) {
+        skipped.push(String(item?.title || item?.name || 'Unnamed') + `: ${norm.error || 'invalid'}`);
+        continue;
+      }
+      if (existingSlugs.has(norm.game.slug)) {
+        skipped.push(`${norm.game.title}: already exists`);
+        continue;
+      }
+      existingSlugs.add(norm.game.slug);
+      added.push(norm.game);
+    }
+
+    if (added.length > 0) {
+      const nextCatalog = [...catalog, ...added];
+      writeServerAdminState({ games_catalog: nextCatalog });
+      broadcastLiveSyncEvent(['games', 'site_state']);
+      return res.json({
+        success: true,
+        importedCount: added.length,
+        skippedCount: skipped.length,
+        added,
+        skipped,
+        games: nextCatalog,
+      });
+    }
+
+    return res.status(400).json({
+      error: 'No valid new games could be imported.',
+      skipped,
+    });
+  } catch (err: any) {
+    return res.status(400).json({ error: err?.message || 'Failed to parse game JSON.' });
+  }
+});
+
+// Admin: generate a complete playable game on demand via Gemini (ai.interactions.create)
+app.post('/api/admin/games/gemini-generate', aiEndpointLimiter, authenticateToken, requireAdmin, async (req, res) => {
+  const { gameType, theme, difficulty, itemCount, autoPublish } = req.body || {};
+  const resolvedType = gameType === 'memory_puzzle' ? 'memory_puzzle' : 'millionaire_quiz';
+  const resolvedDifficulty = (['Easy', 'Medium', 'Hard'].includes(String(difficulty))
+    ? String(difficulty)
+    : 'Medium') as 'Easy' | 'Medium' | 'Hard';
+  const resolvedCount = Number(itemCount || (resolvedType === 'millionaire_quiz' ? 10 : 6));
+
+  const genRes = await generateGameWithGemini({
+    gameType: resolvedType,
+    theme: String(theme || 'Electric Vehicles, Clean Energy & Finance'),
+    difficulty: resolvedDifficulty,
+    itemCount: resolvedCount,
+  });
+
+  if (!genRes.ok || !genRes.game) {
+    return res.status(genRes.status || 502).json({
+      success: false,
+      error: genRes.error || 'Gemini failed to generate a game.',
+    });
+  }
+
+  if (autoPublish) {
+    const { catalog } = readGamesStateFromServer();
+    const publishedGame: GameCatalogItem = {
+      ...genRes.game,
+      order: catalog.length + 1,
+      isActive: true,
+    };
+    const nextCatalog = [...catalog, publishedGame];
+    writeServerAdminState({ games_catalog: nextCatalog });
+    broadcastLiveSyncEvent(['games', 'site_state']);
+    return res.json({
+      success: true,
+      published: true,
+      model: genRes.model,
+      game: publishedGame,
+      games: nextCatalog,
+    });
+  }
+
+  return res.json({
+    success: true,
+    published: false,
+    model: genRes.model,
+    game: genRes.game,
+  });
+});
 
 // Vite middleware setup for Development or Static serving for Production
 async function startServer() {

@@ -26,6 +26,8 @@ export const TAB_TO_FEATURE_KEY: Record<string, keyof FeatureToggles> = {
   'ev-art': 'enableEvArtPage',
   ebooks: 'enableEbooksPage',
   disclaimer: 'enableDisclaimerPage',
+  'cookie-policy': 'enableCookiePolicyPage',
+  games: 'enableGamesPage',
 };
 
 export const TAB_DISPLAY_LABELS: Record<string, string> = {
@@ -54,6 +56,8 @@ export const TAB_DISPLAY_LABELS: Record<string, string> = {
   'ev-art': 'EV Art & NFT Gallery',
   ebooks: 'Success & Finance eBooks',
   disclaimer: 'Risk Disclaimer & Disclosures',
+  'cookie-policy': 'Cookie Policy & Security',
+  games: 'Games Arcade & Coin Rewards',
 };
 
 export function isTabEnabled(tab: string, toggles?: Partial<FeatureToggles> | null): boolean {
@@ -149,6 +153,8 @@ export function normalizeFeatureToggles(
     enableEvArtPage: merged.enableEvArtPage !== false,
     enableEbooksPage: merged.enableEbooksPage !== false,
     enableDisclaimerPage: merged.enableDisclaimerPage !== false,
+    enableCookiePolicyPage: merged.enableCookiePolicyPage !== false,
+    enableGamesPage: merged.enableGamesPage === true,
 
     enableLiveTickerBar: merged.enableLiveTickerBar !== false,
     enableShowcaseDeck: merged.enableShowcaseDeck !== false,

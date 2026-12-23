@@ -521,3 +521,52 @@ Built-in protections enforced across the codebase:
 | **Live updates feel delayed across tabs** | Reverse proxy is buffering SSE `/api/live-sync/stream`. | Disable proxy buffering (`proxy_buffering off;`) for `/api/live-sync/stream`. The app still syncs every 12s via `/api/live-sync/version`. |
 | **Port 3000 already in use** | Stale Node/TSX process still listening on port 3000. | Stop the existing process or restart the runtime service before running `npm run dev` / `npm run start`. |
 | **TypeScript or build failure after edits** | Unresolved import or type mismatch. | Run `npm run lint` (`tsc --noEmit`) first to pinpoint exact line numbers, then run `npm run build`. |
+
+---
+
+## 16. 18+ Eligibility, Risk Disclaimer & Investment Plan Standards
+
+- **18+ Age Confirmation**: All standard email sign-ups and Google OAuth registrations require explicit 18+ age confirmation, enforced on both client (`AuthModal.tsx`) and server (`src/server/auth.ts`).
+- **Risk Disclaimer Page (`/disclaimer`)**: Dedicated, admin-toggleable (`enableDisclaimerPage`) disclosure covering financial management benefits, risk warnings, lock-up durations, non-guaranteed returns, and 18+ eligibility requirements.
+- **Standard Investment & Staking Pools**: Default cycle lengths from **60 to 1,200 days**, APR from **12% to 40%**, and investment amounts from **$100 to $20,000,000** (fully editable in Admin → Fleet Staking & Yield).
+- **Fast / Featured Plans**: Default **25-day** cycle at **35% APR**, investment amounts from **$1,500 to $5,000,000**. All amounts, cycles, and rates are strictly enforced server-side on `/api/investments/stake`.
+
+---
+
+## 17. Vercel + Supabase Deployment Checklist & Cron Dispatch
+
+- **Admin Health Status Pill**: The Admin Suite header continuously polls `/api/admin/database/status` every 30s and shows live connection mode (`DB Live` with latency ms vs `DB Fallback`). Clicking it opens the **Deployment Checklist Modal**.
+- **Automated Deployment Checklist Modal**: Tracks launch steps, detects live env readiness booleans (never exposing secret values), and provides one-click copy buttons for individual env vars, the full `.env` template, the Supabase SQL schema, and the cron verification command.
+- **Vercel Deployment Files**:
+  - `vercel.json` routes `/api/*` to the Express serverless adapter in `api/index.ts`.
+  - Automated cron endpoint `POST /api/cron/vercel-dispatch` requires `Authorization: Bearer $CRON_SECRET` (validated with timing-safe comparison) to run ROI accruals, mature completed plans, sync markets, and back up state to Supabase.
+- **Additional Required Environment Variable**:
+  - `CRON_SECRET` — Strong random secret protecting `/api/cron/vercel-dispatch`.
+
+---
+
+## 18. Games Arcade (`/games`), Secure Coin Rewards & Gemini Studio
+
+- **Built-In Published Games**:
+  1. **Volt Slide Puzzle** — Guaranteed-solvable 3×3 / 4×4 sliding tile matrix with move counter, timer, and personal best tracking.
+  2. **Apex Ludo Arena** — Interactive 4-player board showdown vs 3 smart AI bots featuring die roll animations, captures, safe shields, and home stretch racing.
+  3. **EV Millionaire Quiz** — 15-tier progressive trivia ladder with 3 lifelines (**50:50**, **Ask the Audience**, **Phone a Friend**), countdown timer, safe havens, and walk-away option.
+- **Custom & External Games**: Supports Admin-created games, **Memory Match Puzzle** decks, and sandboxed HTTPS external games (`sandbox="allow-scripts allow-same-origin allow-forms"`).
+- **Protected Gaming & Coin Rewards**:
+  - `GET /api/games` — Public active catalog (+ coin summary when signed in).
+  - `POST /api/games/session/start` — Authenticated; issues signed session ID, nonce, server start timestamp, cooldown, and daily play check.
+  - `POST /api/games/session/complete` — Authenticated; verifies HMAC signature, single-use nonce (blocks replay), minimum elapsed duration, and daily coin cap before atomically awarding server-calculated Aptfleet Coins.
+- **Admin Games Studio (`Admin → Games Studio`)**:
+  - Full CRUD (create, edit, hide/publish, feature, delete).
+  - **Import via HTTPS API / JSON** (`POST /api/admin/games/import-api`) with DNS/IP validation blocking private/local destinations.
+  - **Gemini Game Generator** (`POST /api/admin/games/gemini-generate`) using server-side `GEMINI_API_KEY` and `ai.interactions.create` (`gemini-helium`) to generate complete playable Quiz Ladders or Memory Puzzles with preview & one-click publish.
+  - Configurable daily coin cap, coin-to-USD reference rate, cooldowns, email-verification requirement, ads visibility, and complete Play Audit Log.
+
+---
+
+## 19. Enhanced Ads Management (Google & Third-Party Networks)
+
+- **Expanded Earning Placements**: Ad slots now support `games`, `stocks`, `quests`, `referrals`, and `coupons` alongside `header`, `footer`, `blogs`, `home`, `promotions`, `vehicles`, `investments`, `sidebar`, and `global`.
+- **Network Presets**: Supports **Google AdSense**, **Google Ads Tag (AW/Display)**, **Ezoic**, **Mediavine**, **Coinzilla**, **Bitmedia**, **PropellerAds**, and **Direct Sponsor / Custom HTML**.
+- **Sandboxed Rendering**: Third-party ad code runs inside restricted sandboxed iframes while updates sync immediately across all connected browsers via SSE.
+

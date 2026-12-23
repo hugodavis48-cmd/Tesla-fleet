@@ -55,6 +55,8 @@ import { EmailVerificationMiniPopup } from './components/EmailVerificationMiniPo
 import { StockQuickTradeModal } from './components/StockQuickTradeModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { DisclaimerPage } from './components/DisclaimerPage';
+import { CookiePolicyPage } from './components/CookiePolicyPage';
+import { GamesPage } from './components/GamesPage';
 import { isTabEnabled, TAB_DISPLAY_LABELS } from './lib/featureVisibility';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, Lock, Home } from 'lucide-react';
 
@@ -86,6 +88,8 @@ const KNOWN_ROUTE_TABS = new Set([
   'faq',
   'contact',
   'disclaimer',
+  'cookie-policy',
+  'games',
   'sitemap',
   'rss',
 ]);
@@ -301,6 +305,8 @@ const MainAppContent: React.FC = () => {
     'faq',
     'contact',
     'disclaimer',
+    'cookie-policy',
+    'games',
     'sitemap',
     'rss',
   ]);
@@ -692,6 +698,26 @@ const MainAppContent: React.FC = () => {
             }}
             onOpenAuth={() => {
               setAuthModalInitialMode('register');
+              setIsAuthModalOpen(true);
+            }}
+          />
+        )}
+        {activeTab === 'cookie-policy' && (
+          <CookiePolicyPage
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+          />
+        )}
+        {activeTab === 'games' && (
+          <GamesPage
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAuth={(mode) => {
+              setAuthModalInitialMode(mode === 'signup' ? 'register' : 'login');
               setIsAuthModalOpen(true);
             }}
           />

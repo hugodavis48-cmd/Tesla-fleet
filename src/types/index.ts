@@ -1042,6 +1042,8 @@ export interface FeatureToggles {
   enableEvArtPage?: boolean;
   enableEbooksPage?: boolean;
   enableDisclaimerPage?: boolean;
+  enableCookiePolicyPage?: boolean;
+  enableGamesPage?: boolean;
 
   // Homepage sections & UI modules display toggles
   enableLiveTickerBar?: boolean;
@@ -1745,6 +1747,11 @@ export type AdUnitPlacement =
   | 'promotions'
   | 'vehicles'
   | 'investments'
+  | 'games'
+  | 'stocks'
+  | 'quests'
+  | 'referrals'
+  | 'coupons'
   | 'sidebar'
   | 'global';
 
@@ -1753,6 +1760,16 @@ export type AdNetworkType =
   | 'google_ads_tag'
   | 'third_party_script'
   | 'custom_banner_code';
+
+export type AdNetworkPreset =
+  | 'google_adsense'
+  | 'google_ads_tag'
+  | 'ezoic'
+  | 'mediavine'
+  | 'coinzilla'
+  | 'bitmedia'
+  | 'propellerads'
+  | 'custom_sponsor';
 
 export type AdUnitFormat =
   | 'responsive'
@@ -1767,6 +1784,7 @@ export interface AdUnitItem {
   id: string;
   name: string;
   network: AdNetworkType;
+  networkPreset?: AdNetworkPreset;
   format: AdUnitFormat;
   locations: AdUnitPlacement[];
   adClientId?: string;
@@ -2310,4 +2328,235 @@ export interface DigitalPurchaseRecord {
   sha256Checksum?: string;
 }
 
+// ============================================================================
+// Games Arcade & Anti-Exploit Coin Rewards
+// ============================================================================
 
+export type GameType =
+  | 'slide_puzzle'
+  | 'ludo'
+  | 'millionaire_quiz'
+  | 'memory_puzzle'
+  | 'external_url';
+
+export interface GameQuizQuestion {
+  id: string;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  difficulty: 'easy' | 'medium' | 'hard' | 'expert';
+  category: string;
+  explanation?: string;
+  hint?: string;
+}
+
+export interface GameMemoryPair {
+  id: string;
+  label: string;
+  icon: string;
+  fact?: string;
+}
+
+export interface GameCatalogItem {
+  id: string;
+  slug: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  type: GameType;
+  category: 'Puzzle' | 'Board' | 'Trivia' | 'Strategy' | 'Arcade' | 'External';
+  difficulty: 'Easy' | 'Medium' | 'Hard' | 'All Levels';
+  coverImageUrl?: string;
+  accentColor: string;
+  rewardCoinsMin: number;
+  rewardCoinsMax: number;
+  minPlaySeconds: number;
+  cooldownSeconds: number;
+  maxDailyPlaysPerUser: number;
+  isFeatured: boolean;
+  isActive: boolean;
+  isBuiltIn?: boolean;
+  isAiGenerated?: boolean;
+  order: number;
+  sourceLabel?: string;
+  externalUrl?: string;
+  quizQuestions?: GameQuizQuestion[];
+  memoryPairs?: GameMemoryPair[];
+  puzzleGridSize?: 3 | 4;
+  tags?: string[];
+  totalPlays: number;
+  totalCoinsAwarded: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GamesConfig {
+  enabled: boolean;
+  dailyCoinCapPerUser: number;
+  coinToUsdRate: number;
+  requireEmailVerificationForCoins: boolean;
+  allowGuestPreview: boolean;
+  showAdsOnGamesPage: boolean;
+  minSessionCooldownSec: number;
+  updatedAt: string;
+}
+
+export interface GamePlayAuditLog {
+  id: string;
+  sessionId: string;
+  userId: string;
+  userEmail: string;
+  userName: string;
+  gameId: string;
+  gameTitle: string;
+  gameType: GameType;
+  startedAt: string;
+  completedAt: string;
+  elapsedSeconds: number;
+  score: number;
+  outcome: 'won' | 'completed' | 'walkaway' | 'lost';
+  coinsAwarded: number;
+  usdEquivalent: number;
+  verifiedHmac: boolean;
+}
+
+export interface GameSessionStartResponse {
+  success: boolean;
+  sessionId: string;
+  nonce: string;
+  startedAt: string;
+  minPlaySeconds: number;
+  maxRewardCoins: number;
+  signature: string;
+  expiresAt: string;
+  remainingDailyCoins: number;
+  remainingDailyPlays: number;
+  error?: string;
+}
+
+export interface GameCompleteResponse {
+  success: boolean;
+  coinsAwarded: number;
+  usdEquivalent: number;
+  userCoinsBalance: number;
+  dailyCoinsEarned: number;
+  dailyCoinCap: number;
+  outcome: 'won' | 'completed' | 'walkaway' | 'lost';
+  message: string;
+  auditId?: string;
+  error?: string;
+}
+
+export interface GameUserStats {
+  gamesPlayed: number;
+  wins: number;
+  completed: number;
+  walkaways: number;
+  losses: number;
+  winRate: number;
+  totalRewardsCoins: number;
+  totalRewardsUsd: number;
+  averageScore: number;
+  bestScore: number;
+  favoriteGameTitle: string | null;
+  recentPlays: Array<{
+    id: string;
+    gameId: string;
+    gameTitle: string;
+    score: number;
+    outcome: 'won' | 'completed' | 'walkaway' | 'lost';
+    coinsAwarded: number;
+    usdEquivalent: number;
+    completedAt: string;
+    verifiedHmac: boolean;
+  }>;
+}
+
+export interface GameLeaderboardEntry {
+  rank: number;
+  playerKey: string;
+  displayName: string;
+  isCurrentUser?: boolean;
+  gamesPlayed: number;
+  wins: number;
+  winRate: number;
+  bestScore: number;
+  totalCoinsEarned: number;
+  totalUsdEarned: number;
+  lastPlayedAt: string;
+}
+
+export interface GameRecentPayout {
+  id: string;
+  displayName: string;
+  isCurrentUser?: boolean;
+  gameId: string;
+  gameTitle: string;
+  gameType: GameType;
+  score: number;
+  outcome: 'won' | 'completed' | 'walkaway' | 'lost';
+  coinsAwarded: number;
+  usdEquivalent: number;
+  completedAt: string;
+  verifiedHmac: boolean;
+}
+
+export interface GamesLeaderboardResponse {
+  success: boolean;
+  leaderboard: GameLeaderboardEntry[];
+  recentPayouts: GameRecentPayout[];
+  totals: {
+    totalGamesPlayed: number;
+    totalCoinsPaid: number;
+    totalUsdPaid: number;
+    activePlayers: number;
+  };
+  updatedAt: string;
+}
+
+export type GamesCheckInChoice = 'free_spins' | 'bonus_credits';
+
+export interface GamesDailyCheckInRewardPreview {
+  nextStreakDay: number;
+  freeSpinsOption: {
+    freeSpins: number;
+    bonusCoins: number;
+  };
+  bonusCreditsOption: {
+    bonusCreditsUsd: number;
+    bonusCoins: number;
+  };
+}
+
+export interface GamesDailyCheckInStatus {
+  success: boolean;
+  canClaim: boolean;
+  streakDays: number;
+  longestStreak: number;
+  totalClaims: number;
+  lastClaimedAt: string | null;
+  nextClaimAt: string | null;
+  msRemaining: number;
+  lastReward: {
+    choice: GamesCheckInChoice;
+    freeSpinsAwarded: number;
+    bonusCreditsUsd: number;
+    bonusCoinsAwarded: number;
+    streakDay: number;
+    claimedAt: string;
+  } | null;
+  upcoming: GamesDailyCheckInRewardPreview;
+}
+
+export interface GamesDailyCheckInClaimResponse extends GamesDailyCheckInStatus {
+  awarded: {
+    choice: GamesCheckInChoice;
+    freeSpinsAwarded: number;
+    bonusCreditsUsd: number;
+    bonusCoinsAwarded: number;
+    streakDay: number;
+  };
+  userCoinsBalance: number;
+  activeOfferSpinsRemaining: number;
+  message: string;
+}

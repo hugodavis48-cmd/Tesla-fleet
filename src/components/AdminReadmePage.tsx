@@ -1684,6 +1684,48 @@ NODE_ENV=production PORT=3000 npm run start`}
                 </div>
               </section>
             )}
+
+            {/* 13. NEW FEATURES: GAMES ARCADE, DEPLOY CHECKLIST, PLANS & ADS */}
+            <section className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-4 shadow-xl">
+              <div className="flex items-center gap-2.5 border-b border-zinc-800 pb-3">
+                <BookOpen className="w-5 h-5 text-cyan-400 shrink-0" />
+                <h4 className="font-heading font-bold text-base sm:text-lg text-white">
+                  13. Games Arcade, Deployment Checklist, Plan Defaults &amp; Ads Expansion
+                </h4>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-zinc-300">
+                <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
+                  <p className="font-bold text-amber-400">18+ Verification, Disclaimer &amp; Plan Tiers</p>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Signup and Google auth enforce explicit 18+ confirmation. The dedicated <code className="text-cyan-300">/disclaimer</code> page details growth benefits and risks. Standard plans default to <strong>60–1,200d / 12–40% APR / $100–$20M</strong>; Fast/Featured plans default to <strong>25d / 35% APR / $1,500–$5M</strong>.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
+                  <p className="font-bold text-emerald-400">Vercel &amp; Supabase Checklist + Cron Dispatch</p>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Click the live <strong>DB Live / DB Fallback</strong> pill or <strong>Deploy Checklist</strong> in the Admin header for live readiness checks and copyable <code className="text-cyan-300">.env</code> templates. Add <code className="text-amber-300">CRON_SECRET</code> in Vercel to protect <code className="text-cyan-300">/api/cron/vercel-dispatch</code>.
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
+                  <p className="font-bold text-purple-400">Games Arcade (/games) &amp; Gemini Studio</p>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Includes <strong>Volt Slide Puzzle</strong>, <strong>Apex Ludo Arena</strong>, and <strong>EV Millionaire Quiz</strong>. Sessions use server-signed nonces, duration checks, cooldowns, and daily coin caps. In <strong>Admin → Games Studio</strong> you can CRUD games, import via HTTPS API/JSON, or generate playable quizzes &amp; memory puzzles via Gemini (<code className="text-amber-300">GEMINI_API_KEY</code>).
+                  </p>
+                </div>
+                <div className="p-4 rounded-2xl bg-zinc-900/70 border border-zinc-800 space-y-1.5">
+                  <p className="font-bold text-blue-400">Enhanced Ads Manager (Google &amp; 3rd-Party)</p>
+                  <p className="text-zinc-400 leading-relaxed">
+                    Supports Google AdSense, Google Ads Tag, Ezoic, Mediavine, Coinzilla, Bitmedia, PropellerAds, and Custom Sponsors across <code className="text-cyan-300">games</code>, <code className="text-cyan-300">stocks</code>, <code className="text-cyan-300">quests</code>, <code className="text-cyan-300">referrals</code>, <code className="text-cyan-300">coupons</code>, and core site placements.
+                  </p>
+                </div>
+              </div>
+              <div className="p-3.5 rounded-2xl bg-black/50 border border-zinc-800 font-mono text-[11px] text-zinc-300 space-y-1">
+                <div><span className="text-emerald-400">GET</span> /api/games · Public arcade catalog (+ user coin summary)</div>
+                <div><span className="text-amber-400">POST</span> /api/games/session/start &amp; /api/games/session/complete · Signed coin claims</div>
+                <div><span className="text-cyan-400">ADMIN</span> /api/admin/games · /import-api · /gemini-generate · /config</div>
+                <div><span className="text-rose-400">CRON</span> POST /api/cron/vercel-dispatch (Header: Authorization: Bearer $CRON_SECRET)</div>
+              </div>
+            </section>
           </div>
         </div>
       )}

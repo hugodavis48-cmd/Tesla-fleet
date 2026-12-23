@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { AdSlotBanner } from './AdSlotBanner';
 import {
   AreaChart,
   Area,
@@ -1550,6 +1551,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
           badge: `${p.apyPercent}% APR`,
         }))}
       />
+      <AdSlotBanner placement="investments" currentTab="investment" className="!px-0 mt-6" />
     </div>
   );
 };

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { AdNetworkType, AdUnitFormat, AdUnitItem, AdUnitPlacement } from '../types';
+import { AdNetworkPreset, AdNetworkType, AdUnitFormat, AdUnitItem, AdUnitPlacement } from '../types';
 import {
   LayoutGrid,
   Plus,
@@ -24,9 +24,14 @@ import { sanitizeDisplayUrl } from '../lib/sanitizeUrl';
 const PLACEMENT_OPTIONS: { id: AdUnitPlacement; label: string; hint: string }[] = [
   { id: 'header', label: 'Header Leaderboard', hint: 'Below main navbar across public pages' },
   { id: 'footer', label: 'Footer Banner', hint: 'Above site footer on public pages' },
+  { id: 'games', label: 'Games Arcade', hint: 'Top & bottom slots on /games & arcade views' },
   { id: 'blogs', label: 'Blogs & EV Briefings', hint: 'Inside news feed & reader articles' },
   { id: 'home', label: 'Home Portal', hint: 'Featured strip on the homepage' },
   { id: 'promotions', label: 'Promotions & Spins', hint: 'Spin wheel & scratch hub page' },
+  { id: 'quests', label: 'Quest Center', hint: 'Task rewards & daily streak pages' },
+  { id: 'stocks', label: 'Stocks & Fast ROI', hint: 'TSLA & APTF stock earnings hub' },
+  { id: 'referrals', label: 'Refer & Earn', hint: 'Referral hub & commission tracker' },
+  { id: 'coupons', label: 'Coupons & Deals', hint: 'Promo code & discount directory' },
   { id: 'vehicles', label: 'Vehicles Showroom', hint: 'Tesla car sales inventory view' },
   { id: 'investments', label: 'Fleet Staking & Yield', hint: 'Investments & ROI staking view' },
   { id: 'sidebar', label: 'Article Sidebar', hint: 'Desktop sidebar container' },
@@ -37,13 +42,28 @@ const EXCLUDABLE_TABS = [
   { id: 'admin', label: 'Admin Suite (/admin)' },
   { id: 'dashboard', label: 'User Dashboard' },
   { id: 'home', label: 'Home Portal' },
+  { id: 'games', label: 'Games Arcade' },
   { id: 'vehicles', label: 'Vehicles' },
   { id: 'stocks', label: 'Stocks & Fast-ROI' },
   { id: 'investment', label: 'Fleet Investments' },
   { id: 'promotions', label: 'Promotions & Spins' },
+  { id: 'quests', label: 'Quest Center' },
+  { id: 'referrals', label: 'Refer & Earn' },
+  { id: 'coupons', label: 'Coupons Hub' },
   { id: 'blog', label: 'Blogs & News' },
   { id: 'shop', label: 'Hardware Shop' },
   { id: 'services', label: 'Service Bays' },
+];
+
+const NETWORK_PRESETS: { id: AdNetworkPreset; label: string; mapsTo: AdNetworkType }[] = [
+  { id: 'google_adsense', label: 'Google AdSense', mapsTo: 'google_adsense' },
+  { id: 'google_ads_tag', label: 'Google Ads Tag (AW/Display)', mapsTo: 'google_ads_tag' },
+  { id: 'ezoic', label: 'Ezoic Display', mapsTo: 'third_party_script' },
+  { id: 'mediavine', label: 'Mediavine', mapsTo: 'third_party_script' },
+  { id: 'coinzilla', label: 'Coinzilla (Crypto/Finance)', mapsTo: 'third_party_script' },
+  { id: 'bitmedia', label: 'Bitmedia', mapsTo: 'third_party_script' },
+  { id: 'propellerads', label: 'PropellerAds', mapsTo: 'third_party_script' },
+  { id: 'custom_sponsor', label: 'Direct Sponsor / Custom HTML', mapsTo: 'custom_banner_code' },
 ];
 
 const NETWORK_LABELS: Record<AdNetworkType, string> = {
@@ -614,16 +634,28 @@ export const AdminAdsManager: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-zinc-300 font-semibold block mb-1">Network Type</label>
+                  <label className="text-zinc-300 font-semibold block mb-1">Ad Network / Provider</label>
                   <select
-                    value={unitForm.network}
-                    onChange={(e) => setUnitForm({ ...unitForm, network: e.target.value as AdNetworkType })}
+                    value={unitForm.networkPreset || unitForm.network}
+                    onChange={(e) => {
+                      const preset = NETWORK_PRESETS.find((p) => p.id === e.target.value);
+                      if (preset) {
+                        setUnitForm({
+                          ...unitForm,
+                          networkPreset: preset.id,
+                          network: preset.mapsTo,
+                        });
+                      } else {
+                        setUnitForm({ ...unitForm, network: e.target.value as AdNetworkType });
+                      }
+                    }}
                     className="w-full px-2.5 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-white"
                   >
-                    <option value="google_adsense">Google AdSense</option>
-                    <option value="google_ads_tag">Google Ads Tag</option>
-                    <option value="third_party_script">3rd-Party Code</option>
-                    <option value="custom_banner_code">Custom Banner</option>
+                    {NETWORK_PRESETS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>

@@ -18,10 +18,12 @@ import {
   X,
   ToggleLeft,
   ToggleRight,
+  Cloud,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
 import { getMemorySessionToken } from '../lib/sessionMemory';
+import { DeploymentChecklistModal, type DeploymentEnvReadiness } from './DeploymentChecklistModal';
 
 interface SupabaseSyncLogEntry {
   id: string;
@@ -65,6 +67,7 @@ interface SupabaseStatusResponse {
     mediaBucket: { name: string; exists: boolean; public?: boolean };
     backupBucket: { name: string; exists: boolean; public?: boolean };
   };
+  envReadiness?: DeploymentEnvReadiness;
 }
 
 export const AdminDatabaseSupabaseManager: React.FC = () => {
@@ -98,6 +101,7 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
   // Schema & Record Explorer
   const [schemaSql, setSchemaSql] = useState('');
   const [showSchemaModal, setShowSchemaModal] = useState(false);
+  const [showDeployChecklist, setShowDeployChecklist] = useState(false);
   const [selectedTable, setSelectedTable] = useState('aptfleet_site_state');
   const [tableRows, setTableRows] = useState<Record<string, any>[]>([]);
   const [tableSource, setTableSource] = useState<'supabase' | 'local'>('local');
@@ -597,6 +601,15 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
           >
             <Code2 className="w-3.5 h-3.5 text-sky-400" />
             <span>SQL Schema</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowDeployChecklist(true)}
+            className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Cloud className="w-3.5 h-3.5" />
+            <span>Deploy Checklist</span>
           </button>
 
           <button
@@ -1161,6 +1174,15 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
           <code className="text-amber-300">Authorization: Bearer $CRON_SECRET</code> to settle ROI accruals, mature completed plans, sync markets, and back up state to Supabase.
         </p>
       </div>
+
+      <DeploymentChecklistModal
+        isOpen={showDeployChecklist}
+        onClose={() => setShowDeployChecklist(false)}
+        status={status}
+        onRefreshStatus={() => void fetchStatus(false)}
+        isRefreshing={isLoading}
+        onCopySqlSchema={() => void handleOpenSchema()}
+      />
     </div>
   );
 };

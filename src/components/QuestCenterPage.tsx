@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
+import { AdSlotBanner } from './AdSlotBanner';
 import {
   ShieldCheck,
   RefreshCw,
@@ -464,6 +465,7 @@ export const QuestCenterPage: React.FC<QuestCenterPageProps> = ({ onNavigate, on
 
       {/* Synchronized Unlimited Live Payouts 3D Slider */}
       <LiveDropsSection initialFilter="engagement" />
+      <AdSlotBanner placement="quests" currentTab="quests" className="!px-0 mt-6" />
     </section>
   );
 };

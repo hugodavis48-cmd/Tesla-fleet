@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, useReducedMotion, type PanInfo } from 'motion/react';
+import { AdSlotBanner } from './AdSlotBanner';
 import { useApp } from '../context/AppContext';
 import {
   Users,
@@ -1700,6 +1701,7 @@ export const ReferralHub: React.FC<ReferralHubProps> = ({ onOpenDeposit, onOpenA
           </div>
         )}
       </div>
+      <AdSlotBanner placement="referrals" currentTab="referrals" className="!px-0 mt-6" />
     </div>
   );
 };

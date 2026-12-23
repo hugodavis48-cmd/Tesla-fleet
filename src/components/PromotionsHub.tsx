@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { useApp } from '../context/AppContext';
+import { AdSlotBanner } from './AdSlotBanner';
 import { ScratchCardTier, SpinDifficultyLevel } from '../types';
 import { ScratchCardModal } from './ScratchCardModal';
 import { LiveDropsSection } from './LiveDropsSection';
@@ -1045,6 +1046,7 @@ export const PromotionsHub: React.FC<PromotionsHubProps> = ({ onOpenDeposit, isS
           }}
         />
       )}
+      <AdSlotBanner placement="promotions" currentTab="promotions" className="!px-0 mt-6" />
     </div>
   );
 };

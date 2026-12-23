@@ -11,6 +11,7 @@ import {
   Wrench,
   Car,
   ShieldAlert,
+  Cookie,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { NewsletterSignup } from './NewsletterSignup';
@@ -391,6 +392,8 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                       (showQuestsItem ? 1 : 0) +
                       customFooterPages.length +
                       2 +
+                      (featureToggles.enableDisclaimerPage !== false ? 1 : 0) +
+                      (featureToggles.enableCookiePolicyPage !== false ? 1 : 0) +
                       (showCertificatesItem ? 1 : 0) +
                       (showSitemapRssItems ? 2 : 0)}{' '}
                     options
@@ -409,6 +412,21 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                   aria-label="Promotions and Trust links"
                   className="mt-1.5 rounded-xl bg-zinc-950 border border-zinc-800 shadow-2xl p-1.5 space-y-0.5 z-30 max-h-80 overflow-y-auto"
                 >
+                  {isTabEnabled('games', featureToggles) && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenCategoryDropdown(null);
+                        onNavigate('games');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-lg text-left text-xs text-amber-400 hover:text-amber-300 font-semibold hover:bg-zinc-900 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <span className="truncate">Games Arcade &amp; Coin Rewards</span>
+                      <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                    </button>
+                  )}
+
                   {showQuestsItem && (
                     <button
                       type="button"
@@ -511,6 +529,24 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                     </button>
                   )}
 
+                  {featureToggles.enableCookiePolicyPage !== false && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenCategoryDropdown(null);
+                        onNavigate('cookie-policy');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-lg text-left text-xs text-emerald-300 hover:text-emerald-200 hover:bg-zinc-900 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <Cookie className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span className="truncate">Cookie Policy &amp; Security</span>
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                    </button>
+                  )}
+
                   {showCertificatesItem && (
                     <button
                       type="button"
@@ -608,6 +644,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                 className="text-amber-400 hover:text-amber-300 underline font-medium cursor-pointer"
               >
                 18+ Risk Disclaimer
+              </button>
+            )}
+            {featureToggles.enableCookiePolicyPage !== false && (
+              <button
+                type="button"
+                onClick={() => onNavigate('cookie-policy')}
+                className="text-emerald-400 hover:text-emerald-300 underline font-medium cursor-pointer"
+              >
+                Cookie Policy &amp; Security
               </button>
             )}
           </div>

@@ -2474,6 +2474,8 @@ export const DEFAULT_FEATURE_TOGGLES: FeatureToggles = {
   enableEvArtPage: true,
   enableEbooksPage: true,
   enableDisclaimerPage: true,
+  enableCookiePolicyPage: true,
+  enableGamesPage: false,
 
   // Homepage Sections & UI Module Toggles
   enableLiveTickerBar: true,
