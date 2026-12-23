@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../context/ThemeContext';
-import { INVESTMENT_POOLS, PRODUCTS_CATALOG, RENTAL_FLEET } from '../data/mockData';
+import { PRODUCTS_CATALOG, RENTAL_FLEET } from '../data/mockData';
 import {
   MARKETPLACE_CATEGORIES,
   PAID_SERVICE_ITEMS,
@@ -56,6 +56,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     productsList,
     teslaCarListings,
     featuredStockPlans,
+    investmentPools,
     currentUser,
     formatCurrency,
     selectedCurrencyCode,
@@ -224,11 +225,11 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     const stocks = featuredStockPlans
       .filter((s) => s.isActive !== false)
       .filter((s) => (!qLower ? true : `${s.title} ${s.ticker} ${s.description}`.toLowerCase().includes(qLower)));
-    const pools = INVESTMENT_POOLS.filter((p) =>
+    const pools = investmentPools.filter((p) =>
       !qLower ? true : `${p.title} ${p.category} ${p.description}`.toLowerCase().includes(qLower)
     );
     return { stocks, pools };
-  }, [featuredStockPlans, qLower]);
+  }, [featuredStockPlans, investmentPools, qLower]);
 
   const activeEvArt = useMemo(
     () =>
@@ -308,7 +309,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
       PAID_WRAP_ITEMS.length +
       RENTAL_FLEET.length +
       featuredStockPlans.filter((s) => s.isActive !== false).length +
-      INVESTMENT_POOLS.length,
+      investmentPools.length,
     digital: activeDigitalList.length,
     ev_art: activeEvArtCount,
     ebooks: activeEbooksCount,
@@ -318,7 +319,7 @@ export const ProductShop: React.FC<ProductShopProps> = ({
     wraps: PAID_WRAP_ITEMS.length,
     rentals: RENTAL_FLEET.length,
     yield:
-      featuredStockPlans.filter((s) => s.isActive !== false).length + INVESTMENT_POOLS.length,
+      featuredStockPlans.filter((s) => s.isActive !== false).length + investmentPools.length,
   };
 
   const activeCategoryMeta =

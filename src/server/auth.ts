@@ -106,6 +106,8 @@ export interface StoredUser {
   passwordResetLastSentAt?: number;
   referralCredited?: boolean;
   emailVerificationRewardClaimed?: boolean;
+  ageConfirmed18Plus?: boolean;
+  ageConfirmedAt?: string;
   updatedAt?: string;
 }
 
@@ -512,6 +514,8 @@ export function sanitizeUser(user: StoredUser, activeSessionToken?: string) {
     emailVerificationWaivedByAdmin: Boolean(user.emailVerificationWaivedByAdmin),
     verificationOverrideByAdminEmail: user.verificationOverrideByAdminEmail,
     verificationSource: user.verificationSource || 'legacy',
+    ageConfirmed18Plus: user.ageConfirmed18Plus !== undefined ? Boolean(user.ageConfirmed18Plus) : true,
+    ageConfirmedAt: user.ageConfirmedAt,
     activeSession: activeSession
       ? {
           id: activeSession.id,
@@ -1041,7 +1045,14 @@ export const authRouter = Router();
 // 1. SIGN UP ENDPOINT
 authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response) => {
   try {
-    const { name, email, password, phone, bio, location, preferredServiceCenter, referralCode } = req.body;
+    const { name, email, password, phone, bio, location, preferredServiceCenter, referralCode, ageConfirmed18Plus } = req.body;
+
+    if (ageConfirmed18Plus !== true) {
+      return res.status(400).json({
+        error: 'You must confirm that you are 18 years or older to create an account on this platform.',
+        code: 'AGE_VERIFICATION_REQUIRED',
+      });
+    }
 
     if (!email || typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || email.length > 200) {
       return res.status(400).json({ error: 'A valid email address is required.' });
@@ -1114,6 +1125,8 @@ authRouter.post('/signup', authBurstLimiter, async (req: Request, res: Response)
       verificationCodeAttempts: 0,
       verificationLastSentAt: Date.now(),
       referralCredited: false,
+      ageConfirmed18Plus: true,
+      ageConfirmedAt: new Date().toISOString(),
     };
 
     usersDatabase.set(normalizedEmail, newUser);
@@ -1440,7 +1453,7 @@ authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, r
 // 1B. GOOGLE SOCIAL SIGN-UP / SIGN-IN ENDPOINT (Verifies Firebase Google ID Token)
 authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response) => {
   try {
-    const { idToken, referralCode, location, preferredServiceCenter } = req.body;
+    const { idToken, referralCode, location, preferredServiceCenter, ageConfirmed18Plus } = req.body;
 
     if (!idToken || typeof idToken !== 'string') {
       return res.status(400).json({ error: 'Google Firebase ID token is required.' });
@@ -1502,6 +1515,12 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
     }
 
     if (!user) {
+      if (ageConfirmed18Plus !== true) {
+        return res.status(400).json({
+          error: 'Please check the 18+ age confirmation box before creating a new account with Google.',
+          code: 'AGE_VERIFICATION_REQUIRED',
+        });
+      }
       isNewUser = true;
       const randomPassword = crypto.randomBytes(32).toString('hex');
       const { salt, hash } = hashPassword(randomPassword);
@@ -1539,6 +1558,8 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
         emailVerified: true,
         emailVerifiedAt: new Date().toISOString(),
         verificationSource: 'google_oauth',
+        ageConfirmed18Plus: true,
+        ageConfirmedAt: new Date().toISOString(),
       };
       usersDatabase.set(normalizedEmail, user);
       try {

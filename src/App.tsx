@@ -54,6 +54,7 @@ import { AppDownloadPromoPopup } from './components/AppDownloadPromoPopup';
 import { EmailVerificationMiniPopup } from './components/EmailVerificationMiniPopup';
 import { StockQuickTradeModal } from './components/StockQuickTradeModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { DisclaimerPage } from './components/DisclaimerPage';
 import { isTabEnabled, TAB_DISPLAY_LABELS } from './lib/featureVisibility';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, Lock, Home } from 'lucide-react';
 
@@ -84,6 +85,7 @@ const KNOWN_ROUTE_TABS = new Set([
   'blog',
   'faq',
   'contact',
+  'disclaimer',
   'sitemap',
   'rss',
 ]);
@@ -298,6 +300,7 @@ const MainAppContent: React.FC = () => {
     'blog',
     'faq',
     'contact',
+    'disclaimer',
     'sitemap',
     'rss',
   ]);
@@ -681,6 +684,18 @@ const MainAppContent: React.FC = () => {
         {activeTab === 'blog' && <BlogNewsHub />}
         {activeTab === 'faq' && <FaqSection />}
         {activeTab === 'contact' && <ContactSection />}
+        {activeTab === 'disclaimer' && (
+          <DisclaimerPage
+            onNavigate={(tab) => {
+              setActiveTab(tab);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            onOpenAuth={() => {
+              setAuthModalInitialMode('register');
+              setIsAuthModalOpen(true);
+            }}
+          />
+        )}
         {activeTab === 'sitemap' && (
           <SitemapRssPage
             initialMode="sitemap"

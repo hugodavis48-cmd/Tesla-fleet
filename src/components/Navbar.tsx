@@ -53,6 +53,7 @@ import {
   Sparkles,
   Flame,
   Calculator,
+  ShieldAlert,
 } from 'lucide-react';
 import type { MarketplaceCategoryKey } from '../data/marketplaceCatalog';
 import type { MenuParentGroup, NavigationMenuItem } from '../types';
@@ -158,7 +159,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const FLEET_GROUP_TABS = new Set(['vehicles', 'services', 'wraps', 'rentals']);
   const MARKETS_GROUP_TABS = new Set(['stocks', 'investment']);
   const REWARDS_GROUP_TABS = new Set(['quests', 'promotions', 'coupons', 'referrals', 'banners']);
-  const CONTACT_GROUP_TABS = new Set(['contact', 'about', 'partners', 'certificates', 'social', 'warranty-policy']);
+  const CONTACT_GROUP_TABS = new Set(['contact', 'about', 'partners', 'certificates', 'social', 'disclaimer', 'warranty-policy']);
   const STANDALONE_HEADER_TABS = new Set(['home', 'blog', 'faq', 'admin', 'dashboard', 'tracking', 'sitemap', 'rss']);
 
   const resolveMenuParentGroup = (m: NavigationMenuItem): MenuParentGroup => {
@@ -223,6 +224,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     partners: Handshake,
     certificates: ShieldCheck,
     social: Share2,
+    disclaimer: ShieldAlert,
   };
 
   const defaultSubtitlesByKey: Record<string, string> = {
@@ -235,9 +237,9 @@ export const Navbar: React.FC<NavbarProps> = ({
     'services::': 'HV battery diagnostics, brakes & doorstep Mobile Ranger',
     'wraps::': 'Cleanroom 3M 2080 vinyl wraps, Stealth PPF & aero',
     'rentals::': 'Daily & weekly Cyberbeast, Plaid & Roadster hire',
-    'stocks::featured': 'Accelerated 7–30D equity plans with auto cron capital return',
-    'investment::pools': 'Autonomous Robotaxi & V4 Supercharger daily yield vaults',
-    'investment::calculator': 'Customize APTF holder APR boosts & inspect 30-day return curve',
+    'stocks::featured': 'Fast 25D (35% APR) & standard 60–1200D (12–40% APR) plans',
+    'investment::pools': 'Standard 60–1200D (12–40% APR) & Fast 25D (35% APR) vaults',
+    'investment::calculator': 'Customize APTF holder APR boosts & inspect yield curve',
     'quests::': 'Complete verified onboarding, app & streak tasks',
     'promotions::': 'Provably fair Tesla wheel & $80,000 scratch jackpots',
     'coupons::': 'Checkout discounts, free shipping & bonus spins',
@@ -248,6 +250,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     'partners::': 'OEM, Megawatt energy & fleet alliances',
     'certificates::': 'EV dealer permits, business filings & HV safety credentials',
     'social::': 'X, YouTube, Instagram, Telegram & VIP updates',
+    'disclaimer::': '18+ eligibility, growth service benefits & risk disclosures',
   };
 
   // Global cross-group deduplication so zero pages ever appear in multiple user menus
@@ -319,6 +322,19 @@ export const Navbar: React.FC<NavbarProps> = ({
   const marketsDropdownItems = buildDropdownItemsForGroup('markets');
   const rewardsDropdownItems = buildDropdownItemsForGroup('rewards');
   const contactDropdownItems = buildDropdownItemsForGroup('contact');
+  if (
+    isTabEnabled('disclaimer', featureToggles) &&
+    !contactDropdownItems.some((item) => item.id === 'disclaimer')
+  ) {
+    contactDropdownItems.push({
+      key: 'contact-disclaimer-builtin',
+      id: 'disclaimer',
+      label: 'Risk Disclaimer (18+)',
+      subtitle: '18+ eligibility, growth service benefits & risk disclosures',
+      Icon: ShieldAlert,
+      badge: '18+',
+    });
+  }
 
   // Custom CMS pages explicitly assigned to top-level navbar (never duplicating built-in grouped routes)
   const isAlreadyGroupedOrBuiltin = (slug: string) =>

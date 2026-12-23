@@ -280,7 +280,8 @@ interface AppContextType {
     referralCodeInput?: string,
     bio?: string,
     location?: string,
-    preferredServiceCenter?: string
+    preferredServiceCenter?: string,
+    ageConfirmed18Plus?: boolean
   ) => Promise<{
     success: boolean;
     requiresEmailVerification?: boolean;
@@ -312,7 +313,8 @@ interface AppContextType {
     clearAll?: boolean;
   }) => Promise<{ success: boolean; message?: string; error?: string }>;
   signUpWithGoogle: (
-    referralCodeInput?: string
+    referralCodeInput?: string,
+    ageConfirmed18Plus?: boolean
   ) => Promise<{ success: boolean; isNewUser?: boolean; error?: string }>;
   logout: () => void;
   // Admin Team & Privilege Management (RBAC)
@@ -467,7 +469,7 @@ interface AppContextType {
   addVehicle: (vehicle: Omit<TeslaVehicle, 'id' | 'userId'>) => void;
   bookService: (booking: Omit<ServiceBooking, 'id' | 'userId' | 'createdAt' | 'progressPercentage' | 'status'>) => ServiceBooking;
   // Investment & ROI Automation
-  stakeInPool: (poolId: string, amountUsd: number) => boolean;
+  stakeInPool: (poolId: string, amountUsd: number, durationDaysOverride?: number) => boolean;
   claimDividends: (investmentId: string) => void;
   updateUserInvestment: (id: string, updates: Partial<UserInvestment>) => void;
   forceMatureInvestment: (investmentId: string) => boolean;
@@ -2399,6 +2401,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const [featuredStockPlans, setFeaturedStockPlans] = useState<FeaturedStockPlan[]>(() => {
+    const migratedV3 = typeof window !== 'undefined' && localStorage.getItem('apex_plans_migrated_v3') === '1';
+    if (!migratedV3) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('apex_featured_stock_plans', JSON.stringify(INITIAL_FEATURED_STOCK_PLANS));
+      }
+      return INITIAL_FEATURED_STOCK_PLANS;
+    }
     const saved = localStorage.getItem('apex_featured_stock_plans');
     const parsed = safeJsonParse<FeaturedStockPlan[] | null>(saved, null);
     if (!Array.isArray(parsed) || parsed.length === 0) return INITIAL_FEATURED_STOCK_PLANS;
@@ -3073,6 +3082,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Customizable Investment Pools & Plans
   const [investmentPools, setInvestmentPools] = useState<InvestmentPool[]>(() => {
+    const migratedV3 = typeof window !== 'undefined' && localStorage.getItem('apex_plans_migrated_v3') === '1';
+    if (!migratedV3) {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('apex_investment_pools', JSON.stringify(INVESTMENT_POOLS));
+        localStorage.setItem('apex_plans_migrated_v3', '1');
+      }
+      return INVESTMENT_POOLS;
+    }
     const saved = localStorage.getItem('apex_investment_pools');
     const list = safeJsonParse<InvestmentPool[]>(saved, INVESTMENT_POOLS);
     return (Array.isArray(list) ? list : INVESTMENT_POOLS).map((p) => ({
@@ -7459,7 +7476,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     referralCodeInput?: string,
     bio?: string,
     location?: string,
-    preferredServiceCenter?: string
+    preferredServiceCenter?: string,
+    ageConfirmed18Plus = false
   ): Promise<{
     success: boolean;
     requiresEmailVerification?: boolean;
@@ -7473,6 +7491,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const baseWelcome =
       !requireTasksForWelcome && promoPopupConfig.autoClaimOnSignup !== false ? welcomeFreeSpinsCount : 0;
     const initialSpins = isReferred && !requireTasksForWelcome ? baseWelcome + 2 : baseWelcome;
+
+    if (!ageConfirmed18Plus) {
+      const err = 'You must confirm that you are 18 years or older to create an account.';
+      showToast(err, 'error');
+      return { success: false, error: err };
+    }
 
     if (!password || password.length < 8) {
       const err = 'A password of at least 8 characters is required.';
@@ -7494,6 +7518,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           bio,
           location,
           preferredServiceCenter,
+          ageConfirmed18Plus: true,
         }),
       });
 
@@ -7998,7 +8023,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const signUpWithGoogle = async (
-    referralCodeInput?: string
+    referralCodeInput?: string,
+    ageConfirmed18Plus?: boolean
   ): Promise<{ success: boolean; isNewUser?: boolean; error?: string }> => {
     const cleanRef = referralCodeInput?.trim().toUpperCase();
     const isReferred = !!cleanRef;
@@ -8020,6 +8046,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify({
           idToken,
           referralCode: cleanRef,
+          ageConfirmed18Plus: ageConfirmed18Plus === true,
         }),
       });
 
@@ -8691,10 +8718,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newBooking;
   };
 
-  const stakeInPool = (poolId: string, amountUsd: number): boolean => {
+  const stakeInPool = (poolId: string, amountUsd: number, durationDaysOverride?: number): boolean => {
     if (!requireSignedIn('stake in autonomous fleet yield pools')) return false;
-    if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
-      showToast('Enter a valid positive staking amount.', 'error');
+    const pool = investmentPools.find((p) => p.id === poolId) || INVESTMENT_POOLS.find((p) => p.id === poolId);
+    if (!pool) return false;
+
+    const minAllowed = Math.max(100, Number(pool.minInvestmentUsd) || 100);
+    const maxAllowed = Math.max(
+      minAllowed,
+      Number(pool.maxInvestmentUsd) || (pool.isFastFeatured ? 5_000_000 : 20_000_000)
+    );
+    if (!Number.isFinite(amountUsd) || amountUsd < minAllowed) {
+      showToast(`Minimum investment for ${pool.title} is $${minAllowed.toLocaleString()} USD.`, 'error');
+      return false;
+    }
+    if (amountUsd > maxAllowed) {
+      showToast(`Maximum investment for ${pool.title} is $${maxAllowed.toLocaleString()} USD.`, 'error');
       return false;
     }
     if (balances.usd < amountUsd) {
@@ -8702,19 +8741,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return false;
     }
 
-    const pool = investmentPools.find((p) => p.id === poolId) || INVESTMENT_POOLS.find((p) => p.id === poolId);
-    if (!pool) return false;
-
     const uid = currentUser?.id || 'usr-apex-001';
     const currentUsdSnap = balances.usd;
     const currentDepSnap = activeDepositBalanceUsd;
     const prevFreeSnap = freeWinByUserId[uid] ?? 0;
-    const durationDays = pool.lockPeriodDays || 30;
+    const allowedCycles =
+      Array.isArray(pool.availableCyclesDays) && pool.availableCyclesDays.length > 0
+        ? pool.availableCyclesDays
+        : [pool.lockPeriodDays || 60];
+    const durationDays =
+      durationDaysOverride && allowedCycles.includes(durationDaysOverride)
+        ? durationDaysOverride
+        : pool.lockPeriodDays || 60;
     const now = new Date();
     const startDate = now.toISOString().substring(0, 10);
     const maturity = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
     const maturityDate = maturity.toISOString().substring(0, 10);
-    const totalExpectedRoiUsd = Number(((amountUsd * (pool.apy / 100) * (durationDays / 365))).toFixed(2));
+    const totalExpectedRoiUsd = Number((amountUsd * (pool.apy / 100) * (durationDays / 365)).toFixed(2));
     const dailyRoiRate = Number(((amountUsd * (pool.apy / 100)) / 365).toFixed(2));
     const invId = `inv-${Date.now()}`;
     const txHash = `0x${Math.random().toString(16).substring(2, 10)}...${Math.random().toString(16).substring(2, 6)}`;
@@ -8756,13 +8799,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           poolId,
           poolTitle: pool.title,
           category: pool.category,
+          amountInvestedUsd: amountUsd,
           amountUsd,
           apy: pool.apy,
           durationDays,
           totalExpectedRoiUsd,
           dailyRoiRate,
           txHash,
-          notes: `Smart contract staking into ${pool.title} (${pool.apy}% APY lockup).`,
+          notes: `Smart contract staking into ${pool.title} (${pool.apy}% APR, ${durationDays}-day cycle).`,
           clientWalletUsd: currentUsdSnap,
           clientDepositUsd: currentDepSnap,
         }),
@@ -11932,9 +11976,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       showToast('Featured stock plan not found.', 'error');
       return false;
     }
-    const minRequired = Math.max(500, plan.minInvestmentUsd || 500);
+    const minRequired = Math.max(100, Number(plan.minInvestmentUsd) || 100);
+    const maxAllowed = Math.max(minRequired, Number(plan.maxInvestmentUsd) || 20_000_000);
     if (!Number.isFinite(amountUsd) || amountUsd < minRequired) {
-      showToast(`Minimum investment for ${plan.title} is $${minRequired.toLocaleString()} USD ($500+ required).`, 'error');
+      showToast(`Minimum investment for ${plan.title} is $${minRequired.toLocaleString()} USD.`, 'error');
+      return false;
+    }
+    if (amountUsd > maxAllowed) {
+      showToast(`Maximum investment for ${plan.title} is $${maxAllowed.toLocaleString()} USD.`, 'error');
       return false;
     }
     if (balances.usd < amountUsd) {
@@ -11988,6 +12037,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           poolId: plan.id,
           poolTitle: `${plan.title} (${plan.ticker})`,
           category: plan.isOfficialAppStock || plan.symbolGroup === 'APTF' ? 'APTF Official Stock' : 'TSLA Fast ROI',
+          amountInvestedUsd: amountUsd,
           amountUsd,
           apy: plan.apy,
           durationDays: plan.durationDays,

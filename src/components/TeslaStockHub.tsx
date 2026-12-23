@@ -165,9 +165,14 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
     }
     if (!selectedPlanForInvest) return;
     const numPlan = parseFloat(planAmountUsd) || 0;
-    const minRequired = Math.max(500, selectedPlanForInvest.minInvestmentUsd);
+    const minRequired = Math.max(100, Number(selectedPlanForInvest.minInvestmentUsd) || 100);
+    const maxAllowed = Math.max(minRequired, Number(selectedPlanForInvest.maxInvestmentUsd) || 20_000_000);
     if (numPlan < minRequired) {
-      showToast(`Minimum investment for ${selectedPlanForInvest.title} is $${minRequired.toLocaleString()} USD ($500+ required).`, 'error');
+      showToast(`Minimum investment for ${selectedPlanForInvest.title} is $${minRequired.toLocaleString()} USD.`, 'error');
+      return;
+    }
+    if (numPlan > maxAllowed) {
+      showToast(`Maximum investment for ${selectedPlanForInvest.title} is $${maxAllowed.toLocaleString()} USD.`, 'error');
       return;
     }
     if (balances.usd < numPlan) {
@@ -201,7 +206,7 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
           </h1>
 
           <p className="text-zinc-400 text-sm sm:text-base max-w-2xl">
-            Trade Official <strong className="text-amber-400">APTF App Stock</strong> (higher APY tiers &amp; automated capital returns) and <strong className="text-cyan-400">NASDAQ: TSLA</strong> with live OHLC candlesticks, instant spot buy/sell ($500+), and cron-powered ROI distribution.
+            Trade Official <strong className="text-amber-400">APTF App Stock</strong> and <strong className="text-cyan-400">NASDAQ: TSLA</strong> with live OHLC candlesticks. Fast/Featured plans: <strong>25 days · 35% APR · $1,500–$5M</strong>. Standard plans: <strong>60–1,200 days · 12%–40% APR · $100–$20M</strong>.
           </p>
         </div>
 
@@ -726,12 +731,12 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
 
             <form onSubmit={handleFeaturedInvestSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center justify-between text-xs gap-2">
                   <label className="font-semibold text-zinc-300 uppercase tracking-wider">
                     Investment Amount (USD)
                   </label>
-                  <span className="text-zinc-400">
-                    Min Required: <strong className="text-yellow-400">${Math.max(500, selectedPlanForInvest.minInvestmentUsd).toLocaleString()}</strong>
+                  <span className="text-zinc-400 text-right">
+                    Min: <strong className="text-yellow-400">${Math.max(100, selectedPlanForInvest.minInvestmentUsd).toLocaleString()}</strong> · Max: <strong className="text-zinc-200">${Math.max(100, selectedPlanForInvest.maxInvestmentUsd || 20_000_000).toLocaleString()}</strong>
                   </span>
                 </div>
 
@@ -739,7 +744,8 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400 font-bold">$</span>
                   <input
                     type="number"
-                    min={Math.max(500, selectedPlanForInvest.minInvestmentUsd)}
+                    min={Math.max(100, selectedPlanForInvest.minInvestmentUsd)}
+                    max={selectedPlanForInvest.maxInvestmentUsd || 20_000_000}
                     value={planAmountUsd}
                     onChange={(e) => setPlanAmountUsd(e.target.value)}
                     className="w-full pl-8 pr-4 py-2.5 bg-zinc-900 border border-zinc-800 rounded-xl text-white font-mono font-bold text-base focus:outline-none focus:border-amber-500 transition"
@@ -775,8 +781,22 @@ export const TeslaStockHub: React.FC<TeslaStockHubProps> = ({ onOpenDeposit }) =
                 className="w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:brightness-110 text-slate-950 font-heading font-black text-xs uppercase tracking-wider transition shadow-lg flex items-center justify-center gap-2"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Confirm Investment &amp; Start Fast ROI</span>
+                <span>Confirm Investment &amp; Start ROI Cycle</span>
               </button>
+              <p className="text-[11px] text-zinc-400 text-center">
+                18+ only. Subject to our{' '}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPlanForInvest(null);
+                    window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'disclaimer' }));
+                  }}
+                  className="underline text-amber-400 hover:text-amber-300 cursor-pointer"
+                >
+                  Risk Disclaimer &amp; Financial Management Disclosures
+                </button>
+                .
+              </p>
             </form>
           </div>
         </div>

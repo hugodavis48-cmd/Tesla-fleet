@@ -86,6 +86,7 @@ import {
   INITIAL_TSLA_QUOTE,
   INITIAL_APTF_QUOTE,
   INITIAL_FEATURED_STOCK_PLANS,
+  INVESTMENT_POOLS,
   DEFAULT_FEATURE_TOGGLES,
 } from './src/data/mockData.ts';
 import {
@@ -2255,6 +2256,16 @@ const DEFAULT_SERVER_CRON_JOBS = [
     runsCount: 1,
     lastSummary: 'Audited daily per-user and per-item share limits across active member buckets.',
   },
+  {
+    id: 'supabase_auto_sync_cron',
+    name: 'Supabase Database Auto-Sync & Backup Snapshot',
+    description: 'Synchronizes platform state, investment plans, user balances, and ledger snapshots to Supabase Postgres on schedule.',
+    enabled: true,
+    intervalMinutes: 15,
+    lastRunAt: null,
+    runsCount: 0,
+    lastSummary: 'Ready for automated Supabase persistence sync (runs locally if Supabase keys unset).',
+  },
 ];
 
 let serverStreakConfig: typeof DEFAULT_SERVER_STREAK_CONFIG = {
@@ -4209,6 +4220,19 @@ async function runSingleCronJobById(
       if (rolledUsers > 0) persistServerGameAndCronState();
       summary = `Audited ${serverEngagementClaims.size} user engagement bucket(s); rolled over ${rolledUsers} expired UTC daily share & reward limit(s).`;
       extra = { rolledUsers, activeBuckets: serverEngagementClaims.size, dateKey: todayKey };
+    } else if (jobId === 'supabase_auto_sync_cron') {
+      const cfg = getSupabaseRuntimeConfig();
+      if (!cfg.enabled || !isSupabaseConnected()) {
+        summary = 'Supabase sync skipped (not connected); local fallback store remains up to date.';
+        extra = { synced: false, mode: 'local_json_fallback' };
+      } else {
+        const snap = buildFullServerSnapshot();
+        const syncRes = await syncFullSnapshotToSupabaseNow(snap);
+        summary = syncRes?.synced
+          ? 'Full platform state, plans & ledger snapshot synced to Supabase.'
+          : `Supabase sync completed with fallback (${(syncRes as any)?.error || 'check credentials'}).`;
+        extra = { synced: Boolean(syncRes?.synced), mode: 'supabase' };
+      }
     } else {
       return { success: false, summary: `Unknown cron job id: ${jobId}` };
     }
@@ -4286,19 +4310,21 @@ function runServerCronCycle(isAuto = false): {
   return { maturedCount, yieldDistributedUsd, logs: [summaryLog, ...cycleLogs], settledEvents };
 }
 
-// Background Multi-Cron Interval Runner (ticks every 30s, executes due enabled cron jobs)
-setInterval(() => {
-  if (!cronActive) return;
-  const nowMs = Date.now();
-  for (const job of serverCronJobs) {
-    if (!job.enabled) continue;
-    const intervalMs = Math.max(1, Number(job.intervalMinutes) || 5) * 60000;
-    const lastMs = job.lastRunAt ? new Date(job.lastRunAt).getTime() : 0;
-    if (!lastMs || nowMs - lastMs >= intervalMs) {
-      void runSingleCronJobById(job.id, { isAuto: true });
+// Background Multi-Cron Interval Runner (skipped on Vercel serverless; use /api/cron/vercel-dispatch)
+if (!process.env.VERCEL) {
+  setInterval(() => {
+    if (!cronActive) return;
+    const nowMs = Date.now();
+    for (const job of serverCronJobs) {
+      if (!job.enabled) continue;
+      const intervalMs = Math.max(1, Number(job.intervalMinutes) || 5) * 60000;
+      const lastMs = job.lastRunAt ? new Date(job.lastRunAt).getTime() : 0;
+      if (!lastMs || nowMs - lastMs >= intervalMs) {
+        void runSingleCronJobById(job.id, { isAuto: true });
+      }
     }
-  }
-}, 30000);
+  }, 30000);
+}
 
 // Cron Job REST API Endpoints
 app.get('/api/cron/status', (req, res) => {
@@ -4334,10 +4360,57 @@ app.get('/api/cron/status', (req, res) => {
         : serverDispatchedEmails.slice(0, 15)
       : [],
     investments: scopedInvestments,
-    investmentActivities: serverInvestmentActivities.slice(0, 150),
+    investmentActivities: (isAdmin
+      ? serverInvestmentActivities.slice(0, 150)
+      : serverInvestmentActivities.slice(0, 60).map(({ userId: _uid, ...pub }: any) => ({
+          ...pub,
+          userId: _uid === caller?.id ? _uid : undefined,
+        }))),
     settlementEvents: isAdmin ? serverSettlementEvents.slice(0, 20) : [],
   });
 });
+
+// Vercel Cron / External Scheduler Dispatch Endpoint (Protected by CRON_SECRET Bearer token)
+const handleVercelCronDispatch = async (req: express.Request, res: express.Response) => {
+  const configuredSecret = String(process.env.CRON_SECRET || '').trim();
+  if (!configuredSecret) {
+    return res.status(503).json({
+      error: 'CRON_SECRET environment variable is not configured.',
+      code: 'CRON_SECRET_MISSING',
+    });
+  }
+  const authHeader = String(req.headers.authorization || '').trim();
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const a = Buffer.from(provided);
+  const b = Buffer.from(configuredSecret);
+  if (a.length === 0 || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return res.status(401).json({ error: 'Unauthorized cron dispatch token.' });
+  }
+  const jobIds = [
+    'investment-roi-cron',
+    'roi_accrual',
+    'tsla_market_sync',
+    'share_limits_cron',
+    'email_broadcast_cron',
+    'supabase_auto_sync_cron',
+  ];
+  const results: Record<string, { success: boolean; summary: string }> = {};
+  for (const jid of jobIds) {
+    try {
+      const outcome = await runSingleCronJobById(jid, { isAuto: true });
+      results[jid] = { success: outcome.success, summary: outcome.summary };
+    } catch (err: any) {
+      results[jid] = { success: false, summary: err?.message || 'Cron job error' };
+    }
+  }
+  return res.json({
+    ok: true,
+    executedAt: new Date().toISOString(),
+    results,
+  });
+};
+app.get('/api/cron/vercel-dispatch', handleVercelCronDispatch);
+app.post('/api/cron/vercel-dispatch', handleVercelCronDispatch);
 
 app.post('/api/cron/investment-roi-cron/run', authenticateToken, requireAdmin, async (_req, res) => {
   const outcome = await runSingleCronJobById('investment-roi-cron');
@@ -7208,6 +7281,7 @@ app.post('/api/investments/stake', publicWriteLimiter, authenticateToken, (req, 
     poolId,
     poolTitle,
     amountInvestedUsd,
+    amountUsd,
     apy,
     durationDays,
     clientWalletUsd,
@@ -7230,16 +7304,84 @@ app.post('/api/investments/stake', publicWriteLimiter, authenticateToken, (req, 
   }
   processingInvestmentOps.add(opKey);
   try {
-    const amountInvested = Math.max(50, Math.min(1000000, Number(amountInvestedUsd) || 0));
-    const cleanDuration = Math.max(1, Math.min(1095, Math.round(Number(durationDays) || 30)));
-    const cleanApy = Math.max(0, Math.min(120, Number(apy) || 12));
-    const cleanTitle = stripUnsafeHtmlTags(poolTitle || 'Fleet Staking Pool', 160);
+    const rawAmount = Number(amountInvestedUsd ?? amountUsd);
+    if (!Number.isFinite(rawAmount) || rawAmount <= 0) {
+      return res.status(400).json({ error: 'A valid positive investment amount is required.' });
+    }
+
+    // Look up authoritative pool or stock plan from server state to prevent client APY/duration tampering
+    const st = readServerAdminState();
+    const poolsList = Array.isArray(st.investment_pools) && st.investment_pools.length > 0
+      ? (st.investment_pools as any[])
+      : INVESTMENT_POOLS;
+    const stockPlansList = Array.isArray(st.stock_plans) && st.stock_plans.length > 0
+      ? (st.stock_plans as any[])
+      : INITIAL_FEATURED_STOCK_PLANS;
+
+    const cleanPoolId = stripControlChars(poolId || '', 120);
+    const matchedPool = poolsList.find((p) => String(p?.id || '') === cleanPoolId);
+    const matchedStockPlan = stockPlansList.find((p) => String(p?.id || '') === cleanPoolId);
+    const authoritativePlan: any = matchedPool || matchedStockPlan;
+
+    if (!authoritativePlan) {
+      return res.status(404).json({ error: 'Selected investment plan was not found or is no longer active.' });
+    }
+    if (matchedStockPlan && matchedStockPlan.isActive === false) {
+      return res.status(400).json({ error: 'Selected investment plan is currently paused.' });
+    }
+
+    const planIsFast = Boolean(
+      authoritativePlan.isFastFeatured ||
+        Number(authoritativePlan.durationDays || authoritativePlan.lockPeriodDays) === 25
+    );
+    const minRequired = Math.max(
+      100,
+      Number(authoritativePlan.minInvestmentUsd ?? authoritativePlan.minStakeUsd ?? (planIsFast ? 1500 : 100))
+    );
+    const maxAllowed = Math.max(
+      minRequired,
+      Math.min(
+        20_000_000,
+        Number(authoritativePlan.maxInvestmentUsd ?? (planIsFast ? 5_000_000 : 20_000_000))
+      )
+    );
+
+    if (rawAmount < minRequired) {
+      return res.status(400).json({
+        error: `Minimum investment for this plan is $${minRequired.toLocaleString()} USD.`,
+        code: 'BELOW_MIN_INVESTMENT',
+      });
+    }
+    if (rawAmount > maxAllowed) {
+      return res.status(400).json({
+        error: `Maximum investment for this plan is $${maxAllowed.toLocaleString()} USD.`,
+        code: 'ABOVE_MAX_INVESTMENT',
+      });
+    }
+
+    const amountInvested = Number(rawAmount.toFixed(2));
+    const defaultDuration = Math.max(
+      1,
+      Math.min(1200, Math.round(Number(authoritativePlan.durationDays ?? authoritativePlan.lockPeriodDays ?? 60)))
+    );
+    const allowedCycles: number[] =
+      Array.isArray(authoritativePlan.availableCyclesDays) && authoritativePlan.availableCyclesDays.length > 0
+        ? authoritativePlan.availableCyclesDays.map((d: any) => Math.max(1, Math.min(1200, Math.round(Number(d)))))
+        : [defaultDuration];
+    const requestedDuration = Math.round(Number(durationDays) || defaultDuration);
+    const cleanDuration = allowedCycles.includes(requestedDuration) ? requestedDuration : defaultDuration;
+
+    const cleanApy = Math.max(
+      0,
+      Math.min(100, Number(authoritativePlan.apy ?? authoritativePlan.apyPercent ?? apy ?? 12))
+    );
+    const cleanTitle = stripUnsafeHtmlTags(authoritativePlan.title || poolTitle || 'Fleet Staking Pool', 160);
 
     const validation = validateAndConsumePayment({
       userId,
       category: category || 'staking_payment',
       totalCostUsd: amountInvested,
-      expectedMinimumUsd: 50,
+      expectedMinimumUsd: minRequired,
       requireDepositOnly: false,
       clientClaimedDepositUsd: typeof clientDepositUsd === 'number' ? clientDepositUsd : undefined,
       clientClaimedWalletUsd: typeof clientWalletUsd === 'number' ? clientWalletUsd : undefined,
@@ -10159,7 +10301,46 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         supabaseSynced: isSupabaseConnected(),
       });
     }
-    writeServerAdminState({ [section]: value });
+    let sanitizedValue: unknown = value;
+    if (section === 'investment_pools' && Array.isArray(value)) {
+      sanitizedValue = value.map((p: any) => {
+        const minUsd = Math.max(100, Math.min(20_000_000, Number(p?.minInvestmentUsd ?? p?.minStakeUsd ?? 100)));
+        const maxUsd = Math.max(minUsd, Math.min(20_000_000, Number(p?.maxInvestmentUsd ?? 20_000_000)));
+        const apyVal = Math.max(0.1, Math.min(100, Number(p?.apy ?? p?.apyPercent ?? 12)));
+        const daysVal = Math.max(1, Math.min(1200, Math.round(Number(p?.lockPeriodDays ?? p?.durationDays ?? 60))));
+        return {
+          ...p,
+          apy: apyVal,
+          apyPercent: apyVal,
+          minInvestmentUsd: minUsd,
+          minStakeUsd: minUsd,
+          maxInvestmentUsd: maxUsd,
+          lockPeriodDays: daysVal,
+          durationDays: daysVal,
+          dailyPayoutEstUsdPer1000: Number(((1000 * (apyVal / 100)) / 365).toFixed(2)),
+        };
+      });
+    } else if (section === 'stock_plans' && Array.isArray(value)) {
+      sanitizedValue = value.map((p: any) => {
+        const minUsd = Math.max(100, Math.min(20_000_000, Number(p?.minInvestmentUsd ?? 100)));
+        const maxUsd = Math.max(minUsd, Math.min(20_000_000, Number(p?.maxInvestmentUsd ?? 20_000_000)));
+        const apyVal = Math.max(0.1, Math.min(100, Number(p?.apy ?? 12)));
+        const daysVal = Math.max(1, Math.min(1200, Math.round(Number(p?.durationDays ?? p?.lockPeriodDays ?? 25))));
+        return {
+          ...p,
+          apy: apyVal,
+          expectedRoiPercent: apyVal,
+          totalExpectedRoiPercent: apyVal,
+          minInvestmentUsd: minUsd,
+          maxInvestmentUsd: maxUsd,
+          durationDays: daysVal,
+          lockPeriodDays: daysVal,
+          dailyYieldPercent: Number((apyVal / 365).toFixed(3)),
+        };
+      });
+    }
+    writeServerAdminState({ [section]: sanitizedValue });
+    broadcastLiveSyncEvent(['site_state', 'investments', 'stocks']);
     return res.json({
       success: true,
       stateVersion: serverLiveSyncVersion,
@@ -10419,6 +10600,9 @@ app.delete('/api/admin/database/records/:table/:id', authenticateToken, requireA
     const idColumn = String(req.query.idColumn || getTablePrimaryKey(tableName)).trim();
     if (!isAllowedSupabaseTable(tableName)) {
       return res.status(400).json({ error: 'Table name is not in the allowlist.' });
+    }
+    if (!idVal || idVal.length > 128) {
+      return res.status(400).json({ error: 'Invalid record identifier.' });
     }
     if (tableName === 'aptfleet_blog_posts') {
       const st = readServerAdminState();
@@ -15294,17 +15478,36 @@ async function initServerSupabasePersistence(): Promise<void> {
   }
 }
 
-// Periodic Supabase Auto-Sync Scheduler (respects Admin syncIntervalMinutes & autoSyncEnabled)
+// Periodic Supabase Auto-Sync Scheduler (skipped on Vercel serverless)
 let lastAutoSupabaseSyncAtMs = 0;
-setInterval(() => {
-  const cfg = getSupabaseRuntimeConfig();
-  if (!cfg.enabled || !cfg.autoSyncEnabled) return;
-  const intervalMs = Math.max(1, Number(cfg.syncIntervalMinutes) || 5) * 60000;
-  if (Date.now() - lastAutoSupabaseSyncAtMs >= intervalMs) {
-    lastAutoSupabaseSyncAtMs = Date.now();
-    void syncFullSnapshotToSupabaseNow(buildFullServerSnapshot());
+if (!process.env.VERCEL) {
+  setInterval(() => {
+    const cfg = getSupabaseRuntimeConfig();
+    if (!cfg.enabled || !cfg.autoSyncEnabled) return;
+    const intervalMs = Math.max(1, Number(cfg.syncIntervalMinutes) || 5) * 60000;
+    if (Date.now() - lastAutoSupabaseSyncAtMs >= intervalMs) {
+      lastAutoSupabaseSyncAtMs = Date.now();
+      void syncFullSnapshotToSupabaseNow(buildFullServerSnapshot());
+    }
+  }, 60000);
+}
+
+// One-time idempotent migration upgrading stale plan defaults to v3
+function runInvestmentPlansMigrationV3() {
+  try {
+    const st = readServerAdminState();
+    if (st.investmentPlansMigratedV3 === true) return;
+    writeServerAdminState({
+      investment_pools: INVESTMENT_POOLS,
+      stock_plans: INITIAL_FEATURED_STOCK_PLANS,
+      investmentPlansMigratedV3: true,
+    });
+    console.log('[Migration V3] Upgraded default investment pools (60-1200d, 12-40% APR, $100-$20M) and Fast/Featured plans (25d, 35% APR, $1,500-$5M).');
+  } catch (err) {
+    console.warn('[Migration V3] Failed to migrate investment plans:', err);
   }
-}, 60000);
+}
+runInvestmentPlansMigrationV3();
 
 // Vite middleware setup for Development or Static serving for Production
 async function startServer() {
@@ -15358,7 +15561,11 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start Aptfleet server:', err);
-  process.exit(1);
-});
+export { app, initServerSupabasePersistence };
+
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start Aptfleet server:', err);
+    process.exit(1);
+  });
+}

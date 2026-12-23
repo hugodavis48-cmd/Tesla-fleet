@@ -68,6 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [ageConfirmed18Plus, setAgeConfirmed18Plus] = useState(false);
 
   const [referralCode, setReferralCode] = useState(() => {
     if (typeof window !== 'undefined') {
@@ -89,6 +90,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setInfoMessage(null);
       }
       setErrorMessage(null);
+      setAgeConfirmed18Plus(false);
     }
   }, [isOpen, initialMode, pendingVerificationEmail]);
 
@@ -137,6 +139,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setErrorMessage('Password must contain at least 8 characters including letters and numbers.');
         return;
       }
+      if (!ageConfirmed18Plus) {
+        setErrorMessage('Please confirm that you are 18 years or older to register on this platform.');
+        return;
+      }
       setIsLoading(true);
       const res = await register(
         name.trim(),
@@ -146,7 +152,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         referralCode.trim(),
         'Tesla owner & performance driving enthusiast.',
         location,
-        preferredCenter
+        preferredCenter,
+        true
       );
       setIsLoading(false);
       if (res.success && res.requiresEmailVerification) {
@@ -262,8 +269,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleGoogleAuth = async () => {
     setErrorMessage(null);
+    if (mode === 'register' && !ageConfirmed18Plus) {
+      setErrorMessage('Please confirm the 18+ age verification box below before signing up with Google.');
+      return;
+    }
     setIsGoogleLoading(true);
-    const result = await signUpWithGoogle(referralCode);
+    const result = await signUpWithGoogle(referralCode, mode === 'register' ? ageConfirmed18Plus : true);
     setIsGoogleLoading(false);
     if (result.success) {
       onClose();
@@ -647,6 +658,45 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </p>
                 )}
               </div>
+
+              <label
+                htmlFor="signup-age-18-plus"
+                className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition select-none ${
+                  ageConfirmed18Plus
+                    ? 'bg-emerald-950/35 border-emerald-500/50 text-zinc-100'
+                    : 'bg-zinc-900/90 border-amber-500/40 text-zinc-300 hover:border-amber-400/70'
+                }`}
+              >
+                <input
+                  id="signup-age-18-plus"
+                  type="checkbox"
+                  checked={ageConfirmed18Plus}
+                  onChange={(e) => {
+                    setAgeConfirmed18Plus(e.target.checked);
+                    if (e.target.checked && errorMessage?.includes('18')) {
+                      setErrorMessage(null);
+                    }
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded border-zinc-600 accent-emerald-500 cursor-pointer"
+                />
+                <span className="text-[11px] leading-relaxed">
+                  <span className="font-bold text-white">18+ Eligibility Required:</span>{' '}
+                  I confirm that I am <span className="font-semibold text-amber-300">18 years of age or older</span>. This platform and its financial management investment plans are strictly for adults 18+ above. I have read and accept the{' '}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      onClose();
+                      window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'disclaimer' }));
+                    }}
+                    className="underline font-semibold text-sky-400 hover:text-sky-300 cursor-pointer"
+                  >
+                    Risk Disclaimer &amp; Disclosures
+                  </button>
+                  .
+                </span>
+              </label>
             </>
           )}
 

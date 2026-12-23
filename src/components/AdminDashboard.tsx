@@ -1156,26 +1156,26 @@ export const AdminDashboard: React.FC = () => {
   const [confirmDeleteCarId, setConfirmDeleteCarId] = useState<string | null>(null);
   const [isAddingStockPlan, setIsAddingStockPlan] = useState(false);
   const [stockPlanForm, setStockPlanForm] = useState<Omit<FeaturedStockPlan, 'id' | 'subscribersCount'>>({
-    title: 'APTF Sovereign Treasury Yield Vault',
-    name: 'APTF Sovereign Treasury Yield Vault',
-    ticker: 'APTF-PRO',
+    title: 'APTF Fast-Track 25D Yield Plan',
+    name: 'APTF Fast-Track 25D Yield Plan',
+    ticker: 'APTF-25D',
     symbolGroup: 'APTF',
     isOfficialAppStock: true,
-    category: 'Official App Stock',
+    category: 'Fast / Featured Plan',
     tier: 'Founders APTF',
-    badge: 'OFFICIAL APTF +BOOST',
-    description: 'Official Aptfleet app stock yield vault delivering slightly higher priority APY returns with automated daily cron distribution and 100% principal return.',
-    minInvestmentUsd: 500,
-    maxInvestmentUsd: 100000,
-    apy: 64.5,
-    durationDays: 14,
-    dailyYieldPercent: 0.177,
-    totalExpectedRoiPercent: 64.5,
+    badge: 'FAST 25D · 35% APR',
+    description: 'Fast/Featured 25-day investment plan at 35% APR ($1,500–$5,000,000) with automated cron-managed balance updates and principal return.',
+    minInvestmentUsd: 1500,
+    maxInvestmentUsd: 5000000,
+    apy: 35.0,
+    durationDays: 25,
+    dailyYieldPercent: 0.096,
+    totalExpectedRoiPercent: 35.0,
     totalSubscribedUsd: 0,
-    expectedRoiPercent: 64.5,
-    lockPeriodDays: 14,
-    riskLevel: 'Conservative',
-    accelerationFactor: '3.2x Official APTF',
+    expectedRoiPercent: 35.0,
+    lockPeriodDays: 25,
+    riskLevel: 'Moderate',
+    accelerationFactor: '25D Fast Track · 35% APR',
     isActive: true,
   });
 
@@ -4870,74 +4870,286 @@ export const AdminDashboard: React.FC = () => {
 
           {/* SUBTAB 4: CATALOG & INVESTMENT PLANS */}
           {siteCmsSubTab === 'catalog' && (
-            <div className="p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-6 shadow-xl">
-              <div>
-                <h4 className="font-heading font-bold text-base text-white">
-                  Fleet Investment Plans & Asset Staking Parameters
-                </h4>
-                <p className="text-xs text-zinc-400">
-                  Update APY returns, pool duration periods, and minimum staking thresholds across autonomous fleets.
-                </p>
+            <div className="p-5 sm:p-6 rounded-3xl bg-zinc-950 border border-zinc-800 space-y-6 shadow-xl">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
+                <div>
+                  <h4 className="font-heading font-bold text-base text-white">
+                    Fleet Investment Plans &amp; Staking Parameters
+                  </h4>
+                  <p className="text-xs text-zinc-400 mt-0.5">
+                    Full live sync to customer Investment Hub, Shop, Homepage Slider &amp; Supabase. Standard: 60–1,200d (12%–40% APR, $100–$20M). Fast/Featured: 25d (35% APR, $1,500–$5M).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      createInvestmentPool({
+                        title: 'New Standard Growth Pool',
+                        category: 'Supercharger Mega-Node',
+                        apy: 18.0,
+                        apyPercent: 18.0,
+                        minInvestmentUsd: 100,
+                        minStakeUsd: 100,
+                        maxInvestmentUsd: 20000000,
+                        lockPeriodDays: 60,
+                        durationDays: 60,
+                        availableCyclesDays: [60, 365, 1200],
+                        totalStakedUsd: 0,
+                        poolCapUsd: 25000000,
+                        dailyPayoutEstUsdPer1000: Number(((1000 * 0.18) / 365).toFixed(2)),
+                        riskLevel: 'Balanced',
+                        isFastFeatured: false,
+                        image: '/img-supercharger-node.jpg',
+                        description: 'Flexible fleet management growth vault supporting 60, 365, and 1,200-day cycles with automated cron settlement.',
+                      })
+                    }
+                    className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Standard Pool</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      createInvestmentPool({
+                        title: 'Fast Featured 25D Vault',
+                        category: 'Plaid Track Rental Fleet',
+                        apy: 35.0,
+                        apyPercent: 35.0,
+                        minInvestmentUsd: 1500,
+                        minStakeUsd: 1500,
+                        maxInvestmentUsd: 5000000,
+                        lockPeriodDays: 25,
+                        durationDays: 25,
+                        availableCyclesDays: [25],
+                        totalStakedUsd: 0,
+                        poolCapUsd: 15000000,
+                        dailyPayoutEstUsdPer1000: Number(((1000 * 0.35) / 365).toFixed(2)),
+                        riskLevel: 'Aggressive Yield',
+                        isFastFeatured: true,
+                        image: '/promo-plaid.jpg',
+                        description: 'Accelerated 25-day featured liquidity cycle delivering 35% APR with automated balance updates at maturity.',
+                      })
+                    }
+                    className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>Add 25D Fast Pool</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 {investmentPools.map((pool) => (
                   <div
                     key={pool.id}
-                    className="p-5 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-3 text-xs"
+                    className={`p-5 rounded-2xl border space-y-3 text-xs ${
+                      pool.isFastFeatured
+                        ? 'bg-amber-950/15 border-amber-500/40'
+                        : 'bg-zinc-900 border-zinc-800'
+                    }`}
                   >
-                    <div className="flex justify-between items-start">
-                      <h5 className="font-heading font-bold text-white text-sm">{pool.title}</h5>
-                      <span className="font-mono text-emerald-400 font-bold">{pool.apyPercent}% APY</span>
+                    <div className="flex flex-wrap justify-between items-center gap-2 border-b border-zinc-800/80 pb-3">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <input
+                          type="text"
+                          value={pool.title}
+                          onChange={(e) => updateInvestmentPool(pool.id, { title: e.target.value })}
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-heading font-bold text-sm"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span
+                          className={`font-mono font-bold px-2 py-1 rounded-lg border text-[11px] ${
+                            pool.isFastFeatured
+                              ? 'text-amber-300 border-amber-500/40 bg-amber-500/10'
+                              : 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10'
+                          }`}
+                        >
+                          {pool.apyPercent || pool.apy}% APR
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => deleteInvestmentPool(pool.id)}
+                          title="Delete Pool"
+                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
 
-                    <div className="space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-[10px] text-zinc-400 block mb-0.5">Annual Percentage Yield (APY %)</label>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Category</label>
+                        <select
+                          value={pool.category}
+                          onChange={(e) =>
+                            updateInvestmentPool(pool.id, { category: e.target.value as InvestmentPool['category'] })
+                          }
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white"
+                        >
+                          <option value="Supercharger Mega-Node">Supercharger Mega-Node</option>
+                          <option value="Autonomous Robotaxi Fleet">Autonomous Robotaxi Fleet</option>
+                          <option value="Plaid Track Rental Fleet">Plaid Track Rental Fleet</option>
+                          <option value="Apex Custom Wrap Franchise">Apex Custom Wrap Franchise</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Risk Level</label>
+                        <select
+                          value={pool.riskLevel}
+                          onChange={(e) =>
+                            updateInvestmentPool(pool.id, { riskLevel: e.target.value as InvestmentPool['riskLevel'] })
+                          }
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white"
+                        >
+                          <option value="Conservative">Conservative</option>
+                          <option value="Balanced">Balanced</option>
+                          <option value="Aggressive Yield">Aggressive Yield</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">ROI / APR (%)</label>
                         <input
                           type="number"
                           step="0.1"
-                          value={pool.apyPercent || pool.apy}
+                          min="1"
+                          max="100"
+                          value={pool.apyPercent ?? pool.apy}
+                          onChange={(e) => {
+                            const val = Math.max(0.1, parseFloat(e.target.value) || 0);
+                            updateInvestmentPool(pool.id, {
+                              apy: val,
+                              apyPercent: val,
+                              dailyPayoutEstUsdPer1000: Number(((1000 * (val / 100)) / 365).toFixed(2)),
+                            });
+                          }}
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-emerald-400 font-bold font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Min Stake ($)</label>
+                        <input
+                          type="number"
+                          min="100"
+                          value={pool.minStakeUsd ?? pool.minInvestmentUsd}
+                          onChange={(e) => {
+                            const val = Math.max(100, parseFloat(e.target.value) || 100);
+                            updateInvestmentPool(pool.id, {
+                              minInvestmentUsd: val,
+                              minStakeUsd: val,
+                            });
+                          }}
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Max Stake ($)</label>
+                        <input
+                          type="number"
+                          min="100"
+                          value={pool.maxInvestmentUsd ?? (pool.isFastFeatured ? 5000000 : 20000000)}
                           onChange={(e) =>
                             updateInvestmentPool(pool.id, {
-                              apy: parseFloat(e.target.value) || 0,
-                              apyPercent: parseFloat(e.target.value) || 0,
+                              maxInvestmentUsd: Math.max(100, parseFloat(e.target.value) || 20000000),
                             })
                           }
                           className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
                         />
                       </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="text-[10px] text-zinc-400 block mb-0.5">Min Stake ($)</label>
-                          <input
-                            type="number"
-                            value={pool.minStakeUsd || pool.minInvestmentUsd}
-                            onChange={(e) =>
-                              updateInvestmentPool(pool.id, {
-                                minInvestmentUsd: parseFloat(e.target.value) || 0,
-                                minStakeUsd: parseFloat(e.target.value) || 0,
-                              })
-                            }
-                            className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] text-zinc-400 block mb-0.5">Plan Days</label>
-                          <input
-                            type="number"
-                            value={pool.durationDays || pool.lockPeriodDays}
-                            onChange={(e) =>
-                              updateInvestmentPool(pool.id, {
-                                lockPeriodDays: parseInt(e.target.value) || 30,
-                                durationDays: parseInt(e.target.value) || 30,
-                              })
-                            }
-                            className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-xs"
-                          />
-                        </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Plan Days</label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="1200"
+                          value={pool.durationDays ?? pool.lockPeriodDays}
+                          onChange={(e) => {
+                            const d = Math.max(1, Math.min(1200, parseInt(e.target.value, 10) || 60));
+                            updateInvestmentPool(pool.id, {
+                              lockPeriodDays: d,
+                              durationDays: d,
+                            });
+                          }}
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono"
+                        />
                       </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] text-zinc-500 mr-1">Cycle presets:</span>
+                      {[
+                        { label: '25D Fast (35%)', days: 25, apy: 35, min: 1500, max: 5000000, fast: true },
+                        { label: '60D Min', days: 60, fast: false },
+                        { label: '365D Annual', days: 365, fast: false },
+                        { label: '1200D Max', days: 1200, fast: false },
+                      ].map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() =>
+                            updateInvestmentPool(pool.id, {
+                              lockPeriodDays: preset.days,
+                              durationDays: preset.days,
+                              ...(preset.apy ? { apy: preset.apy, apyPercent: preset.apy } : {}),
+                              ...(preset.min ? { minInvestmentUsd: preset.min, minStakeUsd: preset.min } : {}),
+                              ...(preset.max ? { maxInvestmentUsd: preset.max } : {}),
+                              isFastFeatured: preset.fast,
+                            })
+                          }
+                          className="px-2 py-1 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-mono text-zinc-200 cursor-pointer"
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                      <label className="ml-auto inline-flex items-center gap-1.5 text-[10px] text-amber-300 font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(pool.isFastFeatured)}
+                          onChange={(e) => updateInvestmentPool(pool.id, { isFastFeatured: e.target.checked })}
+                          className="accent-amber-500"
+                        />
+                        <span>Fast / Featured</span>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Image URL</label>
+                        <input
+                          type="text"
+                          value={pool.image}
+                          onChange={(e) => updateInvestmentPool(pool.id, { image: e.target.value })}
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-[11px]"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Pool Cap ($USD)</label>
+                        <input
+                          type="number"
+                          min="1000"
+                          value={pool.poolCapUsd}
+                          onChange={(e) =>
+                            updateInvestmentPool(pool.id, { poolCapUsd: Math.max(1000, parseFloat(e.target.value) || 1000000) })
+                          }
+                          className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-white font-mono text-[11px]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[10px] text-zinc-400 block mb-0.5">Description</label>
+                      <textarea
+                        rows={2}
+                        value={pool.description}
+                        onChange={(e) => updateInvestmentPool(pool.id, { description: e.target.value })}
+                        className="w-full bg-black/60 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-zinc-200 text-[11px]"
+                      />
                     </div>
                   </div>
                 ))}
@@ -7431,14 +7643,37 @@ export const AdminDashboard: React.FC = () => {
               <div>
                 <h4 className="text-base font-heading font-black text-white flex items-center gap-2">
                   <Flame className="w-4 h-4 text-amber-500" />
-                  APTF &amp; TSLA Fast-ROI Stock Plans (Min $500 Enforced)
+                  APTF &amp; TSLA Investment Plans ($100–$20M Standard · 25D/35% Fast)
                 </h4>
                 <p className="text-xs text-zinc-400 mt-0.5">
-                  Create, edit, enable/disable, or delete APTF Official App Stock plans and TSLA accelerated ROI packages.
+                  Create, edit, enable/disable, or delete Fast/Featured (25d · 35% APR · $1,500–$5M) and Standard (60–1,200d · 12%–40% APR · $100–$20M) plans.
                 </p>
               </div>
               <button
                 onClick={() => {
+                  setStockPlanForm({
+                    title: 'APTF Fast-Track 25D Yield Plan',
+                    name: 'APTF Fast-Track 25D Yield Plan',
+                    ticker: 'APTF-25D',
+                    symbolGroup: 'APTF',
+                    isOfficialAppStock: true,
+                    category: 'Fast / Featured Plan',
+                    tier: 'Founders APTF',
+                    badge: 'FAST 25D · 35% APR',
+                    description: 'Fast/Featured 25-day investment plan at 35% APR ($1,500–$5,000,000) with automated cron-managed balance updates.',
+                    minInvestmentUsd: 1500,
+                    maxInvestmentUsd: 5000000,
+                    apy: 35.0,
+                    durationDays: 25,
+                    dailyYieldPercent: 0.096,
+                    totalExpectedRoiPercent: 35.0,
+                    totalSubscribedUsd: 0,
+                    expectedRoiPercent: 35.0,
+                    lockPeriodDays: 25,
+                    riskLevel: 'Moderate',
+                    accelerationFactor: '25D Fast Track · 35% APR',
+                    isActive: true,
+                  });
                   setIsAddingStockPlan(true);
                   setEditingStockPlan(null);
                 }}
@@ -7642,29 +7877,34 @@ export const AdminDashboard: React.FC = () => {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">Min Investment ($USD - Min 500)</label>
+                      <label className="text-zinc-300 font-bold">Min Investment ($USD - Min 100)</label>
                       <input
                         type="number"
-                        min="500"
+                        min="100"
+                        max="20000000"
                         value={stockPlanForm.minInvestmentUsd}
-                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, minInvestmentUsd: Math.max(500, Number(e.target.value)) })}
+                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, minInvestmentUsd: Math.max(100, Number(e.target.value) || 100) })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">Max Investment ($USD)</label>
+                      <label className="text-zinc-300 font-bold">Max Investment ($USD - Up to 20M)</label>
                       <input
                         type="number"
-                        value={stockPlanForm.maxInvestmentUsd || 100000}
-                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, maxInvestmentUsd: Number(e.target.value) })}
+                        min="100"
+                        max="20000000"
+                        value={stockPlanForm.maxInvestmentUsd || 20000000}
+                        onChange={(e) => setStockPlanForm({ ...stockPlanForm, maxInvestmentUsd: Math.min(20000000, Math.max(100, Number(e.target.value) || 20000000)) })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono"
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">APY (%)</label>
+                      <label className="text-zinc-300 font-bold">ROI / APR (%)</label>
                       <input
                         type="number"
                         step="0.5"
+                        min="1"
+                        max="100"
                         value={stockPlanForm.apy}
                         onChange={(e) => {
                           const apyVal = Number(e.target.value) || 0;
@@ -7680,16 +7920,44 @@ export const AdminDashboard: React.FC = () => {
                       />
                     </div>
                     <div className="space-y-1">
-                      <label className="text-zinc-300 font-bold">Cycle Duration (Days)</label>
+                      <label className="text-zinc-300 font-bold">Cycle Duration (Days · 25/60/365/1200)</label>
                       <input
                         type="number"
+                        min="1"
+                        max="1200"
                         value={stockPlanForm.durationDays}
                         onChange={(e) => {
-                          const days = Math.max(1, Number(e.target.value) || 14);
+                          const days = Math.max(1, Math.min(1200, Number(e.target.value) || 25));
                           setStockPlanForm({ ...stockPlanForm, durationDays: days, lockPeriodDays: days });
                         }}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-3 py-2 text-white font-mono"
                       />
+                      <div className="flex flex-wrap gap-1 pt-1">
+                        {[
+                          { label: '25D Fast', days: 25, apy: 35, min: 1500, max: 5000000 },
+                          { label: '60D', days: 60 },
+                          { label: '365D', days: 365 },
+                          { label: '1200D', days: 1200 },
+                        ].map((p) => (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() =>
+                              setStockPlanForm({
+                                ...stockPlanForm,
+                                durationDays: p.days,
+                                lockPeriodDays: p.days,
+                                ...(p.apy ? { apy: p.apy, expectedRoiPercent: p.apy, totalExpectedRoiPercent: p.apy, dailyYieldPercent: Number((p.apy / 365).toFixed(3)) } : {}),
+                                ...(p.min ? { minInvestmentUsd: p.min } : {}),
+                                ...(p.max ? { maxInvestmentUsd: p.max } : {}),
+                              })
+                            }
+                            className="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-[10px] font-mono text-zinc-200 cursor-pointer"
+                          >
+                            {p.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                     <div className="space-y-1">
                       <label className="text-zinc-300 font-bold">Category</label>
@@ -8305,6 +8573,7 @@ export const AdminDashboard: React.FC = () => {
                       enableSocialPage: true,
                       enableAboutPage: true,
                       enableCertificatesPage: true,
+                      enableDisclaimerPage: true,
                       enableFaqPage: true,
                       enableContactPage: true,
                       enableSitemapRssPages: true,
@@ -8421,6 +8690,11 @@ export const AdminDashboard: React.FC = () => {
                   key: 'enableCertificatesPage' as const,
                   label: 'Business & License Certificates (/certificates)',
                   desc: 'View-only official dealer & high-voltage compliance certificates.',
+                },
+                {
+                  key: 'enableDisclaimerPage' as const,
+                  label: '18+ Risk Disclaimer & Disclosures (/disclaimer)',
+                  desc: 'Financial management benefits, risks, lock-up rules & 18+ eligibility disclosures.',
                 },
                 {
                   key: 'enableFaqPage' as const,

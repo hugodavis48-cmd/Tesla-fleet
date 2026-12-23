@@ -11,7 +11,6 @@ import {
 } from 'recharts';
 import { useApp } from '../context/AppContext';
 import { getMemorySessionToken } from '../lib/sessionMemory';
-import { INVESTMENT_POOLS } from '../data/mockData';
 import { InvestmentPool, AssetNotificationSettings, AssetAlertHistoryItem } from '../types';
 import { AssetAlertsModal } from './AssetAlertsModal';
 import { InvestmentActivityTable } from './InvestmentActivityTable';
@@ -43,6 +42,7 @@ import {
   RotateCcw,
   Maximize2,
   CandlestickChart,
+  ShieldAlert,
 } from 'lucide-react';
 
 interface InvestmentHubProps {
@@ -55,6 +55,7 @@ const STORAGE_KEY = 'apex_fleet_target_alert_settings';
 export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) => {
   const {
     userInvestments,
+    investmentPools,
     stakeInPool,
     balances,
     showToast,
@@ -79,7 +80,8 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
     featureToggles.enableImageLightbox !== false && featureToggles.enableServiceLightbox !== false;
   const [poolLightboxIndex, setPoolLightboxIndex] = useState<number | null>(null);
   const [activePoolToStake, setActivePoolToStake] = useState<InvestmentPool | null>(null);
-  const [stakeAmount, setStakeAmount] = useState<string>('500');
+  const [stakeAmount, setStakeAmount] = useState<string>('100');
+  const [selectedStakeDays, setSelectedStakeDays] = useState<number>(60);
   const [isAlertModalOpen, setIsAlertModalOpen] = useState(false);
   const [isSendingTestAlert, setIsSendingTestAlert] = useState(false);
   const [alertSymbol, setAlertSymbol] = useState<'APTF' | 'TSLA'>('APTF');
@@ -365,7 +367,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
 
     if (alertSettings.selectedPoolIds.includes('all')) {
       // Switch from all to tracking specific other pools
-      updatedPoolIds = INVESTMENT_POOLS.map((p) => p.id).filter((id) => id !== poolId);
+      updatedPoolIds = investmentPools.map((p) => p.id).filter((id) => id !== poolId);
     } else if (isCurrentlyTracked) {
       updatedPoolIds = alertSettings.selectedPoolIds.filter((id) => id !== poolId);
       if (updatedPoolIds.length === 0) {
@@ -398,12 +400,21 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
       return;
     }
     if (!activePoolToStake) return;
-    if (numStake < activePoolToStake.minInvestmentUsd) {
-      showToast(`Minimum investment for this pool is $${activePoolToStake.minInvestmentUsd}.`, 'error');
+    const minReq = Math.max(100, Number(activePoolToStake.minInvestmentUsd) || 100);
+    const maxReq = Math.max(
+      minReq,
+      Number(activePoolToStake.maxInvestmentUsd) || (activePoolToStake.isFastFeatured ? 5_000_000 : 20_000_000)
+    );
+    if (numStake < minReq) {
+      showToast(`Minimum investment for this pool is $${minReq.toLocaleString()} USD.`, 'error');
+      return;
+    }
+    if (numStake > maxReq) {
+      showToast(`Maximum investment for this pool is $${maxReq.toLocaleString()} USD.`, 'error');
       return;
     }
 
-    const ok = stakeInPool(activePoolToStake.id, numStake);
+    const ok = stakeInPool(activePoolToStake.id, numStake, selectedStakeDays);
     if (ok) {
       setActivePoolToStake(null);
       playTeslaAudioChime();
@@ -441,7 +452,25 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
             <Activity className="w-4 h-4" />
             <span>Trade TSLA (${tslaQuote.price.toFixed(2)})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(new CustomEvent('apex:navigate', { detail: 'disclaimer' }));
+              }
+            }}
+            className="px-4 py-2 rounded-xl bg-amber-500/10 border border-amber-500/35 hover:bg-amber-500/20 text-amber-300 font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 cursor-pointer"
+          >
+            <ShieldAlert className="w-4 h-4" />
+            <span>18+ Risk Disclaimer</span>
+          </button>
         </div>
+        <p className="text-[11px] text-zinc-400">
+          Standard plans: <span className="text-zinc-200 font-semibold">60 – 1,200 days</span> ·{' '}
+          <span className="text-emerald-400 font-semibold">12% – 40% APR</span> ·{' '}
+          <span className="text-zinc-200 font-semibold">$100 – $20,000,000</span> &nbsp;|&nbsp; Fast/Featured:{' '}
+          <span className="text-amber-300 font-semibold">25 days · 35% APR · $1,500 – $5,000,000</span>
+        </p>
       </div>
 
       {/* 30-Day Recharts APTF Appreciation & Capital Returns + APTF Token Holder APR Calculator */}
@@ -1093,8 +1122,8 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
           </span>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {INVESTMENT_POOLS.map((pool) => {
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {investmentPools.map((pool) => {
             const percentFunded = Math.min(100, Math.round((pool.totalStakedUsd / pool.poolCapUsd) * 100));
             const isTracked =
               alertSettings.enabled &&
@@ -1110,7 +1139,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
                   <div
                     onClick={() => {
                       if (poolLightboxEnabled) {
-                        setPoolLightboxIndex(INVESTMENT_POOLS.findIndex((p) => p.id === pool.id));
+                        setPoolLightboxIndex(investmentPools.findIndex((p) => p.id === pool.id));
                       }
                     }}
                     className={`relative aspect-[16/9] overflow-hidden bg-black ${
@@ -1134,7 +1163,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          setPoolLightboxIndex(INVESTMENT_POOLS.findIndex((p) => p.id === pool.id));
+                          setPoolLightboxIndex(investmentPools.findIndex((p) => p.id === pool.id));
                         }}
                         aria-label={`Expand ${pool.title} image`}
                         className="absolute top-4 left-4 z-10 w-8 h-8 rounded-xl bg-black/75 hover:bg-black border border-zinc-700 text-white flex items-center justify-center backdrop-blur-md opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-zoom-in"
@@ -1206,17 +1235,26 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
                     {/* Pool Metrics Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-zinc-900/80 border border-zinc-800 text-xs">
                       <div>
-                        <span className="text-[10px] text-zinc-500 block font-mono">LOCK PERIOD</span>
-                        <span className="text-white font-bold">{pool.lockPeriodDays} Days</span>
+                        <span className="text-[10px] text-zinc-500 block font-mono">
+                          {pool.isFastFeatured ? 'FAST / FEATURED CYCLE' : 'INVESTMENT CYCLE'}
+                        </span>
+                        <span className="text-white font-bold">
+                          {pool.lockPeriodDays} Days
+                          {Array.isArray(pool.availableCyclesDays) && pool.availableCyclesDays.length > 1
+                            ? ` (${pool.availableCyclesDays.join('/')}d)`
+                            : ''}
+                        </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-zinc-500 block font-mono">MIN STAKE</span>
-                        <span className="text-emerald-400 font-bold">${pool.minInvestmentUsd} USD</span>
+                        <span className="text-[10px] text-zinc-500 block font-mono">ALLOCATION RANGE</span>
+                        <span className="text-emerald-400 font-bold">
+                          ${pool.minInvestmentUsd.toLocaleString()} – ${(pool.maxInvestmentUsd || (pool.isFastFeatured ? 5000000 : 20000000)).toLocaleString()}
+                        </span>
                       </div>
                       <div>
                         <span className="text-[10px] text-zinc-500 block font-mono">DAILY ESTIMATE</span>
                         <span className="text-yellow-400 font-bold font-mono">
-                          ~${pool.dailyPayoutEstUsdPer1000.toFixed(2)} / $1k
+                          ~${((1000 * (pool.apy / 100)) / 365).toFixed(2)} / $1k
                         </span>
                       </div>
                       <div>
@@ -1256,6 +1294,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
                       }
                       setActivePoolToStake(pool);
                       setStakeAmount(pool.minInvestmentUsd.toString());
+                      setSelectedStakeDays(pool.lockPeriodDays || 60);
                     }}
                     className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-heading font-bold text-xs shadow-lg shadow-emerald-950/40 flex items-center justify-center gap-2 transition"
                   >
@@ -1335,15 +1374,18 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
 
             <div className="p-6 space-y-4">
               <div>
-                <div className="flex justify-between text-xs text-zinc-400 mb-1.5">
+                <div className="flex justify-between text-xs text-zinc-400 mb-1.5 gap-2">
                   <span>Investment Amount (USD)</span>
-                  <span>Min: ${activePoolToStake.minInvestmentUsd}</span>
+                  <span className="text-right">
+                    Min: ${activePoolToStake.minInvestmentUsd.toLocaleString()} · Max: ${(activePoolToStake.maxInvestmentUsd || (activePoolToStake.isFastFeatured ? 5_000_000 : 20_000_000)).toLocaleString()}
+                  </span>
                 </div>
                 <div className="relative">
                   <DollarSign className="w-4 h-4 text-zinc-500 absolute left-3 top-3" />
                   <input
                     type="number"
                     min={activePoolToStake.minInvestmentUsd}
+                    max={activePoolToStake.maxInvestmentUsd || (activePoolToStake.isFastFeatured ? 5_000_000 : 20_000_000)}
                     value={stakeAmount}
                     onChange={(e) => setStakeAmount(e.target.value)}
                     className="w-full bg-zinc-900 border border-zinc-700 rounded-xl pl-9 pr-3 py-2 text-white font-mono font-bold text-base focus:outline-none focus:border-emerald-500"
@@ -1351,11 +1393,33 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
                 </div>
               </div>
 
+              {Array.isArray(activePoolToStake.availableCyclesDays) && activePoolToStake.availableCyclesDays.length > 1 && (
+                <div>
+                  <span className="text-xs text-zinc-400 block mb-1.5">Select Investment Cycle (Days)</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {activePoolToStake.availableCyclesDays.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setSelectedStakeDays(d)}
+                        className={`py-2 px-2 rounded-xl text-xs font-mono font-bold border transition cursor-pointer ${
+                          selectedStakeDays === d
+                            ? 'bg-emerald-600 text-white border-emerald-400'
+                            : 'bg-zinc-900 text-zinc-300 border-zinc-700 hover:border-emerald-500/60'
+                        }`}
+                      >
+                        {d} Days
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {/* Calculator breakdown */}
               <div className="p-4 rounded-2xl bg-zinc-900 border border-zinc-800 space-y-2 text-xs">
                 <div className="flex items-center gap-1.5 text-zinc-300 font-semibold border-b border-zinc-800 pb-2">
                   <Calculator className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>Projected Yield Return (@ {activePoolToStake.apy}% APY)</span>
+                  <span>Projected Yield Return (@ {activePoolToStake.apy}% APR · {selectedStakeDays}d)</span>
                 </div>
                 <div className="flex justify-between text-zinc-400 pt-1">
                   <span>Daily Payout:</span>
@@ -1364,13 +1428,13 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
                   </span>
                 </div>
                 <div className="flex justify-between text-zinc-400">
-                  <span>Monthly Return:</span>
+                  <span>Full Cycle Return ({selectedStakeDays}d):</span>
                   <span className="text-emerald-400 font-mono font-bold">
-                    +${((numStake * (activePoolToStake.apy / 100)) / 12).toFixed(2)} USD
+                    +${(numStake * (activePoolToStake.apy / 100) * (selectedStakeDays / 365)).toFixed(2)} USD
                   </span>
                 </div>
                 <div className="flex justify-between text-zinc-400">
-                  <span>Annual APY Yield:</span>
+                  <span>Annualized APR Yield:</span>
                   <span className="text-yellow-400 font-mono font-bold">
                     +${(numStake * (activePoolToStake.apy / 100)).toFixed(2)} USD
                   </span>
@@ -1467,7 +1531,7 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
         onClose={() => setIsAlertModalOpen(false)}
         settings={alertSettings}
         onUpdateSettings={saveSettings}
-        pools={INVESTMENT_POOLS}
+        pools={investmentPools}
         onTriggerTestAlert={handleTriggerAlert}
         isSendingTest={isSendingTestAlert}
       />
@@ -1479,11 +1543,11 @@ export const InvestmentHub: React.FC<InvestmentHubProps> = ({ onOpenDeposit }) =
         initialIndex={poolLightboxIndex ?? 0}
         allowZoom={featureToggles.enableLightboxZoom !== false}
         showThumbnails={featureToggles.enableLightboxThumbnails !== false}
-        images={INVESTMENT_POOLS.map((p) => ({
+        images={investmentPools.map((p) => ({
           url: p.image,
           title: p.title,
-          subtitle: `${p.apyPercent}% APY${typeof p.minStakeUsd === 'number' ? ` • Min Stake $${p.minStakeUsd.toLocaleString()} USD` : ''} • ${p.lockPeriodDays}d cycle`,
-          badge: `${p.apyPercent}% APY`,
+          subtitle: `${p.apyPercent}% APR${typeof p.minStakeUsd === 'number' ? ` • Min $${p.minStakeUsd.toLocaleString()} USD` : ''} • ${p.lockPeriodDays}d cycle`,
+          badge: `${p.apyPercent}% APR`,
         }))}
       />
     </div>

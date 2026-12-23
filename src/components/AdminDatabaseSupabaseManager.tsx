@@ -1122,6 +1122,45 @@ export const AdminDatabaseSupabaseManager: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Vercel + Supabase Deployment Readiness Checklist */}
+      <div className="rounded-3xl border border-emerald-500/30 bg-zinc-950 p-5 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-heading font-bold text-sm text-white flex items-center gap-2">
+            <Lock className="w-4 h-4 text-emerald-400" />
+            <span>Vercel + Supabase Deployment Checklist</span>
+          </h4>
+          <span className="text-[10px] font-mono text-emerald-400 border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
+            vercel.json · api/index.ts ready
+          </span>
+        </div>
+        <p className="text-zinc-400">
+          Configure these environment variables in Vercel Project Settings before deploying, then run the SQL schema above once in Supabase SQL Editor. All database endpoints enforce Admin RBAC verification.
+        </p>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 font-mono text-[11px]">
+          {[
+            'SUPABASE_URL',
+            'SUPABASE_PUBLISHABLE_KEY',
+            'SUPABASE_SECRET_KEY',
+            'SUPABASE_JWKS_URL',
+            'CRON_SECRET',
+            'ADMIN_ACCESS_PASSCODE',
+            'LEDGER_HMAC_SECRET',
+            'APEX_LEDGER_SECRET',
+          ].map((envName) => (
+            <div
+              key={envName}
+              className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-200 truncate"
+              title={envName}
+            >
+              {envName}
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-zinc-400">
+          Scheduled cron jobs invoke <code className="text-sky-400">/api/cron/vercel-dispatch</code> with{' '}
+          <code className="text-amber-300">Authorization: Bearer $CRON_SECRET</code> to settle ROI accruals, mature completed plans, sync markets, and back up state to Supabase.
+        </p>
+      </div>
     </div>
   );
 };

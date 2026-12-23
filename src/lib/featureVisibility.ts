@@ -25,6 +25,7 @@ export const TAB_TO_FEATURE_KEY: Record<string, keyof FeatureToggles> = {
   partners: 'enablePartnersPage',
   'ev-art': 'enableEvArtPage',
   ebooks: 'enableEbooksPage',
+  disclaimer: 'enableDisclaimerPage',
 };
 
 export const TAB_DISPLAY_LABELS: Record<string, string> = {
@@ -52,6 +53,7 @@ export const TAB_DISPLAY_LABELS: Record<string, string> = {
   partners: 'Strategic Partners',
   'ev-art': 'EV Art & NFT Gallery',
   ebooks: 'Success & Finance eBooks',
+  disclaimer: 'Risk Disclaimer & Disclosures',
 };
 
 export function isTabEnabled(tab: string, toggles?: Partial<FeatureToggles> | null): boolean {
@@ -146,6 +148,7 @@ export function normalizeFeatureToggles(
     enableAppsSection: merged.enableAppsSection !== false,
     enableEvArtPage: merged.enableEvArtPage !== false,
     enableEbooksPage: merged.enableEbooksPage !== false,
+    enableDisclaimerPage: merged.enableDisclaimerPage !== false,
 
     enableLiveTickerBar: merged.enableLiveTickerBar !== false,
     enableShowcaseDeck: merged.enableShowcaseDeck !== false,

@@ -372,13 +372,15 @@ export const StockQuickTradeModal: React.FC = () => {
                           <span className="text-xs font-black">{plan.title}</span>
                         </div>
                         <div className="text-[11px] text-slate-400 mt-0.5">
-                          {(plan.apy || 0).toFixed(1)}% APY · {(plan.durationDays || 14)}d lock · Min ${plan.minInvestmentUsd}
+                          {(plan.apy || 0).toFixed(1)}% APR · {(plan.durationDays || 25)}d cycle · ${(plan.minInvestmentUsd || 100).toLocaleString()}–${(plan.maxInvestmentUsd || 20000000).toLocaleString()}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => {
-                          const amt = Math.max(plan.minInvestmentUsd || 500, parseFloat(planUsd) || 500);
+                          const minAllowed = Math.max(100, Number(plan.minInvestmentUsd) || 100);
+                          const maxAllowed = Math.max(minAllowed, Number(plan.maxInvestmentUsd) || 20000000);
+                          const amt = Math.min(maxAllowed, Math.max(minAllowed, parseFloat(planUsd) || minAllowed));
                           if (investInFeaturedStock(plan.id, amt)) {
                             closeStockTradeModal();
                           }

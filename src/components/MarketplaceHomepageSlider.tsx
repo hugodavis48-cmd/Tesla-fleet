@@ -28,7 +28,7 @@ import {
   PAID_WRAP_ITEMS,
   type MarketplaceCategoryKey,
 } from '../data/marketplaceCatalog';
-import { INVESTMENT_POOLS, PRODUCTS_CATALOG, RENTAL_FLEET } from '../data/mockData';
+import { PRODUCTS_CATALOG, RENTAL_FLEET } from '../data/mockData';
 
 interface MarketplaceHomepageSliderProps {
   onNavigate: (tab: string) => void;
@@ -81,6 +81,7 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
     productsList,
     teslaCarListings,
     featuredStockPlans,
+    investmentPools,
     currentUser,
     addToCart,
     formatCurrency,
@@ -285,7 +286,7 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
           ctaLabel: 'View Yield Plan',
           onAction: () => onNavigate('stocks'),
         })),
-      ...INVESTMENT_POOLS.map((pool) => ({
+      ...investmentPools.map((pool) => ({
         id: `slider-pool-${pool.id}`,
         categoryKey: 'yield' as const,
         categoryLabel: 'Fleet Staking Pool',
@@ -417,6 +418,7 @@ export const MarketplaceHomepageSlider: React.FC<MarketplaceHomepageSliderProps>
     productsList,
     teslaCarListings,
     featuredStockPlans,
+    investmentPools,
     selectedCat,
     formatCurrency,
     openStorefrontCategory,

@@ -62,6 +62,8 @@ export interface User {
   emailVerificationWaivedByAdmin?: boolean;
   verificationOverrideByAdminEmail?: string;
   verificationSource?: 'email_otp' | 'google_oauth' | 'admin_manual' | 'legacy' | 'supabase_auth';
+  ageConfirmed18Plus?: boolean;
+  ageConfirmedAt?: string;
 }
 
 export interface AuthSecurityConfig {
@@ -487,6 +489,9 @@ export interface InvestmentPool {
   apyPercent?: number;
   durationDays?: number;
   minStakeUsd?: number;
+  maxInvestmentUsd?: number;
+  isFastFeatured?: boolean;
+  availableCyclesDays?: number[];
 }
 
 export interface UserInvestment {
@@ -1036,6 +1041,7 @@ export interface FeatureToggles {
   enableAppsSection?: boolean;
   enableEvArtPage?: boolean;
   enableEbooksPage?: boolean;
+  enableDisclaimerPage?: boolean;
 
   // Homepage sections & UI modules display toggles
   enableLiveTickerBar?: boolean;
@@ -1682,7 +1688,8 @@ export type CronJobId =
   | 'auto_blog_sync_cron'
   | 'social_auto_share_cron'
   | 'promo_popup_ad_scheduler'
-  | 'webmaster_sitemap_ping_cron';
+  | 'webmaster_sitemap_ping_cron'
+  | 'supabase_auto_sync_cron';
 
 export interface CronJobConfigItem {
   id: CronJobId;

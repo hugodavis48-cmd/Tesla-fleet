@@ -10,6 +10,7 @@ import {
   ChevronRight,
   Wrench,
   Car,
+  ShieldAlert,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { NewsletterSignup } from './NewsletterSignup';
@@ -130,7 +131,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
   const termsText = `Terms of Service - Aptfleet:
 1. Certified Service & Repairs: All mechanical, electrical, and wrap customization services performed at Aptfleet facilities or via Mobile Rangers include a 2-Year / 24,000-mile warranty.
 2. Promotional Gaming & Scratch Cards: Spin-and-Win Wheel and purchasable Scratch & Win cards ($50 to $${siteSettings.maxScratchPrizeUsd.toLocaleString()} tiers) operate via provably fair algorithmic randomness. Prizes are credited immediately to user dashboard balances.
-3. Staking & Yield: Vehicle and Supercharger staking APYs (14.8% to 22.6%) reflect distributed commercial fleet operations. Yield payouts are automated daily.
+3. Staking & Yield: Standard investment plans run 60 to 1,200 days (12% to 40% APR, $100 to $20,000,000) and Fast/Featured plans run 25 days (35% APR, $1,500 to $5,000,000). Strictly 18+ above.
 4. Independent Affiliation: Aptfleet is an independent engineering and customization network dedicated to Tesla vehicle owners and enthusiasts.`;
 
   if (currentUser?.role === 'admin') {
@@ -492,6 +493,24 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
                     <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
                   </button>
 
+                  {featureToggles.enableDisclaimerPage !== false && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setOpenCategoryDropdown(null);
+                        onNavigate('disclaimer');
+                      }}
+                      className="w-full px-3 py-2.5 rounded-lg text-left text-xs text-amber-300 hover:text-amber-200 hover:bg-zinc-900 flex items-center justify-between gap-2 transition cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <ShieldAlert className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                        <span className="truncate">18+ Risk Disclaimer &amp; Disclosures</span>
+                      </span>
+                      <ChevronRight className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                    </button>
+                  )}
+
                   {showCertificatesItem && (
                     <button
                       type="button"
@@ -578,12 +597,23 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenDeposit }) => 
 
         {/* Bottom copyright disclaimer */}
         <div className="pt-8 border-t border-zinc-900 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-zinc-500">
-          <p>
-            © 2026 {siteSettings.siteName} ({siteSettings.siteTagline}). All rights reserved.
-          </p>
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
+            <p>
+              © 2026 {siteSettings.siteName} ({siteSettings.siteTagline}). All rights reserved.
+            </p>
+            {featureToggles.enableDisclaimerPage !== false && (
+              <button
+                type="button"
+                onClick={() => onNavigate('disclaimer')}
+                className="text-amber-400 hover:text-amber-300 underline font-medium cursor-pointer"
+              >
+                18+ Risk Disclaimer
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-1.5 text-zinc-400">
             <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span>256-Bit SSL Encrypted • Cold-Storage Vault Security</span>
+            <span>18+ Only • 256-Bit SSL Encrypted • Cold-Storage Vault Security</span>
           </div>
         </div>
       </div>
