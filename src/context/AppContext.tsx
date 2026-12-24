@@ -7074,7 +7074,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as Record<string, any>));
       if (!res.ok) {
         if (res.status === 403 && data.code === 'EMAIL_VERIFICATION_REQUIRED') {
           const targetEmail = data.verificationRequiredEmail || email.trim().toLowerCase();
@@ -7120,7 +7120,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as Record<string, any>));
       if (!res.ok) {
         showToast(data.error || 'Demo sign-in unavailable.', 'error');
         return false;
@@ -7153,7 +7153,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         body: JSON.stringify({ email: email.trim(), password }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as Record<string, any>));
       if (!res.ok) {
         const errMsg = data.error || 'Administrator authentication failed.';
         showToast(errMsg, 'error');
@@ -7192,7 +7192,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as Record<string, any>));
       if (!res.ok) {
         const errMsg = data.error || 'Failed to claim administrator credentials.';
         showToast(errMsg, 'error');
@@ -7522,7 +7522,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as Record<string, any>));
       if (!res.ok) {
         const errMsg = data.error || 'Registration failed.';
         showToast(errMsg, 'error');
@@ -8042,6 +8042,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const res = await fetch('/api/auth/google', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idToken,
@@ -8050,7 +8051,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({} as Record<string, any>));
       if (!res.ok) {
         await signOut(auth).catch(() => {});
         const errMsg = data.error || 'Google authentication failed.';

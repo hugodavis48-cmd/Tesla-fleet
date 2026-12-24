@@ -39,6 +39,7 @@ import { MemoryMatchGame } from './games/MemoryMatchGame';
 import { GamesUserStatsPanel } from './games/GamesUserStatsPanel';
 import { GamesLeaderboard } from './games/GamesLeaderboard';
 import { GamesDailyCheckInCard } from './games/GamesDailyCheckInCard';
+import { JackpotWinnersMarquee } from './games/JackpotWinnersMarquee';
 import {
   isAudioFeedbackEnabled,
   playHighScoreFanfare,
@@ -54,7 +55,7 @@ interface GamesPageProps {
 
 const CATEGORIES = ['All', 'Puzzle', 'Board', 'Trivia', 'Strategy', 'Arcade', 'External'] as const;
 
-export const GamesPage: React.FC<GamesPageProps> = ({ onOpenAuth }) => {
+export const GamesPage: React.FC<GamesPageProps> = ({ onNavigate, onOpenAuth }) => {
   const { currentUser: user, showToast } = useApp();
   const { theme } = useTheme();
   const isLight = theme === 'light';
@@ -357,6 +358,9 @@ export const GamesPage: React.FC<GamesPageProps> = ({ onOpenAuth }) => {
           </div>
         </div>
       </div>
+
+      {/* Real-time Scratch Card & Spin Jackpot Winners Marquee */}
+      <JackpotWinnersMarquee onNavigate={onNavigate} />
 
       {/* Top Sponsored Placement */}
       {config.showAdsOnGamesPage !== false && (

@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-14T16:10:31.556Z",
+  "updatedAt": "2026-12-24T14:19:20.433Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -2473,116 +2473,283 @@
   ],
   "investment_pools": [
     {
-      "id": "pool-robotaxi",
-      "title": "Autonomous Tesla Robotaxi Yield Pool",
-      "category": "Autonomous Robotaxi Fleet",
-      "apy": 18.4,
-      "lockPeriodDays": 30,
-      "minInvestmentUsd": 200,
-      "totalStakedUsd": 1845200,
-      "poolCapUsd": 3000000,
-      "riskLevel": "Balanced",
-      "dailyPayoutEstUsdPer1000": 0.504,
-      "description": "Earn daily fare splits from our active autonomous commercial fleet operating across Austin, Miami, and Las Vegas with 24/7 telematics monitoring.",
-      "image": "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=1000&q=80"
-    },
-    {
       "id": "pool-supercharger",
-      "title": "Apex Megawatt Supercharger Node Staking",
+      "title": "Apex Megawatt Supercharger Node Vault",
       "category": "Supercharger Mega-Node",
-      "apy": 14.8,
-      "lockPeriodDays": 14,
+      "apy": 12,
+      "apyPercent": 12,
+      "lockPeriodDays": 60,
+      "durationDays": 60,
+      "availableCyclesDays": [
+        60,
+        180,
+        365,
+        1200
+      ],
       "minInvestmentUsd": 100,
-      "totalStakedUsd": 2410000,
-      "poolCapUsd": 5000000,
+      "minStakeUsd": 100,
+      "maxInvestmentUsd": 20000000,
+      "totalStakedUsd": 4850000,
+      "poolCapUsd": 25000000,
       "riskLevel": "Conservative",
-      "dailyPayoutEstUsdPer1000": 0.405,
-      "description": "Backed by real energy dispensing revenue from high-traffic private commercial Supercharger V4 Megawatt nodes. Fixed daily automated smart contract payouts.",
+      "dailyPayoutEstUsdPer1000": 0.329,
+      "description": "Entry institutional pool backed by high-traffic commercial Supercharger V4 Megawatt node revenue. 60-day minimum cycle (options up to 365 & 1,200 days), 12% APR starting rate, $100 to $20,000,000 allocation.",
       "image": "/img-supercharger-node.jpg"
     },
     {
+      "id": "pool-robotaxi",
+      "title": "Autonomous Tesla Robotaxi Growth Pool",
+      "category": "Autonomous Robotaxi Fleet",
+      "apy": 24.5,
+      "apyPercent": 24.5,
+      "lockPeriodDays": 365,
+      "durationDays": 365,
+      "availableCyclesDays": [
+        60,
+        180,
+        365,
+        1200
+      ],
+      "minInvestmentUsd": 100,
+      "minStakeUsd": 100,
+      "maxInvestmentUsd": 20000000,
+      "totalStakedUsd": 11420000,
+      "poolCapUsd": 50000000,
+      "riskLevel": "Balanced",
+      "dailyPayoutEstUsdPer1000": 0.671,
+      "description": "Annualized autonomous mobility fleet yield capturing commercial Robotaxi fare splits across Austin, Miami, and Las Vegas. 365-day standard cycle with daily automated cron accrual and full principal settlement.",
+      "image": "https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=1000&q=80"
+    },
+    {
       "id": "pool-plaid-fleet",
-      "title": "Luxury Performance Rental Fleet Share",
+      "title": "Sovereign Institutional EV Fleet Vault",
       "category": "Plaid Track Rental Fleet",
-      "apy": 22.6,
-      "lockPeriodDays": 60,
-      "minInvestmentUsd": 500,
-      "totalStakedUsd": 980400,
-      "poolCapUsd": 2000000,
+      "apy": 40,
+      "apyPercent": 40,
+      "lockPeriodDays": 1200,
+      "durationDays": 1200,
+      "availableCyclesDays": [
+        60,
+        365,
+        1200
+      ],
+      "minInvestmentUsd": 100,
+      "minStakeUsd": 100,
+      "maxInvestmentUsd": 20000000,
+      "totalStakedUsd": 18950000,
+      "poolCapUsd": 100000000,
       "riskLevel": "Aggressive Yield",
-      "dailyPayoutEstUsdPer1000": 0.619,
-      "description": "Capital-share staking into our exotic Cybertruck Cyberbeast & Roadster track rental program with premium insurance hedging and direct crypto payout.",
+      "dailyPayoutEstUsdPer1000": 1.096,
+      "description": "Long-horizon 1,200-day managed financial growth mandate spanning exotic Cyberbeast, Roadster, and grid-scale energy infrastructure. Up to 40.0% APR with automated treasury compounding and $100 to $20,000,000 capacity.",
       "image": "https://images.unsplash.com/photo-1560958089-b8a1929cea89?auto=format&fit=crop&w=1000&q=80"
+    },
+    {
+      "id": "pool-fast-featured",
+      "title": "Fast-Track Featured Liquidity Plan",
+      "category": "Apex Custom Wrap Franchise",
+      "apy": 35,
+      "apyPercent": 35,
+      "lockPeriodDays": 25,
+      "durationDays": 25,
+      "availableCyclesDays": [
+        25
+      ],
+      "minInvestmentUsd": 1500,
+      "minStakeUsd": 1500,
+      "maxInvestmentUsd": 5000000,
+      "isFastFeatured": true,
+      "totalStakedUsd": 6240000,
+      "poolCapUsd": 15000000,
+      "riskLevel": "Aggressive Yield",
+      "dailyPayoutEstUsdPer1000": 0.959,
+      "description": "Accelerated 25-day featured investment cycle targeting 35.0% ROI/APR backed by rapid-turnover fleet escrow, custom studio margins, and priority automated daily cron payouts ($1,500 – $5,000,000).",
+      "image": "/promo-cyberbeast.jpg"
     }
   ],
   "stock_plans": [
     {
-      "id": "stock-fast-optimus",
-      "title": "Tesla Cyber-Optimus Fast Yield",
-      "ticker": "TSLA.OPTM",
-      "category": "Autonomous AI",
-      "apy": 28.5,
-      "durationDays": 7,
-      "minInvestmentUsd": 500,
-      "maxInvestmentUsd": 25000,
+      "id": "stock-aptf-core",
+      "title": "APTF Fast Featured Core Reserve",
+      "name": "APTF Fast Featured Core Reserve",
+      "ticker": "APTF.FAST",
+      "symbolGroup": "APTF",
+      "isOfficialAppStock": true,
+      "category": "Official App Stock",
+      "apy": 35,
+      "durationDays": 25,
+      "lockPeriodDays": 25,
+      "minInvestmentUsd": 1500,
+      "maxInvestmentUsd": 5000000,
       "riskLevel": "Accelerated ROI",
-      "dailyYieldPercent": 0.078,
-      "totalExpectedRoiPercent": 0.546,
-      "description": "High-frequency short-cycle liquidity pool backed by Tesla humanoid robotics & Gigafactory autonomous tooling expansion.",
-      "badge": "7-Day Fast ROI",
+      "dailyYieldPercent": 0.096,
+      "totalExpectedRoiPercent": 2.397,
+      "expectedRoiPercent": 35,
+      "accelerationFactor": "25-Day Featured Boost",
+      "description": "Flagship fast/featured Aptfleet investment plan offering 35.0% ROI/APR over a 25-day accelerated cycle with automated daily cron wallet accrual and full principal return at maturity ($1,500 – $5,000,000).",
+      "badge": "Featured Fast • 25D / 35% APR",
       "isActive": true,
-      "totalSubscribedUsd": 148000
+      "totalSubscribedUsd": 2412000,
+      "subscribersCount": 384
+    },
+    {
+      "id": "stock-aptf-fsd",
+      "title": "APTF Autonomy & Cortex Fast Plan",
+      "name": "APTF Autonomy & Cortex Fast Plan",
+      "ticker": "APTF.FSD",
+      "symbolGroup": "APTF",
+      "isOfficialAppStock": true,
+      "category": "Official App Stock",
+      "apy": 35,
+      "durationDays": 25,
+      "lockPeriodDays": 25,
+      "minInvestmentUsd": 1500,
+      "maxInvestmentUsd": 5000000,
+      "riskLevel": "Ultra Fast Yield",
+      "dailyYieldPercent": 0.096,
+      "totalExpectedRoiPercent": 2.397,
+      "expectedRoiPercent": 35,
+      "accelerationFactor": "25-Day Featured Boost",
+      "description": "Featured 25-day APTF equity tranche capturing autonomous Robotaxi dispatch fees and Cortex AI compute leases at 35.0% ROI/APR ($1,500 – $5,000,000).",
+      "badge": "Featured • 25D / 35% APR",
+      "isActive": true,
+      "totalSubscribedUsd": 3645000,
+      "subscribersCount": 519
+    },
+    {
+      "id": "stock-aptf-grid",
+      "title": "APTF Megapack & Grid Growth Plan",
+      "name": "APTF Megapack & Grid Growth Plan",
+      "ticker": "APTF.GRID",
+      "symbolGroup": "APTF",
+      "isOfficialAppStock": true,
+      "category": "Official App Stock",
+      "apy": 18,
+      "durationDays": 365,
+      "lockPeriodDays": 365,
+      "minInvestmentUsd": 100,
+      "maxInvestmentUsd": 20000000,
+      "riskLevel": "Balanced Growth",
+      "dailyYieldPercent": 0.049,
+      "totalExpectedRoiPercent": 18,
+      "expectedRoiPercent": 18,
+      "accelerationFactor": "1-Year Institutional Cycle",
+      "description": "Standard 365-day energy equity allocation backed by V4 Supercharger Megawatt stalls and commercial grid arbitrage ($100 – $20,000,000, 18% APR).",
+      "badge": "365D Standard • 18% APR",
+      "isActive": true,
+      "totalSubscribedUsd": 5528000,
+      "subscribersCount": 412
+    },
+    {
+      "id": "stock-aptf-prime",
+      "title": "APTF Sovereign 1200-Day Treasury",
+      "name": "APTF Sovereign 1200-Day Treasury",
+      "ticker": "APTF.PRIME",
+      "symbolGroup": "APTF",
+      "isOfficialAppStock": true,
+      "category": "Official App Stock",
+      "apy": 40,
+      "durationDays": 1200,
+      "lockPeriodDays": 1200,
+      "minInvestmentUsd": 100,
+      "maxInvestmentUsd": 20000000,
+      "riskLevel": "Ultra Fast Yield",
+      "dailyYieldPercent": 0.11,
+      "totalExpectedRoiPercent": 131.507,
+      "expectedRoiPercent": 40,
+      "accelerationFactor": "1,200-Day Sovereign Max",
+      "description": "Long-horizon 1,200-day flagship APTF wealth-management mandate with 40.0% APR target, daily automated cron distribution, and $100 – $20,000,000 capacity.",
+      "badge": "1200D Max • 40% APR",
+      "isActive": true,
+      "totalSubscribedUsd": 9920000,
+      "subscribersCount": 286
+    },
+    {
+      "id": "stock-fast-optimus",
+      "title": "Tesla Cyber-Optimus Fast Featured",
+      "name": "Tesla Cyber-Optimus Fast Featured",
+      "ticker": "TSLA.OPTM",
+      "symbolGroup": "TSLA",
+      "isOfficialAppStock": false,
+      "category": "Autonomous AI",
+      "apy": 35,
+      "durationDays": 25,
+      "lockPeriodDays": 25,
+      "minInvestmentUsd": 1500,
+      "maxInvestmentUsd": 5000000,
+      "riskLevel": "Accelerated ROI",
+      "dailyYieldPercent": 0.096,
+      "totalExpectedRoiPercent": 2.397,
+      "expectedRoiPercent": 35,
+      "description": "Fast featured 25-day liquidity pool backed by Tesla humanoid robotics & Gigafactory autonomous tooling expansion (35% ROI/APR, $1,500 – $5,000,000).",
+      "badge": "Featured • 25D / 35% APR",
+      "isActive": true,
+      "totalSubscribedUsd": 1480000
     },
     {
       "id": "stock-fast-fsd",
-      "title": "Tesla FSD Autonomy Super-Cycle",
+      "title": "Tesla FSD Autonomy 60-Day Standard",
+      "name": "Tesla FSD Autonomy 60-Day Standard",
       "ticker": "TSLA.FSD",
+      "symbolGroup": "TSLA",
+      "isOfficialAppStock": false,
       "category": "Next-Gen Vehicle",
-      "apy": 34,
-      "durationDays": 14,
-      "minInvestmentUsd": 1000,
-      "maxInvestmentUsd": 50000,
-      "riskLevel": "Ultra Fast Yield",
-      "dailyYieldPercent": 0.093,
-      "totalExpectedRoiPercent": 1.304,
-      "description": "Accelerated AI compute staking backed by Tesla Cortex 50,000 H100 cluster operations and Robotaxi fleet subscription revenue.",
-      "badge": "14-Day Accelerated",
+      "apy": 12,
+      "durationDays": 60,
+      "lockPeriodDays": 60,
+      "minInvestmentUsd": 100,
+      "maxInvestmentUsd": 20000000,
+      "riskLevel": "Conservative",
+      "dailyYieldPercent": 0.033,
+      "totalExpectedRoiPercent": 1.973,
+      "expectedRoiPercent": 12,
+      "description": "Entry 60-day standard equity contract backed by Cortex compute operations and Robotaxi fleet revenue (12% APR, $100 – $20,000,000).",
+      "badge": "60D Minimum • 12% APR",
       "isActive": true,
-      "totalSubscribedUsd": 322500
+      "totalSubscribedUsd": 3200000
     },
     {
       "id": "stock-fast-megapack",
-      "title": "Megapack Grid & V4 Supercharger Surge",
+      "title": "Megapack Grid 365-Day Annual Plan",
+      "name": "Megapack Grid 365-Day Annual Plan",
       "ticker": "TSLA.GRID",
+      "symbolGroup": "TSLA",
+      "isOfficialAppStock": false,
       "category": "Energy Grid",
-      "apy": 24.5,
-      "durationDays": 21,
-      "minInvestmentUsd": 750,
-      "maxInvestmentUsd": 75000,
+      "apy": 26,
+      "durationDays": 365,
+      "lockPeriodDays": 365,
+      "minInvestmentUsd": 100,
+      "maxInvestmentUsd": 20000000,
       "riskLevel": "Balanced Growth",
-      "dailyYieldPercent": 0.067,
-      "totalExpectedRoiPercent": 1.41,
-      "description": "Direct revenue yield generated from utility-scale Megapack battery installations and high-voltage commercial Supercharging corridors.",
-      "badge": "Popular Fast Yield",
+      "dailyYieldPercent": 0.071,
+      "totalExpectedRoiPercent": 26,
+      "expectedRoiPercent": 26,
+      "description": "Direct 365-day energy yield generated from utility-scale Megapack battery installations and V4 commercial Supercharging corridors ($100 – $20,000,000).",
+      "badge": "365D Annual • 26% APR",
       "isActive": true,
-      "totalSubscribedUsd": 215000
+      "totalSubscribedUsd": 4215000
     },
     {
       "id": "stock-fast-founders",
-      "title": "Founders Cyberbeast Tier Staking",
+      "title": "Founders Cyberbeast 25-Day Featured",
+      "name": "Founders Cyberbeast 25-Day Featured",
       "ticker": "TSLA.PLD",
+      "symbolGroup": "TSLA",
+      "isOfficialAppStock": false,
       "category": "Next-Gen Vehicle",
-      "apy": 42,
-      "durationDays": 30,
-      "minInvestmentUsd": 2500,
-      "maxInvestmentUsd": 150000,
+      "apy": 35,
+      "durationDays": 25,
+      "lockPeriodDays": 25,
+      "minInvestmentUsd": 1500,
+      "maxInvestmentUsd": 5000000,
       "riskLevel": "Ultra Fast Yield",
-      "dailyYieldPercent": 0.115,
-      "totalExpectedRoiPercent": 3.452,
-      "description": "Exclusive executive yield allocation tied to high-margin tri-motor Plaid & Cyberbeast flagship deliveries and automated daily compounding.",
-      "badge": "Highest APY",
+      "dailyYieldPercent": 0.096,
+      "totalExpectedRoiPercent": 2.397,
+      "expectedRoiPercent": 35,
+      "description": "Featured 25-day accelerated allocation tied to high-margin tri-motor Plaid & Cyberbeast fleet deliveries (35% ROI/APR, $1,500 – $5,000,000).",
+      "badge": "Featured Fast • 25D / 35% APR",
       "isActive": true,
-      "totalSubscribedUsd": 582500
+      "totalSubscribedUsd": 5800000
     }
   ],
   "coupons": [
@@ -4551,8 +4718,8 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-12-13T23:22:15.744Z",
-      "runsCount": 8,
+      "lastRunAt": "2026-12-24T14:19:19.596Z",
+      "runsCount": 9,
       "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured with 100% principal returned) and logged 0 InvestmentActivityTable record(s)."
     },
     {
@@ -4561,8 +4728,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T16:09:51.661Z",
-      "runsCount": 188,
+      "lastRunAt": "2026-12-24T14:19:19.617Z",
+      "runsCount": 189,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -4571,8 +4738,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T16:09:51.684Z",
-      "runsCount": 74,
+      "lastRunAt": "2026-12-24T14:19:19.626Z",
+      "runsCount": 75,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -4581,8 +4748,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T16:09:51.723Z",
-      "runsCount": 157,
+      "lastRunAt": "2026-12-24T14:19:19.635Z",
+      "runsCount": 158,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -4591,8 +4758,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-14T16:09:51.735Z",
-      "runsCount": 71,
+      "lastRunAt": "2026-12-24T14:19:19.644Z",
+      "runsCount": 72,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -4601,9 +4768,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T16:09:51.750Z",
-      "runsCount": 180,
-      "lastSummary": "Synced Official APTF ($187.3) & NASDAQ: TSLA ($327.29) telemetry feeds."
+      "lastRunAt": "2026-12-24T14:19:19.653Z",
+      "runsCount": 181,
+      "lastSummary": "Synced Official APTF ($187.01) & NASDAQ: TSLA ($326.82) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -4611,8 +4778,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T16:09:51.814Z",
-      "runsCount": 86,
+      "lastRunAt": "2026-12-24T14:19:19.670Z",
+      "runsCount": 87,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -4621,8 +4788,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T16:09:51.829Z",
-      "runsCount": 16,
+      "lastRunAt": "2026-12-24T14:19:19.678Z",
+      "runsCount": 17,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -4631,9 +4798,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-14T16:09:51.829Z",
-      "runsCount": 10,
-      "lastSummary": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
+      "lastRunAt": "2026-12-24T14:19:19.679Z",
+      "runsCount": 11,
+      "lastSummary": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -4641,8 +4808,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T16:09:51.846Z",
-      "runsCount": 24,
+      "lastRunAt": "2026-12-24T14:19:19.689Z",
+      "runsCount": 25,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -4651,8 +4818,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-14T16:09:51.859Z",
-      "runsCount": 11,
+      "lastRunAt": "2026-12-24T14:19:19.698Z",
+      "runsCount": 12,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -4661,9 +4828,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-14T16:09:51.932Z",
-      "runsCount": 7,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 19 duplicate(s) skipped."
+      "lastRunAt": "2026-12-24T14:19:19.715Z",
+      "runsCount": 8,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 22 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -4671,9 +4838,19 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T16:09:51.944Z",
-      "runsCount": 7,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-24T14:19:19.721Z",
+      "runsCount": 8,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
+    },
+    {
+      "id": "supabase_auto_sync_cron",
+      "name": "Supabase Database Auto-Sync & Backup Snapshot",
+      "description": "Synchronizes platform state, investment plans, user balances, and ledger snapshots to Supabase Postgres on schedule.",
+      "enabled": true,
+      "intervalMinutes": 15,
+      "lastRunAt": "2026-12-24T14:19:19.738Z",
+      "runsCount": 1,
+      "lastSummary": "Supabase sync skipped (not connected); local fallback store remains up to date."
     }
   ],
   "scratchTiers": [
@@ -7344,8 +7521,8 @@
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
       "enabled": true,
       "intervalMinutes": 1440,
-      "lastRunAt": "2026-12-13T23:22:15.744Z",
-      "runsCount": 8,
+      "lastRunAt": "2026-12-24T14:19:19.596Z",
+      "runsCount": 9,
       "lastSummary": "investment-roi-cron credited $0.00 USD daily ROI across 0 active plan(s) (0 matured with 100% principal returned) and logged 0 InvestmentActivityTable record(s)."
     },
     {
@@ -7354,8 +7531,8 @@
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T16:09:51.661Z",
-      "runsCount": 188,
+      "lastRunAt": "2026-12-24T14:19:19.617Z",
+      "runsCount": 189,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
@@ -7364,8 +7541,8 @@
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T16:09:51.684Z",
-      "runsCount": 74,
+      "lastRunAt": "2026-12-24T14:19:19.626Z",
+      "runsCount": 75,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
@@ -7374,8 +7551,8 @@
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T16:09:51.723Z",
-      "runsCount": 157,
+      "lastRunAt": "2026-12-24T14:19:19.635Z",
+      "runsCount": 158,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
@@ -7384,8 +7561,8 @@
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
       "enabled": true,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-14T16:09:51.735Z",
-      "runsCount": 71,
+      "lastRunAt": "2026-12-24T14:19:19.644Z",
+      "runsCount": 72,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
@@ -7394,9 +7571,9 @@
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T16:09:51.750Z",
-      "runsCount": 180,
-      "lastSummary": "Synced Official APTF ($187.3) & NASDAQ: TSLA ($327.29) telemetry feeds."
+      "lastRunAt": "2026-12-24T14:19:19.653Z",
+      "runsCount": 181,
+      "lastSummary": "Synced Official APTF ($187.01) & NASDAQ: TSLA ($326.82) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
@@ -7404,8 +7581,8 @@
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
       "enabled": true,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-14T16:09:51.814Z",
-      "runsCount": 86,
+      "lastRunAt": "2026-12-24T14:19:19.670Z",
+      "runsCount": 87,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
@@ -7414,8 +7591,8 @@
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T16:09:51.829Z",
-      "runsCount": 16,
+      "lastRunAt": "2026-12-24T14:19:19.678Z",
+      "runsCount": 17,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
@@ -7424,9 +7601,9 @@
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
       "enabled": true,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-14T16:09:51.829Z",
-      "runsCount": 10,
-      "lastSummary": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
+      "lastRunAt": "2026-12-24T14:19:19.679Z",
+      "runsCount": 11,
+      "lastSummary": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
@@ -7434,8 +7611,8 @@
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
       "enabled": true,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-14T16:09:51.846Z",
-      "runsCount": 24,
+      "lastRunAt": "2026-12-24T14:19:19.689Z",
+      "runsCount": 25,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
@@ -7444,8 +7621,8 @@
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
       "enabled": true,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-14T16:09:51.859Z",
-      "runsCount": 11,
+      "lastRunAt": "2026-12-24T14:19:19.698Z",
+      "runsCount": 12,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
@@ -7454,9 +7631,9 @@
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
       "enabled": true,
       "intervalMinutes": 120,
-      "lastRunAt": "2026-12-14T16:09:51.932Z",
-      "runsCount": 7,
-      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 19 duplicate(s) skipped."
+      "lastRunAt": "2026-12-24T14:19:19.715Z",
+      "runsCount": 8,
+      "lastSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 22 duplicate(s) skipped."
     },
     {
       "id": "share_limits_cron",
@@ -7464,12 +7641,362 @@
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
       "enabled": true,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-14T16:09:51.944Z",
-      "runsCount": 7,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-24T14:19:19.721Z",
+      "runsCount": 8,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
+    },
+    {
+      "id": "supabase_auto_sync_cron",
+      "name": "Supabase Database Auto-Sync & Backup Snapshot",
+      "description": "Synchronizes platform state, investment plans, user balances, and ledger snapshots to Supabase Postgres on schedule.",
+      "enabled": true,
+      "intervalMinutes": 15,
+      "lastRunAt": "2026-12-24T14:19:19.738Z",
+      "runsCount": 1,
+      "lastSummary": "Supabase sync skipped (not connected); local fallback store remains up to date."
     }
   ],
   "blog_posts": [
+    {
+      "id": "blog-my1ne08l-6yi8",
+      "slug": "you-cant-charge-the-tesla-cybercab-at-home-heres-the-workaround",
+      "title": "You Can't Charge The Tesla Cybercab At Home. Here's The Workaround",
+      "subtitle": "According to the Tesla Cybercab's first buyer, the automaker offered to charge it for him at Superchargers.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "According to the Tesla Cybercab's first buyer, the automaker offered to charge it for him at Superchargers.",
+      "content": "## Executive Brief: You Can't Charge The Tesla Cybercab At Home. Here's The Workaround\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Cybercab.\n\nAccording to the Tesla Cybercab's first buyer, the automaker offered to [charge](/?tab=blog&post=chevy-gmc-and-cadillac-ev-owners-can-now-plug-and-charge-at-electrify-am \"Chevy, GMC, and Cadillac EV Owners Can Now Plug A...\") it for him at Superchargers.\n\nFor one, the Cybercab can't go just anywhere; it's limited to geofenced areas and can't travel on highways yet. It only seats two people, so you won't be taking any family road trips. [Tesla](/?tab=blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa \"Tesla Just Bumped The Cheapest Model Y’s Range, B...\") stipulates that it isn't for commercial use, ruling out the notion of deploying it as an Uber or adding it to Tesla's own Robotaxi network—a longtime Musk promise.\n\n## Technical & Ownership Analysis\n\nAnd then there's the matter of actually charging the thing. Since the Cybercab isn't designed to AC charge, one can't plug it in at home and wake up to a full battery every morning—one of the biggest advantages of EV ownership. Matt Holm, the Austin-based Tesla fan the automaker selected as the first Cybercab buyer, wondered about that too. In a video he posted documenting his first Cybercab ride, he said Tesla is proposing a workaround.\n\n\"One of the the things they shared with me, and that was a question of mine, is: Who's gonna charge this thing?\" he said.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Cybercab fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Tim Levin (2026-12-23). [Read original coverage on InsideEVs](https://insideevs.com/news/819973/tesla-cybercab-delivery-charging-supercharging/).",
+      "coverImageUrl": "/generated-blog/you-cant-charge-the-tesla-cybercab-at-home-heres-the-w-e08k-ae4d.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/y21LrG/s3/tesla-cybercab-first-delivery.jpg",
+          "alt": "You Can't Charge The Tesla Cybercab At Home. Here's The Workaround — technical showcase visual",
+          "caption": "You Can't Charge The Tesla Cybercab At Home. Here's The — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/9mWb0v/s3/geely-e5-port.webp",
+          "alt": "You Can't Charge The Tesla Cybercab At Home. Here's The Workaround — fleet & ownership analysis",
+          "caption": "Cybercab ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-23",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "You Can't Charge The Tesla Cybercab At Home | Apex Hub",
+      "metaDescription": "According to the Tesla Cybercab's first buyer, the automaker offered to charge it for him at. Full Cybercab SEO brief & technical takeaways on Aptfleet.",
+      "focusKeywords": "Tesla, Cybercab, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=you-cant-charge-the-tesla-cybercab-at-home-heres-the-workaround",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819973/tesla-cybercab-delivery-charging-supercharging/",
+      "sourceAuthor": "Tim Levin",
+      "sourcePublishedAt": "2026-12-23",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"You Can't Charge The Tesla Cybercab At Home. Here's The Workaround\". Category: Fleet & Staking Yield. Summary: According to the Tesla Cybercab's first buyer, the automaker offered to charge it for him at Superchargers.. Unique edition e08k-1e81. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Cybercab",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1ne08r-wjkn",
+      "slug": "tesla-just-sold-someone-a-car-with-no-steering-wheel",
+      "title": "Tesla Just Sold Someone A Car With No Steering Wheel",
+      "subtitle": "A buyer in Texas took delivery of a steering wheel-free Cybercab on Wednesday. It's the first sale to an outside customer.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "A buyer in Texas took delivery of a steering wheel-free Cybercab on Wednesday. It's the first sale to an outside customer.",
+      "content": "## Executive Brief: Tesla Just Sold Someone A Car With No Steering Wheel\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Cybercab](/?tab=blog&post=a-tesla-model-y-without-a-steering-wheel-is-coming-musk \"A Tesla Model Y Without A Steering Wheel Is Comin...\").\n\nA buyer in Texas took delivery of a steering wheel-free [Cybercab](/?tab=blog&post=tesla-keeps-killing-cars-now-it-wants-to-build-cybercabs-in-germany \"Tesla Keeps Killing Cars. Now It Wants To Build C...\") on Wednesday. It's the first sale to an outside customer.\n\nIn a social media post by Texas-based buyer Matt Holm documenting the delivery, the steering wheel-free two-seater can be seen autonomously pulling up to the curb by his house. Musk confirmed the news in an X post: \"First Cybercab delivery to an external customer.\"\n\n## Technical & Ownership Analysis\n\nTesla began deploying the purpose-built cab in its Robotaxi fleet in September, and in November opened up orders to hand-picked customers . The vehicle costs $29,990, making it the cheapest Tesla to date, and requires a $299-per-month subscription to the company's autonomous-driving software to operate. That is, unless you want to manually drive it using a virtual joystick in the touchscreen. That function is limited to just 2 mph, however, and Tesla says it's not meant for public roads. Holm, who is the president of the Tesla Owners Club of Austin, demonstrated using that feature to pull the cab into his driveway in an X post .\n\nThe delivery marks the first time a vehicle designed to operate autonomously—and one without conventional controls—has been put in the hands of an individual, rather than a robotaxi operator like Waymo or Zoox.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Cybercab fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Tim Levin (2026-12-23). [Read original coverage on InsideEVs](https://insideevs.com/news/819963/tesla-delivers-its-first-cybercab/).",
+      "coverImageUrl": "/generated-blog/tesla-just-sold-someone-a-car-with-no-steering-wheel-e08r-c626.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/3WBb3A/s3/tesla-customer-takes-delivery-of-cybercab.jpg",
+          "alt": "Tesla Just Sold Someone A Car With No Steering Wheel — technical showcase visual",
+          "caption": "Tesla Just Sold Someone A Car With No Steering Wheel — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ko8024/s3/2023-volvo-v90-t8-recharge-plug-in-hybrid.webp",
+          "alt": "Tesla Just Sold Someone A Car With No Steering Wheel — fleet & ownership analysis",
+          "caption": "Cybercab ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-23",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Just Sold Someone A Car With No Steering | Apex Hub",
+      "metaDescription": "A buyer in Texas took delivery of a steering wheel-free Cybercab on Wednesday. It's the first sale to. Full Cybercab SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Cybercab, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=tesla-just-sold-someone-a-car-with-no-steering-wheel",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819963/tesla-delivers-its-first-cybercab/",
+      "sourceAuthor": "Tim Levin",
+      "sourcePublishedAt": "2026-12-23",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Just Sold Someone A Car With No Steering Wheel\". Category: Fleet & Staking Yield. Summary: A buyer in Texas took delivery of a steering wheel-free Cybercab on Wednesday. It's the first sale to an outside customer.. Unique edition e08q-a0b3. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Cybercab",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1ne08z-00ay",
+      "slug": "teslas-model-y-and-model-3-can-now-power-appliances-in-europe",
+      "title": "Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe",
+      "subtitle": "The only EVs sold by Tesla in Europe finally gain vehicle-to-load functionality, with a maximum output of 3.7 kW.",
+      "category": "TSLA Markets & Crypto",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "The only EVs sold by Tesla in Europe finally gain vehicle-to-load functionality, with a maximum output of 3.7 kW.",
+      "content": "## Executive Brief: Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Model](/?tab=blog&post=this-cheap-tesla-model-s-with-135000-miles-has-a-surprising-amount-of-ra \"This Cheap Tesla Model S With 135,000 Miles Has A...\") Y.\n\nThe only EVs sold by [Tesla](/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered \"The Tesla Model S Is Dead. Here's Why It Mattered\") in Europe finally gain vehicle-to-load functionality, with a maximum output of 3.7 kW.\n\nEurope is the last market to get V2L, after the Cybertruck first introduced the so-called Powershare feature in the United States, followed by the Model Y and Model 3 in China and the U.S. Cars sold in the United Arab Emirates also gain V2L.\n\n## Technical & Ownership Analysis\n\nIn mainland Europe, all Model 3 and Model Y versions can export up to 3.7 kilowatts at 16 amperes and 230 volts through an adapter that plugs into the vehicle’s charge port. In the United Kingdom and Ireland, the adapter maxes out at 3 kW because the maximum amperage is 13A.\n\nWhatever the adapter type, however, a single household socket is offered, but no other hardware is required. Meanwhile, in the U.S., V2L-compatible Tesla EVs need an adapter that plugs into the mobile charger, which can output up to 2.4 kW through a pair of 120V household outlets.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**TSLA Equity & Delivery Sensitivity**: Quarterly Model Y sentiment and regional registration telemetry remain primary catalysts for institutional valuation multiples.\n\n**Digital Settlement Flexibility**: Cross-border buyers and investors increasingly pair treasury equity exposure with BTC, USDT, and admin-verified wire settlement rails.\n\n**Margin Trajectory**: Manufacturing vertical integration and software attach rates continue to separate high-margin EV ecosystems from legacy automakers.\n\nOriginally reported by InsideEVs by Iulian Dnistran (2026-12-23). [Read original coverage on InsideEVs](https://insideevs.com/news/819849/tesla-model-3-model-y-vehicle-to-load-europe/).",
+      "coverImageUrl": "/generated-blog/teslas-model-y-and-model-3-can-now-power-appliances-in-e08z-c11e.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ko80qx/s3/tesla-powershare-vehicle-to-load-v2l-for-european-model-3-and-model-y.jpg",
+          "alt": "Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe — technical showcase visual",
+          "caption": "Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/7Z1bl6/s3/tesla-powershare-vehicle-to-load-v2l-for-european-model-3-and-model-y.jpg",
+          "alt": "Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe — fleet & ownership analysis",
+          "caption": "Model Y ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-23",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla’s Model Y And Model 3 Can Now Power | Apex Hub",
+      "metaDescription": "The only EVs sold by Tesla in Europe finally gain vehicle-to-load functionality, with a maximum. Full Model Y SEO brief & technical takeaways on Aptfleet.",
+      "focusKeywords": "Tesla, Model Y, Model 3, TSLA, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=teslas-model-y-and-model-3-can-now-power-appliances-in-europe",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819849/tesla-model-3-model-y-vehicle-to-load-europe/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-23",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe\". Category: TSLA Markets & Crypto. Summary: The only EVs sold by Tesla in Europe finally gain vehicle-to-load functionality, with a maximum output of 3.7 kW.. Unique edition e08z-4d24. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Model Y",
+        "Model 3",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1ne097-ojqn",
+      "slug": "this-tesla-model-3-lost-just-4-battery-health-after-31000-miles-in-canad",
+      "title": "This Tesla Model 3 Lost Just 4% Battery Health After 31,000 Miles In Canada's Frozen North",
+      "subtitle": "Temperatures as low as -40°F didn’t affect this Model Y’s battery health as much as the owner expected.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Temperatures as low as -40°F didn’t affect this Model Y’s battery health as much as the owner expected.",
+      "content": "## Executive Brief: This Tesla Model 3 Lost Just 4% Battery Health After 31,000 Miles In Canada's Frozen North\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Model Y](/?tab=blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa \"Tesla Just Bumped The Cheapest Model Y’s Range, B...\").\n\nTemperatures as low as -40°F didn’t affect this [Model Y](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\")’s battery health as much as the owner expected.\n\nStill, new EV buyers might want to see how a traction battery performs if the car is used in freezing winters, and thankfully, YouTuber FrozenTesla has an answer. He has been using his 2024 Tesla Model 3 Long Range All-Wheel Drive in one of Canada’s coldest regions for two years, putting 31,000 miles on the odometer.\n\n## Technical & Ownership Analysis\n\nThe Model 3 regularly sees temperatures as low as -40°F (-40°C), with many hours spent outside, soaking in the freezing cold. Last year, when the owner tested the car’s battery health, the infotainment system reported a 95% state of health. Now, after another year and many more miles, the degradation has advanced by just 1%.\n\nAfter going through Tesla’s 12-hour-long battery health test, which includes a deep discharge and a slow recharge to 100%, the system reported a 94% state of health remaining. At the same time, the aftermarket gauges that the owner installed on the dashboard reported a 6% degradation, while the third-party Tessie app reported a 5% degradation of the high-voltage battery.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Model Y fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Iulian Dnistran (2026-12-22). [Read original coverage on InsideEVs](https://insideevs.com/news/819689/tesla-model-3-freezing-winter-battery-degradation/).",
+      "coverImageUrl": "/generated-blog/this-tesla-model-3-lost-just-4-battery-health-after-31-e097-ff93.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ojyqP7/s3/a-tesla-model-3-owner-left-his-ev-on-through-the-freezing-night.jpg",
+          "alt": "This Tesla Model 3 Lost Just 4% Battery Health After 31,000 Miles In Canada's Frozen North — technical showcase visual",
+          "caption": "This Tesla Model 3 Lost Just 4% Battery Health After 31,000 — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ojE3Yp/s3/ford-mustang-mach-e.webp",
+          "alt": "This Tesla Model 3 Lost Just 4% Battery Health After 31,000 Miles In Canada's Frozen North — fleet & ownership analysis",
+          "caption": "Model Y ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-22",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "This Tesla Model 3 Lost Just 4% Battery Health | Apex Hub",
+      "metaDescription": "Temperatures as low as -40°F didn’t affect this Model Y’s battery health as much as the owner. Full Model Y SEO brief & technical takeaways on Aptfleet.",
+      "focusKeywords": "Tesla, Model Y, Model 3, Battery, Fleet, InsideEVs Tesla news",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=this-tesla-model-3-lost-just-4-battery-health-after-31000-miles-in-canad",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819689/tesla-model-3-freezing-winter-battery-degradation/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-22",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"This Tesla Model 3 Lost Just 4% Battery Health After 31,000 Miles In Canada's Frozen North\". Category: Fleet & Staking Yield. Summary: Temperatures as low as -40°F didn’t affect this Model Y’s battery health as much as the owner expected.. Unique edition e097-12d5. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Model Y",
+        "Model 3",
+        "Battery",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1ne09h-osoj",
+      "slug": "americas-ev-revolution-is-happening-inside-its-factories",
+      "title": "America's EV Revolution Is Happening Inside Its Factories",
+      "subtitle": "I’ve seen it with my own eyes. Despite policy setbacks, the U.S. EV supply chain continues to soldier on.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "I’ve seen it with my own eyes. Despite policy setbacks, the U.S. EV supply chain continues to soldier on.",
+      "content": "## Executive Brief: America's EV Revolution Is Happening Inside Its Factories\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Tesla](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\") EV.\n\nI’ve seen it with my own eyes. Despite policy setbacks, the U.S. EV supply chain continues to soldier on.\n\nTransportation is the largest direct source of greenhouse gas emissions in the U.S., and what comes out of tailpipes also dirties the air we breathe, especially near busy roads. If all new passenger vehicles sold were zero-emission by 2035, and the grid moved to clean power, the U.S. could see up to 89,300 fewer premature deaths and 2.2 million fewer asthma attacks by 2050, according to the American Lung Association .\n\n## Technical & Ownership Analysis\n\nThe factories I've been visited won't get us there on their own, but it's hard to get there without them.\n\nIt's a privilege to have a front-row seat to this historic transformation. It doesn't match the scale, speed, or grandeur of China's electrification program, but it's important by its own measure.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Tesla EV [fleet](/?tab=blog&post=chevy-gmc-and-cadillac-ev-owners-can-now-plug-and-charge-at-electrify-am \"Chevy, GMC, and Cadillac EV Owners Can Now Plug A...\") expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Suvrat Kothari (2026-12-21). [Read original coverage on InsideEVs](https://insideevs.com/features/818618/us-ev-supply-chain-gets-stronger/).",
+      "coverImageUrl": "/generated-blog/americas-ev-revolution-is-happening-inside-its-factori-e09g-6252.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/y21wxb/s3/u.s.-ev-supply-chain-art.jpg",
+          "alt": "America's EV Revolution Is Happening Inside Its Factories — technical showcase visual",
+          "caption": "America's EV Revolution Is Happening Inside Its Factories — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/rKJegP/s3/lges-battery-plant-lansing-michigan..jpg",
+          "alt": "America's EV Revolution Is Happening Inside Its Factories — fleet & ownership analysis",
+          "caption": "Tesla EV ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-21",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "America's EV Revolution Is Happening Inside Its | Apex Hub",
+      "metaDescription": "I’ve seen it with my own eyes. Despite policy setbacks, the U.S. EV supply chain continues to soldier. Full Tesla EV SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Tesla EV, Electric Fleet, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=americas-ev-revolution-is-happening-inside-its-factories",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/features/818618/us-ev-supply-chain-gets-stronger/",
+      "sourceAuthor": "Suvrat Kothari",
+      "sourcePublishedAt": "2026-12-21",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"America's EV Revolution Is Happening Inside Its Factories\". Category: Fleet & Staking Yield. Summary: I’ve seen it with my own eyes. Despite policy setbacks, the U.S. EV supply chain continues to soldier on.. Unique edition e09g-407b. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Tesla EV",
+        "Electric Fleet",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1ne09l-xd8k",
+      "slug": "teslas-cybercab-has-a-clever-parking-trick-with-an-obvious-downside",
+      "title": "Tesla’s Cybercab Has A Clever Parking Trick With An Obvious Downside",
+      "subtitle": "Tesla’s latest app update suggests Cybercab owners could send their empty cars circling nearby to avoid parking fees, potentially",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Tesla’s latest app update suggests Cybercab owners could send their empty cars circling nearby to avoid parking fees, potentially worsening congestion.",
+      "content": "## Executive Brief: Tesla’s Cybercab Has A Clever Parking Trick With An Obvious Downside\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Cybercab](/?tab=blog&post=a-tesla-model-y-without-a-steering-wheel-is-coming-musk \"A Tesla Model Y Without A Steering Wheel Is Comin...\").\n\nTesla’s latest app update suggests [Cybercab](/?tab=blog&post=teslas-driverless-cybercab-is-now-available-in-dallas \"Tesla's Driverless Cybercab Is Now Available In D...\") owners could send their empty cars circling nearby to avoid parking fees, potentially worsening congestion.\n\nIt looks like this will be something that you’ll be able to ask of your privately owned Tesla Cybercab . And since no one in the car will be getting increasingly annoyed that your two minutes have turned into 20, you’ll probably be less inclined to hurry back. During all that time, the cab will circle around empty waiting for you to return.\n\n## Technical & Ownership Analysis\n\nA teardown of the latest version of Tesla’s iPhone app has revealed some of the functionality the automaker is working on for people who buy its $29,990 self-driving two-seater. Tesla lists only “Cybercab support” in the update’s release notes, but there’s more to it than that, according to iOS developer Whitaker Bennett, whose findings were reported by EVXL .\n\nTesla Robotaxis Have Surpassed 10 Million Autonomous Miles A Tesla Model Y Without A Steering Wheel Is Coming: Musk Tesla's Cybercab Is Built In A Radical New Way. Here's How It Works Tesla Designed The Cybercab To Use LFP Batteries In The Future So once you get out of the Cybercab and close the doors, the app will present you with four options. You can instruct the car to find parking, stay parked, go home or “Circle nearby.” You can even specify whether you want the car to park on the street, in a parking lot, in a garage, or on a driveway. If you send it home, you can have it stop for a charge along the way.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Cybercab fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Andrei Nedelea (2026-12-21). [Read original coverage on InsideEVs](https://insideevs.com/news/819533/tesla-cybercab-parking-circling-around/).",
+      "coverImageUrl": "/generated-blog/teslas-cybercab-has-a-clever-parking-trick-with-an-obv-e09l-59d6.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/eo7ELE/s3/tesla-cybercab-fleet-austin-texas.jpg",
+          "alt": "Tesla’s Cybercab Has A Clever Parking Trick With An Obvious Downside — technical showcase visual",
+          "caption": "Tesla’s Cybercab Has A Clever Parking Trick With An Obvious — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ko8oyn/s3/tesla-cybercab-unboxed-production-line.webp",
+          "alt": "Tesla’s Cybercab Has A Clever Parking Trick With An Obvious Downside — fleet & ownership analysis",
+          "caption": "Cybercab ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-21",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 3,
+      "seoTitle": "Tesla’s Cybercab Has A Clever Parking Trick | Apex Hub",
+      "metaDescription": "Tesla’s latest app update suggests Cybercab owners could send their empty cars circling nearby to. Full Cybercab SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Cybercab, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=teslas-cybercab-has-a-clever-parking-trick-with-an-obvious-downside",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819533/tesla-cybercab-parking-circling-around/",
+      "sourceAuthor": "Andrei Nedelea",
+      "sourcePublishedAt": "2026-12-21",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla’s Cybercab Has A Clever Parking Trick With An Obvious Downside\". Category: Fleet & Staking Yield. Summary: Tesla’s latest app update suggests Cybercab owners could send their empty cars circling nearby to avoid parking fees, potentially worsening . Unique edition e09k-7f1d. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Cybercab",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
     {
       "id": "blog-mxngxnuh-l6pe",
       "slug": "tesla-engineer-reveals-clever-new-way-to-add-winter-range",
@@ -11838,11 +12365,30 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-14T16:09:53.684Z",
-    "lastSyncStatus": "Fetched 2 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
-    "totalSyncedCount": 48
+    "lastSyncAt": "2026-12-24T14:19:20.423Z",
+    "lastSyncStatus": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
+    "totalSyncedCount": 54
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-my1ne09z",
+      "timestamp": "2026-12-24T14:19:20.423Z",
+      "status": "partial",
+      "fetchedCount": 25,
+      "importedCount": 6,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "aiError": "Anthropic Claude (Messages API) key is not set in Settings > Secrets.",
+      "message": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
+      "importedTitles": [
+        "You Can't Charge The Tesla Cybercab At Home. Here's The Workaround",
+        "Tesla Just Sold Someone A Car With No Steering Wheel",
+        "Tesla’s Model Y And Model 3 Can Now Power Appliances In Europe",
+        "This Tesla Model 3 Lost Just 4% Battery Health After 31,000 Miles In Canada's Frozen North",
+        "America's EV Revolution Is Happening Inside Its Factories",
+        "Tesla’s Cybercab Has A Clever Parking Trick With An Obvious Downside"
+      ]
+    },
     {
       "id": "ablog-mxngxnv8",
       "timestamp": "2026-12-14T16:09:53.684Z",
@@ -12433,7 +12979,7 @@
   "spotHoldings": {},
   "engagementClaims": {
     "usr-apex-001": {
-      "dateKey": "2026-12-14",
+      "dateKey": "2026-12-24",
       "claimedUsdToday": 0,
       "recentKeys": [],
       "completedActionTypes": [],
@@ -12961,7 +13507,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-14",
+      "sentTodayDate": "2026-12-24",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -12987,7 +13533,7 @@
       "dailyLimit": 500,
       "sentInCurrentCycle": 0,
       "sentToday": 0,
-      "sentTodayDate": "2026-12-14",
+      "sentTodayDate": "2026-12-24",
       "totalSentCount": 0,
       "failedCount": 0,
       "usedInCurrentRound": false,
@@ -13131,6 +13677,13 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1798121959670-62jx",
+      "timestamp": "2026-12-24T14:19:19.670Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1797264591815-2so2",
       "timestamp": "2026-12-14T16:09:51.815Z",
@@ -13846,12 +14399,534 @@
         "customHashtags": ""
       }
     },
-    "lastRunAt": "2026-12-14T16:09:52.445Z",
-    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 19 duplicate(s) skipped.",
-    "totalCyclesRun": 7,
+    "lastRunAt": "2026-12-24T14:19:19.927Z",
+    "lastRunSummary": "Processed 3 new item(s) across 6 handle(s): 0 live sent, 18 AI-ready queued, 0 failed, 22 duplicate(s) skipped.",
+    "totalCyclesRun": 8,
     "updatedAt": "2026-12-09T07:17:59.244Z"
   },
   "socialAutoShareRecords": [
+    {
+      "id": "shr-my1ndzvy-9gi3",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-pl7p",
+      "itemTitle": "The Tesla Model S Is Dead. Here's Why It Mattered",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/E6YyJR/s3/ldycbezfq9m.jpg",
+      "contentHash": "28f77c0849025c4a00152b4aa44d7302",
+      "dedupKey": "blog::blog-mwqdp57h-pl7p::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: The Tesla Model S Is Dead. Here's Why It Mattered\n\nOn this week's Plugged-In Podcast: We eulogize Tesla's O.G. electric sedan. Plus, more on Slate Auto and Scout Motors' latest plans.\n\nRead the full briefing →\n#Tesla #ModelS #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-24T14:19:19.918Z",
+      "updatedAt": "2026-12-24T14:19:19.918Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzvq-v56m",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-pl7p",
+      "itemTitle": "The Tesla Model S Is Dead. Here's Why It Mattered",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/E6YyJR/s3/ldycbezfq9m.jpg",
+      "contentHash": "28f77c0849025c4a00152b4aa44d7302",
+      "dedupKey": "blog::blog-mwqdp57h-pl7p::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: The Tesla Model S Is Dead. Here's Why It Mattered\n\nOn this week's Plugged-In Podcast: We eulogize Tesla's O.G. electric sedan. Plus, more on Slate Auto and Scout Motors' latest plans.\n\nRead the full briefing →\n#Tesla #ModelS #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-24T14:19:19.910Z",
+      "updatedAt": "2026-12-24T14:19:19.910Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzvh-uumb",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-pl7p",
+      "itemTitle": "The Tesla Model S Is Dead. Here's Why It Mattered",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/E6YyJR/s3/ldycbezfq9m.jpg",
+      "contentHash": "28f77c0849025c4a00152b4aa44d7302",
+      "dedupKey": "blog::blog-mwqdp57h-pl7p::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: The Tesla Model S Is Dead. Here's Why It Mattered\n\nOn this week's Plugged-In Podcast: We eulogize Tesla's O.G. electric sedan. Plus, more on Slate Auto and Scout Motors' latest plans.\n\nRead the full briefing →\n#Tesla #ModelS #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-24T14:19:19.901Z",
+      "updatedAt": "2026-12-24T14:19:19.901Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzv7-haea",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-pl7p",
+      "itemTitle": "The Tesla Model S Is Dead. Here's Why It Mattered",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/E6YyJR/s3/ldycbezfq9m.jpg",
+      "contentHash": "28f77c0849025c4a00152b4aa44d7302",
+      "dedupKey": "blog::blog-mwqdp57h-pl7p::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "New EV Briefing: The Tesla Model S Is Dead. Here's Why It Mattered\n\nOn this week's Plugged-In Podcast: We eulogize Tesla's O.G. electric sedan. Plus, more on Slate Auto and Scout Motors' latest plans.\n\nRead the full briefing →\n#Tesla #ModelS #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dthe-tesla-model-s-is-dead-heres-why-it-mattered%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20The%20Tesla%20Model%20S%20Is%20Dead.%20Here's%20Why%20It%20Mattered%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%3A%20We%20eulogize%20Tesla's%20O.G.%20electric%20sedan.%20Plus%2C%20more%20on%20Slate%20Auto%20and%20Scout%20Motors'%20latest%20plans.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23ModelS%20%23InsideEVs%20%23ApexTeslaHub",
+      "createdAt": "2026-12-24T14:19:19.891Z",
+      "updatedAt": "2026-12-24T14:19:19.891Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzuv-piis",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-pl7p",
+      "itemTitle": "The Tesla Model S Is Dead. Here's Why It Mattered",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/E6YyJR/s3/ldycbezfq9m.jpg",
+      "contentHash": "28f77c0849025c4a00152b4aa44d7302",
+      "dedupKey": "blog::blog-mwqdp57h-pl7p::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: The Tesla Model S Is Dead. Here's Why It Mattered — Read the full briefing → #Tesla #ModelS #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20The%20Tesla%20Model%20S%20Is%20Dead.%20Here's%20Why%20It%20Mattered%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23ModelS%20%23InsideEVs%20%23ApexTeslaHub&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dthe-tesla-model-s-is-dead-heres-why-it-mattered%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-24T14:19:19.879Z",
+      "updatedAt": "2026-12-24T14:19:19.879Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzum-2wpa",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-pl7p",
+      "itemTitle": "The Tesla Model S Is Dead. Here's Why It Mattered",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=the-tesla-model-s-is-dead-heres-why-it-mattered&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/E6YyJR/s3/ldycbezfq9m.jpg",
+      "contentHash": "28f77c0849025c4a00152b4aa44d7302",
+      "dedupKey": "blog::blog-mwqdp57h-pl7p::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: The Tesla Model S Is Dead. Here's Why It Mattered\n\nOn this week's Plugged-In Podcast: We eulogize Tesla's O.G. electric sedan. Plus, more on Slate Auto and Scout Motors' latest plans.\n\nRead the full briefing →\n#Tesla #ModelS #InsideEVs #ApexTeslaHub",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#InsideEVs",
+        "#ApexTeslaHub"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20The%20Tesla%20Model%20S%20Is%20Dead.%20Here's%20Why%20It%20Mattered%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%3A%20We%20eulogize%20Tesla's%20O.G.%20electric%20sedan.%20Plus%2C%20more%20on%20Slate%20Auto%20and%20Scout%20Motors'%20latest%20plans.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23ModelS%20%23InsideEVs%20%23ApexTeslaHub%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dthe-tesla-model-s-is-dead-heres-why-it-mattered%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-24T14:19:19.870Z",
+      "updatedAt": "2026-12-24T14:19:19.870Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzuc-rems",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-4nqq",
+      "itemTitle": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=teslas-door-handles-went-global-now-china-is-cracking-down&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/pb9pRo/s3/t9fajsjk44i.jpg",
+      "contentHash": "c224a83436b2f181fd6778b3c131fbf2",
+      "dedupKey": "blog::blog-mwqdp57h-4nqq::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: Tesla's Door Handles Went Global. Now China Is Cracking Down\n\nOn this week's Plugged-In Podcast: China's war on Tesla's EV door handle design heats up. Plus: Is Ford about to team up with Xiaomi, BYD or Geely?\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-24T14:19:19.860Z",
+      "updatedAt": "2026-12-24T14:19:19.860Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzu4-a5hy",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-4nqq",
+      "itemTitle": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=teslas-door-handles-went-global-now-china-is-cracking-down&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/pb9pRo/s3/t9fajsjk44i.jpg",
+      "contentHash": "c224a83436b2f181fd6778b3c131fbf2",
+      "dedupKey": "blog::blog-mwqdp57h-4nqq::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: Tesla's Door Handles Went Global. Now China Is Cracking Down\n\nOn this week's Plugged-In Podcast: China's war on Tesla's EV door handle design heats up. Plus: Is Ford about to team up with Xiaomi, BYD or Geely?\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-24T14:19:19.852Z",
+      "updatedAt": "2026-12-24T14:19:19.852Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndztv-og3d",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-4nqq",
+      "itemTitle": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=teslas-door-handles-went-global-now-china-is-cracking-down&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/pb9pRo/s3/t9fajsjk44i.jpg",
+      "contentHash": "c224a83436b2f181fd6778b3c131fbf2",
+      "dedupKey": "blog::blog-mwqdp57h-4nqq::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: Tesla's Door Handles Went Global. Now China Is Cracking Down\n\nOn this week's Plugged-In Podcast: China's war on Tesla's EV door handle design heats up. Plus: Is Ford about to team up with Xiaomi, BYD or Geely?\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-24T14:19:19.843Z",
+      "updatedAt": "2026-12-24T14:19:19.843Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndztl-xa2n",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-4nqq",
+      "itemTitle": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=teslas-door-handles-went-global-now-china-is-cracking-down&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/pb9pRo/s3/t9fajsjk44i.jpg",
+      "contentHash": "c224a83436b2f181fd6778b3c131fbf2",
+      "dedupKey": "blog::blog-mwqdp57h-4nqq::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "New EV Briefing: Tesla's Door Handles Went Global. Now China Is Cracking Down\n\nOn this week's Plugged-In Podcast: China's war on Tesla's EV door handle design heats up. Plus: Is Ford about to team up with Xiaomi, BYD or Geely?\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dteslas-door-handles-went-global-now-china-is-cracking-down%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20Tesla's%20Door%20Handles%20Went%20Global.%20Now%20China%20Is%20Cracking%20Down%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%3A%20China's%20war%20on%20Tesla's%20EV%20door%20handle%20design%20heats%20up.%20Plus%3A%20Is%20Ford%20about%20to%20team%20up%20with%20Xiaomi%2C%20BYD%20or%20Geely%3F%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs",
+      "createdAt": "2026-12-24T14:19:19.833Z",
+      "updatedAt": "2026-12-24T14:19:19.833Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndztc-gom9",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-4nqq",
+      "itemTitle": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=teslas-door-handles-went-global-now-china-is-cracking-down&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/pb9pRo/s3/t9fajsjk44i.jpg",
+      "contentHash": "c224a83436b2f181fd6778b3c131fbf2",
+      "dedupKey": "blog::blog-mwqdp57h-4nqq::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: Tesla's Door Handles Went Global. Now China Is Cracking Down — Read the full briefing → #Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20Tesla's%20Door%20Handles%20Went%20Global.%20Now%20China%20Is%20Cracking%20Down%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dteslas-door-handles-went-global-now-china-is-cracking-down%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-24T14:19:19.824Z",
+      "updatedAt": "2026-12-24T14:19:19.824Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzt4-kcjj",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-4nqq",
+      "itemTitle": "Tesla's Door Handles Went Global. Now China Is Cracking Down",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=teslas-door-handles-went-global-now-china-is-cracking-down&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/pb9pRo/s3/t9fajsjk44i.jpg",
+      "contentHash": "c224a83436b2f181fd6778b3c131fbf2",
+      "dedupKey": "blog::blog-mwqdp57h-4nqq::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: Tesla's Door Handles Went Global. Now China Is Cracking Down\n\nOn this week's Plugged-In Podcast: China's war on Tesla's EV door handle design heats up. Plus: Is Ford about to team up with Xiaomi, BYD or Geely?\n\nRead the full briefing →\n#Tesla #TeslaEV #ElectricFleet #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#TeslaEV",
+        "#ElectricFleet",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20Tesla's%20Door%20Handles%20Went%20Global.%20Now%20China%20Is%20Cracking%20Down%0A%0AOn%20this%20week's%20Plugged-In%20Podcast%3A%20China's%20war%20on%20Tesla's%20EV%20door%20handle%20design%20heats%20up.%20Plus%3A%20Is%20Ford%20about%20to%20team%20up%20with%20Xiaomi%2C%20BYD%20or%20Geely%3F%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23TeslaEV%20%23ElectricFleet%20%23InsideEVs%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dteslas-door-handles-went-global-now-china-is-cracking-down%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-24T14:19:19.816Z",
+      "updatedAt": "2026-12-24T14:19:19.816Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzsv-y5h4",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-37lx",
+      "itemTitle": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a&utm_source=apex_youtube&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/7ZEJPV/s3/model-s-degradation.jpg",
+      "contentHash": "757ccae886ecc4b2d2e3cc344532bc41",
+      "dedupKey": "blog::blog-mwqdp57h-37lx::soc-youtube",
+      "handleId": "soc-youtube",
+      "platform": "youtube",
+      "handleLabel": "YouTube Garage & Telematics",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\n\nShould you buy a high-mileage, 10-year-old Tesla Model S? Its battery may have held up far better than you expect.\n\nRead the full briefing →\n#Tesla #ModelS #Battery #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#Battery",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://youtube.com/@aptfleet",
+      "createdAt": "2026-12-24T14:19:19.807Z",
+      "updatedAt": "2026-12-24T14:19:19.807Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzsn-74t3",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-37lx",
+      "itemTitle": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a&utm_source=apex_instagram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/7ZEJPV/s3/model-s-degradation.jpg",
+      "contentHash": "757ccae886ecc4b2d2e3cc344532bc41",
+      "dedupKey": "blog::blog-mwqdp57h-37lx::soc-instagram",
+      "handleId": "soc-instagram",
+      "platform": "instagram",
+      "handleLabel": "Instagram Visuals & Reels",
+      "handleValue": "@apex.teslahub",
+      "caption": "New EV Briefing: Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\n\nShould you buy a high-mileage, 10-year-old Tesla Model S? Its battery may have held up far better than you expect.\n\nRead the full briefing →\n#Tesla #ModelS #Battery #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#Battery",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://instagram.com/apex.teslahub",
+      "createdAt": "2026-12-24T14:19:19.799Z",
+      "updatedAt": "2026-12-24T14:19:19.799Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzsf-x1j4",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-37lx",
+      "itemTitle": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a&utm_source=apex_discord&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/7ZEJPV/s3/model-s-degradation.jpg",
+      "contentHash": "757ccae886ecc4b2d2e3cc344532bc41",
+      "dedupKey": "blog::blog-mwqdp57h-37lx::soc-discord",
+      "handleId": "soc-discord",
+      "platform": "discord",
+      "handleLabel": "Discord Community & DAO",
+      "handleValue": "discord.gg/apextesla",
+      "caption": "New EV Briefing: Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\n\nShould you buy a high-mileage, 10-year-old Tesla Model S? Its battery may have held up far better than you expect.\n\nRead the full briefing →\n#Tesla #ModelS #Battery #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#Battery",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://discord.gg/apextesla",
+      "createdAt": "2026-12-24T14:19:19.791Z",
+      "updatedAt": "2026-12-24T14:19:19.791Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzs6-toqi",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-37lx",
+      "itemTitle": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a&utm_source=apex_telegram&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/7ZEJPV/s3/model-s-degradation.jpg",
+      "contentHash": "757ccae886ecc4b2d2e3cc344532bc41",
+      "dedupKey": "blog::blog-mwqdp57h-37lx::soc-telegram",
+      "handleId": "soc-telegram",
+      "platform": "telegram",
+      "handleLabel": "Telegram VIP Alpha Channel",
+      "handleValue": "t.me/aptfleet",
+      "caption": "New EV Briefing: Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\n\nShould you buy a high-mileage, 10-year-old Tesla Model S? Its battery may have held up far better than you expect.\n\nRead the full briefing →\n#Tesla #ModelS #Battery #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#Battery",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://t.me/share/url?url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dused-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a%26utm_source%3Dapex_telegram%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog&text=New%20EV%20Briefing%3A%20Used%20Tesla%20Model%20S%20Prices%20Have%20Fallen%20Dramatically.%20But%20Their%20Batteries%20Are%20Holding%20Up%20Great%0A%0AShould%20you%20buy%20a%20high-mileage%2C%2010-year-old%20Tesla%20Model%20S%3F%20Its%20battery%20may%20have%20held%20up%20far%20better%20than%20you%20expect.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23ModelS%20%23Battery%20%23InsideEVs",
+      "createdAt": "2026-12-24T14:19:19.782Z",
+      "updatedAt": "2026-12-24T14:19:19.782Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzrx-b1vy",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-37lx",
+      "itemTitle": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a&utm_source=apex_twitter&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/7ZEJPV/s3/model-s-degradation.jpg",
+      "contentHash": "757ccae886ecc4b2d2e3cc344532bc41",
+      "dedupKey": "blog::blog-mwqdp57h-37lx::soc-twitter",
+      "handleId": "soc-twitter",
+      "platform": "twitter",
+      "handleLabel": "X (Twitter) Ops",
+      "handleValue": "@aptfleet",
+      "caption": "New EV Briefing: Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great — Read the full briefing → #Tesla #ModelS #Battery #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#Battery",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://twitter.com/intent/tweet?text=New%20EV%20Briefing%3A%20Used%20Tesla%20Model%20S%20Prices%20Have%20Fallen%20Dramatically.%20But%20Their%20Batteries%20Are%20Holding%20Up%20Great%20%E2%80%94%20Read%20the%20full%20briefing%20%E2%86%92%20%23Tesla%20%23ModelS%20%23Battery%20%23InsideEVs&url=https%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dused-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a%26utm_source%3Dapex_twitter%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-24T14:19:19.773Z",
+      "updatedAt": "2026-12-24T14:19:19.773Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "shr-my1ndzro-migm",
+      "contentType": "blog",
+      "itemId": "blog-mwqdp57h-37lx",
+      "itemTitle": "Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great",
+      "itemUrl": "https://apex-tesla.io/?tab=blog&post=used-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a&utm_source=apex_whatsapp&utm_medium=auto_share&utm_campaign=apex_blog",
+      "itemImageUrl": "https://cdn.motor1.com/images/mgl/7ZEJPV/s3/model-s-degradation.jpg",
+      "contentHash": "757ccae886ecc4b2d2e3cc344532bc41",
+      "dedupKey": "blog::blog-mwqdp57h-37lx::soc-whatsapp",
+      "handleId": "soc-whatsapp",
+      "platform": "whatsapp",
+      "handleLabel": "WhatsApp VIP Concierge",
+      "handleValue": "+1 (800) 555-APEX",
+      "caption": "New EV Briefing: Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\n\nShould you buy a high-mileage, 10-year-old Tesla Model S? Its battery may have held up far better than you expect.\n\nRead the full briefing →\n#Tesla #ModelS #Battery #InsideEVs",
+      "hashtags": [
+        "#Tesla",
+        "#ModelS",
+        "#Battery",
+        "#InsideEVs"
+      ],
+      "aiGenerated": false,
+      "modelUsed": "deterministic-fallback",
+      "deliveryMode": "ai_ready_intent",
+      "status": "ready_intent",
+      "shareIntentUrl": "https://api.whatsapp.com/send?text=New%20EV%20Briefing%3A%20Used%20Tesla%20Model%20S%20Prices%20Have%20Fallen%20Dramatically.%20But%20Their%20Batteries%20Are%20Holding%20Up%20Great%0A%0AShould%20you%20buy%20a%20high-mileage%2C%2010-year-old%20Tesla%20Model%20S%3F%20Its%20battery%20may%20have%20held%20up%20far%20better%20than%20you%20expect.%0A%0ARead%20the%20full%20briefing%20%E2%86%92%0A%23Tesla%20%23ModelS%20%23Battery%20%23InsideEVs%0Ahttps%3A%2F%2Fapex-tesla.io%2F%3Ftab%3Dblog%26post%3Dused-tesla-model-s-prices-have-fallen-dramatically-but-their-batteries-a%26utm_source%3Dapex_whatsapp%26utm_medium%3Dauto_share%26utm_campaign%3Dapex_blog",
+      "createdAt": "2026-12-24T14:19:19.764Z",
+      "updatedAt": "2026-12-24T14:19:19.764Z",
+      "triggerSource": "cron:social_auto_share_cron"
+    },
     {
       "id": "shr-mxngxmwg-lpet",
       "contentType": "blog",
@@ -17682,6 +18757,132 @@
     }
   ],
   "socialAutoShareLogs": [
+    {
+      "id": "sashlog-my1ndzvy-fupx",
+      "timestamp": "2026-12-24T14:19:19.918Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Tesla Model S Is Dead. Here's Why It Mattered\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzvq-1zb3",
+      "timestamp": "2026-12-24T14:19:19.910Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Tesla Model S Is Dead. Here's Why It Mattered\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzvh-ures",
+      "timestamp": "2026-12-24T14:19:19.901Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Tesla Model S Is Dead. Here's Why It Mattered\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzv7-3uur",
+      "timestamp": "2026-12-24T14:19:19.891Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Tesla Model S Is Dead. Here's Why It Mattered\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzuv-xvll",
+      "timestamp": "2026-12-24T14:19:19.879Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Tesla Model S Is Dead. Here's Why It Mattered\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzum-fzmb",
+      "timestamp": "2026-12-24T14:19:19.870Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"The Tesla Model S Is Dead. Here's Why It Mattered\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzuc-b34a",
+      "timestamp": "2026-12-24T14:19:19.860Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Tesla's Door Handles Went Global. Now China Is Cracking Down\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzu4-lxiq",
+      "timestamp": "2026-12-24T14:19:19.852Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Tesla's Door Handles Went Global. Now China Is Cracking Down\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndztv-nr9p",
+      "timestamp": "2026-12-24T14:19:19.843Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Tesla's Door Handles Went Global. Now China Is Cracking Down\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndztl-isqh",
+      "timestamp": "2026-12-24T14:19:19.833Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Tesla's Door Handles Went Global. Now China Is Cracking Down\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndztc-057e",
+      "timestamp": "2026-12-24T14:19:19.824Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Tesla's Door Handles Went Global. Now China Is Cracking Down\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzt4-0yi0",
+      "timestamp": "2026-12-24T14:19:19.816Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Tesla's Door Handles Went Global. Now China Is Cracking Down\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzsv-zsbn",
+      "timestamp": "2026-12-24T14:19:19.807Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\" -> YouTube Garage & Telematics (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzsn-gie5",
+      "timestamp": "2026-12-24T14:19:19.799Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\" -> Instagram Visuals & Reels (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzsf-hz8t",
+      "timestamp": "2026-12-24T14:19:19.791Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\" -> Discord Community & DAO (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzs6-7jda",
+      "timestamp": "2026-12-24T14:19:19.782Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\" -> Telegram VIP Alpha Channel (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzrx-tbjh",
+      "timestamp": "2026-12-24T14:19:19.773Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\" -> X (Twitter) Ops (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
+    {
+      "id": "sashlog-my1ndzro-xvk8",
+      "timestamp": "2026-12-24T14:19:19.764Z",
+      "level": "success",
+      "message": "Prepared unique AI post for [blog] \"Used Tesla Model S Prices Have Fallen Dramatically. But Their Batteries Are Holding Up Great\" -> WhatsApp VIP Concierge (locked from repeats).",
+      "actor": "cron:social_auto_share_cron"
+    },
     {
       "id": "sashlog-mxngxmwg-1nhf",
       "timestamp": "2026-12-14T16:09:52.432Z",
@@ -21792,7 +22993,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-14T16:09:51.860Z",
+    "lastVerifiedAt": "2026-12-24T14:19:19.698Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -22084,7 +23285,7 @@
     "sessionIdleTimeoutMinutes": 120,
     "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-14T16:10:31.144Z",
+    "updatedAt": "2026-12-24T13:45:21.197Z",
     "updatedBy": "system"
   },
   "app_popup_config": {
@@ -24171,10 +25372,10 @@
     "exchange": "NASDAQ",
     "isOfficialAppStock": false,
     "dividendYieldPercent": 0,
-    "price": 327.29,
-    "changeUsd": -0.01,
-    "changePercent": 0,
-    "change24h": 0,
+    "price": 326.82,
+    "changeUsd": 0.72,
+    "changePercent": 0.22,
+    "change24h": 0.22,
     "high24h": 334.8,
     "low24h": 319.2,
     "dayHigh": 334.8,
@@ -24184,12 +25385,8 @@
     "peRatio": 92.4,
     "week52High": 358.64,
     "week52Low": 138.8,
-    "updatedAt": "2026-12-14T16:09:51.750Z",
+    "updatedAt": "2026-12-24T14:19:19.653Z",
     "history": [
-      {
-        "time": "13:30",
-        "price": 326.1
-      },
       {
         "time": "14:00",
         "price": 328.2
@@ -24241,6 +25438,10 @@
       {
         "time": "16:09",
         "price": 327.29
+      },
+      {
+        "time": "14:19",
+        "price": 326.82
       }
     ]
   },
@@ -24250,10 +25451,10 @@
     "exchange": "APEX / NYSE",
     "isOfficialAppStock": true,
     "dividendYieldPercent": 6.4,
-    "price": 187.3,
-    "changeUsd": 5.4,
-    "changePercent": 2.97,
-    "change24h": 2.97,
+    "price": 187.01,
+    "changeUsd": 4.61,
+    "changePercent": 2.53,
+    "change24h": 2.53,
     "high24h": 187.3,
     "low24h": 175.9,
     "dayHigh": 187.2,
@@ -24263,12 +25464,8 @@
     "peRatio": 38.4,
     "week52High": 192.4,
     "week52Low": 102.15,
-    "updatedAt": "2026-12-14T16:09:51.750Z",
+    "updatedAt": "2026-12-24T14:19:19.653Z",
     "history": [
-      {
-        "time": "13:30",
-        "price": 182.4
-      },
       {
         "time": "14:00",
         "price": 183.1
@@ -24320,6 +25517,10 @@
       {
         "time": "16:09",
         "price": 187.3
+      },
+      {
+        "time": "14:19",
+        "price": 187.01
       }
     ]
   },
@@ -25298,5 +26499,6 @@
     "updatedAt": "2026-12-13T23:21:45.614Z"
   },
   "aptfleetStoreBrandMigratedV1": true,
-  "supabaseProjectMigratedV2": true
+  "supabaseProjectMigratedV2": true,
+  "investmentPlansMigratedV3": true
 }

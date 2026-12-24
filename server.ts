@@ -5889,11 +5889,35 @@ app.post('/api/promotions/spin', authenticateToken, requireSelfOrAdmin, (req, re
         notes: 'Won via Spin & Win Wheel. Fill in your destination shipping address and deposit processing, documentation & freight fees in Dashboard -> Won Prizes to schedule dispatch.',
       };
       serverWonPrizes.set(wonPrizeItem.id, wonPrizeItem);
+      recordJackpotWinnerEvent({
+        id: wonPrizeItem.id,
+        userName,
+        userEmail,
+        source: 'Wheel Spin',
+        prizeTitle: wonPrizeItem.title,
+        amountUsd: Number(wonPrizeItem.estimatedValueUsd || 0),
+        isVehicle: true,
+        isJackpot: true,
+        wonAt: wonAtIso,
+      });
     } else {
       const rawPrizeCash = Math.max(0, Number(chosenSlice.valueUsd ?? chosenSlice.value) || 0);
       awardedCashUsd = Math.min(stakeProfile.maxAllowedCashUsd, maxCashWin, rawPrizeCash);
       if (awardedCashUsd > 0) {
         creditVerifiedFreeWinBalance(userId, awardedCashUsd, serverWallets);
+        if (awardedCashUsd >= 25) {
+          recordJackpotWinnerEvent({
+            id: `spinwin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+            userName,
+            userEmail,
+            source: 'Wheel Spin',
+            prizeTitle: chosenSlice.label || `$${awardedCashUsd.toLocaleString()} Cash Win`,
+            amountUsd: awardedCashUsd,
+            isVehicle: false,
+            isJackpot: awardedCashUsd >= 2500,
+            wonAt: new Date().toISOString(),
+          });
+        }
       }
     }
   }
@@ -6092,6 +6116,17 @@ app.post('/api/promotions/scratch', authenticateToken, requireSelfOrAdmin, (req,
       notes: `Won 1 Tesla Vehicle from ${authoritativeTier.name}. Fill in your shipping address and pay processing, documentation & freight fees from verified wallet deposits in Dashboard -> Won Prizes before another vehicle can be won.`,
     };
     serverWonPrizes.set(wonPrizeItem.id, wonPrizeItem);
+    recordJackpotWinnerEvent({
+      id: wonPrizeItem.id,
+      userName,
+      userEmail,
+      source: 'Scratch & Win',
+      prizeTitle: wonPrizeItem.title,
+      amountUsd: Number(wonPrizeItem.estimatedValueUsd || 0),
+      isVehicle: true,
+      isJackpot: true,
+      wonAt: wonAtIso,
+    });
   } else {
     const cap =
       authoritativeTier.id === 'scratch-tier-diamond'
@@ -6102,6 +6137,19 @@ app.post('/api/promotions/scratch', authenticateToken, requireSelfOrAdmin, (req,
     awardedCashUsd = Math.min(cap, Math.max(0, Number(chosen.amountUsd) || 0));
     if (awardedCashUsd > 0) {
       creditVerifiedFreeWinBalance(userId, awardedCashUsd, serverWallets);
+      if (awardedCashUsd >= 25) {
+        recordJackpotWinnerEvent({
+          id: `scratchwin-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+          userName,
+          userEmail,
+          source: 'Scratch & Win',
+          prizeTitle: chosen.label || `${authoritativeTier.name} Prize`,
+          amountUsd: awardedCashUsd,
+          isVehicle: false,
+          isJackpot: awardedCashUsd >= 1000,
+          wonAt: new Date().toISOString(),
+        });
+      }
     }
   }
 
@@ -15868,6 +15916,90 @@ app.get('/api/games/my-summary', authenticateToken, (req, res) => {
     playsByGame: ledger.playsByGame || {},
     recentPlays: stats.recentPlays,
     stats,
+  });
+});
+
+interface JackpotWinnerFeedEntry {
+  id: string;
+  displayName: string;
+  source: 'Wheel Spin' | 'Scratch & Win';
+  prizeTitle: string;
+  amountUsd: number;
+  isVehicle: boolean;
+  isJackpot: boolean;
+  wonAt: string;
+}
+
+function recordJackpotWinnerEvent(params: {
+  id: string;
+  userName?: string;
+  userEmail?: string;
+  source: 'Wheel Spin' | 'Scratch & Win';
+  prizeTitle: string;
+  amountUsd: number;
+  isVehicle: boolean;
+  isJackpot: boolean;
+  wonAt: string;
+}) {
+  try {
+    const st = readServerAdminState() as Record<string, any>;
+    const existing = Array.isArray(st.jackpot_winners_feed)
+      ? (st.jackpot_winners_feed as JackpotWinnerFeedEntry[])
+      : [];
+    const entry: JackpotWinnerFeedEntry = {
+      id: params.id,
+      displayName: maskPlayerDisplayName(params.userName, params.userEmail),
+      source: params.source,
+      prizeTitle: String(params.prizeTitle || 'Jackpot Prize').slice(0, 80),
+      amountUsd: Math.max(0, Number(params.amountUsd || 0)),
+      isVehicle: Boolean(params.isVehicle),
+      isJackpot: Boolean(params.isJackpot),
+      wonAt: params.wonAt || new Date().toISOString(),
+    };
+    const nextFeed = [entry, ...existing.filter((e) => e && e.id !== entry.id)].slice(0, 40);
+    writeServerAdminState({ jackpot_winners_feed: nextFeed });
+    broadcastLiveSyncEvent(['games', 'site_state']);
+  } catch {
+    // non-fatal feed write
+  }
+}
+
+// Public privacy-safe real-time feed of Scratch Card & Spin Jackpot Winners
+app.get('/api/games/jackpot-winners', (_req, res) => {
+  const st = readServerAdminState() as Record<string, any>;
+  const feed = Array.isArray(st.jackpot_winners_feed)
+    ? (st.jackpot_winners_feed as JackpotWinnerFeedEntry[])
+    : [];
+
+  const fromWonPrizes: JackpotWinnerFeedEntry[] = Array.from(serverWonPrizes.values())
+    .filter((p) => p && (p.source === 'Wheel Spin' || p.source === 'Scratch & Win'))
+    .map((p) => ({
+      id: String(p.id),
+      displayName: maskPlayerDisplayName(p.userName, p.userEmail),
+      source: p.source === 'Scratch & Win' ? 'Scratch & Win' : 'Wheel Spin',
+      prizeTitle: String(p.title || 'Tesla Jackpot Prize').slice(0, 80),
+      amountUsd: Math.max(0, Number(p.estimatedValueUsd || 0)),
+      isVehicle: p.prizeType === 'vehicle',
+      isJackpot: true,
+      wonAt: String(p.wonAtIso || p.wonAt || new Date().toISOString()),
+    }));
+
+  const deduped = new Map<string, JackpotWinnerFeedEntry>();
+  for (const item of [...feed, ...fromWonPrizes]) {
+    if (item?.id && !deduped.has(item.id)) {
+      deduped.set(item.id, item);
+    }
+  }
+
+  const winners = Array.from(deduped.values())
+    .sort((a, b) => new Date(b.wonAt).getTime() - new Date(a.wonAt).getTime())
+    .slice(0, 30);
+
+  return res.json({
+    success: true,
+    winners,
+    totalWinners: winners.length,
+    updatedAt: new Date().toISOString(),
   });
 });
 

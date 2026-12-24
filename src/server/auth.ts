@@ -2081,12 +2081,20 @@ authRouter.post('/login', authBurstLimiter, async (req: Request, res: Response) 
 // 2A. ADMIN SETUP STATUS & ONE-TIME FIRST-RUN ADMIN CREDENTIAL CLAIM
 authRouter.get('/admin/status', (_req: Request, res: Response) => {
   const envConfigured = Boolean(getConfiguredAdminPasscode());
+  const rootAdmin =
+    Array.from(usersDatabase.values()).find((u) => u.id === 'usr-apex-admin-01' && u.role === 'admin') ||
+    usersDatabase.get('admin@aptfleet.store') ||
+    usersDatabase.get('admin@aptfleet.shop') ||
+    usersDatabase.get('admin.ops@apex-tesla.io');
+  const resolvedAdminEmail = rootAdmin?.email || 'admin@aptfleet.store';
   return res.json({
     success: true,
     envPasscodeConfigured: envConfigured,
     adminPasscodeClaimed: envConfigured || adminPasscodeClaimed,
     needsInitialSetup: !envConfigured && !adminPasscodeClaimed,
-    adminEmail: 'admin@aptfleet.store',
+    adminEmail: resolvedAdminEmail,
+    primaryAdminEmail: resolvedAdminEmail,
+    minAdminPasswordLength: 10,
   });
 });
 
@@ -2098,14 +2106,10 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
     });
   }
 
-  const { email, password } = req.body || {};
-  const targetEmail = (typeof email === 'string' && email.trim() ? email.trim() : 'admin@aptfleet.store').toLowerCase();
-  const rootAdmin =
-    usersDatabase.get('admin@aptfleet.store') ||
-    usersDatabase.get('admin@aptfleet.shop') ||
-    usersDatabase.get('admin.ops@apex-tesla.io');
-  if (!rootAdmin || (targetEmail !== rootAdmin.email.toLowerCase() && targetEmail !== 'admin@aptfleet.store' && targetEmail !== 'admin@aptfleet.shop')) {
-    return res.status(400).json({ error: 'Initial administrator claim applies to admin@aptfleet.store.' });
+  const { email, password, name } = req.body || {};
+  const rawEmail = typeof email === 'string' && email.trim() ? email.trim().toLowerCase() : 'admin@aptfleet.store';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || rawEmail.length > 200) {
+    return res.status(400).json({ error: 'Please provide a valid administrator email address.' });
   }
 
   const pwError = validatePasswordStrength(password, 10);
@@ -2113,14 +2117,49 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
     return res.status(400).json({ error: pwError });
   }
 
+  const rootAdmin =
+    Array.from(usersDatabase.values()).find((u) => u.id === 'usr-apex-admin-01' && u.role === 'admin') ||
+    usersDatabase.get('admin@aptfleet.store') ||
+    usersDatabase.get('admin@aptfleet.shop') ||
+    usersDatabase.get('admin.ops@apex-tesla.io');
+  if (!rootAdmin) {
+    return res.status(500).json({ error: 'Root administrator record is unavailable.' });
+  }
+
+  const existingByEmail = usersDatabase.get(rawEmail);
+  if (existingByEmail && existingByEmail.id !== rootAdmin.id && existingByEmail.role !== 'admin') {
+    return res.status(409).json({
+      error: 'That email address is already registered to a customer account. Use a dedicated admin email or admin@aptfleet.store.',
+    });
+  }
+
+  const prevEmailKey = rootAdmin.email.toLowerCase();
+  const cleanName = typeof name === 'string' ? stripControlChars(name.trim(), 120) : '';
   const { salt, hash } = hashPassword(password);
   rootAdmin.passwordSalt = salt;
   rootAdmin.passwordHash = hash;
+  rootAdmin.email = rawEmail;
+  rootAdmin.emailVerified = true;
+  rootAdmin.accountStatus = 'active';
+  if (cleanName.length >= 2) {
+    rootAdmin.name = cleanName;
+  }
+  rootAdmin.updatedAt = new Date().toISOString();
+
+  if (prevEmailKey !== rawEmail) {
+    usersDatabase.delete(prevEmailKey);
+  }
+  usersDatabase.set(rawEmail, rootAdmin);
   adminPasscodeClaimed = true;
+
+  const clientIp = getRequestClientIp(req);
+  failedAttemptsByEmail.delete(`adm:${prevEmailKey}`);
+  failedAttemptsByEmail.delete(`adm:${rawEmail}`);
+  failedAttemptsByEmail.delete('adm:admin@aptfleet.store');
+  failedAttemptsByIp.delete(clientIp);
 
   const token = generateToken();
   const userAgent = String(req.headers['user-agent'] || 'Web Browser');
-  const clientIp = getRequestClientIp(req);
   const session: ServerSession = {
     id: `sess-adm-${Date.now()}`,
     token,
@@ -2141,7 +2180,7 @@ authRouter.post('/admin/claim', authBurstLimiter, (req: Request, res: Response) 
 
   return res.json({
     success: true,
-    message: 'Root Administrator password claimed and secured.',
+    message: `Root Administrator account activated for ${rootAdmin.email}.`,
     token,
     user: sanitizeUser(rootAdmin, token),
     session: {
