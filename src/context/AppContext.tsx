@@ -3,6 +3,7 @@ import { onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
 import {
   auth,
   googleProvider,
+  getGoogleAuthInstance,
   connectFirebaseGoogleAdminSession,
   isFirebaseAdminAuthorized,
   saveSeoGlobalToFirestore,
@@ -301,8 +302,44 @@ interface AppContextType {
     lockedAccounts?: Array<{ key: string; retryAfterSec: number }>;
     lockedIpCount?: number;
     usersVerificationMap?: Record<string, { emailVerified: boolean; verificationSource?: string; accountStatus?: string }>;
+    cookieSecurity?: {
+      httpOnly: true;
+      secure: boolean;
+      sameSite: 'Lax' | 'None';
+      partitioned: boolean;
+      isHttps: boolean;
+    };
+    googleAuthMeta?: {
+      hasEnvApiKey: boolean;
+      hasBundledFirebaseConfig: boolean;
+      hasCustomApiKey: boolean;
+      hasClientSecretConfigured: boolean;
+      secretSource: 'env' | 'server_store' | 'none';
+    };
   } | null>;
-  adminUpdateAuthSecurityConfig: (updates: Partial<AuthSecurityConfig>) => Promise<{ success: boolean; error?: string }>;
+  adminUpdateAuthSecurityConfig: (
+    updates: Partial<AuthSecurityConfig> & {
+      googleClientSecret?: string;
+      clearGoogleClientSecret?: boolean;
+    }
+  ) => Promise<{
+    success: boolean;
+    error?: string;
+    cookieSecurity?: {
+      httpOnly: true;
+      secure: boolean;
+      sameSite: 'Lax' | 'None';
+      partitioned: boolean;
+      isHttps: boolean;
+    };
+    googleAuthMeta?: {
+      hasEnvApiKey: boolean;
+      hasBundledFirebaseConfig: boolean;
+      hasCustomApiKey: boolean;
+      hasClientSecretConfigured: boolean;
+      secretSource: 'env' | 'server_store' | 'none';
+    };
+  }>;
   adminToggleUserEmailVerification: (
     userId: string,
     emailVerified: boolean,
@@ -7767,12 +7804,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const adminUpdateAuthSecurityConfig = async (
-    updates: Partial<AuthSecurityConfig>
-  ): Promise<{ success: boolean; error?: string }> => {
+    updates: Partial<AuthSecurityConfig> & {
+      googleClientSecret?: string;
+      clearGoogleClientSecret?: boolean;
+    }
+  ): Promise<{
+    success: boolean;
+    error?: string;
+    cookieSecurity?: {
+      httpOnly: true;
+      secure: boolean;
+      sameSite: 'Lax' | 'None';
+      partitioned: boolean;
+      isHttps: boolean;
+    };
+    googleAuthMeta?: {
+      hasEnvApiKey: boolean;
+      hasBundledFirebaseConfig: boolean;
+      hasCustomApiKey: boolean;
+      hasClientSecretConfigured: boolean;
+      secretSource: 'env' | 'server_store' | 'none';
+    };
+  }> => {
     const prevSnapshot = authSecurityConfigRef.current;
+    // Strip write-only secret fields before placing policy in React state, localStorage, or public snapshots
+    const { googleClientSecret, clearGoogleClientSecret, ...publicUpdates } = updates;
     const nextPolicy: AuthSecurityConfig = {
       ...prevSnapshot,
-      ...updates,
+      ...publicUpdates,
       updatedAt: new Date().toISOString(),
     };
     if (currentUserRoleRef.current !== 'admin') {
@@ -7784,11 +7843,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     authSecurityConfigRef.current = nextPolicy;
     setAuthSecurityConfig(nextPolicy);
     try {
+      const requestBody = {
+        ...nextPolicy,
+        ...(typeof googleClientSecret === 'string' && googleClientSecret.trim()
+          ? { googleClientSecret: googleClientSecret.trim() }
+          : {}),
+        ...(clearGoogleClientSecret === true ? { clearGoogleClientSecret: true } : {}),
+      };
       const res = await fetch('/api/auth/admin/security-settings', {
         method: 'PUT',
         credentials: 'include',
         headers: getAuthHeaders(),
-        body: JSON.stringify(nextPolicy),
+        body: JSON.stringify(requestBody),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -7823,7 +7889,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         void saveAdminSectionToFirestore('auth_security_config', savedPolicy).catch(() => {});
       }
       showToast(data?.message || 'Authentication & email verification policy saved!', 'success');
-      return { success: true };
+      return {
+        success: true,
+        cookieSecurity: data?.cookieSecurity,
+        googleAuthMeta: data?.googleAuthMeta,
+      };
     } catch {
       authSecurityConfigRef.current = prevSnapshot;
       setAuthSecurityConfig(prevSnapshot);
@@ -8035,8 +8105,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const initialSpins = isReferred && !requireTasksForWelcome ? baseWelcome + 2 : baseWelcome;
     const unlockedTargetSpins = isReferred ? welcomeFreeSpinsCount + 2 : welcomeFreeSpinsCount;
 
+    if (authSecurityConfigRef.current.googleAuthEnabled !== true) {
+      const errMsg = 'Google sign-in is currently disabled by the administrator.';
+      showToast(errMsg, 'error');
+      return { success: false, error: errMsg };
+    }
+
     try {
-      const credential = await signInWithPopup(auth, googleProvider);
+      const googleAuthClient = getGoogleAuthInstance(authSecurityConfigRef.current.googleAuthConfig);
+      const credential = await signInWithPopup(googleAuthClient, googleProvider);
       const fbUser = credential.user;
       const idToken = await fbUser.getIdToken();
 

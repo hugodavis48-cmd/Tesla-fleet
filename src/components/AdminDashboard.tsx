@@ -143,6 +143,7 @@ import { AdminArtAndEbooksManager } from './AdminArtAndEbooksManager';
 import { AdminDatabaseSupabaseManager } from './AdminDatabaseSupabaseManager';
 import { AdminAiAndDomainManager } from './AdminAiAndDomainManager';
 import { AdminGamesManager } from './AdminGamesManager';
+import { AdminGoogleAuthPanel } from './AdminGoogleAuthPanel';
 import { DeploymentChecklistModal } from './DeploymentChecklistModal';
 import { Gamepad2 } from 'lucide-react';
 
@@ -2523,6 +2524,9 @@ export const AdminDashboard: React.FC = () => {
                 />
               </div>
             </div>
+
+            {/* Google Sign-In (OAuth) Toggle (Default OFF) & Setup Panel */}
+            <AdminGoogleAuthPanel />
 
             {/* Compact Read-Only Users Management OTP SMTP Routing Status Strip */}
             <div className="p-3 rounded-2xl bg-cyan-950/20 border border-cyan-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">

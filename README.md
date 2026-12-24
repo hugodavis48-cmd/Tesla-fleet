@@ -220,6 +220,9 @@ All private keys and credentials stay **server-side only** in `.env` (or your ho
 | `ANTHROPIC_API_KEY` | Optional | *(empty)* | Server-side Anthropic Claude API key for primary or automatic fallback inference. |
 | `OPENAI_API_KEY` | Optional | *(empty)* | Server-side OpenAI API key for GPT models (`gpt-4o-mini`, `gpt-4o`, `o3-mini`). |
 | `FIREBASE_API_KEY` | Optional | Config fallback | Optional override for Google Sign-In OAuth verification on the server. |
+| `GOOGLE_OAUTH_CLIENT_ID` | Optional | *(empty)* | Public Google OAuth 2.0 Web Client ID (`*.apps.googleusercontent.com`) when Google Sign-In is enabled. |
+| `GOOGLE_OAUTH_CLIENT_SECRET` | Optional (Prod) | *(empty)* | **Server-only** Google OAuth Client Secret. Keep in Vercel Environment Variables and never commit to code. |
+| `COOKIE_CROSS_SITE` | Optional | `false` | Set to `true` only if serving inside a cross-site iframe. Standalone HTTPS domains (Vercel) automatically use `HttpOnly; Secure; SameSite=Lax`. |
 
 ### Cloudflare Edge
 
@@ -493,7 +496,7 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST https://aptfleet.store/api/with
 
 Built-in protections enforced across the codebase:
 - **Password Security**: Per-user salted `crypto.scryptSync` (64-byte key length) with timing-safe comparison and automated login lockouts.
-- **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` `SameSite=Lax` cookies synchronized with absolute and sliding idle server expiration, plus Supabase JWKS JWT verification via `jose`.
+- **Session, Cookie & Token Expiry**: Cryptographic 64-char session tokens validated server-side via `authenticateToken`, `requireAdmin`, and `requireSelfOrAdmin`, backed by `HttpOnly` + `Secure` (HTTPS) cookies (`SameSite=Lax` on standalone HTTPS/Vercel domains, `SameSite=None; Partitioned` only inside cross-site preview iframes) synchronized with absolute and sliding idle server expiration, plus Supabase JWKS JWT verification via `jose`.
 - **XSS, SQLi & Prototype-Pollution Defense**: Explicit HTML escaping (`escapeHtml` / `escapeXml`) across email templates, SVGs, and invoice previews; safe URL sanitization (`sanitizeDisplayUrl`); strict table/key allowlists (`isAllowedSupabaseTable`, `isSafeRecordKey`); prototype-pollution key filtering (`__proto__`, `constructor`, `prototype`); and parameterized Supabase queries.
 - **Secret Isolation & Zip Redaction**: `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `SMTP_PASS`, and `CLOUDFLARE_API_TOKEN` are strictly read server-side from `process.env` or write-only server vaults—never returned to browsers, never written into public state files, and automatically stripped/redacted from JSON exports and Project ZIP archives.
 - **SSRF & Path Traversal Prevention**: Outbound webhook URLs reject private/loopback/link-local IPs and non-HTTPS schemes with DNS resolution checks; uploaded media and pay-gated `/private_digital_files/` enforce `path.basename`, canonical path containment, magic-byte validation, and `X-Content-Type-Options: nosniff`.
@@ -542,6 +545,11 @@ Built-in protections enforced across the codebase:
   - Automated cron endpoint `POST /api/cron/vercel-dispatch` requires `Authorization: Bearer $CRON_SECRET` (validated with timing-safe comparison) to run ROI accruals, mature completed plans, sync markets, and back up state to Supabase.
 - **Additional Required Environment Variable**:
   - `CRON_SECRET` — Strong random secret protecting `/api/cron/vercel-dispatch`.
+- **Google Sign-In (OAuth) & HTTPS Session Cookies on Vercel**:
+  - **Default OFF**: Google Sign-In is disabled by default (`googleAuthEnabled: false`) and enforced both in the customer sign-in modal and on `POST /api/auth/google`. Manage the toggle and public Firebase/Google setup fields inside **Admin → Users & Security → Google Sign-In (OAuth)**.
+  - **Keep Secrets in Vercel**: For Vercel production hosting, keep `GOOGLE_OAUTH_CLIENT_SECRET` in your **Vercel Environment Variables** rather than committing it to code or `.env` files in Git.
+  - **Authorized Domains**: Add your Vercel domain (e.g. `your-app.vercel.app`) and custom HTTPS domain (e.g. `aptfleet.store` and `www.aptfleet.store`) under **Authorized Domains** in **Firebase Console → Authentication → Settings** and **Authorized JavaScript origins / redirect URIs** in **Google Cloud Console → APIs & Services → Credentials** before turning Google Sign-In on.
+  - **HTTPS Cookie Posture**: `HttpOnly` and `Secure` (HTTPS) work together — on standalone HTTPS domains hosted on Vercel, session cookies automatically use `HttpOnly; Secure; SameSite=Lax` with HSTS (`Strict-Transport-Security`). Cross-site preview iframes automatically switch to `SameSite=None; Secure; Partitioned`.
 
 ---
 

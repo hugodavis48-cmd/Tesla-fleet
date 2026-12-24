@@ -3685,6 +3685,19 @@ export const DEFAULT_AUTH_SECURITY_CONFIG = {
   sessionIdleTimeoutMinutes: 120,
   passwordResetEnabled: true,
   passwordResetMaxAttempts: 5,
+  googleAuthEnabled: false,
+  googleAuthConfig: {
+    providerMode: 'firebase_popup' as const,
+    clientId: '',
+    apiKey: '',
+    authDomain: '',
+    projectId: '',
+    appId: '',
+    storageBucket: '',
+    messagingSenderId: '',
+    authorizedRedirectUrl: '',
+  },
+  googleAuthClientSecretConfigured: false,
 };
 
 export const INITIAL_RSS_ITEMS: RssFeedItem[] = [

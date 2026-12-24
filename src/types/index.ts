@@ -66,6 +66,20 @@ export interface User {
   ageConfirmedAt?: string;
 }
 
+export interface GoogleAuthSetupConfig {
+  providerMode: 'firebase_popup' | 'google_oauth';
+  clientId?: string;
+  apiKey?: string;
+  authDomain?: string;
+  projectId?: string;
+  appId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  authorizedRedirectUrl?: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface AuthSecurityConfig {
   requireEmailVerificationForNewUsers: boolean;
   requireEmailVerificationForExistingUsers: boolean;
@@ -77,6 +91,9 @@ export interface AuthSecurityConfig {
   sessionIdleTimeoutMinutes?: number;
   passwordResetEnabled: boolean;
   passwordResetMaxAttempts: number;
+  googleAuthEnabled?: boolean;
+  googleAuthConfig?: GoogleAuthSetupConfig;
+  googleAuthClientSecretConfigured?: boolean;
   updatedAt?: string;
   updatedBy?: string;
 }

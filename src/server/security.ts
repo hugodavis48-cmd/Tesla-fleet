@@ -698,28 +698,99 @@ export function extractSessionTokenFromRequest(req: Request): string | null {
   return null;
 }
 
+export function isCrossSitePreviewRequest(req: Request): boolean {
+  if (String(process.env.COOKIE_CROSS_SITE || '').toLowerCase() === 'true') {
+    return true;
+  }
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  const secFetchDest = String(req.headers['sec-fetch-dest'] || '').toLowerCase();
+  if (secFetchSite === 'cross-site' || secFetchDest === 'iframe') {
+    return true;
+  }
+  const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+  const host = (forwardedHost || String(req.headers.host || '')).toLowerCase();
+  if (/^ais-(dev|pre)-/.test(host) && host.endsWith('.run.app')) {
+    return true;
+  }
+  const origin = String(req.headers.origin || '').toLowerCase();
+  if (origin && host) {
+    try {
+      const originHost = new URL(origin).host.toLowerCase();
+      if (originHost && originHost !== host) {
+        return true;
+      }
+    } catch {
+      // ignore malformed origin header
+    }
+  }
+  return false;
+}
+
+export function shouldUseSecureCookie(req: Request): boolean {
+  if (isHttpsRequest(req)) return true;
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+  const isLocalHost =
+    host.startsWith('localhost') || host.startsWith('127.0.0.1') || host.startsWith('[::1]');
+  if (!isLocalHost && (process.env.VERCEL === '1' || process.env.NODE_ENV === 'production')) {
+    return true;
+  }
+  return false;
+}
+
+export function getCookieSecuritySummary(req: Request): {
+  httpOnly: true;
+  secure: boolean;
+  sameSite: 'Lax' | 'None';
+  partitioned: boolean;
+  isHttps: boolean;
+} {
+  const secure = shouldUseSecureCookie(req);
+  const crossSite = secure && isCrossSitePreviewRequest(req);
+  return {
+    httpOnly: true,
+    secure,
+    sameSite: crossSite ? 'None' : 'Lax',
+    partitioned: crossSite,
+    isHttps: isHttpsRequest(req),
+  };
+}
+
 export function setSessionCookie(req: Request, res: Response, token: string, maxAgeSec = 24 * 60 * 60): void {
   const boundedMaxAge = Math.max(300, Math.min(30 * 24 * 60 * 60, Math.round(maxAgeSec || 24 * 60 * 60)));
+  const policy = getCookieSecuritySummary(req);
   const baseParts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     'Path=/',
     `Max-Age=${boundedMaxAge}`,
     'HttpOnly',
+    `SameSite=${policy.sameSite}`,
   ];
-  if (isHttpsRequest(req)) {
-    baseParts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    baseParts.push('SameSite=Lax');
+  if (policy.secure) {
+    baseParts.push('Secure');
+  }
+  if (policy.partitioned) {
+    baseParts.push('Partitioned');
   }
   res.append('Set-Cookie', baseParts.join('; '));
 }
 
 export function clearSessionCookie(req: Request, res: Response): void {
-  const baseParts = [`${SESSION_COOKIE_NAME}=`, 'Path=/', 'Max-Age=0', 'HttpOnly'];
-  if (isHttpsRequest(req)) {
-    baseParts.push('Secure', 'SameSite=None', 'Partitioned');
-  } else {
-    baseParts.push('SameSite=Lax');
+  const policy = getCookieSecuritySummary(req);
+  const baseParts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'Path=/',
+    'Max-Age=0',
+    'HttpOnly',
+    `SameSite=${policy.sameSite}`,
+  ];
+  if (policy.secure) {
+    baseParts.push('Secure');
+  }
+  if (policy.partitioned) {
+    baseParts.push('Partitioned');
   }
   res.append('Set-Cookie', baseParts.join('; '));
 }

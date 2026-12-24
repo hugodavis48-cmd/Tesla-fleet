@@ -400,7 +400,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="p-6 pt-3 space-y-4 overflow-y-auto">
-          {(mode === 'login' || mode === 'register') && (
+          {(mode === 'login' || mode === 'register') && authSecurityConfig.googleAuthEnabled === true && (
             <div className="space-y-3">
               <button
                 type="button"

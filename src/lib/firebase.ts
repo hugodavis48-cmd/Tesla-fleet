@@ -22,6 +22,40 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
+export function getGoogleAuthInstance(override?: {
+  apiKey?: string;
+  authDomain?: string;
+  projectId?: string;
+  appId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+}) {
+  const customApiKey = String(override?.apiKey || '').trim();
+  const customAuthDomain = String(override?.authDomain || '').trim();
+  const customProjectId = String(override?.projectId || '').trim();
+  if (customApiKey && customAuthDomain && customProjectId) {
+    const customName = `aptfleet-google-${customProjectId}-${customApiKey.slice(-6)}`;
+    const existing = getApps().find((a) => a.name === customName);
+    const targetApp =
+      existing ||
+      initializeApp(
+        {
+          apiKey: customApiKey,
+          authDomain: customAuthDomain,
+          projectId: customProjectId,
+          ...(override?.appId ? { appId: override.appId.trim() } : {}),
+          ...(override?.storageBucket ? { storageBucket: override.storageBucket.trim() } : {}),
+          ...(override?.messagingSenderId
+            ? { messagingSenderId: override.messagingSenderId.trim() }
+            : {}),
+        },
+        customName
+      );
+    return getAuth(targetApp);
+  }
+  return auth;
+}
+
 export enum OperationType {
   CREATE = 'create',
   UPDATE = 'update',

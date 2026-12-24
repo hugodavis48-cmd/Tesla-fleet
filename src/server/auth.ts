@@ -22,6 +22,7 @@ import {
   authBurstLimiter,
   clearSessionCookie,
   extractSessionTokenFromRequest,
+  getCookieSecuritySummary,
   getRequestClientIp,
   isValidIdentifierParam,
   sanitizeSafeHttpUrl,
@@ -111,6 +112,20 @@ export interface StoredUser {
   updatedAt?: string;
 }
 
+export interface GoogleAuthSetupConfig {
+  providerMode: 'firebase_popup' | 'google_oauth';
+  clientId: string;
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  authorizedRedirectUrl: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
 export interface AuthSecurityConfig {
   requireEmailVerificationForNewUsers: boolean;
   requireEmailVerificationForExistingUsers: boolean;
@@ -122,8 +137,46 @@ export interface AuthSecurityConfig {
   sessionIdleTimeoutMinutes: number;
   passwordResetEnabled: boolean;
   passwordResetMaxAttempts: number;
+  googleAuthEnabled: boolean;
+  googleAuthConfig: GoogleAuthSetupConfig;
+  googleAuthClientSecretConfigured?: boolean;
   updatedAt?: string;
   updatedBy?: string;
+}
+
+// Server-only write-only secret storage (never returned in public or admin GET payloads)
+let storedGoogleClientSecret = '';
+
+function sanitizeGoogleAuthConfig(
+  incoming: Partial<GoogleAuthSetupConfig> | undefined,
+  prev: GoogleAuthSetupConfig,
+  actorEmail?: string
+): GoogleAuthSetupConfig {
+  const cleanStr = (v: unknown, fallback: string, maxLen = 300): string => {
+    if (typeof v !== 'string') return fallback;
+    return stripControlChars(v.trim(), maxLen);
+  };
+  const providerMode =
+    incoming?.providerMode === 'google_oauth' || incoming?.providerMode === 'firebase_popup'
+      ? incoming.providerMode
+      : prev.providerMode || 'firebase_popup';
+  const rawRedirect = cleanStr(incoming?.authorizedRedirectUrl, prev.authorizedRedirectUrl || '', 300);
+  const authorizedRedirectUrl = rawRedirect
+    ? sanitizeSafeHttpUrl(rawRedirect) || ''
+    : '';
+  return {
+    providerMode,
+    clientId: cleanStr(incoming?.clientId, prev.clientId || '', 240),
+    apiKey: cleanStr(incoming?.apiKey, prev.apiKey || '', 180),
+    authDomain: cleanStr(incoming?.authDomain, prev.authDomain || '', 200),
+    projectId: cleanStr(incoming?.projectId, prev.projectId || '', 160),
+    appId: cleanStr(incoming?.appId, prev.appId || '', 200),
+    storageBucket: cleanStr(incoming?.storageBucket, prev.storageBucket || '', 200),
+    messagingSenderId: cleanStr(incoming?.messagingSenderId, prev.messagingSenderId || '', 80),
+    authorizedRedirectUrl,
+    updatedAt: actorEmail ? new Date().toISOString() : prev.updatedAt,
+    updatedBy: actorEmail || prev.updatedBy,
+  };
 }
 
 let authSecurityConfig: AuthSecurityConfig = {
@@ -137,12 +190,35 @@ let authSecurityConfig: AuthSecurityConfig = {
   sessionIdleTimeoutMinutes: 120,
   passwordResetEnabled: true,
   passwordResetMaxAttempts: 5,
+  googleAuthEnabled: false,
+  googleAuthConfig: {
+    providerMode: 'firebase_popup',
+    clientId: '',
+    apiKey: '',
+    authDomain: '',
+    projectId: '',
+    appId: '',
+    storageBucket: '',
+    messagingSenderId: '',
+    authorizedRedirectUrl: '',
+  },
   updatedAt: new Date().toISOString(),
   updatedBy: 'system',
 };
 
+export function isGoogleClientSecretConfigured(): boolean {
+  return Boolean(
+    storedGoogleClientSecret.trim() || String(process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim()
+  );
+}
+
 export function getAuthSecurityConfig(): AuthSecurityConfig {
-  return { ...authSecurityConfig };
+  return {
+    ...authSecurityConfig,
+    googleAuthEnabled: Boolean(authSecurityConfig.googleAuthEnabled),
+    googleAuthConfig: { ...authSecurityConfig.googleAuthConfig },
+    googleAuthClientSecretConfigured: isGoogleClientSecretConfigured(),
+  };
 }
 
 export function getSessionMaxAgeSeconds(): number {
@@ -211,6 +287,13 @@ export function updateAuthSecurityConfig(
       3,
       Math.min(10, Math.round(Number(patch.passwordResetMaxAttempts ?? authSecurityConfig.passwordResetMaxAttempts) || 5))
     ),
+    googleAuthEnabled:
+      typeof patch.googleAuthEnabled === 'boolean'
+        ? patch.googleAuthEnabled
+        : Boolean(authSecurityConfig.googleAuthEnabled),
+    googleAuthConfig: patch.googleAuthConfig
+      ? sanitizeGoogleAuthConfig(patch.googleAuthConfig, authSecurityConfig.googleAuthConfig, actorEmail)
+      : { ...authSecurityConfig.googleAuthConfig },
     updatedAt: options?.updatedAt || new Date().toISOString(),
     updatedBy: actorEmail,
   };
@@ -407,6 +490,7 @@ function persistAuthStore(scopes: string[] = ['users']) {
     const payload = {
       adminPasscodeClaimed,
       authSecurityConfig,
+      storedGoogleClientSecret: storedGoogleClientSecret || undefined,
       users: Array.from(usersDatabase.values()),
       sessions: activeSessions.slice(-200),
       updatedAt: new Date().toISOString(),
@@ -431,10 +515,22 @@ function hydrateAuthStore() {
     if (typeof raw.adminPasscodeClaimed === 'boolean') {
       adminPasscodeClaimed = raw.adminPasscodeClaimed;
     }
+    if (typeof raw.storedGoogleClientSecret === 'string') {
+      storedGoogleClientSecret = raw.storedGoogleClientSecret.trim();
+    }
     if (raw.authSecurityConfig && typeof raw.authSecurityConfig === 'object') {
       authSecurityConfig = {
         ...authSecurityConfig,
         ...raw.authSecurityConfig,
+        // Ensure Google Sign-In stays strictly OFF by default if missing from older saved state
+        googleAuthEnabled:
+          typeof raw.authSecurityConfig.googleAuthEnabled === 'boolean'
+            ? raw.authSecurityConfig.googleAuthEnabled
+            : false,
+        googleAuthConfig: sanitizeGoogleAuthConfig(
+          raw.authSecurityConfig.googleAuthConfig,
+          authSecurityConfig.googleAuthConfig
+        ),
       };
     }
     if (Array.isArray(raw.users)) {
@@ -1453,13 +1549,23 @@ authRouter.post('/resend-verification', authBurstLimiter, async (req: Request, r
 // 1B. GOOGLE SOCIAL SIGN-UP / SIGN-IN ENDPOINT (Verifies Firebase Google ID Token)
 authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response) => {
   try {
+    if (!authSecurityConfig.googleAuthEnabled) {
+      return res.status(403).json({
+        error: 'Google sign-in is currently turned off by the administrator. Please sign in with email and password.',
+        code: 'GOOGLE_AUTH_DISABLED',
+      });
+    }
+
     const { idToken, referralCode, location, preferredServiceCenter, ageConfirmed18Plus } = req.body;
 
     if (!idToken || typeof idToken !== 'string') {
       return res.status(400).json({ error: 'Google Firebase ID token is required.' });
     }
 
-    let firebaseApiKey = String(process.env.FIREBASE_API_KEY || '').trim();
+    let firebaseApiKey = String(authSecurityConfig.googleAuthConfig?.apiKey || '').trim();
+    if (!firebaseApiKey) {
+      firebaseApiKey = String(process.env.FIREBASE_API_KEY || '').trim();
+    }
     if (!firebaseApiKey) {
       const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
       if (fs.existsSync(configPath)) {
@@ -1468,7 +1574,7 @@ authRouter.post('/google', authBurstLimiter, async (req: Request, res: Response)
       }
     }
     if (!firebaseApiKey) {
-      return res.status(500).json({ error: 'Firebase API key is not configured.' });
+      return res.status(500).json({ error: 'Firebase API key is not configured for Google sign-in.' });
     }
 
     const verifyRes = await fetch(
@@ -2748,12 +2854,26 @@ authRouter.get(
       usersVerificationMap[u.id] = entry;
       usersVerificationMap[u.email.toLowerCase()] = entry;
     });
+    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
+    const hasBundledFirebaseConfig = fs.existsSync(configPath);
     return res.json({
       success: true,
       policy: getAuthSecurityConfig(),
       lockedAccounts,
       lockedIpCount: Array.from(failedAttemptsByIp.values()).filter((r) => r.lockedUntil && r.lockedUntil > now).length,
       usersVerificationMap,
+      cookieSecurity: getCookieSecuritySummary(_req),
+      googleAuthMeta: {
+        hasEnvApiKey: Boolean(String(process.env.FIREBASE_API_KEY || '').trim()),
+        hasBundledFirebaseConfig,
+        hasCustomApiKey: Boolean(String(authSecurityConfig.googleAuthConfig?.apiKey || '').trim()),
+        hasClientSecretConfigured: isGoogleClientSecretConfigured(),
+        secretSource: String(process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim()
+          ? 'env'
+          : storedGoogleClientSecret.trim()
+          ? 'server_store'
+          : 'none',
+      },
     });
   }
 );
@@ -2765,11 +2885,32 @@ authRouter.put(
   requirePrivilege('manage_users'),
   (req: Request, res: Response) => {
     const actor = (req as any).user as StoredUser;
-    const updated = updateAuthSecurityConfig(req.body || {}, actor.email);
+    const body = (req.body || {}) as Partial<AuthSecurityConfig> & {
+      googleClientSecret?: string;
+      clearGoogleClientSecret?: boolean;
+    };
+    if (body.clearGoogleClientSecret === true) {
+      storedGoogleClientSecret = '';
+    } else if (typeof body.googleClientSecret === 'string' && body.googleClientSecret.trim().length > 0) {
+      storedGoogleClientSecret = stripControlChars(body.googleClientSecret.trim(), 300);
+    }
+    const updated = updateAuthSecurityConfig(body, actor.email);
     return res.json({
       success: true,
       policy: updated,
-      message: 'Authentication, session timeout, lockout & email verification security policies updated.',
+      cookieSecurity: getCookieSecuritySummary(req),
+      googleAuthMeta: {
+        hasEnvApiKey: Boolean(String(process.env.FIREBASE_API_KEY || '').trim()),
+        hasBundledFirebaseConfig: fs.existsSync(path.resolve(process.cwd(), 'firebase-applet-config.json')),
+        hasCustomApiKey: Boolean(String(authSecurityConfig.googleAuthConfig?.apiKey || '').trim()),
+        hasClientSecretConfigured: isGoogleClientSecretConfigured(),
+        secretSource: String(process.env.GOOGLE_OAUTH_CLIENT_SECRET || '').trim()
+          ? 'env'
+          : storedGoogleClientSecret.trim()
+          ? 'server_store'
+          : 'none',
+      },
+      message: 'Authentication, Google Sign-In, session & email verification policies updated.',
     });
   }
 );

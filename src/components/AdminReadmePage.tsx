@@ -186,6 +186,34 @@ const ENV_VARS: EnvVarDoc[] = [
     description: 'Server-side OpenAI API key for GPT-4o / GPT-4o-mini / o3-mini AI orchestration.',
   },
   {
+    name: 'FIREBASE_API_KEY',
+    group: 'Security & Access',
+    requirement: 'Optional',
+    defaultVal: '(bundled fallback)',
+    description: 'Optional server-side override for verifying Firebase Google Sign-In ID tokens.',
+  },
+  {
+    name: 'GOOGLE_OAUTH_CLIENT_ID',
+    group: 'Security & Access',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Public Google OAuth 2.0 Web Client ID (*.apps.googleusercontent.com) when Google Sign-In is turned on.',
+  },
+  {
+    name: 'GOOGLE_OAUTH_CLIENT_SECRET',
+    group: 'Security & Access',
+    requirement: 'Optional',
+    defaultVal: '(empty)',
+    description: 'Keep GOOGLE_OAUTH_CLIENT_SECRET in your Vercel Environment Variables (never commit to code or expose to browsers).',
+  },
+  {
+    name: 'COOKIE_CROSS_SITE',
+    group: 'Runtime & Server',
+    requirement: 'Optional',
+    defaultVal: 'false',
+    description: 'Leave false on Vercel HTTPS domains so session cookies use HttpOnly; Secure; SameSite=Lax. Set true only for cross-site iframe embeds.',
+  },
+  {
     name: 'CLOUDFLARE_ACCOUNT_ID',
     group: 'Namecheap & Cloudflare',
     requirement: 'Optional',
@@ -271,6 +299,12 @@ GEMINI_API_KEY=replace-with-gemini-api-key
 ANTHROPIC_API_KEY=replace-with-anthropic-api-key
 OPENAI_API_KEY=replace-with-openai-api-key
 
+# Google Sign-In (OAuth) — OFF by default; enable in Admin -> Users & Security
+FIREBASE_API_KEY=replace-with-firebase-web-api-key
+GOOGLE_OAUTH_CLIENT_ID=replace-with-client-id.apps.googleusercontent.com
+GOOGLE_OAUTH_CLIENT_SECRET=add-in-vercel-env-variables-never-commit
+COOKIE_CROSS_SITE=false
+
 # Default Fallback SMTP (TLS verified by default)
 SMTP_HOST=smtp.yourprovider.com
 SMTP_PORT=587
@@ -310,6 +344,8 @@ const SECURITY_CHECKLIST_ITEMS = [
   { id: 'smtp_dns', label: 'Verify SPF, DKIM, and DMARC records on aptfleet.store for support@aptfleet.store & admin@aptfleet.store' },
   { id: 'smtp_test', label: 'Run live Test SMTP Connection on Users Management SMTP for OTP & withdrawal delivery' },
   { id: 'https_hsts', label: 'Enable HTTPS/TLS Full (Strict) termination on aptfleet.store & www.aptfleet.store and disable SSE proxy buffering' },
+  { id: 'google_oauth_vercel', label: 'Keep GOOGLE_OAUTH_CLIENT_SECRET in Vercel Environment Variables (never commit to code)' },
+  { id: 'google_auth_domains', label: 'Add Vercel & custom HTTPS domains to Authorized Domains in Firebase & Google Cloud Console before turning Google Sign-In ON' },
   { id: 'ai_quotas', label: 'Restrict GEMINI_API_KEY, ANTHROPIC_API_KEY & OPENAI_API_KEY billing quotas and verify daily limits' },
   { id: 'git_ignore', label: 'Verify .env and .apex_admin_state.json are excluded from Git commits and public backups' },
   { id: 'key_rotation', label: 'Schedule periodic rotation for admin passcodes, SMTP passwords, Cloudflare tokens, and AI keys' },
@@ -1574,6 +1610,27 @@ NODE_ENV=production PORT=3000 npm run start`}
                     </p>
                   </div>
                 </div>
+                <div className="p-4 rounded-2xl bg-sky-950/25 border border-sky-500/35 text-xs text-zinc-200 space-y-1.5">
+                  <div className="flex items-center gap-2 font-bold text-white">
+                    <ShieldCheck className="w-4 h-4 text-sky-400 shrink-0" />
+                    <span>Vercel HTTPS Cookies &amp; Google Sign-In Setup</span>
+                  </div>
+                  <ul className="list-disc pl-5 space-y-1 text-zinc-300 leading-relaxed">
+                    <li>
+                      <strong className="text-white">HTTPS Session Cookies:</strong>{' '}
+                      <code className="text-emerald-300">HttpOnly</code> and <code className="text-emerald-300">Secure</code> work together — on standalone Vercel HTTPS domains, session cookies automatically use{' '}
+                      <code className="text-emerald-300">HttpOnly; Secure; SameSite=Lax</code> with HSTS. Embedded preview iframes automatically switch to{' '}
+                      <code className="text-zinc-200">SameSite=None; Secure; Partitioned</code>.
+                    </li>
+                    <li>
+                      <strong className="text-white">Google OAuth Secret:</strong> Keep{' '}
+                      <code className="text-amber-300">GOOGLE_OAUTH_CLIENT_SECRET</code> in your Vercel Environment Variables rather than committing it to code.
+                    </li>
+                    <li>
+                      <strong className="text-white">Authorized Domains:</strong> Add your Vercel domain (e.g. <code className="text-zinc-200">your-app.vercel.app</code>) and custom HTTPS domain (e.g. <code className="text-zinc-200">aptfleet.store</code>) under <strong>Authorized Domains</strong> in Firebase Console and Google Cloud Console before turning Google Sign-In ON in <strong>Admin → Users &amp; Security</strong>.
+                    </li>
+                  </ul>
+                </div>
                 <CodeBlock id="nginx_sse" label="Nginx Reverse Proxy (Disable SSE Buffering)" code={NGINX_SSE_SNIPPET} />
                 <CodeBlock id="smoke_checks" label="Post-Deployment Smoke Checks" code={SMOKE_CHECK_SNIPPET} />
               </section>
@@ -1607,8 +1664,8 @@ NODE_ENV=production PORT=3000 npm run start`}
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
                   {[
                     'Salted scryptSync (64-byte) password hashing + brute-force lockout',
-                    'Synchronized session & HttpOnly cookie TTL + sliding idle expiry + JWKS',
-                    'Strict server env secret isolation & redaction in exports / Project ZIP',
+                    'HttpOnly + Secure (HTTPS) SameSite=Lax cookies on Vercel + sliding idle expiry + JWKS',
+                    'Strict server env secret isolation (incl. GOOGLE_OAUTH_CLIENT_SECRET) & ZIP redaction',
                     'HMAC-signed deposit records & single atomic withdrawal refunds',
                     'HTML escaping, SQL table/key allowlists, SSRF & path-traversal defenses',
                     'Rate limiters across auth, public writes, AI & binary uploads',
