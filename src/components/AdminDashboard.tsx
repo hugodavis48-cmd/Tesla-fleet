@@ -1194,7 +1194,53 @@ export const AdminDashboard: React.FC = () => {
   const [localFreeSpinMaxWins, setLocalFreeSpinMaxWins] = useState<number>(spinSystemConfig.freeSpinMaxWinsPerOffer || 1);
   const [localSpinAdminMode, setLocalSpinAdminMode] = useState<SpinAdminMode>(spinSystemConfig.adminMode || 'auto');
   const [runningCronJobId, setRunningCronJobId] = useState<CronJobId | null>(null);
+  const [selectedCronJobIds, setSelectedCronJobIds] = useState<CronJobId[]>([]);
+  const [bulkCronBusy, setBulkCronBusy] = useState<boolean>(false);
   const [cronIntervalsDraft, setCronIntervalsDraft] = useState<Record<string, number>>({});
+
+  const formatCronTimestamp = (value?: string | null): string => {
+    if (!value || value === 'Never' || value === 'Standby') return 'Standby';
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? 'Standby' : d.toLocaleTimeString();
+  };
+
+  const toggleCronSelection = (jobId: CronJobId) => {
+    setSelectedCronJobIds((prev) =>
+      prev.includes(jobId) ? prev.filter((id) => id !== jobId) : [...prev, jobId]
+    );
+  };
+
+  const applyBulkCronEnabled = async (enabled: boolean, targetIds?: CronJobId[]) => {
+    setBulkCronBusy(true);
+    try {
+      const targetSet = targetIds ? new Set(targetIds) : null;
+      const updated: CronJobConfigItem[] = cronJobsConfig.map((j) => ({
+        ...j,
+        enabled: targetSet ? (targetSet.has(j.id) ? enabled : j.enabled) : enabled,
+        intervalMinutes: Math.max(1, Math.min(1440, cronIntervalsDraft[j.id] ?? j.intervalMinutes)),
+      }));
+      await updateCronJobsConfig(updated);
+      if (targetSet) {
+        setSelectedCronJobIds([]);
+      }
+    } finally {
+      setBulkCronBusy(false);
+    }
+  };
+
+  const runSelectedCronJobs = async () => {
+    if (selectedCronJobIds.length === 0) return;
+    setBulkCronBusy(true);
+    try {
+      for (const id of selectedCronJobIds) {
+        setRunningCronJobId(id);
+        await runCronJobById(id);
+      }
+    } finally {
+      setRunningCronJobId(null);
+      setBulkCronBusy(false);
+    }
+  };
   const [desiredEmailSubTab, setDesiredEmailSubTab] = useState<'broadcast' | 'smtp' | 'leads' | 'automation' | 'failures' | 'tracking' | 'newsletter' | undefined>(undefined);
   const [mailerFailuresSummary, setMailerFailuresSummary] = useState<{
     unresolvedCount: number;
@@ -3186,21 +3232,26 @@ export const AdminDashboard: React.FC = () => {
                 </p>
               </div>
 
-              {/* Manual Cron Trigger & Pause/Resume Controls */}
+              {/* Manual Cron Trigger & Master ON/OFF Controls */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => {
                     void toggleCronActive();
                   }}
-                  className={`px-3.5 py-2.5 rounded-xl font-heading font-bold text-xs flex items-center gap-1.5 border transition cursor-pointer ${
+                  aria-pressed={cronActive}
+                  className={`px-3.5 py-2.5 rounded-xl font-heading font-bold text-xs flex items-center gap-2 border transition cursor-pointer ${
                     cronActive
-                      ? 'bg-zinc-900 border-amber-500/40 text-amber-300 hover:bg-zinc-800'
-                      : 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/50'
+                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300 hover:bg-emerald-900/50'
+                      : 'bg-zinc-900 border-zinc-700 text-zinc-300 hover:bg-zinc-800'
                   }`}
                 >
-                  {cronActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                  <span>{cronActive ? 'Pause Server Cron' : 'Resume Server Cron'}</span>
+                  {cronActive ? (
+                    <ToggleRight className="w-5 h-5 text-emerald-400 shrink-0" />
+                  ) : (
+                    <ToggleLeft className="w-5 h-5 text-zinc-500 shrink-0" />
+                  )}
+                  <span>{cronActive ? 'Master Cron: ON' : 'Master Cron: OFF'}</span>
                 </button>
                 <button
                   onClick={async () => {
@@ -3224,26 +3275,28 @@ export const AdminDashboard: React.FC = () => {
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span
                     className={`w-2 h-2 rounded-full ${
-                      cronActive ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'
+                      cronActive ? 'bg-emerald-400 animate-ping' : 'bg-zinc-500'
                     }`}
                   />
                   <span
                     className={`font-mono font-bold text-xs ${
-                      cronActive ? 'text-emerald-400' : 'text-amber-400'
+                      cronActive ? 'text-emerald-400' : 'text-zinc-400'
                     }`}
                   >
-                    {cronActive ? 'ACTIVE (server.ts)' : 'PAUSED'}
+                    {cronActive ? 'ON (ACTIVE)' : 'OFF (DEFAULT)'}
                   </span>
                 </div>
               </div>
               <div className="p-3 rounded-2xl bg-black/60 border border-zinc-800">
-                <span className="text-[10px] text-zinc-500 font-mono block">TOTAL CRON CYCLES</span>
-                <span className="font-mono text-white font-bold text-base">{cronCyclesCount} Cycles</span>
+                <span className="text-[10px] text-zinc-500 font-mono block">ENABLED PIPELINES</span>
+                <span className="font-mono text-white font-bold text-base">
+                  {cronJobsConfig.filter((j) => j.enabled).length} / {cronJobsConfig.length} ON
+                </span>
               </div>
               <div className="p-3 rounded-2xl bg-black/60 border border-zinc-800">
                 <span className="text-[10px] text-zinc-500 font-mono block">LAST CRON CYCLE</span>
                 <span className="font-mono text-zinc-300 text-xs">
-                  {lastCronRunAt ? new Date(lastCronRunAt).toLocaleTimeString() : 'Running...'}
+                  {formatCronTimestamp(lastCronRunAt)} · {cronCyclesCount} Total
                 </span>
               </div>
               <div className="p-3 rounded-2xl bg-black/60 border border-zinc-800">
@@ -3260,42 +3313,135 @@ export const AdminDashboard: React.FC = () => {
                 <span className="text-xs font-heading font-bold text-white uppercase tracking-wider">
                   Automated Platform Cron Jobs ({cronJobsConfig.length} Scheduled Pipelines)
                 </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const updated: CronJobConfigItem[] = cronJobsConfig.map((j) => ({
-                      ...j,
-                      intervalMinutes: Math.max(1, cronIntervalsDraft[j.id] ?? j.intervalMinutes),
-                    }));
-                    await updateCronJobsConfig(updated);
-                  }}
-                  className="px-3.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-emerald-300 cursor-pointer"
-                >
-                  Save Cron Intervals
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={bulkCronBusy}
+                    onClick={() => void applyBulkCronEnabled(true)}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-xs font-bold text-emerald-300 cursor-pointer disabled:opacity-50"
+                  >
+                    Enable All
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkCronBusy}
+                    onClick={() => void applyBulkCronEnabled(false)}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-bold text-zinc-300 cursor-pointer disabled:opacity-50"
+                  >
+                    Disable All
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkCronBusy}
+                    onClick={async () => {
+                      const updated: CronJobConfigItem[] = cronJobsConfig.map((j) => ({
+                        ...j,
+                        intervalMinutes: Math.max(1, Math.min(1440, cronIntervalsDraft[j.id] ?? j.intervalMinutes)),
+                      }));
+                      await updateCronJobsConfig(updated);
+                    }}
+                    className="px-3.5 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-xs font-bold text-cyan-300 cursor-pointer disabled:opacity-50"
+                  >
+                    Save Cron Intervals
+                  </button>
+                </div>
               </div>
+
+              {/* Selection Bulk Toolbar */}
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-black/50 border border-zinc-800 text-[11px] font-mono">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCronJobIds(cronJobsConfig.map((j) => j.id))}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 cursor-pointer"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCronJobIds([])}
+                    disabled={selectedCronJobIds.length === 0}
+                    className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-400 cursor-pointer disabled:opacity-40"
+                  >
+                    Clear
+                  </button>
+                  <span className="text-zinc-400">
+                    {selectedCronJobIds.length} selected
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={bulkCronBusy || selectedCronJobIds.length === 0}
+                    onClick={() => void applyBulkCronEnabled(true, selectedCronJobIds)}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    Enable Selected ({selectedCronJobIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkCronBusy || selectedCronJobIds.length === 0}
+                    onClick={() => void applyBulkCronEnabled(false, selectedCronJobIds)}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    Disable Selected ({selectedCronJobIds.length})
+                  </button>
+                  <button
+                    type="button"
+                    disabled={bulkCronBusy || selectedCronJobIds.length === 0}
+                    onClick={() => void runSelectedCronJobs()}
+                    className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-bold cursor-pointer disabled:opacity-40"
+                  >
+                    Run Selected ({selectedCronJobIds.length})
+                  </button>
+                </div>
+              </div>
+
+              {!cronActive && (
+                <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200 font-mono">
+                  Master Cron is currently OFF (default). Individual selections are saved immediately, and automated scheduled runs stay paused until you switch Master Cron ON.
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {cronJobsConfig.map((job) => {
                   const intervalVal = cronIntervalsDraft[job.id] ?? job.intervalMinutes;
+                  const isSelected = selectedCronJobIds.includes(job.id);
                   return (
                     <div
                       key={job.id}
-                      className="p-4 rounded-2xl bg-black/70 border border-zinc-800 space-y-2.5 flex flex-col justify-between"
+                      className={`p-4 rounded-2xl bg-black/70 border space-y-2.5 flex flex-col justify-between transition ${
+                        isSelected ? 'border-cyan-500/60 bg-cyan-950/10' : 'border-zinc-800'
+                      }`}
                     >
                       <div className="space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-heading font-bold text-sm text-white truncate">{job.name}</span>
+                          <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => toggleCronSelection(job.id)}
+                              className="w-4 h-4 rounded border-zinc-600 bg-zinc-900 accent-cyan-400 shrink-0 cursor-pointer"
+                              aria-label={`Select ${job.name}`}
+                            />
+                            <span className="font-heading font-bold text-sm text-white truncate">{job.name}</span>
+                          </label>
                           <button
                             type="button"
                             onClick={() => void toggleCronJobEnabled(job.id)}
-                            className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold cursor-pointer shrink-0 ${
+                            aria-pressed={job.enabled}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold cursor-pointer shrink-0 flex items-center gap-1 border transition ${
                               job.enabled
-                                ? 'bg-emerald-500/15 border border-emerald-500/40 text-emerald-400'
-                                : 'bg-zinc-800 border border-zinc-700 text-zinc-400'
+                                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-400'
+                                : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'
                             }`}
                           >
-                            {job.enabled ? 'ACTIVE' : 'PAUSED'}
+                            {job.enabled ? (
+                              <ToggleRight className="w-4 h-4 text-emerald-400" />
+                            ) : (
+                              <ToggleLeft className="w-4 h-4 text-zinc-500" />
+                            )}
+                            <span>{job.enabled ? 'ON' : 'OFF'}</span>
                           </button>
                         </div>
                         <p className="text-[11px] text-zinc-400 leading-snug">{job.description}</p>
@@ -3312,7 +3458,7 @@ export const AdminDashboard: React.FC = () => {
                             onChange={(e) =>
                               setCronIntervalsDraft((prev) => ({
                                 ...prev,
-                                [job.id]: Math.max(1, Number(e.target.value) || 1),
+                                [job.id]: Math.max(1, Math.min(1440, Number(e.target.value) || 1)),
                               }))
                             }
                             className="w-20 rounded-lg bg-zinc-900 border border-zinc-700 px-2 py-1 text-right text-cyan-300"
@@ -3320,7 +3466,7 @@ export const AdminDashboard: React.FC = () => {
                         </div>
                         <div className="flex items-center justify-between text-zinc-400">
                           <span>Runs: {job.runsCount}</span>
-                          <span>{job.lastRunAt ? new Date(job.lastRunAt).toLocaleTimeString() : 'Standby'}</span>
+                          <span>{formatCronTimestamp(job.lastRunAt)}</span>
                         </div>
                         {job.lastSummary && (
                           <p className="text-[10px] text-emerald-300/90 truncate" title={job.lastSummary}>
@@ -3351,8 +3497,8 @@ export const AdminDashboard: React.FC = () => {
             <div className="p-3.5 rounded-2xl bg-black/80 border border-zinc-800 font-mono text-[11px] space-y-1.5">
               <div className="flex items-center justify-between text-zinc-500 text-[10px] border-b border-zinc-800/80 pb-1">
                 <span>AUTOMATED ROI CRON JOB AUDIT LOG (SERVER.TS SCHEDULER)</span>
-                <span className={cronActive ? 'text-emerald-400' : 'text-amber-400'}>
-                  {cronActive ? '● LIVE SERVER CRON' : '○ PAUSED'}
+                <span className={cronActive ? 'text-emerald-400' : 'text-zinc-400'}>
+                  {cronActive ? '● LIVE SERVER CRON (ON)' : '○ OFF (DEFAULT)'}
                 </span>
               </div>
               <div className="max-h-28 overflow-y-auto space-y-1 text-zinc-300">
@@ -7538,7 +7684,7 @@ export const AdminDashboard: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <span className="font-bold text-white block truncate">{job.name}</span>
                         <span className="text-[10px] font-mono text-zinc-400">
-                          Runs: {job.runsCount} · Last: {job.lastSummary || 'Ready'}
+                          Runs: {job.runsCount} · Last Run: {formatCronTimestamp(job.lastRunAt)} · {job.lastSummary || 'Ready'}
                         </span>
                       </div>
                       <div className="flex items-center gap-2">
@@ -7550,7 +7696,7 @@ export const AdminDashboard: React.FC = () => {
                           onChange={(e) =>
                             setCronIntervalsDraft((prev) => ({
                               ...prev,
-                              [job.id]: Math.max(1, Number(e.target.value) || 1),
+                              [job.id]: Math.max(1, Math.min(1440, Number(e.target.value) || 1)),
                             }))
                           }
                           className="w-16 px-2 py-1.5 rounded-lg bg-zinc-900 border border-zinc-700 text-white font-mono text-center"
@@ -7561,7 +7707,7 @@ export const AdminDashboard: React.FC = () => {
                           type="button"
                           onClick={() =>
                             void updateCronJobSettings(job.id, {
-                              intervalMinutes: Math.max(1, cronIntervalsDraft[job.id] ?? job.intervalMinutes),
+                              intervalMinutes: Math.max(1, Math.min(1440, cronIntervalsDraft[job.id] ?? job.intervalMinutes)),
                               enabled: job.enabled,
                             })
                           }
@@ -7571,14 +7717,20 @@ export const AdminDashboard: React.FC = () => {
                         </button>
                         <button
                           type="button"
-                          onClick={() => toggleCronJobEnabled(job.id)}
-                          className={`px-2.5 py-1.5 rounded-lg border font-bold cursor-pointer ${
+                          onClick={() => void toggleCronJobEnabled(job.id)}
+                          aria-pressed={job.enabled}
+                          className={`px-2 py-1 rounded-lg border font-bold cursor-pointer flex items-center gap-1 ${
                             job.enabled
                               ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                              : 'bg-zinc-900 border-zinc-700 text-zinc-500'
+                              : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'
                           }`}
                         >
-                          {job.enabled ? 'ON' : 'OFF'}
+                          {job.enabled ? (
+                            <ToggleRight className="w-4 h-4 text-emerald-400" />
+                          ) : (
+                            <ToggleLeft className="w-4 h-4 text-zinc-500" />
+                          )}
+                          <span>{job.enabled ? 'ON' : 'OFF'}</span>
                         </button>
                         <button
                           type="button"

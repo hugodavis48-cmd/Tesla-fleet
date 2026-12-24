@@ -3230,7 +3230,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
 
   // Automated ROI Cron Engine state
-  const [cronActive, setCronActive] = useState<boolean>(true);
+  const [cronActive, setCronActive] = useState<boolean>(false);
   const [cronCyclesCount, setCronCyclesCount] = useState<number>(186);
   const [lastCronRun, setLastCronRun] = useState<string | null>(new Date().toISOString().replace('T', ' ').substring(0, 16));
   const [dispatchedCronEmails, setDispatchedCronEmails] = useState<CronDispatchedEmail[]>([]);
@@ -9503,26 +9503,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   };
 
-  // Toggle Server Cron Service Active / Paused
+  // Toggle Server Cron Service Active / Off
   const toggleCronActive = async (active?: boolean) => {
     try {
       const res = await fetch('/api/cron/toggle', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify(typeof active === 'boolean' ? { active } : {}),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && typeof data.active === 'boolean') {
         setCronActive(data.active);
-        showToast(data.message || `Cron service ${data.active ? 'activated' : 'paused'}.`, 'info');
+        if (Array.isArray(data.jobs)) {
+          setCronJobsConfig(data.jobs);
+        }
+        notifyLocalLiveSyncChannel(['site_state']);
+        showToast(data.message || `Cron service ${data.active ? 'activated' : 'turned off'}.`, 'info');
         return;
       }
+      showToast(data?.error || 'Failed to update cron scheduler state.', 'error');
     } catch {
-      // Fallback
+      showToast('Network error updating cron scheduler state.', 'error');
     }
-    const next = typeof active === 'boolean' ? active : !cronActive;
-    setCronActive(next);
-    showToast(`Cron service ${next ? 'activated' : 'paused'}.`, 'info');
   };
 
   // Automated ROI Cron Job Execution Engine (calls server.ts /api/cron/trigger — Admin only, zero fake client credits)
@@ -9608,8 +9611,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(data?.error || 'Failed to save cron job settings.', 'error');
         return;
       }
+      if (Array.isArray(data.jobs)) {
+        setCronJobsConfig(data.jobs);
+      }
       notifyLocalLiveSyncChannel(['site_state']);
-      showToast('Automated cron schedules & rules saved.', 'success');
+      showToast('Automated cron schedules & toggles saved.', 'success');
     } catch {
       setCronJobsConfig(prevSnapshot);
       showToast('Network error saving cron schedules.', 'error');
@@ -9620,9 +9626,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const res = await fetch(`/api/cron/jobs/${encodeURIComponent(jobId)}/run`, {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(false),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.success) {
         applyServerCronSnapshot(data);
         if (Array.isArray(data.blogPosts)) {
@@ -9660,18 +9667,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         showToast(data.summary || `Executed cron job: ${jobId}`, 'success');
         return { success: true, summary: data.summary };
       }
+      const errSummary = data?.error || `Server rejected execution of ${jobId}.`;
+      showToast(errSummary, 'error');
+      return { success: false, summary: errSummary };
     } catch {
-      // fallback
+      const errSummary = `Network error running ${jobId}.`;
+      showToast(errSummary, 'error');
+      return { success: false, summary: errSummary };
     }
-    const nowIso = new Date().toISOString();
-    const summary = `Executed ${jobId} cycle locally at ${nowIso.substring(11, 19)} UTC.`;
-    setCronJobsConfig((prev) =>
-      prev.map((j) =>
-        j.id === jobId ? { ...j, lastRunAt: nowIso, runsCount: (j.runsCount || 0) + 1, lastSummary: summary } : j
-      )
-    );
-    showToast(summary, 'success');
-    return { success: true, summary };
   };
 
   const toggleCronJobEnabled = async (jobId: CronJobId) => {
@@ -9687,7 +9690,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             ...updates,
             intervalMinutes:
               updates.intervalMinutes !== undefined
-                ? Math.max(1, Math.min(10080, Number(updates.intervalMinutes) || j.intervalMinutes || 15))
+                ? Math.max(1, Math.min(1440, Number(updates.intervalMinutes) || j.intervalMinutes || 15))
                 : j.intervalMinutes,
           }
         : j

@@ -196,7 +196,7 @@
       }
     }
   },
-  "updatedAt": "2026-12-24T14:19:20.433Z",
+  "updatedAt": "2026-12-24T15:45:13.089Z",
   "sitemapEntries": [
     {
       "id": "sm-home",
@@ -4716,7 +4716,7 @@
       "id": "investment-roi-cron",
       "name": "Daily Investment ROI Wallet Payout & Activity Ledger (investment-roi-cron)",
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 1440,
       "lastRunAt": "2026-12-24T14:19:19.596Z",
       "runsCount": 9,
@@ -4726,107 +4726,107 @@
       "id": "roi_accrual",
       "name": "Fleet Staking & TSLA Fast-ROI Accrual",
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-24T14:19:19.617Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-24T15:45:13.089Z",
+      "runsCount": 190,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
       "id": "daily_streak_audit",
       "name": "Daily Streak Continuity & Reset Audit",
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.626Z",
-      "runsCount": 75,
+      "lastRunAt": "2026-12-24T15:43:13.102Z",
+      "runsCount": 76,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
       "id": "spin_criteria_audit",
       "name": "Spin & Win Multi-Win Criteria Enforcer",
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-24T14:19:19.635Z",
-      "runsCount": 158,
+      "lastRunAt": "2026-12-24T15:43:13.110Z",
+      "runsCount": 159,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
       "id": "won_prize_logistics",
       "name": "Won Vehicle Custody & Logistics Progression",
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-24T14:19:19.644Z",
-      "runsCount": 72,
+      "lastRunAt": "2026-12-24T15:43:13.120Z",
+      "runsCount": 73,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
       "id": "tsla_market_sync",
       "name": "TSLA Market Telemetry & Price Alert Check",
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-24T14:19:19.653Z",
-      "runsCount": 181,
-      "lastSummary": "Synced Official APTF ($187.01) & NASDAQ: TSLA ($326.82) telemetry feeds."
+      "lastRunAt": "2026-12-24T15:43:13.132Z",
+      "runsCount": 182,
+      "lastSummary": "Synced Official APTF ($187.63) & NASDAQ: TSLA ($327.6) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
       "name": "Email Broadcast Automation, SMTP Rotation & Resume",
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-24T14:19:19.670Z",
-      "runsCount": 87,
+      "lastRunAt": "2026-12-24T15:44:43.088Z",
+      "runsCount": 89,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
       "id": "email_failure_digest_cron",
       "name": "Broadcast Failure Triage & Admin Email Alert Digest",
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.678Z",
-      "runsCount": 17,
+      "lastRunAt": "2026-12-24T15:43:13.166Z",
+      "runsCount": 18,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
       "id": "auto_blog_sync_cron",
       "name": "InsideEVs Auto-Blog & SEO Rewriter Scheduler",
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-24T14:19:19.679Z",
-      "runsCount": 11,
-      "lastSummary": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
+      "lastRunAt": "2026-12-24T15:43:13.166Z",
+      "runsCount": 12,
+      "lastSummary": "Fetched 5 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
       "name": "Promo Popup & Ad Schedule Window Enforcer",
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-24T14:19:19.689Z",
-      "runsCount": 25,
+      "lastRunAt": "2026-12-24T15:43:13.177Z",
+      "runsCount": 26,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
       "id": "webmaster_sitemap_ping_cron",
       "name": "Webmaster Verification, Robots.txt & Sitemap Health Audit",
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-24T14:19:19.698Z",
-      "runsCount": 12,
+      "lastRunAt": "2026-12-24T15:43:13.187Z",
+      "runsCount": 13,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
       "id": "social_auto_share_cron",
       "name": "AI Social Auto-Share & Anti-Duplicate Feed Publisher",
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 120,
       "lastRunAt": "2026-12-24T14:19:19.715Z",
       "runsCount": 8,
@@ -4836,20 +4836,20 @@
       "id": "share_limits_cron",
       "name": "Daily Share & Engagement Cap Auto-Reset Cron",
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.721Z",
-      "runsCount": 8,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-24T15:43:13.205Z",
+      "runsCount": 9,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
     },
     {
       "id": "supabase_auto_sync_cron",
       "name": "Supabase Database Auto-Sync & Backup Snapshot",
       "description": "Synchronizes platform state, investment plans, user balances, and ledger snapshots to Supabase Postgres on schedule.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.738Z",
-      "runsCount": 1,
+      "lastRunAt": "2026-12-24T15:43:13.214Z",
+      "runsCount": 2,
       "lastSummary": "Supabase sync skipped (not connected); local fallback store remains up to date."
     }
   ],
@@ -7519,7 +7519,7 @@
       "id": "investment-roi-cron",
       "name": "Daily Investment ROI Wallet Payout & Activity Ledger (investment-roi-cron)",
       "description": "Triggers daily (every 24h) to calculate ROI on active investment plans, credit payouts to user wallets, and append InvestmentActivityTable records.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 1440,
       "lastRunAt": "2026-12-24T14:19:19.596Z",
       "runsCount": 9,
@@ -7529,107 +7529,107 @@
       "id": "roi_accrual",
       "name": "Fleet Staking & TSLA Fast-ROI Accrual",
       "description": "Accrues daily dividends across running fleet & Fast-ROI equity plans and settles matured positions.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-24T14:19:19.617Z",
-      "runsCount": 189,
+      "lastRunAt": "2026-12-24T15:45:13.089Z",
+      "runsCount": 190,
       "lastSummary": "Credited $0.00 ROI to wallets; 0 matured & capital returned."
     },
     {
       "id": "daily_streak_audit",
       "name": "Daily Streak Continuity & Reset Audit",
       "description": "Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.626Z",
-      "runsCount": 75,
+      "lastRunAt": "2026-12-24T15:43:13.102Z",
+      "runsCount": 76,
       "lastSummary": "Audited 3 member streak ledger(s); auto-reset 0 lapsed streak(s) exceeding 48h."
     },
     {
       "id": "spin_criteria_audit",
       "name": "Spin & Win Multi-Win Criteria Enforcer",
       "description": "Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-24T14:19:19.635Z",
-      "runsCount": 158,
+      "lastRunAt": "2026-12-24T15:43:13.110Z",
+      "runsCount": 159,
       "lastSummary": "Audited 11 spin profile(s); switched 0 multi-winner account(s) (>= 2 wins) to Super Hard."
     },
     {
       "id": "won_prize_logistics",
       "name": "Won Vehicle Custody & Logistics Progression",
       "description": "Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 10,
-      "lastRunAt": "2026-12-24T14:19:19.644Z",
-      "runsCount": 72,
+      "lastRunAt": "2026-12-24T15:43:13.120Z",
+      "runsCount": 73,
       "lastSummary": "Verified 4 won-prize vault item(s); progressed shipping logistics on 0 admin-approved vehicle(s)."
     },
     {
       "id": "tsla_market_sync",
       "name": "TSLA Market Telemetry & Price Alert Check",
       "description": "Refreshes TSLA quote baselines and triggers active user price alerts when thresholds cross.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-24T14:19:19.653Z",
-      "runsCount": 181,
-      "lastSummary": "Synced Official APTF ($187.01) & NASDAQ: TSLA ($326.82) telemetry feeds."
+      "lastRunAt": "2026-12-24T15:43:13.132Z",
+      "runsCount": 182,
+      "lastSummary": "Synced Official APTF ($187.63) & NASDAQ: TSLA ($327.6) telemetry feeds."
     },
     {
       "id": "email_broadcast_cron",
       "name": "Email Broadcast Automation, SMTP Rotation & Resume",
       "description": "Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 1,
-      "lastRunAt": "2026-12-24T14:19:19.670Z",
-      "runsCount": 87,
+      "lastRunAt": "2026-12-24T15:44:43.088Z",
+      "runsCount": 89,
       "lastSummary": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
     },
     {
       "id": "email_failure_digest_cron",
       "name": "Broadcast Failure Triage & Admin Email Alert Digest",
       "description": "Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.678Z",
-      "runsCount": 17,
+      "lastRunAt": "2026-12-24T15:43:13.166Z",
+      "runsCount": 18,
       "lastSummary": "Failure Digest Cron: 0 unresolved delivery failures."
     },
     {
       "id": "auto_blog_sync_cron",
       "name": "InsideEVs Auto-Blog & SEO Rewriter Scheduler",
       "description": "Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 60,
-      "lastRunAt": "2026-12-24T14:19:19.679Z",
-      "runsCount": 11,
-      "lastSummary": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
+      "lastRunAt": "2026-12-24T15:43:13.166Z",
+      "runsCount": 12,
+      "lastSummary": "Fetched 5 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.)."
     },
     {
       "id": "promo_popup_ad_scheduler",
       "name": "Promo Popup & Ad Schedule Window Enforcer",
       "description": "Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 5,
-      "lastRunAt": "2026-12-24T14:19:19.689Z",
-      "runsCount": 25,
+      "lastRunAt": "2026-12-24T15:43:13.177Z",
+      "runsCount": 26,
       "lastSummary": "Audited scheduled ad slots, welcome popup & promo coupons: updated 0 placement(s), paused 0 expired coupon(s)."
     },
     {
       "id": "webmaster_sitemap_ping_cron",
       "name": "Webmaster Verification, Robots.txt & Sitemap Health Audit",
       "description": "Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 30,
-      "lastRunAt": "2026-12-24T14:19:19.698Z",
-      "runsCount": 12,
+      "lastRunAt": "2026-12-24T15:43:13.187Z",
+      "runsCount": 13,
       "lastSummary": "Webmaster health OK: 0 active verification record(s), 45 URLs live in /sitemap.xml & /rss.xml."
     },
     {
       "id": "social_auto_share_cron",
       "name": "AI Social Auto-Share & Anti-Duplicate Feed Publisher",
       "description": "Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 120,
       "lastRunAt": "2026-12-24T14:19:19.715Z",
       "runsCount": 8,
@@ -7639,24 +7639,306 @@
       "id": "share_limits_cron",
       "name": "Daily Share & Engagement Cap Auto-Reset Cron",
       "description": "Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.721Z",
-      "runsCount": 8,
-      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 1 expired UTC daily share & reward limit(s)."
+      "lastRunAt": "2026-12-24T15:43:13.205Z",
+      "runsCount": 9,
+      "lastSummary": "Audited 1 user engagement bucket(s); rolled over 0 expired UTC daily share & reward limit(s)."
     },
     {
       "id": "supabase_auto_sync_cron",
       "name": "Supabase Database Auto-Sync & Backup Snapshot",
       "description": "Synchronizes platform state, investment plans, user balances, and ledger snapshots to Supabase Postgres on schedule.",
-      "enabled": true,
+      "enabled": false,
       "intervalMinutes": 15,
-      "lastRunAt": "2026-12-24T14:19:19.738Z",
-      "runsCount": 1,
+      "lastRunAt": "2026-12-24T15:43:13.214Z",
+      "runsCount": 2,
       "lastSummary": "Supabase sync skipped (not connected); local fallback store remains up to date."
     }
   ],
   "blog_posts": [
+    {
+      "id": "blog-my1qdvz5-fqcm",
+      "slug": "americas-best-and-worst-ev-charging-networks-have-changed",
+      "title": "America’s Best And Worst EV Charging Networks Have Changed",
+      "subtitle": "Consumer Reports analyzed nearly 12,000 public EV charging experiences, revealing which networks have improved and which are still giving",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Consumer Reports analyzed nearly 12,000 public EV charging experiences, revealing which networks have improved and which are still giving drivers trouble.",
+      "content": "## Executive Brief: America’s Best And Worst EV Charging Networks Have Changed\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Charging.\n\nConsumer Reports analyzed nearly 12,000 public EV charging experiences, revealing [which](/?tab=blog&post=rivian-r2-vs-tesla-model-y-which-american-mid-size-ev-suv-is-best \"Rivian R2 Vs. Tesla Model Y: Which American Mid-S...\") networks have improved and which are still giving drivers trouble.\n\nWe last looked at a Consumer Reports public charging reliability survey last year , when Tesla and Rivian were in a league of their own. Drivers reported having problems on either network around once every 20 charging stops, while on some of the worst-performing networks, it was closer to every other stop.\n\n## Technical & Ownership Analysis\n\nPhoto by: Consumer Reports Quite a bit has changed since then, according to Consumer Reports' latest findings, which are based on 11,737 accounts of public charging attempts collected between February 2024 and August of this year. For starters, a new name tops the list.\n\nDrivers who pulled up to an Ionna charger in the first eight months of 2026 reported encountering a problem just 5% of the time. Tesla came in second with 7%, down slightly from last year's 8%, although still higher than the 4% it recorded in 2024.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Charging [fleet](/?tab=blog&post=chevy-gmc-and-cadillac-ev-owners-can-now-plug-and-charge-at-electrify-am \"Chevy, GMC, and Cadillac EV Owners Can Now Plug A...\") expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Andrei Nedelea (2026-12-21). [Read original coverage on InsideEVs](https://insideevs.com/news/819516/consumer-reports-charging-networks-study/).",
+      "coverImageUrl": "/generated-blog/americas-best-and-worst-ev-charging-networks-have-chan-dvz4-c301.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/jlwRwN/s3/electrify-america-350-kw-station.jpg",
+          "alt": "America’s Best And Worst EV Charging Networks Have Changed — technical showcase visual",
+          "caption": "America’s Best And Worst EV Charging Networks Have Changed — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/KbZRBA/s3/consumer-reports.jpg",
+          "alt": "America’s Best And Worst EV Charging Networks Have Changed — fleet & ownership analysis",
+          "caption": "Charging ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-21",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "America’s Best And Worst EV Charging Networks | Apex Hub",
+      "metaDescription": "Consumer Reports analyzed nearly 12,000 public EV charging experiences, revealing which networks have. Full Charging SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Charging, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=americas-best-and-worst-ev-charging-networks-have-changed",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819516/consumer-reports-charging-networks-study/",
+      "sourceAuthor": "Andrei Nedelea",
+      "sourcePublishedAt": "2026-12-21",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"America’s Best And Worst EV Charging Networks Have Changed\". Category: Fleet & Staking Yield. Summary: Consumer Reports analyzed nearly 12,000 public EV charging experiences, revealing which networks have improved and which are still giving dr. Unique edition dvz4-ec14. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Charging",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1qdvzb-qn2y",
+      "slug": "tesla-made-it-even-easier-to-talk-to-grok-in-the-car",
+      "title": "Tesla Made It Even Easier To Talk To Grok In The Car",
+      "subtitle": "Grok is coming to more older Tesla Model 3s and Model Ys, and it doesn't require a premium connectivity plan anymore.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Grok is coming to more older Tesla Model 3s and Model Ys, and it doesn't require a premium connectivity plan anymore.",
+      "content": "## Executive Brief: Tesla Made It Even Easier To Talk To Grok In The Car\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Tesla](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\") EV.\n\nGrok is [coming](/?tab=blog&post=cheap-chinese-electric-cars-are-coming-to-canada-what-happens-now \"Cheap Chinese Electric Cars Are Coming To Canada....\") to more older Tesla Model 3s and Model Ys, and it doesn't require a premium connectivity plan anymore.\n\nTesla appears to have now unified these systems, choosing xAI's Grok to be the default voice interface for the cars, according to Not A Tesla App . Grok can now be activated with a single press of the microphone button or right steering-wheel button, which was how drivers would access the legacy voice-command system. (Using Grok required a long press.) They can also say \"Hey Grok.\"\n\n## Technical & Ownership Analysis\n\nTesla owners have been able to chat with Grok for months, and its capabilities have grown over time. Now Grok in Teslas is good for more than just sarcastic banter—it can understand a driver's natural language to help with navigation and controlling car functions.\n\nThere are some other big changes in Tesla's latest update that give Grok broader reach. Before, using Grok required subscribing to the automaker's Premium Connectivity plan, at $9.99 per month, or tethering their car to a WiFi hotspot. It also required having a car with an AMD-based infotainment system built after 2021. Tesla has removed both of these requirements, which means that older Intel Model 3s and Model Ys can now also use Grok too.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Tesla EV fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Rob Stumpf (2026-12-16). [Read original coverage on InsideEVs](https://insideevs.com/news/819087/tesla-intel-grok-holiday-update/).",
+      "coverImageUrl": "/generated-blog/tesla-made-it-even-easier-to-talk-to-grok-in-the-car-dvza-0f43.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/rK6bYP/s3/tesla-model-y---grok-hero.jpg",
+          "alt": "Tesla Made It Even Easier To Talk To Grok In The Car — technical showcase visual",
+          "caption": "Tesla Made It Even Easier To Talk To Grok In The Car — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/Rqbr9K/s3/fsd-bratislava.webp",
+          "alt": "Tesla Made It Even Easier To Talk To Grok In The Car — fleet & ownership analysis",
+          "caption": "Tesla EV ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-16",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Made It Even Easier To Talk To Grok In | Apex Hub",
+      "metaDescription": "Grok is coming to more older Tesla Model 3s and Model Ys, and it doesn't require a premium. Full Tesla EV SEO brief & technical takeaways on Aptfleet.",
+      "focusKeywords": "Tesla, Tesla EV, Electric Fleet, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=tesla-made-it-even-easier-to-talk-to-grok-in-the-car",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819087/tesla-intel-grok-holiday-update/",
+      "sourceAuthor": "Rob Stumpf",
+      "sourcePublishedAt": "2026-12-16",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Made It Even Easier To Talk To Grok In The Car\". Category: Fleet & Staking Yield. Summary: Grok is coming to more older Tesla Model 3s and Model Ys, and it doesn't require a premium connectivity plan anymore.. Unique edition dvza-2a71. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Tesla EV",
+        "Electric Fleet",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1qdvzg-bc1z",
+      "slug": "tesla-wants-to-bring-the-robotaxi-fight-to-waymos-home-turf",
+      "title": "Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf",
+      "subtitle": "Elon Musk's company applied for a driverless testing permit in California, bringing it a bit closer to launching autonomous rides there.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Elon Musk's company applied for a driverless testing permit in California, bringing it a bit closer to launching autonomous rides there.",
+      "content": "## Executive Brief: Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Robotaxi.\n\nElon Musk's company applied for a driverless testing permit in California, bringing it a bit closer to launching autonomous rides there.\n\nFollowing years of grand promises around bringing self-driving to the masses, [Tesla](/?tab=blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa \"Tesla Just Bumped The Cheapest Model Y’s Range, B...\") launched its Robotaxi service in Austin last year . It now operates driverless rides additional cities: Dallas, Houston, Fort Worth, Miami, Orlando, San Antonio, and Tampa. Those happen in a mix of Model Ys and steering wheel-free Cybercabs.\n\n## Technical & Ownership Analysis\n\nBut it's still a ways behind Waymo. Alphabet's autonomous-driving outfit, which is based in Silicon Valley, has completed at least 339 million autonomous miles. [Tesla](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\") just passed 15 million. Tesla also hasn't cracked into the huge California market, which has a stricter framework regulating driverless cars. Today, you can hail a ride on Tesla's Robotaxi app in the San Francisco Bay Area, but it'll have a driver behind the wheel.\n\nTesla argues that by relying on cameras instead of a more comprehensive array of sensors (à la Waymo and the rest of the competition) it can more easily and cheaply scale up driverless operations. California will be a key battleground for proving that out. Waymos are now ubiquitous in San Francisco, and they're available in Los Angeles and San Diego too. Zoox just expanded its service area in San Francisco, and Uber plans to deploy Lucid Gravity robotaxis there next year. Rivian's D2 autonomous taxi is supposed to hit San Francisco on the Uber app in 2028.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Robotaxi fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Tim Levin (2026-12-16). [Read original coverage on InsideEVs](https://insideevs.com/news/819105/tesla-robotaxi-california-driverless-permit/).",
+      "coverImageUrl": "/generated-blog/tesla-wants-to-bring-the-robotaxi-fight-to-waymos-home-dvzg-8832.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/wlkyMN/s3/li-auto-l9-livis.webp",
+          "alt": "Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf — technical showcase visual",
+          "caption": "Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/9mW2M1/s3/kodiak-ai-driverless-truck.webp",
+          "alt": "Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf — fleet & ownership analysis",
+          "caption": "Robotaxi ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-16",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla Wants To Bring The Robotaxi Fight | Apex Hub",
+      "metaDescription": "Elon Musk's company applied for a driverless testing permit in California, bringing it a bit closer. Full Robotaxi SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Robotaxi, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=tesla-wants-to-bring-the-robotaxi-fight-to-waymos-home-turf",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/819105/tesla-robotaxi-california-driverless-permit/",
+      "sourceAuthor": "Tim Levin",
+      "sourcePublishedAt": "2026-12-16",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf\". Category: Fleet & Staking Yield. Summary: Elon Musk's company applied for a driverless testing permit in California, bringing it a bit closer to launching autonomous rides there.. Unique edition dvzg-2546. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Robotaxi",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1qdvzn-tmmu",
+      "slug": "teslas-full-self-driving-supervised-system-wins-approval-in-the-european",
+      "title": "Tesla’s Full-Self Driving (Supervised) System Wins Approval In The European Union",
+      "subtitle": "It's a major boost to the company's ambitions in Europe, where it has been facing pressure from burgeoning European and Chinese EV rivals.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "It's a major boost to the company's ambitions in Europe, where it has been facing pressure from burgeoning European and Chinese EV rivals.",
+      "content": "## Executive Brief: Tesla’s Full-Self Driving (Supervised) System Wins Approval In The European Union\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding [Tesla](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\") EV.\n\nIt's a major boost to the company's ambitions in Europe, where it has been facing pressure from burgeoning European and Chinese EV rivals.\n\nIt's a big deal because it would make [Tesla](/?tab=blog&post=tesla-just-bumped-the-cheapest-model-ys-range-but-the-price-stays-the-sa \"Tesla Just Bumped The Cheapest Model Y’s Range, B...\")'s system the first hands-free driver assistance system approved for use on public roads across Europe. Other hands-free systems are already available in the region, but they're generally restricted to select highways.\n\n## Technical & Ownership Analysis\n\nThe approval could also give Tesla an edge over its rivals at a time when the company is under pressure from an influx of high-tech, affordable Chinese EVs. Beyond potentially boosting vehicle sales, FSD could give Tesla a new revenue stream through monthly subscriptions. Tesla has been working to boost its FSD subscriptions as it tries to transform from a car company into more of an AI and robotics firm, and introducing it to new regions is a big part of that.\n\n“The software is ready to go,” Tesla said in a post on X. “Rollout will begin once the European Commission publishes approval,” the company said.\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Tesla EV fleet expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Suvrat Kothari (2026-12-15). [Read original coverage on InsideEVs](https://insideevs.com/news/818943/tesla-fsd-approved-in-eu/).",
+      "coverImageUrl": "/generated-blog/teslas-full-self-driving-supervised-system-wins-approv-dvzm-406d.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/Rqbr9K/s3/fsd-bratislava.jpg",
+          "alt": "Tesla’s Full-Self Driving (Supervised) System Wins Approval In The European Union — technical showcase visual",
+          "caption": "Tesla’s Full-Self Driving (Supervised) System Wins Approval In — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/pb8A3V/s3/tesla-fsd-fog.webp",
+          "alt": "Tesla’s Full-Self Driving (Supervised) System Wins Approval In The European Union — fleet & ownership analysis",
+          "caption": "Tesla EV ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-15",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla’s Full-Self Driving (Supervised) System | Apex Hub",
+      "metaDescription": "It's a major boost to the company's ambitions in Europe, where it has been facing pressure from. Full Tesla EV SEO brief & technical takeaways on Aptfleet.",
+      "focusKeywords": "Tesla, Tesla EV, Electric Fleet, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=teslas-full-self-driving-supervised-system-wins-approval-in-the-european",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818943/tesla-fsd-approved-in-eu/",
+      "sourceAuthor": "Suvrat Kothari",
+      "sourcePublishedAt": "2026-12-15",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla’s Full-Self Driving (Supervised) System Wins Approval In The European Union\". Category: Fleet & Staking Yield. Summary: It's a major boost to the company's ambitions in Europe, where it has been facing pressure from burgeoning European and Chinese EV rivals.. Unique edition dvzm-c762. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Tesla EV",
+        "Electric Fleet",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
+    {
+      "id": "blog-my1qdvzs-3kq5",
+      "slug": "teslas-first-private-supercharger-stations-are-for-robotaxis-only",
+      "title": "Tesla’s First Private Supercharger Stations Are For Robotaxis Only",
+      "subtitle": "Two private Supercharger stations went online yesterday in Austin, Texas, with enough stalls for 120 Robotaxis.",
+      "category": "Fleet & Staking Yield",
+      "status": "draft",
+      "featured": false,
+      "excerpt": "Two private Supercharger stations went online yesterday in Austin, Texas, with enough stalls for 120 Robotaxis.",
+      "content": "## Executive Brief: Tesla’s First Private Supercharger Stations Are For Robotaxis Only\n\nAn engineering-focused technical synthesis examining powertrain implications, firmware readiness, and ecosystem impact surrounding Supercharger.\n\nTwo private Supercharger stations went online yesterday in Austin, Texas, with enough stalls for 120 Robotaxis.\n\nThe biggest site has 96 stalls, while the second, smaller location has 24 stalls. Both sites feature the V4 Superchargers, which can deliver up to 500 kilowatts at a voltage range between 0 and 1,000 volts.\n\n## Technical & Ownership Analysis\n\nMax de Zegher, [Tesla](/?tab=blog&post=nearly-1-in-5-tesla-model-ys-failed-their-first-german-inspection \"Nearly 1 In 5 Tesla Model Ys Failed Their First G...\")’s head of charging, said that the company has started deploying Robotaxi-only charging stations because they need dependable infrastructure with low capital expenditure and low operating costs.\n\n“We're building Robotaxi-only hubs that operate like a charging factory line with back-to-back sessions, while also maxing out charging at our cleaning and servicing facilities,” said De Zegher. “Dedicated sites are key as we improve Robotaxi orchestration across our entire network.”\n\n## Key Takeaways for Tesla Owners & Investors\n\n**Autonomous & Supercharger Node Economics**: Supercharger [fleet](/?tab=blog&post=cheap-chinese-electric-cars-are-coming-to-canada-what-happens-now \"Cheap Chinese Electric Cars Are Coming To Canada....\") expansion directly supports utilization rates for commercial mobility and V4 charging staking pools.\n\n**Utilization & Telematics Readiness**: Operators tracking real-time dispatch Telemetry gain stronger daily yield resilience as urban geofences widen.\n\n**Capital Allocation Signal**: Scaled deployment lowers per-mile operating costs and strengthens multi-year autonomous fleet cashflow projections.\n\nOriginally reported by InsideEVs by Iulian Dnistran (2026-12-15). [Read original coverage on InsideEVs](https://insideevs.com/news/818838/tesla-supercharger-private-robotaxi/).",
+      "coverImageUrl": "/generated-blog/teslas-first-private-supercharger-stations-are-for-rob-dvzr-b09c.svg",
+      "contentImages": [
+        {
+          "url": "https://cdn.motor1.com/images/mgl/rK6XBE/s3/tesla-supercharger-site-for-robotaxis.jpg",
+          "alt": "Tesla’s First Private Supercharger Stations Are For Robotaxis Only — technical showcase visual",
+          "caption": "Tesla’s First Private Supercharger Stations Are For Robotaxis — hardware & telemetry view",
+          "placement": "middle"
+        },
+        {
+          "url": "https://cdn.motor1.com/images/mgl/ko4BoP/s3/2025-tesla-model-3-performance-euro-spec.webp",
+          "alt": "Tesla’s First Private Supercharger Stations Are For Robotaxis Only — fleet & ownership analysis",
+          "caption": "Supercharger ownership & fleet impact brief — Aptfleet",
+          "placement": "bottom"
+        }
+      ],
+      "authorName": "Aptfleet Editorial Wire Desk",
+      "authorRole": "EV Intelligence · InsideEVs Wire",
+      "publishedAt": "2026-12-15",
+      "updatedAt": "2026-12-24",
+      "readTimeMinutes": 2,
+      "seoTitle": "Tesla’s First Private Supercharger Stations | Apex Hub",
+      "metaDescription": "Two private Supercharger stations went online yesterday in Austin, Texas, with enough stalls for 120. Full Supercharger SEO brief & technical takeaways on",
+      "focusKeywords": "Tesla, Supercharger, Fleet, InsideEVs Tesla news, Aptfleet",
+      "canonicalUrl": "https://aptfleet.store/?tab=blog&post=teslas-first-private-supercharger-stations-are-for-robotaxis-only",
+      "schemaType": "NewsArticle",
+      "sourceName": "InsideEVs",
+      "sourceUrl": "https://insideevs.com/news/818838/tesla-supercharger-private-robotaxi/",
+      "sourceAuthor": "Iulian Dnistran",
+      "sourcePublishedAt": "2026-12-15",
+      "isAutoIngested": true,
+      "isAiRewritten": false,
+      "imageGeneratedWithAi": false,
+      "imageGenerationPrompt": "Editorial 16:9 futuristic Tesla EV cover visual for \"Tesla’s First Private Supercharger Stations Are For Robotaxis Only\". Category: Fleet & Staking Yield. Summary: Two private Supercharger stations went online yesterday in Austin, Texas, with enough stalls for 120 Robotaxis.. Unique edition dvzr-dc89. Sleek obsidian aesthetic with Tesla Crimson (#E82127) and electric cyan telemetry highlights, architectural automotive silhouette, clean technical diagram lines.",
+      "pipelineStage": "draft_review",
+      "tags": [
+        "Tesla",
+        "Supercharger",
+        "InsideEVs"
+      ],
+      "viewsCount": 1,
+      "sharesCount": 0,
+      "likesCount": 0,
+      "bookmarksCount": 0,
+      "commentsCount": 0,
+      "seoScore": 100
+    },
     {
       "id": "blog-my1ne08l-6yi8",
       "slug": "you-cant-charge-the-tesla-cybercab-at-home-heres-the-workaround",
@@ -12365,11 +12647,29 @@
     "includeSourceAttribution": true,
     "attributionPrefix": "Originally reported by InsideEVs",
     "targetTone": "Authoritative EV Engineering",
-    "lastSyncAt": "2026-12-24T14:19:20.423Z",
-    "lastSyncStatus": "Fetched 6 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
-    "totalSyncedCount": 54
+    "lastSyncAt": "2026-12-24T15:43:13.735Z",
+    "lastSyncStatus": "Fetched 5 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
+    "totalSyncedCount": 59
   },
   "auto_blog_logs": [
+    {
+      "id": "ablog-my1qdw07",
+      "timestamp": "2026-12-24T15:43:13.735Z",
+      "status": "partial",
+      "fetchedCount": 25,
+      "importedCount": 5,
+      "aiRewrittenCount": 0,
+      "imagesGeneratedCount": 0,
+      "aiError": "Anthropic Claude (Messages API) key is not set in Settings > Secrets.",
+      "message": "Fetched 5 InsideEVs Tesla article(s) → saved as drafts for Admin Review (0 Gemini SEO-rewritten, 0 AI artwork generated · Note: Anthropic Claude (Messages API) key is not set in Settings > Secrets.).",
+      "importedTitles": [
+        "America’s Best And Worst EV Charging Networks Have Changed",
+        "Tesla Made It Even Easier To Talk To Grok In The Car",
+        "Tesla Wants To Bring The Robotaxi Fight To Waymo's Home Turf",
+        "Tesla’s Full-Self Driving (Supervised) System Wins Approval In The European Union",
+        "Tesla’s First Private Supercharger Stations Are For Robotaxis Only"
+      ]
+    },
     {
       "id": "ablog-my1ne09z",
       "timestamp": "2026-12-24T14:19:20.423Z",
@@ -13677,6 +13977,20 @@
     "completedAt": null
   },
   "broadcastActionLogs": [
+    {
+      "id": "bact-1798127083088-hb01",
+      "timestamp": "2026-12-24T15:44:43.088Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
+    {
+      "id": "bact-1798126993156-7nak",
+      "timestamp": "2026-12-24T15:43:13.156Z",
+      "actionType": "cron_cycle_executed",
+      "actor": "cron:email_broadcast_cron",
+      "detail": "Email Cron checked 2 Bulk SMTP(s), 5 pending lead(s), job status \"idle\"."
+    },
     {
       "id": "bact-1798121959670-62jx",
       "timestamp": "2026-12-24T14:19:19.670Z",
@@ -22993,7 +23307,7 @@
     ],
     "robotsTxtCustom": "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n\nSitemap: https://apex-tesla.io/sitemap.xml",
     "autoPingSearchEngines": true,
-    "lastVerifiedAt": "2026-12-24T14:19:19.698Z",
+    "lastVerifiedAt": "2026-12-24T15:43:13.187Z",
     "updatedAt": "2026-12-08"
   },
   "ad_manager_config": {
@@ -23276,7 +23590,7 @@
   },
   "auth_security_config": {
     "requireEmailVerificationForNewUsers": false,
-    "requireEmailVerificationForExistingUsers": false,
+    "requireEmailVerificationForExistingUsers": true,
     "requireEmailVerifyForRewards": true,
     "maxPasswordAttempts": 5,
     "lockoutMinutes": 15,
@@ -23285,8 +23599,21 @@
     "sessionIdleTimeoutMinutes": 120,
     "passwordResetEnabled": true,
     "passwordResetMaxAttempts": 5,
-    "updatedAt": "2026-12-24T13:45:21.197Z",
-    "updatedBy": "system"
+    "googleAuthEnabled": false,
+    "googleAuthConfig": {
+      "providerMode": "firebase_popup",
+      "clientId": "",
+      "apiKey": "",
+      "authDomain": "",
+      "projectId": "",
+      "appId": "",
+      "storageBucket": "",
+      "messagingSenderId": "",
+      "authorizedRedirectUrl": ""
+    },
+    "updatedAt": "2026-12-24T14:23:46.217Z",
+    "updatedBy": "admin@aptfleet.store",
+    "googleAuthClientSecretConfigured": false
   },
   "app_popup_config": {
     "enabled": false,
@@ -25372,10 +25699,10 @@
     "exchange": "NASDAQ",
     "isOfficialAppStock": false,
     "dividendYieldPercent": 0,
-    "price": 326.82,
-    "changeUsd": 0.72,
-    "changePercent": 0.22,
-    "change24h": 0.22,
+    "price": 327.6,
+    "changeUsd": -0.6,
+    "changePercent": -0.18,
+    "change24h": -0.18,
     "high24h": 334.8,
     "low24h": 319.2,
     "dayHigh": 334.8,
@@ -25385,12 +25712,8 @@
     "peRatio": 92.4,
     "week52High": 358.64,
     "week52Low": 138.8,
-    "updatedAt": "2026-12-24T14:19:19.653Z",
+    "updatedAt": "2026-12-24T15:43:13.132Z",
     "history": [
-      {
-        "time": "14:00",
-        "price": 328.2
-      },
       {
         "time": "14:30",
         "price": 331.4
@@ -25442,6 +25765,10 @@
       {
         "time": "14:19",
         "price": 326.82
+      },
+      {
+        "time": "15:43",
+        "price": 327.6
       }
     ]
   },
@@ -25451,11 +25778,11 @@
     "exchange": "APEX / NYSE",
     "isOfficialAppStock": true,
     "dividendYieldPercent": 6.4,
-    "price": 187.01,
-    "changeUsd": 4.61,
-    "changePercent": 2.53,
-    "change24h": 2.53,
-    "high24h": 187.3,
+    "price": 187.63,
+    "changeUsd": 4.53,
+    "changePercent": 2.47,
+    "change24h": 2.47,
+    "high24h": 187.63,
     "low24h": 175.9,
     "dayHigh": 187.2,
     "dayLow": 175.9,
@@ -25464,12 +25791,8 @@
     "peRatio": 38.4,
     "week52High": 192.4,
     "week52Low": 102.15,
-    "updatedAt": "2026-12-24T14:19:19.653Z",
+    "updatedAt": "2026-12-24T15:43:13.132Z",
     "history": [
-      {
-        "time": "14:00",
-        "price": 183.1
-      },
       {
         "time": "14:30",
         "price": 185.4
@@ -25521,6 +25844,10 @@
       {
         "time": "14:19",
         "price": 187.01
+      },
+      {
+        "time": "15:43",
+        "price": 187.63
       }
     ]
   },
@@ -26500,5 +26827,6 @@
   },
   "aptfleetStoreBrandMigratedV1": true,
   "supabaseProjectMigratedV2": true,
-  "investmentPlansMigratedV3": true
+  "investmentPlansMigratedV3": true,
+  "cronActive": false
 }

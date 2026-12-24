@@ -1431,7 +1431,7 @@ function getOrInitServerWallet(
   return reconcileWalletFromDepositRecords(userId, serverWallets);
 }
 
-let cronActive = true;
+let cronActive = false;
 let cronCyclesRun = 186;
 let lastCronRunTimestamp: string = new Date().toISOString();
 const serverCronLogs: string[] = [
@@ -2144,143 +2144,191 @@ const DEFAULT_SERVER_CRON_JOBS = [
     id: 'investment-roi-cron',
     name: 'Daily Investment ROI Wallet Payout & Capital Return (investment-roi-cron)',
     description: 'Triggers automatically to accrue ROI on active APTF, TSLA & Fleet Staking positions, credit ROI payouts to user wallets, return 100% principal at maturity, and append InvestmentActivityTable records.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 1440,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'Scheduled daily 24h ROI wallet payout, capital return & activity ledger engine.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable when ready for scheduled daily 24h ROI wallet payouts & capital return.',
   },
   {
     id: 'roi_accrual',
     name: 'APTF, TSLA & Fleet Automated ROI Sync & Settlement Guard',
     description: 'Audits running APTF, TSLA Fast-ROI & Fleet Staking contracts on schedule and settles matured principal + any remaining ROI to user wallets without double-crediting.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 60,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 186,
-    lastSummary: 'Active hourly automated ROI accrual & maturity capital-return guard.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable when ready for hourly ROI accrual & maturity guard.',
   },
   {
     id: 'daily_streak_audit',
     name: 'Daily Streak Continuity & Reset Audit',
     description: 'Audits UTC check-in timestamps, resets expired streaks beyond resetAfterHours, and seals milestone claims.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 15,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 42,
-    lastSummary: 'Verified active member streak timelines and UTC rollover integrity.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to audit member streak timelines automatically.',
   },
   {
     id: 'spin_criteria_audit',
     name: 'Spin & Win Multi-Win Criteria Enforcer',
     description: 'Automatically switches repeat winners (>= threshold wins) to Super Hard difficulty and audits free-spin win caps.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 5,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 94,
-    lastSummary: 'Enforced 1-win free spin limit and multi-win Super Hard criteria checks.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to enforce spin win caps on schedule.',
   },
   {
     id: 'won_prize_logistics',
     name: 'Won Vehicle Custody & Logistics Progression',
     description: 'Advances fee-paid won vehicles from fees_paid_processing to documentation_ready and carrier dispatch.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 10,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 31,
-    lastSummary: 'Verified deposit-cleared shipping packets and VIN export documentation.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to progress won-vehicle shipping packets automatically.',
   },
   {
     id: 'tsla_market_sync',
     name: 'APTF & TSLA Market Telemetry & Price Alert Check',
     description: 'Refreshes Official APTF & NASDAQ: TSLA quote baselines and triggers active user price alerts when thresholds cross.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 5,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 118,
-    lastSummary: 'Synced live APTF Official & NASDAQ: TSLA telemetry feeds.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to refresh APTF & TSLA telemetry on schedule.',
   },
   {
     id: 'email_broadcast_cron',
     name: 'Email Broadcast Automation, SMTP Rotation & Resume',
     description: 'Reconciles cooldowns (hours/min/sec), restarts pool from 1st SMTP after full rotation, triggers scheduled campaigns, and auto-broadcasts pending leads.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 1,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'Automated multi-SMTP rotation, cooldown resume, and scheduled campaign engine standing by.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable when SMTP relays are ready for scheduled campaigns.',
   },
   {
     id: 'email_failure_digest_cron',
     name: 'Broadcast Failure Triage & Admin Email Alert Digest',
     description: 'Monitors unresolved email delivery failures and dispatches detailed incident digests to the administrator email via isolated App SMTP.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 15,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'No unresolved broadcast delivery failures awaiting admin email digest.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to receive scheduled delivery-failure digests.',
   },
   {
     id: 'auto_blog_sync_cron',
     name: 'InsideEVs Auto-Blog & SEO Rewriter Scheduler',
     description: 'Fetches fresh Tesla & EV headlines from InsideEVs RSS, rewrites with Gemini SEO metadata, generates artwork, and updates XML/RSS feeds.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 60,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'Auto-blog RSS sync scheduler ready on configured interval.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to pull & draft EV news articles on schedule.',
   },
   {
     id: 'promo_popup_ad_scheduler',
     name: 'Promo Popup & Ad Schedule Window Enforcer',
     description: 'Automatically activates scheduled Ad units at startAt, pauses expired ads/popups/coupons past endAt, and synchronizes campaign status.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 5,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'Monitored active ad placements, promo popup window & coupon expiration rules.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to enforce ad, popup & coupon schedule windows.',
   },
   {
     id: 'webmaster_sitemap_ping_cron',
     name: 'Webmaster Verification, Robots.txt & Sitemap Health Audit',
     description: 'Verifies Google/Bing/Yandex/Pinterest verification endpoints, BingSiteAuth.xml, sitemap.xml lastmod freshness, and crawler readiness.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 30,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'Verified active search console meta tags, sitemap.xml & robots.txt health.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to run periodic sitemap & verification audits.',
   },
   {
     id: 'social_auto_share_cron',
     name: 'AI Social Auto-Share & Anti-Duplicate Feed Publisher',
     description: 'Uses Gemini AI to pick unshared blog posts, products, and services, write platform-tailored captions, and dispatch once per handle with SHA-256 duplicate locking.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 120,
-    lastRunAt: null,
+    lastRunAt: null as string | null,
     runsCount: 0,
-    lastSummary: 'AI Social Auto-Share engine initialized with anti-duplicate ledger.',
+    lastSummary: 'Off by default. Enable when social accounts & webhooks are configured.',
   },
   {
     id: 'share_limits_cron',
     name: 'Daily Share & Engagement Cap Auto-Reset Cron',
     description: 'Audits UTC midnight rollover across user share counters, enforces per-item daily share caps, and purges expired engagement buckets.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 15,
-    lastRunAt: new Date().toISOString(),
-    runsCount: 1,
-    lastSummary: 'Audited daily per-user and per-item share limits across active member buckets.',
+    lastRunAt: null as string | null,
+    runsCount: 0,
+    lastSummary: 'Off by default. Enable to automate UTC share-limit rollovers.',
   },
   {
     id: 'supabase_auto_sync_cron',
     name: 'Supabase Database Auto-Sync & Backup Snapshot',
     description: 'Synchronizes platform state, investment plans, user balances, and ledger snapshots to Supabase Postgres on schedule.',
-    enabled: true,
+    enabled: false,
     intervalMinutes: 15,
-    lastRunAt: null,
+    lastRunAt: null as string | null,
     runsCount: 0,
-    lastSummary: 'Ready for automated Supabase persistence sync (runs locally if Supabase keys unset).',
+    lastSummary: 'Off by default. Enable once Supabase environment keys are configured.',
   },
 ];
+
+function normalizeCronLastRunAt(val: unknown): string | null {
+  if (!val || typeof val !== 'string') return null;
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'never' || trimmed.toLowerCase() === 'standby') return null;
+  const parsed = Date.parse(trimmed);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+
+function normalizeCronJobsList(rawJobs: any[], existingJobs: typeof DEFAULT_SERVER_CRON_JOBS = DEFAULT_SERVER_CRON_JOBS) {
+  const byId = new Map<string, any>();
+  for (const j of rawJobs) {
+    if (j && typeof j.id === 'string' && j.id.trim()) {
+      byId.set(j.id.trim(), j);
+    }
+  }
+  const merged = DEFAULT_SERVER_CRON_JOBS.map((def) => {
+    const incoming = byId.get(def.id);
+    if (!incoming) return { ...def };
+    const existing = existingJobs.find((ej) => ej.id === def.id);
+    return {
+      id: def.id,
+      name: String(incoming.name || existing?.name || def.name).slice(0, 140),
+      description: String(incoming.description || existing?.description || def.description).slice(0, 360),
+      enabled: typeof incoming.enabled === 'boolean' ? incoming.enabled : (existing?.enabled ?? false),
+      intervalMinutes: Math.max(1, Math.min(1440, Number(incoming.intervalMinutes ?? existing?.intervalMinutes ?? def.intervalMinutes) || def.intervalMinutes)),
+      lastRunAt: normalizeCronLastRunAt(incoming.lastRunAt ?? existing?.lastRunAt),
+      runsCount: Math.max(0, Number(incoming.runsCount ?? existing?.runsCount ?? 0) || 0),
+      lastSummary: String(incoming.lastSummary ?? existing?.lastSummary ?? def.lastSummary),
+    };
+  });
+  for (const extra of rawJobs) {
+    if (extra?.id && !DEFAULT_SERVER_CRON_JOBS.some((d) => d.id === extra.id)) {
+      const id = String(extra.id).trim();
+      merged.push({
+        id,
+        name: String(extra.name || id).slice(0, 140),
+        description: String(extra.description || '').slice(0, 360),
+        enabled: Boolean(extra.enabled),
+        intervalMinutes: Math.max(1, Math.min(1440, Number(extra.intervalMinutes) || 15)),
+        lastRunAt: normalizeCronLastRunAt(extra.lastRunAt),
+        runsCount: Math.max(0, Number(extra.runsCount) || 0),
+        lastSummary: String(extra.lastSummary || ''),
+      });
+    }
+  }
+  return merged;
+}
 
 let serverStreakConfig: typeof DEFAULT_SERVER_STREAK_CONFIG = {
   ...DEFAULT_SERVER_STREAK_CONFIG,
@@ -2347,24 +2395,19 @@ let serverCronJobs: typeof DEFAULT_SERVER_CRON_JOBS = (() => {
   try {
     if (fs.existsSync(path.join(process.cwd(), '.apex_admin_state.json'))) {
       const raw = JSON.parse(fs.readFileSync(path.join(process.cwd(), '.apex_admin_state.json'), 'utf-8'));
-      if (Array.isArray(raw.cronJobs) && raw.cronJobs.length > 0) {
-        const byId = new Map<string, any>();
-        raw.cronJobs.forEach((j: any) => {
-          if (j?.id) byId.set(String(j.id), j);
-        });
-        const merged = DEFAULT_SERVER_CRON_JOBS.map((def) => byId.get(def.id) || def);
-        for (const extra of raw.cronJobs) {
-          if (extra?.id && !DEFAULT_SERVER_CRON_JOBS.some((d) => d.id === extra.id)) {
-            merged.push(extra);
-          }
-        }
-        return merged;
+      const sourceList = Array.isArray(raw.cronJobs) && raw.cronJobs.length > 0
+        ? raw.cronJobs
+        : Array.isArray(raw.cron_jobs_config) && raw.cron_jobs_config.length > 0
+        ? raw.cron_jobs_config
+        : null;
+      if (sourceList) {
+        return normalizeCronJobsList(sourceList);
       }
     }
   } catch {
     // ignore
   }
-  return DEFAULT_SERVER_CRON_JOBS;
+  return DEFAULT_SERVER_CRON_JOBS.map((j) => ({ ...j }));
 })();
 
 const DEFAULT_SERVER_SCRATCH_TIERS = [
@@ -2967,18 +3010,16 @@ function hydrateServerStoresFromRaw(raw: Record<string, any>): void {
         return t;
       });
     }
-    if (Array.isArray(raw.cronJobs) && raw.cronJobs.length > 0) {
-      const byId = new Map<string, any>();
-      raw.cronJobs.forEach((j: any) => {
-        if (j?.id) byId.set(String(j.id), j);
-      });
-      const merged = DEFAULT_SERVER_CRON_JOBS.map((def) => byId.get(def.id) || def);
-      for (const extra of raw.cronJobs) {
-        if (extra?.id && !DEFAULT_SERVER_CRON_JOBS.some((d) => d.id === extra.id)) {
-          merged.push(extra);
-        }
-      }
-      serverCronJobs = merged;
+    if (typeof raw.cronActive === 'boolean') {
+      cronActive = raw.cronActive;
+    }
+    const rawCronSource = Array.isArray(raw.cronJobs) && raw.cronJobs.length > 0
+      ? raw.cronJobs
+      : Array.isArray(raw.cron_jobs_config) && raw.cron_jobs_config.length > 0
+      ? raw.cron_jobs_config
+      : null;
+    if (rawCronSource) {
+      serverCronJobs = normalizeCronJobsList(rawCronSource, serverCronJobs);
     }
     if (raw.supabase_config && typeof raw.supabase_config === 'object') {
       hydrateSupabaseRuntimeConfig(raw.supabase_config);
@@ -3515,6 +3556,7 @@ function buildFullServerSnapshot(): Record<string, any> {
     streakStates: serverStreakStates,
     spinSystemConfig: serverSpinSystemConfig,
     scratchTiers: serverScratchTiers,
+    cronActive,
     cronJobs: serverCronJobs,
     cron_jobs_config: serverCronJobs,
     depositRecords: validatorExport.depositRecords,
@@ -4400,6 +4442,15 @@ const handleVercelCronDispatch = async (req: express.Request, res: express.Respo
   if (a.length === 0 || a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return res.status(401).json({ error: 'Unauthorized cron dispatch token.' });
   }
+  if (!cronActive) {
+    return res.json({
+      ok: true,
+      skipped: true,
+      reason: 'Master cron scheduler is turned OFF in Admin.',
+      executedAt: new Date().toISOString(),
+      results: {},
+    });
+  }
   const jobIds = [
     'investment-roi-cron',
     'roi_accrual',
@@ -4408,8 +4459,17 @@ const handleVercelCronDispatch = async (req: express.Request, res: express.Respo
     'email_broadcast_cron',
     'supabase_auto_sync_cron',
   ];
-  const results: Record<string, { success: boolean; summary: string }> = {};
+  const results: Record<string, { success: boolean; skipped?: boolean; summary: string }> = {};
   for (const jid of jobIds) {
+    const jobCfg = serverCronJobs.find((j) => j.id === jid);
+    if (!jobCfg || !jobCfg.enabled) {
+      results[jid] = {
+        success: true,
+        skipped: true,
+        summary: 'Skipped because this cron job is turned OFF in Admin.',
+      };
+      continue;
+    }
     try {
       const outcome = await runSingleCronJobById(jid, { isAuto: true });
       results[jid] = { success: outcome.success, summary: outcome.summary };
@@ -4615,20 +4675,11 @@ app.post('/api/cron/jobs/:jobId/run', authenticateToken, requireAdmin, async (re
 app.post('/api/cron/config', authenticateToken, requireAdmin, (req, res) => {
   const { jobs } = req.body || {};
   if (Array.isArray(jobs)) {
-    serverCronJobs = jobs.map((j: any) => ({
-      id: String(j.id),
-      name: String(j.name || j.id),
-      description: String(j.description || ''),
-      enabled: Boolean(j.enabled),
-      intervalMinutes: Math.max(1, Math.min(1440, Number(j.intervalMinutes) || 5)),
-      lastRunAt: j.lastRunAt || null,
-      runsCount: Number(j.runsCount) || 0,
-      lastSummary: String(j.lastSummary || ''),
-    }));
+    serverCronJobs = normalizeCronJobsList(jobs, serverCronJobs);
     persistServerGameAndCronState();
     broadcastLiveSyncEvent(['site_state']);
   }
-  return res.json({ success: true, jobs: serverCronJobs });
+  return res.json({ success: true, active: cronActive, jobs: serverCronJobs });
 });
 
 app.post('/api/cron/toggle', authenticateToken, requireAdmin, (req, res) => {
@@ -4639,13 +4690,16 @@ app.post('/api/cron/toggle', authenticateToken, requireAdmin, (req, res) => {
     cronActive = !cronActive;
   }
   serverCronLogs.unshift(
-    `[${new Date().toISOString().replace('T', ' ').substring(0, 19)}] Cron scheduler ${cronActive ? 'RESUMED' : 'PAUSED'} by administrator.`
+    `[${new Date().toISOString().replace('T', ' ').substring(0, 19)}] Cron scheduler ${cronActive ? 'ENABLED' : 'TURNED OFF'} by administrator.`
   );
+  if (serverCronLogs.length > 60) serverCronLogs.length = 60;
+  persistServerGameAndCronState();
   broadcastLiveSyncEvent(['site_state']);
   return res.json({
     success: true,
     active: cronActive,
-    message: `Automated multi-job cron service is now ${cronActive ? 'ACTIVE' : 'PAUSED'}.`,
+    jobs: serverCronJobs,
+    message: `Automated multi-job cron service is now ${cronActive ? 'ACTIVE' : 'OFF (PAUSED)'}.`,
   });
 });
 
@@ -10345,25 +10399,12 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
     }
     if (section === 'cron_jobs_config' || section === 'cronJobs') {
       if (Array.isArray(value)) {
-        const mergedJobs = value.map((j: any) => {
-          const existing = serverCronJobs.find((ej) => ej.id === j?.id);
-          return {
-            id: (j?.id || existing?.id || 'roi_accrual') as CronJobId,
-            name: String(j?.name || existing?.name || 'Automated Cron Job').slice(0, 120),
-            description: String(j?.description || existing?.description || '').slice(0, 300),
-            enabled: typeof j?.enabled === 'boolean' ? j.enabled : (existing?.enabled ?? true),
-            intervalMinutes: Math.max(1, Math.min(10080, Number(j?.intervalMinutes ?? existing?.intervalMinutes ?? 15))),
-            lastRunAt: String(j?.lastRunAt || existing?.lastRunAt || 'Never'),
-            runsCount: Number(j?.runsCount ?? existing?.runsCount ?? 0),
-            lastSummary: String(j?.lastSummary || existing?.lastSummary || ''),
-          };
-        });
-        serverCronJobs.splice(0, serverCronJobs.length, ...mergedJobs);
+        serverCronJobs = normalizeCronJobsList(value, serverCronJobs);
         persistServerGameAndCronState();
       }
-      writeServerAdminState({ cron_jobs_config: serverCronJobs });
       return res.json({
         success: true,
+        active: cronActive,
         cronJobs: serverCronJobs,
         stateVersion: serverLiveSyncVersion,
         supabaseSynced: isSupabaseConnected(),
@@ -10434,21 +10475,9 @@ app.post('/api/admin/state', authenticateToken, requireAdmin, (req, res) => {
         continue;
       }
       if ((k === 'cron_jobs_config' || k === 'cronJobs') && Array.isArray(v)) {
-        const mergedJobs = v.map((j: any) => {
-          const existing = serverCronJobs.find((ej) => ej.id === j?.id);
-          return {
-            id: (j?.id || existing?.id || 'roi_accrual') as CronJobId,
-            name: String(j?.name || existing?.name || 'Automated Cron Job').slice(0, 120),
-            description: String(j?.description || existing?.description || '').slice(0, 300),
-            enabled: typeof j?.enabled === 'boolean' ? j.enabled : (existing?.enabled ?? true),
-            intervalMinutes: Math.max(1, Math.min(10080, Number(j?.intervalMinutes ?? existing?.intervalMinutes ?? 15))),
-            lastRunAt: String(j?.lastRunAt || existing?.lastRunAt || 'Never'),
-            runsCount: Number(j?.runsCount ?? existing?.runsCount ?? 0),
-            lastSummary: String(j?.lastSummary || existing?.lastSummary || ''),
-          };
-        });
-        serverCronJobs.splice(0, serverCronJobs.length, ...mergedJobs);
+        serverCronJobs = normalizeCronJobsList(v, serverCronJobs);
         cleanSections.cron_jobs_config = serverCronJobs;
+        cleanSections.cronJobs = serverCronJobs;
         persistServerGameAndCronState();
         continue;
       }

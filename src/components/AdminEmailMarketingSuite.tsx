@@ -3464,7 +3464,12 @@ export const AdminEmailMarketingSuite: React.FC<AdminEmailMarketingSuiteProps> =
                     <div className="text-[11px] font-mono text-zinc-400 pt-2 border-t border-zinc-800/80 flex flex-wrap justify-between gap-2">
                       <span>Runs: {job.runsCount}</span>
                       <span>
-                        Last Run: {job.lastRunAt ? new Date(job.lastRunAt).toLocaleString() : 'Never'}
+                        Last Run:{' '}
+                        {(() => {
+                          if (!job.lastRunAt || job.lastRunAt === 'Never' || job.lastRunAt === 'Standby') return 'Never';
+                          const parsed = new Date(job.lastRunAt);
+                          return Number.isNaN(parsed.getTime()) ? 'Never' : parsed.toLocaleString();
+                        })()}
                       </span>
                     </div>
                     {job.lastSummary && (
